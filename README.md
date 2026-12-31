@@ -18,8 +18,11 @@ User Apex and Moxygen's Apex sources are transpiled to C#. SOQL and DML run agai
 ## Build and test
 
 ```bash
-dotnet test MoxygenSharp.sln
+dotnet test third_party/apexparser/ApexSharp.ApexParser.Tests/ApexSharp.ApexParser.Tests.csproj
+dotnet test tests/MoxygenSharp.Tests/MoxygenSharp.Tests.csproj
 ```
+
+GitHub Actions runs those tests, plus the sample Apex commands, on every push and pull request.
 
 The Moxygen project transpiles `apex/moxygen/classes` before compiling.
 

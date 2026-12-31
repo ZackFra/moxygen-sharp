@@ -1,0 +1,26 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.428
+      - name: Run ApexSharp parser tests
+        run: dotnet test third_party/apexparser/ApexSharp.ApexParser.Tests/ApexSharp.ApexParser.Tests.csproj --nologo
+      - name: Run moxygen-sharp tests
+        run: dotnet test tests/MoxygenSharp.Tests/MoxygenSharp.Tests.csproj --nologo
+      - name: Run sample Apex against the in-memory database
+        run: |
+          output="$(dotnet run --project src/MoxygenSharp.Cli -- run samples/hello/classes --entry AccountService.createAcme | tail -n 1)"
+          echo "$output"
+          test "$output" = "Acme"
+          count="$(dotnet run --project src/MoxygenSharp.Cli -- run samples/hello/classes --entry AccountService.countAccounts | tail -n 1)"
+          echo "$count"
+          test "$count" = "1"
