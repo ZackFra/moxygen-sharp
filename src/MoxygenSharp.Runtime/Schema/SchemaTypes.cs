@@ -1,0 +1,192 @@
+using Apex.System;
+
+namespace Apex.System;
+
+public enum DisplayType
+{
+    STRING, BOOLEAN, INTEGER, DOUBLE, DATE, DATETIME, TIME, ID, REFERENCE, CURRENCY, PERCENT,
+    PICKLIST, MULTIPICKLIST, TEXTAREA, PHONE, EMAIL, URL, ENCRYPTEDSTRING, DATACATEGORYGROUPREFERENCE,
+    BASE64, ANYTYPE, COMPLEXVALUE, ADDRESS, LOCATION, COMBOBOX, JSON, LONG
+}
+
+public enum SoapType
+{
+    STRING, BOOLEAN, INTEGER, DOUBLE, DATE, DATETIME, TIME, ID, ANYTYPE
+}
+
+public class Schema
+{
+    public static Map<string, SObjectType> getGlobalDescribe() => SchemaCatalog.GlobalDescribe();
+}
+
+public class SObjectType
+{
+    private readonly string name;
+    private readonly string keyPrefix;
+    private readonly DescribeSObjectResult describe;
+
+    public SObjectType(string name, string keyPrefix, FieldDef[] fields, ChildRelationshipDef[] children, bool isCustom)
+    {
+        this.name = name;
+        this.keyPrefix = keyPrefix;
+        describe = new DescribeSObjectResult(this, name, keyPrefix, fields, children, isCustom);
+    }
+
+    public static SObjectType Account => SchemaCatalog.GetType("Account");
+    public static SObjectType Contact => SchemaCatalog.GetType("Contact");
+    public static SObjectType Opportunity => SchemaCatalog.GetType("Opportunity");
+    public static SObjectType Lead => SchemaCatalog.GetType("Lead");
+    public static SObjectType Case => SchemaCatalog.GetType("Case");
+    public static SObjectType User => SchemaCatalog.GetType("User");
+    public static SObjectType Organization => SchemaCatalog.GetType("Organization");
+    public static SObjectType Task => SchemaCatalog.GetType("Task");
+    public static SObjectType Event => SchemaCatalog.GetType("Event");
+
+    public DescribeSObjectResult getDescribe() => describe;
+    public SObject newSObject() => SchemaCatalog.NewSObject(name);
+    public SObject newSObject(ID id) 
+    {
+        var record = newSObject();
+        record.Id = id;
+        return record;
+    }
+
+    public bool isAccessible() => true;
+    public bool isCreateable() => true;
+    public bool isUpdateable() => true;
+    public bool isDeletable() => true;
+    public bool isQueryable() => true;
+    public override string ToString() => name;
+    public string getDescribeName() => name;
+    public override bool Equals(object obj) => obj is SObjectType other && string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(name ?? string.Empty);
+    public static bool operator ==(SObjectType left, SObjectType right) => Equals(left, right);
+    public static bool operator !=(SObjectType left, SObjectType right) => !Equals(left, right);
+}
+
+public class SObjectField
+{
+    private readonly DescribeFieldResult describe;
+    public SObjectField(DescribeFieldResult describe) { this.describe = describe; }
+    public DescribeFieldResult getDescribe() => describe;
+    public override string ToString() => describe.getName();
+}
+
+public class DescribeSObjectResult
+{
+    public DescribeSObjectResult(SObjectType token, string name, string keyPrefix, FieldDef[] fields, ChildRelationshipDef[] children, bool isCustom)
+    {
+        this.token = token;
+        this.name = name;
+        this.keyPrefix = keyPrefix;
+        this.custom = isCustom;
+        var fieldMap = new Map<string, SObjectField>(StringComparer.OrdinalIgnoreCase);
+        foreach (var field in fields)
+        {
+            fieldMap.put(field.Name, new SObjectField(new DescribeFieldResult(field, token)));
+        }
+
+        this.fields = new FieldMapView(fieldMap);
+        this.children = new List<ChildRelationship>(children.Select(c => new ChildRelationship(c, token)));
+    }
+
+    private readonly SObjectType token;
+    private readonly string name;
+    private readonly string keyPrefix;
+    private readonly bool custom;
+    public FieldMapView fields { get; }
+    private readonly List<ChildRelationship> children;
+
+    public string getName() => name;
+    public string getLabel() => name;
+    public string getKeyPrefix() => keyPrefix;
+    public bool isCustom() => custom;
+    public bool isDeletable() => true;
+    public bool isUpdateable() => true;
+    public bool isSearchable() => true;
+    public string getLabelPlural() => name + "s";
+    public string getLocalName() => name;
+    public bool isAccessible() => true;
+    public bool isCreateable() => true;
+    public bool isQueryable() => true;
+    public SObjectType getSObjectType() => token;
+    public List<ChildRelationship> getChildRelationships() => new(children);
+    public Map<string, RecordTypeInfo> getRecordTypeInfosByDeveloperName() => new();
+    public Map<string, RecordTypeInfo> getRecordTypeInfosByName() => new();
+}
+
+public class FieldMapView
+{
+    private readonly Map<string, SObjectField> map;
+    public FieldMapView(Map<string, SObjectField> map) { this.map = map; }
+    public Map<string, SObjectField> getMap() => map;
+}
+
+public class DescribeFieldResult
+{
+    private readonly FieldDef field;
+    private readonly SObjectType objectType;
+
+    public DescribeFieldResult(FieldDef field, SObjectType objectType)
+    {
+        this.field = field;
+        this.objectType = objectType;
+    }
+
+    public string getName() => field.Name;
+    public string getLabel() => field.Name;
+    public DisplayType getType() => field.Type;
+    public bool isNillable() => field.Nillable;
+    public bool isCreateable() => !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
+    public bool isUpdateable() => isCreateable();
+    public bool isAccessible() => true;
+    public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
+    public string getRelationshipName() => field.RelationshipName;
+    public SObjectType getSObjectType() => objectType;
+    public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64);
+    public bool isFilterable() => true;
+    public bool isSortable() => true;
+    public int getLength() => field.Type == DisplayType.STRING ? 255 : 0;
+    public int getScale() => 0;
+    public int getPrecision() => 18;
+    public bool isCalculated() => false;
+    public bool isAutoNumber() => false;
+    public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);
+    public bool isUnique() => string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
+    public bool isExternalID() => false;
+    public bool isIdLookup() => isUnique();
+    public SoapType getSoapType() => SoapType.STRING;
+    public List<SObjectType> getReferenceTo()
+    {
+        var list = new List<SObjectType>();
+        if (!string.IsNullOrEmpty(field.ReferenceTo))
+        {
+            list.add(SchemaCatalog.GetType(field.ReferenceTo));
+        }
+
+        return list;
+    }
+}
+
+public class ChildRelationship
+{
+    private readonly ChildRelationshipDef def;
+    public ChildRelationship(ChildRelationshipDef def, SObjectType parent) { this.def = def; }
+    public string getRelationshipName() => def.RelationshipName;
+    public SObjectType getChildSObject() => SchemaCatalog.GetType(def.ChildObject);
+    public SObjectField getField() => getChildSObject().getDescribe().fields.getMap().get(def.FieldName);
+}
+
+public class RecordTypeInfo
+{
+    public string getName() => "Master";
+    public string getDeveloperName() => "Master";
+    public bool isMaster() => true;
+    public bool isAvailable() => true;
+    public ID getRecordTypeId() => ID.valueOf("012000000000000AAA");
+}
+
+public static class SchemaDescribe
+{
+    public static Map<string, SObjectType> getGlobalDescribe() => SchemaCatalog.GlobalDescribe();
+}

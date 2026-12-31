@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MoxygenSharp.Cli</RootNamespace>
+    <AssemblyName>moxygen-sharp</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MoxygenSharp.Runtime\MoxygenSharp.Runtime.csproj" />
+    <ProjectReference Include="..\MoxygenSharp.Transpiler\MoxygenSharp.Transpiler.csproj" />
+    <ProjectReference Include="..\MoxygenSharp.Moxygen\MoxygenSharp.Moxygen.csproj" />
+  </ItemGroup>
+</Project>

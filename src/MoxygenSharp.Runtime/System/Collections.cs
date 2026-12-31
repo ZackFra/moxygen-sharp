@@ -1,0 +1,232 @@
+namespace Apex.System;
+
+public class List<T> : global::System.Collections.Generic.List<T>
+{
+    public List() { }
+    public List(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
+    public List(global::System.Collections.Generic.List<T> items) : base(items ?? new global::System.Collections.Generic.List<T>()) { }
+    public List(Set<T> items) : base(items ?? Enumerable.Empty<T>()) { }
+
+    public void add(T item) => Add(item);
+    public void add(int index, T item) => Insert(index, item);
+    public void addAll(IEnumerable<T> items)
+    {
+        if (items != null)
+        {
+            AddRange(items);
+        }
+    }
+
+    public void addAll(List<T> items) => addAll((IEnumerable<T>)items);
+    public void addAll(Set<T> items) => addAll((IEnumerable<T>)items);
+
+    public T get(int index) => this[index];
+    public T set(int index, T item)
+    {
+        var previous = this[index];
+        this[index] = item;
+        return previous;
+    }
+
+    public int size() => Count;
+    public bool isEmpty() => Count == 0;
+    public void clear() => Clear();
+    public bool contains(T item) => Contains(item);
+    public int indexOf(T item) => IndexOf(item);
+    public T remove(int index)
+    {
+        var previous = this[index];
+        RemoveAt(index);
+        return previous;
+    }
+
+    public bool remove(T item) => Remove(item);
+    public List<T> clone() => new(this);
+    public List<T> deepClone() => clone();
+    public void sort() => Sort();
+    public void sort(Comparator<T> comparator)
+    {
+        if (comparator == null)
+        {
+            Sort();
+            return;
+        }
+
+        Sort((left, right) => comparator.compare(left, right));
+    }
+    public string toString() => "[" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "]";
+    public Iterator<T> iterator() => new(this);
+    public T[] asArray() => ToArray();
+
+    public static implicit operator List<SObject>(List<T> source)
+    {
+        if (source == null)
+        {
+            return null;
+        }
+
+        var result = new List<SObject>();
+        foreach (var item in source)
+        {
+            result.add(item as SObject);
+        }
+
+        return result;
+    }
+}
+
+public class QueryList<T> : List<T>
+{
+    public QueryList() { }
+    public QueryList(IEnumerable<T> items) : base(items) { }
+
+    public static implicit operator T(QueryList<T> source)
+    {
+        if (source == null || source.Count == 0)
+        {
+            return default;
+        }
+
+        return source[0];
+    }
+}
+
+public class Set<T> : global::System.Collections.Generic.HashSet<T>
+{
+    public Set() { }
+    public Set(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
+    public Set(List<T> items) : base(items ?? Enumerable.Empty<T>()) { }
+
+    public bool add(T item) => Add(item);
+    public bool addAll(IEnumerable<T> items)
+    {
+        var changed = false;
+        if (items == null)
+        {
+            return false;
+        }
+
+        foreach (var item in items)
+        {
+            changed |= Add(item);
+        }
+
+        return changed;
+    }
+
+    public bool addAll(List<T> items) => addAll((IEnumerable<T>)items);
+    public bool addAll(Set<T> items) => addAll((IEnumerable<T>)items);
+    public bool contains(T item) => Contains(item);
+    public bool containsAll(IEnumerable<T> items) => items != null && items.All(Contains);
+    public bool remove(T item) => Remove(item);
+    public int size() => Count;
+    public bool isEmpty() => Count == 0;
+    public void clear() => Clear();
+    public Set<T> clone() => new(this);
+    public List<T> asList() => new(this);
+    public string toString() => "{" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "}";
+}
+
+public class Map<TKey, TValue> : Dictionary<TKey, TValue>
+{
+    public Map() : base(CreateComparer()) { }
+    public Map(IDictionary<TKey, TValue> items) : base(items ?? new Dictionary<TKey, TValue>(), CreateComparer()) { }
+    public Map(Map<TKey, TValue> items) : base(items ?? new Map<TKey, TValue>(), CreateComparer()) { }
+    public Map(IEqualityComparer<TKey> comparer) : base(comparer) { }
+
+    public static Map<string, TVal> caseInsensitive<TVal>() => new(StringComparer.OrdinalIgnoreCase);
+
+    private static IEqualityComparer<TKey> CreateComparer()
+    {
+        if (typeof(TKey) == typeof(string))
+        {
+            return (IEqualityComparer<TKey>)(object)StringComparer.Ordinal;
+        }
+
+        return EqualityComparer<TKey>.Default;
+    }
+
+    public TValue put(TKey key, TValue value)
+    {
+        TryGetValue(key, out var previous);
+        this[key] = value;
+        return previous;
+    }
+
+    public void putAll(Map<TKey, TValue> other)
+    {
+        if (other == null)
+        {
+            return;
+        }
+
+        foreach (var pair in other)
+        {
+            this[pair.Key] = pair.Value;
+        }
+    }
+
+    public TValue get(TKey key) => TryGetValue(key, out var value) ? value : default;
+    public bool containsKey(TKey key) => ContainsKey(key);
+    public bool containsValue(TValue value) => Values.Contains(value);
+    public TValue remove(TKey key)
+    {
+        TryGetValue(key, out var previous);
+        Remove(key);
+        return previous;
+    }
+
+    public Set<TKey> keySet() => new(Keys);
+    public List<TValue> values() => new(Values);
+    public int size() => Count;
+    public bool isEmpty() => Count == 0;
+    public void clear() => Clear();
+    public Map<TKey, TValue> clone() => new(this);
+    public Map<TKey, TValue> deepClone() => clone();
+    public string toString() => "{" + string.Join(", ", this.Select(pair => pair.Key + "=" + pair.Value)) + "}";
+}
+
+public class Iterator<T>
+{
+    private readonly IEnumerator<T> enumerator;
+    private bool started;
+    private bool hasCurrent;
+
+    public Iterator(IEnumerable<T> source)
+    {
+        enumerator = (source ?? Array.Empty<T>()).GetEnumerator();
+    }
+
+    public bool hasNext()
+    {
+        if (!started)
+        {
+            started = true;
+            hasCurrent = enumerator.MoveNext();
+        }
+
+        return hasCurrent;
+    }
+
+    public T next()
+    {
+        if (!hasNext())
+        {
+            throw new NoSuchElementException("Iterator has no more elements");
+        }
+
+        var current = enumerator.Current;
+        hasCurrent = enumerator.MoveNext();
+        return current;
+    }
+}
+
+public interface Iterable<T>
+{
+    Iterator<T> iterator();
+}
+
+public interface Comparable
+{
+    int compareTo(object other);
+}

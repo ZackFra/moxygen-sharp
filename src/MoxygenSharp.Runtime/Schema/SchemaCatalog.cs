@@ -1,0 +1,261 @@
+using Apex.SObjects;
+using Apex.System;
+
+namespace Apex.System;
+
+public static class SchemaCatalog
+{
+    private static readonly Dictionary<string, SObjectType> Types = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> PrefixToName = new(StringComparer.OrdinalIgnoreCase);
+
+    static SchemaCatalog()
+    {
+        RegisterStandard("Account", "001", AccountFields(), AccountChildren());
+        RegisterStandard("Contact", "003", ContactFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Opportunity", "006", OpportunityFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Lead", "00Q", LeadFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Case", "500", CaseFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("User", "005", UserFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Organization", "00D", OrganizationFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Task", "00T", ActivityFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Event", "00U", ActivityFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Campaign", "701", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Product2", "01t", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Pricebook2", "01s", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Order", "801", OrderFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Asset", "02i", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Contract", "800", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("RecordType", "012", RecordTypeFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Profile", "00e", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("UserRole", "00E", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Group", "00G", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("StaticResource", "081", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("AggregateResult", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Name", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
+    }
+
+    public static Map<string, SObjectType> GlobalDescribe()
+    {
+        var map = new Map<string, SObjectType>();
+        foreach (var pair in Types)
+        {
+            map.put(pair.Key, pair.Value);
+        }
+
+        return map;
+    }
+
+    public static bool Contains(string apiName) => !string.IsNullOrWhiteSpace(apiName) && Types.ContainsKey(apiName);
+
+    public static SObjectType GetType(string apiName)
+    {
+        if (string.IsNullOrWhiteSpace(apiName))
+        {
+            return null;
+        }
+
+        if (Types.TryGetValue(apiName, out var type))
+        {
+            return type;
+        }
+
+        RegisterCustom(apiName);
+        return Types[apiName];
+    }
+
+    public static SObject NewSObject(string apiName)
+    {
+        var canonical = Types.Keys.FirstOrDefault(k => string.Equals(k, apiName, StringComparison.OrdinalIgnoreCase)) ?? apiName;
+        return canonical switch
+        {
+            "Account" => new Account(),
+            "Contact" => new Contact(),
+            "Opportunity" => new Opportunity(),
+            "Lead" => new Lead(),
+            "Case" => new Case(),
+            "User" => new User(),
+            "Organization" => new Organization(),
+            "Task" => new Task(),
+            "Event" => new Event(),
+            "Campaign" => new Campaign(),
+            "Product2" => new Product2(),
+            "Pricebook2" => new Pricebook2(),
+            "Order" => new Order(),
+            "Asset" => new Asset(),
+            "Contract" => new Contract(),
+            "RecordType" => new RecordType(),
+            "Profile" => new Profile(),
+            "UserRole" => new UserRole(),
+            "Group" => new Group(),
+            "StaticResource" => new StaticResource(),
+            _ => new SObject(apiName)
+        };
+    }
+
+    public static SObjectType TypeFromId(ID id)
+    {
+        var prefix = id?.ToString();
+        if (prefix == null || prefix.Length < 3)
+        {
+            return null;
+        }
+
+        prefix = prefix.Substring(0, 3);
+        return PrefixToName.TryGetValue(prefix, out var name) ? GetType(name) : GetType("Account");
+    }
+
+    public static void RegisterCustom(string apiName)
+    {
+        if (Types.ContainsKey(apiName))
+        {
+            return;
+        }
+
+        var prefix = "a00";
+        Register(apiName, prefix, CommonFields(apiName).Concat(new[]
+        {
+            Field(apiName, "Name", DisplayType.STRING)
+        }).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
+    }
+
+    private static void RegisterStandard(string name, string prefix, FieldDef[] fields, ChildRelationshipDef[] children)
+    {
+        Register(name, prefix, fields, children, isCustom: false);
+    }
+
+    private static void Register(string name, string prefix, FieldDef[] fields, ChildRelationshipDef[] children, bool isCustom)
+    {
+        var type = new SObjectType(name, prefix, fields, children, isCustom);
+        Types[name] = type;
+        PrefixToName[prefix] = name;
+    }
+
+    private static FieldDef[] CommonFields(string objectName) => new[]
+    {
+        Field(objectName, "Id", DisplayType.ID),
+        Field(objectName, "OwnerId", DisplayType.REFERENCE, "Owner", "User"),
+        Field(objectName, "CreatedDate", DisplayType.DATETIME),
+        Field(objectName, "CreatedById", DisplayType.REFERENCE, "CreatedBy", "User"),
+        Field(objectName, "LastModifiedDate", DisplayType.DATETIME),
+        Field(objectName, "LastModifiedById", DisplayType.REFERENCE, "LastModifiedBy", "User"),
+        Field(objectName, "SystemModstamp", DisplayType.DATETIME),
+        Field(objectName, "IsDeleted", DisplayType.BOOLEAN)
+    };
+
+    private static FieldDef[] NameFields() => CommonFields("Name").Concat(new[] { Field("Name", "Name", DisplayType.STRING) }).ToArray();
+
+    private static FieldDef[] AccountFields() => CommonFields("Account").Concat(new[]
+    {
+        Field("Account", "Name", DisplayType.STRING, nillable: false),
+        Field("Account", "Type", DisplayType.PICKLIST),
+        Field("Account", "Industry", DisplayType.PICKLIST),
+        Field("Account", "Phone", DisplayType.PHONE),
+        Field("Account", "Website", DisplayType.URL),
+        Field("Account", "ParentId", DisplayType.REFERENCE, "Parent", "Account"),
+        Field("Account", "BillingCity", DisplayType.STRING),
+        Field("Account", "BillingState", DisplayType.STRING),
+        Field("Account", "BillingCountry", DisplayType.STRING),
+        Field("Account", "Description", DisplayType.TEXTAREA),
+        Field("Account", "AnnualRevenue", DisplayType.CURRENCY),
+        Field("Account", "NumberOfEmployees", DisplayType.INTEGER)
+    }).ToArray();
+
+    private static ChildRelationshipDef[] AccountChildren() => new[]
+    {
+        new ChildRelationshipDef("Contacts", "Contact", "AccountId"),
+        new ChildRelationshipDef("Opportunities", "Opportunity", "AccountId"),
+        new ChildRelationshipDef("Cases", "Case", "AccountId")
+    };
+
+    private static FieldDef[] ContactFields() => CommonFields("Contact").Concat(new[]
+    {
+        Field("Contact", "LastName", DisplayType.STRING, nillable: false),
+        Field("Contact", "FirstName", DisplayType.STRING),
+        Field("Contact", "Name", DisplayType.STRING),
+        Field("Contact", "Email", DisplayType.EMAIL),
+        Field("Contact", "Phone", DisplayType.PHONE),
+        Field("Contact", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("Contact", "Title", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] OpportunityFields() => CommonFields("Opportunity").Concat(new[]
+    {
+        Field("Opportunity", "Name", DisplayType.STRING, nillable: false),
+        Field("Opportunity", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("Opportunity", "StageName", DisplayType.PICKLIST, nillable: false),
+        Field("Opportunity", "CloseDate", DisplayType.DATE, nillable: false),
+        Field("Opportunity", "Amount", DisplayType.CURRENCY),
+        Field("Opportunity", "Probability", DisplayType.PERCENT)
+    }).ToArray();
+
+    private static FieldDef[] LeadFields() => CommonFields("Lead").Concat(new[]
+    {
+        Field("Lead", "LastName", DisplayType.STRING, nillable: false),
+        Field("Lead", "FirstName", DisplayType.STRING),
+        Field("Lead", "Company", DisplayType.STRING, nillable: false),
+        Field("Lead", "Status", DisplayType.PICKLIST),
+        Field("Lead", "Email", DisplayType.EMAIL)
+    }).ToArray();
+
+    private static FieldDef[] CaseFields() => CommonFields("Case").Concat(new[]
+    {
+        Field("Case", "Subject", DisplayType.STRING),
+        Field("Case", "Status", DisplayType.PICKLIST),
+        Field("Case", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("Case", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
+        Field("Case", "Origin", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] UserFields() => CommonFields("User").Concat(new[]
+    {
+        Field("User", "Name", DisplayType.STRING),
+        Field("User", "Username", DisplayType.STRING),
+        Field("User", "LastName", DisplayType.STRING),
+        Field("User", "FirstName", DisplayType.STRING),
+        Field("User", "Email", DisplayType.EMAIL),
+        Field("User", "Alias", DisplayType.STRING),
+        Field("User", "IsActive", DisplayType.BOOLEAN),
+        Field("User", "ProfileId", DisplayType.REFERENCE, "Profile", "Profile"),
+        Field("User", "UserRoleId", DisplayType.REFERENCE, "UserRole", "UserRole"),
+        Field("User", "TimeZoneSidKey", DisplayType.STRING),
+        Field("User", "LocaleSidKey", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] OrganizationFields() => CommonFields("Organization").Concat(new[]
+    {
+        Field("Organization", "Name", DisplayType.STRING),
+        Field("Organization", "FiscalYearStartMonth", DisplayType.INTEGER),
+        Field("Organization", "UsesStartDateAsFiscalYearName", DisplayType.BOOLEAN),
+        Field("Organization", "IsSandbox", DisplayType.BOOLEAN),
+        Field("Organization", "LanguageLocaleKey", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] ActivityFields() => CommonFields("Task").Concat(new[]
+    {
+        Field("Task", "Subject", DisplayType.STRING),
+        Field("Task", "Status", DisplayType.PICKLIST),
+        Field("Task", "WhatId", DisplayType.REFERENCE, "What", "Account"),
+        Field("Task", "WhoId", DisplayType.REFERENCE, "Who", "Contact")
+    }).ToArray();
+
+    private static FieldDef[] OrderFields() => CommonFields("Order").Concat(new[]
+    {
+        Field("Order", "Name", DisplayType.STRING),
+        Field("Order", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("Order", "Status", DisplayType.PICKLIST),
+        Field("Order", "EffectiveDate", DisplayType.DATE)
+    }).ToArray();
+
+    private static FieldDef[] RecordTypeFields() => CommonFields("RecordType").Concat(new[]
+    {
+        Field("RecordType", "Name", DisplayType.STRING),
+        Field("RecordType", "DeveloperName", DisplayType.STRING),
+        Field("RecordType", "SobjectType", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef Field(string objectName, string name, DisplayType type, string relationshipName = null, string referenceTo = null, bool nillable = true)
+        => new(objectName, name, type, relationshipName, referenceTo, nillable);
+}
+
+public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable);
+public sealed record ChildRelationshipDef(string RelationshipName, string ChildObject, string FieldName);

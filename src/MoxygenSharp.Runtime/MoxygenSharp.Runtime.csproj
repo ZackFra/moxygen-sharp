@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Apex</RootNamespace>
+    <AssemblyName>MoxygenSharp.Runtime</AssemblyName>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <Description>Local Apex runtime used by moxygen-sharp</Description>
+  </PropertyGroup>
+</Project>

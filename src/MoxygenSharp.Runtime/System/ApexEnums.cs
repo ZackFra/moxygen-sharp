@@ -1,0 +1,15 @@
+namespace Apex.System;
+
+public static class ApexEnums
+{
+    public static List<T> Values<T>() where T : struct, Enum
+    {
+        var list = new List<T>();
+        foreach (var value in Enum.GetValues<T>())
+        {
+            list.add(value);
+        }
+
+        return list;
+    }
+}

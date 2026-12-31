@@ -1,0 +1,144 @@
+namespace Apex.System;
+
+public static class LocalDatabase
+{
+    public static Func<string, Map<string, object>, List<SObject>> QueryHandler { get; set; }
+    public static Func<string, Map<string, object>, int> CountHandler { get; set; }
+    public static Func<List<SObject>, bool, List<Database.SaveResult>> InsertHandler { get; set; }
+    public static Func<List<SObject>, bool, List<Database.SaveResult>> UpdateHandler { get; set; }
+    public static Func<List<SObject>, bool, List<Database.UpsertResult>> UpsertHandler { get; set; }
+    public static Func<List<SObject>, bool, List<Database.DeleteResult>> DeleteHandler { get; set; }
+    public static Func<List<SObject>, bool, List<Database.UndeleteResult>> UndeleteHandler { get; set; }
+    public static Func<ID, SObject> GetByIdHandler { get; set; }
+
+    public static SObject GetById(ID id) => GetByIdHandler?.Invoke(id);
+}
+
+public class QueryRows : List<SObject>
+{
+    public QueryRows() { }
+    public QueryRows(IEnumerable<SObject> items) : base(items) { }
+
+    public static implicit operator List<AggregateResult>(QueryRows rows)
+    {
+        var result = new List<AggregateResult>();
+        if (rows == null)
+        {
+            return result;
+        }
+
+        foreach (var row in rows)
+        {
+            var aggregate = new AggregateResult();
+            if (row != null)
+            {
+                foreach (var field in row.getPopulatedFieldsAsMap())
+                {
+                    aggregate.put(field.Key, field.Value);
+                }
+            }
+
+            result.add(aggregate);
+        }
+
+        return result;
+    }
+}
+
+public class Database
+{
+    public static QueryRows query(string query) => queryWithBinds(query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE);
+    public static QueryRows query(string query, Apex.System.System.AccessLevel accessLevel) => queryWithBinds(query, new Map<string, object>(), accessLevel);
+    public static QueryRows queryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
+    {
+        if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
+        var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
+        return new QueryRows(rows);
+    }
+
+    public static int countQuery(string query) => LocalDatabase.CountHandler?.Invoke(query, new Map<string, object>()) ?? Database.query(query).size();
+    public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel) => countQuery(query);
+    public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel) =>
+        LocalDatabase.CountHandler?.Invoke(query, binds ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
+
+    public static SaveResult insert(SObject record) => insert(record, true);
+    public static SaveResult insert(SObject record, bool allOrNone) => insert(new List<SObject> { record }, allOrNone).get(0);
+    public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
+    public static List<SaveResult> insert(List<SObject> records, bool allOrNone) => LocalDatabase.InsertHandler(records, allOrNone);
+    public static List<SaveResult> insert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => insert(records, allOrNone);
+    public static SaveResult insert(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => insert(record, allOrNone);
+
+    public static SaveResult update(SObject record) => update(record, true);
+    public static SaveResult update(SObject record, bool allOrNone) => update(new List<SObject> { record }, allOrNone).get(0);
+    public static List<SaveResult> update(List<SObject> records) => update(records, true);
+    public static List<SaveResult> update(List<SObject> records, bool allOrNone) => LocalDatabase.UpdateHandler(records, allOrNone);
+    public static List<SaveResult> update(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(records, allOrNone);
+    public static SaveResult update(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(record, allOrNone);
+
+    public static UpsertResult upsert(SObject record) => upsert(new List<SObject> { record }, true).get(0);
+    public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
+    public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone) => LocalDatabase.UpsertHandler(records, allOrNone);
+    public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
+    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(record, allOrNone);
+    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone) => upsert(records, allOrNone);
+    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(record, allOrNone);
+    public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
+    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
+
+    public static DeleteResult delete(SObject record) => delete(record, true);
+    public static DeleteResult delete(SObject record, bool allOrNone) => delete(new List<SObject> { record }, allOrNone).get(0);
+    public static DeleteResult delete(ID id) => delete(id, true);
+    public static DeleteResult delete(ID id, bool allOrNone)
+    {
+        var record = LocalDatabase.GetById(id);
+        return delete(record, allOrNone);
+    }
+    public static List<DeleteResult> delete(List<SObject> records) => delete(records, true);
+    public static List<DeleteResult> delete(List<SObject> records, bool allOrNone) => LocalDatabase.DeleteHandler(records, allOrNone);
+
+    public static UndeleteResult undelete(SObject record, bool allOrNone) => LocalDatabase.UndeleteHandler(new List<SObject> { record }, allOrNone).get(0);
+    public static UndeleteResult undelete(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => undelete(record, allOrNone);
+    public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone) => LocalDatabase.UndeleteHandler(records, allOrNone);
+    public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => undelete(records, allOrNone);
+    public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(LocalDatabase.GetById(id), allOrNone);
+    public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
+    {
+        var records = new List<SObject>();
+        foreach (var id in ids) records.add(LocalDatabase.GetById(id));
+        return undelete(records, allOrNone);
+    }
+    public static List<DeleteResult> delete(List<ID> ids, bool allOrNone)
+    {
+        var records = new List<SObject>();
+        foreach (var id in ids) records.add(LocalDatabase.GetById(id));
+        return delete(records, allOrNone);
+    }
+
+    public class Error
+    {
+        public string message { get; set; }
+        public string statusCode { get; set; }
+        public string getMessage() => message;
+        public List<string> getFields() => new();
+        public string getStatusCode() => statusCode;
+    }
+
+    public class SaveResult
+    {
+        public bool success { get; set; }
+        public string id { get; set; }
+        public List<Error> errors { get; set; } = new();
+        public bool isSuccess() => success;
+        public ID getId() => string.IsNullOrEmpty(id) ? null : ID.valueOf(id);
+        public List<Error> getErrors() => errors ?? new List<Error>();
+    }
+
+    public class UpsertResult : SaveResult
+    {
+        public bool created { get; set; }
+        public bool isCreated() => created;
+    }
+
+    public class DeleteResult : SaveResult { }
+    public class UndeleteResult : SaveResult { }
+}

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>MoxygenSharp.Transpiler</RootNamespace>
+    <AssemblyName>MoxygenSharp.Transpiler</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\third_party\apexparser\ApexSharp.ApexParser\ApexSharp.ApexParser.csproj" />
+    <ProjectReference Include="..\..\third_party\apexparser\ApexSharp.ApexToCSharp\ApexSharp.ApexToCSharp.csproj" />
+  </ItemGroup>
+</Project>

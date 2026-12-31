@@ -1,0 +1,194 @@
+namespace Apex.System;
+
+public static class Integer
+{
+    public static int valueOf(object value) => Convert.ToInt32(value);
+    public static int valueOf(string value) => int.Parse(value);
+    public static string format(int value) => value.ToString();
+}
+
+public static class Long
+{
+    public static long valueOf(object value) => Convert.ToInt64(value);
+}
+
+public static class Double
+{
+    public static double valueOf(object value) => Convert.ToDouble(value);
+    public static double valueOf(string value) => double.Parse(value);
+}
+
+public static class Decimal
+{
+    public static decimal valueOf(object value) => Convert.ToDecimal(value);
+}
+
+public static class Boolean
+{
+    public static bool valueOf(object value)
+    {
+        if (value is bool b) return b;
+        return bool.Parse(Convert.ToString(value));
+    }
+}
+
+public static class String
+{
+    public static string valueOf(object value) => Convert.ToString(value);
+    public static string valueOfGmt(Datetime value) => value?.format();
+    public static string valueOf(Date value) => value?.format();
+    public static string format(string pattern, List<string> args)
+    {
+        if (args == null) return pattern;
+        var result = pattern;
+        for (var i = 0; i < args.size(); i++)
+        {
+            result = result.Replace("{" + i + "}", args.get(i));
+        }
+
+        return result;
+    }
+
+    public static bool isBlank(string value) => string.IsNullOrWhiteSpace(value);
+    public static bool isNotBlank(string value) => !isBlank(value);
+    public static bool isEmpty(string value) => string.IsNullOrEmpty(value);
+    public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
+}
+
+public static class Math
+{
+    public static int abs(int value) => global::System.Math.Abs(value);
+    public static double abs(double value) => global::System.Math.Abs(value);
+    public static decimal abs(decimal value) => global::System.Math.Abs(value);
+    public static int max(int a, int b) => global::System.Math.Max(a, b);
+    public static int min(int a, int b) => global::System.Math.Min(a, b);
+    public static decimal max(decimal a, decimal b) => global::System.Math.Max(a, b);
+    public static decimal min(decimal a, decimal b) => global::System.Math.Min(a, b);
+    public static double max(double a, double b) => global::System.Math.Max(a, b);
+    public static double min(double a, double b) => global::System.Math.Min(a, b);
+    public static double mod(double a, double b) => a % b;
+    public static int mod(int a, int b) => a % b;
+    public static double floor(double value) => global::System.Math.Floor(value);
+    public static double ceil(double value) => global::System.Math.Ceiling(value);
+    public static double round(double value) => global::System.Math.Round(value);
+}
+
+public static class UserInfo
+{
+    public static ID getUserId() => ID.valueOf("005000000000001");
+    public static string getUserName() => "local@moxygen.sharp";
+    public static string getName() => "Local User";
+    public static ID getProfileId() => ID.valueOf("00e000000000001");
+    public static string getLocale() => "en_US";
+    public static string getTimeZone() => "America/Los_Angeles";
+}
+
+public static class Test
+{
+    public static bool Running { get; set; } = true;
+    public static bool isRunningTest() => Running;
+    public static void startTest() { }
+    public static void stopTest() { }
+}
+
+public class Type
+{
+    private readonly global::System.Type clrType;
+    private readonly string name;
+    public Type(global::System.Type clrType, string name)
+    {
+        this.clrType = clrType;
+        this.name = name;
+    }
+
+    public static Type forName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        var simple = name.Contains('.') ? name.Substring(name.LastIndexOf('.') + 1) : name;
+
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            global::System.Type match = null;
+            try
+            {
+                match = assembly.GetTypes().FirstOrDefault(t => string.Equals(t.Name, simple, StringComparison.OrdinalIgnoreCase));
+            }
+            catch
+            {
+            }
+
+            if (match != null && match != typeof(SObject) && !typeof(SObject).IsAssignableFrom(match))
+            {
+                return new Type(match, match.Name);
+            }
+
+            if (match != null && typeof(SObject).IsAssignableFrom(match) && match != typeof(SObject))
+            {
+                return new Type(match, match.Name);
+            }
+        }
+
+        var sobject = SchemaCatalog.NewSObject(simple);
+        return new Type(sobject.GetType(), sobject.ApiName);
+    }
+
+    public object newInstance()
+    {
+        if (typeof(SObject).IsAssignableFrom(clrType))
+        {
+            return SchemaCatalog.NewSObject(name);
+        }
+
+        return Activator.CreateInstance(clrType);
+    }
+
+    public string getName() => name;
+    public global::System.Type clr() => clrType;
+    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, type.Name);
+    public override bool Equals(object obj)
+    {
+        if (obj is Type other) return clrType == other.clrType || string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
+        if (obj is global::System.Type clr) return clrType == clr;
+        return false;
+    }
+    public override int GetHashCode() => clrType?.GetHashCode() ?? 0;
+    public static bool operator ==(Type left, Type right) => Equals(left, right);
+    public static bool operator !=(Type left, Type right) => !Equals(left, right);
+    public static bool operator ==(Type left, global::System.Type right) => left?.clrType == right;
+    public static bool operator !=(Type left, global::System.Type right) => left?.clrType != right;
+}
+
+public class System
+{
+    public enum AccessLevel { USER_MODE, SYSTEM_MODE }
+
+    public static void debug(object value) => Console.WriteLine(value);
+    public static void debug(LoggingLevel level, object value) => Console.WriteLine(value);
+    public static Datetime now() => Datetime.now();
+    public static Date today() => Date.today();
+    public static void assert(bool condition) { if (!condition) throw new AssertException("Assertion failed"); }
+    public static void assert(bool condition, object message) { if (!condition) throw new AssertException(Convert.ToString(message)); }
+    public static void assertEquals(object expected, object actual) => assertEquals(expected, actual, null);
+    public static void assertEquals(object expected, object actual, object message)
+    {
+        if (!Equals(expected, actual)) throw new AssertException(Convert.ToString(message) ?? $"Expected {expected} but was {actual}");
+    }
+    public static void assertNotEquals(object expected, object actual) { if (Equals(expected, actual)) throw new AssertException("Expected values to differ"); }
+}
+
+public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST }
+
+
+public static class Assert
+{
+    public static void areEqual(object expected, object actual) => System.assertEquals(expected, actual);
+    public static void areEqual(object expected, object actual, string message) => System.assertEquals(expected, actual, message);
+    public static void isTrue(bool condition) => System.assert(condition);
+    public static void isTrue(bool condition, string message) => System.assert(condition, message);
+    public static void isFalse(bool condition) => System.assert(!condition);
+    public static void isFalse(bool condition, string message) => System.assert(!condition, message);
+    public static void isNull(object value) => System.assert(value == null);
+    public static void isNotNull(object value) => System.assert(value != null);
+    public static void isNotNull(object value, string message) => System.assert(value != null, message);
+    public static void isNull(object value, string message) => System.assert(value == null, message);
+}
