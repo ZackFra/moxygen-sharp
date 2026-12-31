@@ -9,10 +9,12 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="MoxygenBootstrap.cs" />
-    <Compile Include="generated\**\*.cs" />
   </ItemGroup>
   <Target Name="TranspileMoxygenApex" BeforeTargets="CoreCompile">
     <Exec Command="dotnet exec &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../MoxygenSharp.Transpiler/bin/$(Configuration)/net8.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/moxygen/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; Moxygen" />
+    <ItemGroup>
+      <Compile Include="generated\**\*.cs" />
+    </ItemGroup>
   </Target>
   <ItemGroup>
     <ProjectReference Include="..\MoxygenSharp.Runtime\MoxygenSharp.Runtime.csproj" />
