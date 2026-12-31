@@ -1,0 +1,70 @@
+using System.Text.RegularExpressions;
+using Apex.System;
+
+namespace Apex.ApexSharp;
+
+public static class Soql
+{
+    private static readonly Regex BindRegex = new(@":\s*([A-Za-z_][\w\.]*)", RegexOptions.Compiled);
+
+    public static QueryList<T> query<T>(string soql, params object[] parameters) where T : SObject
+    {
+        var binds = BuildBinds(soql, parameters);
+        var records = binds.size() == 0
+            ? Database.query(soql)
+            : Database.queryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
+        var typed = new QueryList<T>();
+        foreach (var record in records)
+        {
+            typed.add(record as T ?? (T)(object)record);
+        }
+
+        return typed;
+    }
+
+    public static int countQuery(string soql, params object[] parameters)
+    {
+        var binds = BuildBinds(soql, parameters);
+        return binds.size() == 0
+            ? Database.countQuery(soql)
+            : Database.countQueryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
+    }
+
+    public static void insert<T>(T record) where T : SObject => Database.insert(record);
+    public static void insert<T>(Apex.System.List<T> records) where T : SObject => Database.insert(ToSObjects(records));
+    public static void update<T>(T record) where T : SObject => Database.update(record);
+    public static void update<T>(Apex.System.List<T> records) where T : SObject => Database.update(ToSObjects(records));
+    public static void delete<T>(T record) where T : SObject => Database.delete(record);
+    public static void delete<T>(Apex.System.List<T> records) where T : SObject => Database.delete(ToSObjects(records));
+    public static void upsert<T>(T record) where T : SObject => Database.upsert(record);
+    public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));
+
+    public static QueryList<T> Query<T>(string soql, params object[] parameters) where T : SObject => query<T>(soql, parameters);
+    public static void Insert<T>(T record) where T : SObject => insert(record);
+    public static void Update<T>(T record) where T : SObject => update(record);
+    public static void Delete<T>(T record) where T : SObject => delete(record);
+
+    private static Apex.System.List<SObject> ToSObjects<T>(Apex.System.List<T> records) where T : SObject
+    {
+        var list = new Apex.System.List<SObject>();
+        foreach (var record in records) list.add(record);
+        return list;
+    }
+
+    private static Map<string, object> BuildBinds(string soql, object[] parameters)
+    {
+        var binds = new Map<string, object>();
+        if (parameters == null || parameters.Length == 0)
+        {
+            return binds;
+        }
+
+        var names = BindRegex.Matches(soql ?? string.Empty);
+        for (var i = 0; i < parameters.Length && i < names.Count; i++)
+        {
+            binds.put(names[i].Groups[1].Value, parameters[i]);
+        }
+
+        return binds;
+    }
+}

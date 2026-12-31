@@ -1,0 +1,1207 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using ApexSharp.ApexToCSharp;
+
+namespace MoxygenSharp.Transpiler;
+
+public sealed class TranspileResult
+{
+    public string SourcePath { get; init; }
+    public string OutputPath { get; init; }
+    public bool Success { get; init; }
+    public string Error { get; init; }
+}
+
+public static class ApexTranspiler
+{
+    private static readonly Regex ApexSystemQualifierRegex = new(@"(?<!Apex\.)\bSystem\.", RegexOptions.Compiled);
+    private static readonly Regex ApexSObjectRegex = new(@"\bsObject\b", RegexOptions.Compiled);
+    private static readonly Regex ApexSObjectTypeRegex = new(@"\bsObjectType\b", RegexOptions.Compiled);
+    private static readonly Regex ApexSObjectFieldRegex = new(@"\bsObjectField\b", RegexOptions.Compiled);
+    private static readonly Regex ApexDateTimeTypeRegex = new(@"\bDateTime\b", RegexOptions.Compiled);
+    private static readonly Regex ApexIdTypeRegex = new(@"(?<![\.\w])Id(?![\w])", RegexOptions.Compiled);
+    private static readonly Regex UsingSObjectsRegex = new(@"using\s+[\w\.]+\.SObjects;", RegexOptions.Compiled);
+
+    private static readonly HashSet<string> CanonicalTypes = new(StringComparer.OrdinalIgnoreCase);
+
+    public static void RegisterCanonicalTypes(IEnumerable<string> typeNames)
+    {
+        foreach (var typeName in typeNames)
+        {
+            CanonicalTypes.Add(typeName);
+        }
+    }
+
+    public static string ConvertToCSharp(string apexCode, string ns)
+    {
+        var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
+        return PostProcess(generated);
+    }
+
+    public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
+    {
+        Directory.CreateDirectory(csharpDir);
+        RegisterCanonicalTypes(Directory.GetFiles(apexDir, "*.cls", SearchOption.AllDirectories)
+            .Select(Path.GetFileNameWithoutExtension));
+        var results = new List<TranspileResult>();
+        foreach (var file in Directory.GetFiles(apexDir, "*.cls", SearchOption.AllDirectories).OrderBy(f => f))
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            if (!includeTests && name.EndsWith("Test", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var output = Path.Combine(csharpDir, name + ".cs");
+            try
+            {
+                var csharp = ConvertToCSharp(File.ReadAllText(file), ns);
+                File.WriteAllText(output, csharp);
+                results.Add(new TranspileResult { SourcePath = file, OutputPath = output, Success = true });
+            }
+            catch (Exception ex)
+            {
+                results.Add(new TranspileResult
+                {
+                    SourcePath = file,
+                    OutputPath = output,
+                    Success = false,
+                    Error = ex.Message.Split('\n')[0]
+                });
+            }
+        }
+
+        FixGeneratedDirectory(csharpDir);
+        return results;
+    }
+
+    private static void FixGeneratedDirectory(string csharpDir)
+    {
+        var files = Directory.GetFiles(csharpDir, "*.cs");
+        var collided = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            var code = File.ReadAllText(file);
+            foreach (var name in FindCollidingMembers(code))
+            {
+                collided.Add(name);
+            }
+        }
+
+        foreach (var file in files)
+        {
+            var code = File.ReadAllText(file);
+            foreach (var name in collided)
+            {
+                code = Regex.Replace(code, $@"\b{Regex.Escape(name)}\s*\(", name + "_m(");
+            }
+
+            File.WriteAllText(file, code);
+        }
+
+        CanonicalizeGeneratedSymbols(files);
+        foreach (var file in files)
+        {
+            var code = File.ReadAllText(file);
+            code = FixStringComparisons(code);
+            code = RewriteApexEquality(code);
+            code = RenameShadowedDuplicateLocals(code);
+            code = Regex.Replace(code, @"(?<![\w\.])AccessLevel\.", "Apex.System.System.AccessLevel.");
+            if (Path.GetFileName(file).EndsWith("Comparator.cs", StringComparison.Ordinal))
+            {
+                code = code.Replace("return null;", "return 0;");
+            }
+            code = code.Replace("countQueries.put(queryString, null)", "countQueries.put(queryString, 0)");
+            code = Regex.Replace(code, @"(\w+\.get\([^)]*\))\s*==\s*true", "Equals($1, true)");
+            code = Regex.Replace(code, @"(\w+\.get\([^)]*\))\s*==\s*false", "Equals($1, false)");
+            if (Path.GetFileName(file) == "Node.cs" && !code.Contains("public string Id"))
+            {
+                code = code.Replace("public string id", "public string Id { get => _id; set => _id = value; }\n        public string id");
+            }
+
+            if (Path.GetFileName(file) == "ParsingException.cs")
+            {
+                code = Regex.Replace(
+                    code,
+                    @"\[ApexSharpGenerated\]\s*public ParsingException\(string message, Exception e\) : base\(message, e\)\s*\{\s*\}",
+                    string.Empty);
+            }
+
+            File.WriteAllText(file, code);
+        }
+    }
+
+    private static void CanonicalizeGeneratedSymbols(string[] files)
+    {
+        var classes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var methods = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var members = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var enumMembers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var runtimeType in RuntimeTypeNames)
+        {
+            classes.TryAdd(runtimeType, runtimeType);
+        }
+
+        foreach (var file in files)
+        {
+            var code = File.ReadAllText(file);
+            foreach (Match match in Regex.Matches(code, @"\b(?:class|interface)\s+(\w+)"))
+            {
+                classes.TryAdd(match.Groups[1].Value, match.Groups[1].Value);
+            }
+
+            foreach (Match match in Regex.Matches(code, @"\b(?:public|private|protected|internal|static|\s)+[\w.<>,\?\[\]]+\s+(\w+)\s*\("))
+            {
+                methods.TryAdd(match.Groups[1].Value, match.Groups[1].Value);
+            }
+
+            foreach (Match match in Regex.Matches(code, @"\b(?:public|private|protected|internal)(?:\s+static)?(?:\s+readonly)?\s+(?!class|interface|enum)[\w.<>,\?\[\]]+\s+(\w+)\s*(=|;|\{)"))
+            {
+                members[match.Groups[1].Value] = match.Groups[1].Value;
+            }
+
+            foreach (Match match in Regex.Matches(code, @"\benum\s+(\w+)\s*\{([^}]+)\}", RegexOptions.Singleline))
+            {
+                var enumName = match.Groups[1].Value;
+                var owner = Path.GetFileNameWithoutExtension(file);
+                var qualifiedEnum = owner == enumName ? enumName : owner + "." + enumName;
+                foreach (var part in match.Groups[2].Value.Split(','))
+                {
+                    var member = part.Trim().Split('=')[0].Trim();
+                    if (Regex.IsMatch(member, @"^\w+$"))
+                    {
+                        members.TryAdd(member, member);
+                        var qualified = qualifiedEnum + "." + member;
+                        if (!enumMembers.ContainsKey(member))
+                        {
+                            enumMembers[member] = qualified;
+                        }
+                        else if (!string.Equals(enumMembers[member], qualified, StringComparison.Ordinal))
+                        {
+                            enumMembers[member] = null;
+                        }
+                    }
+                }
+            }
+        }
+
+        foreach (var file in files)
+        {
+            var code = File.ReadAllText(file);
+            var locals = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match match in Regex.Matches(code, @"\b(?!is\b|as\b|new\b|return\b)(?:[\w.<>,\?\[\]]+)\s+(\w+)\s*(=|;|,|\))"))
+            {
+                locals.TryAdd(match.Groups[1].Value, match.Groups[1].Value);
+            }
+
+            code = Regex.Replace(code, @"\b[A-Za-z_][A-Za-z0-9_]*\b", match =>
+            {
+                var lineStart = code.LastIndexOf('\n', Math.Max(0, match.Index - 1)) + 1;
+                var line = code.Substring(lineStart, Math.Min(12, code.Length - lineStart)).TrimStart();
+                if (line.StartsWith("using ") || line.StartsWith("namespace "))
+                {
+                    return match.Value;
+                }
+
+                var name = match.Value;
+                var after = NextNonSpace(code, match.Index + name.Length);
+                var before = PreviousNonSpace(code, match.Index - 1);
+
+                if (after == '.' && classes.TryGetValue(name, out var className) &&
+                    string.Equals(className, name, StringComparison.Ordinal))
+                {
+                    return className;
+                }
+
+                if (after == '.' && locals.TryGetValue(name, out var dottedLocal) &&
+                    string.Equals(dottedLocal, name, StringComparison.Ordinal))
+                {
+                    return dottedLocal;
+                }
+
+                if (after == '.' && char.IsLower(name[0]) && locals.TryGetValue(name, out var localDotted))
+                {
+                    return localDotted;
+                }
+
+                if (after == '.' && char.IsUpper(name[0]) && classes.TryGetValue(name, out className))
+                {
+                    return className;
+                }
+
+                if (after == '.' && char.IsLower(name[0]) && classes.TryGetValue(name, out className) &&
+                    RuntimeTypeNames.Contains(className) &&
+                    className != "ID" &&
+                    !(locals.TryGetValue(name, out var exactLocal) && string.Equals(exactLocal, name, StringComparison.Ordinal)))
+                {
+                    return className;
+                }
+
+                if (before == '.' && methods.TryGetValue(name, out var memberMethod) && after == '(')
+                {
+                    return memberMethod;
+                }
+
+                if (after == '(' && before != '.' && classes.TryGetValue(name, out var ctorName) &&
+                    string.Equals(Path.GetFileNameWithoutExtension(file), ctorName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ctorName;
+                }
+
+                if (after == '(' && before != '.' && classes.TryGetValue(name, out var constructed) &&
+                    PreviousWord(code, match.Index) == "new")
+                {
+                    return constructed;
+                }
+
+                if (after == '(' && methods.TryGetValue(name, out var methodName) && before != '.' &&
+                    PreviousWord(code, match.Index) != "new")
+                {
+                    return methodName;
+                }
+
+                if (locals.TryGetValue(name, out var localName) &&
+                    !IsTypePosition(code, match.Index, name.Length) &&
+                    after != '.' &&
+                    before != '.' &&
+                    PreviousWord(code, match.Index) != "new" &&
+                    !classes.ContainsKey(name))
+                {
+                    return localName;
+                }
+
+                return name;
+            });
+
+            code = QualifyEnumSwitchLabels(code, enumMembers);
+            code = Regex.Replace(code, @"\b((?:Types\.)?\w+)\.values\s*\(\s*\)", match =>
+            {
+                var target = match.Groups[1].Value;
+                if (target is "Types.DML" or "Types.SOQL" or "DML" or "SOQL")
+                {
+                    return $"ApexEnums.Values<{target}>()";
+                }
+
+                return match.Value;
+            });
+            File.WriteAllText(file, code);
+        }
+    }
+
+    private static readonly string[] RuntimeTypeNames =
+    {
+        "Date", "Datetime", "Time", "String", "Integer", "Long", "Double", "Decimal", "Boolean",
+        "ID", "SObject", "SObjectType", "SObjectField", "AccessLevel", "Type", "Blob", "Pattern",
+        "Matcher", "Schema", "UserInfo", "Test", "System", "Database", "JSON", "Math", "Limits"
+    };
+
+    private static string QualifyEnumSwitchLabels(string code, Dictionary<string, string> enumMembers)
+    {
+        return Regex.Replace(code, @"\bcase\s+([\w\.]+)\s*:", match =>
+        {
+            var label = match.Groups[1].Value;
+            var simple = label.Contains('.') ? label.Substring(label.LastIndexOf('.') + 1) : label;
+            if (enumMembers.TryGetValue(simple, out var qualified) && qualified != null)
+            {
+                return "case " + qualified + ":";
+            }
+
+            return match.Value;
+        });
+    }
+
+    private static char NextNonSpace(string text, int index)
+    {
+        while (index < text.Length && char.IsWhiteSpace(text[index])) index++;
+        return index < text.Length ? text[index] : '\0';
+    }
+
+    private static char PreviousNonSpace(string text, int index)
+    {
+        while (index >= 0 && char.IsWhiteSpace(text[index])) index--;
+        return index >= 0 ? text[index] : '\0';
+    }
+
+    public static string PostProcess(string csharp)
+    {
+        var sb = new StringBuilder(csharp.Length + 64);
+        var i = 0;
+        while (i < csharp.Length)
+        {
+            if (csharp[i] == '"')
+            {
+                var start = i;
+                i++;
+                while (i < csharp.Length)
+                {
+                    if (csharp[i] == '\\' && i + 1 < csharp.Length)
+                    {
+                        i += 2;
+                        continue;
+                    }
+
+                    if (csharp[i] == '"')
+                    {
+                        i++;
+                        break;
+                    }
+
+                    i++;
+                }
+
+                sb.Append(csharp, start, i - start);
+                continue;
+            }
+
+            if (csharp[i] == '@' && i + 1 < csharp.Length && csharp[i + 1] == '"')
+            {
+                var start = i;
+                i += 2;
+                while (i < csharp.Length)
+                {
+                    if (csharp[i] == '"' && i + 1 < csharp.Length && csharp[i + 1] == '"')
+                    {
+                        i += 2;
+                        continue;
+                    }
+
+                    if (csharp[i] == '"')
+                    {
+                        i++;
+                        break;
+                    }
+
+                    i++;
+                }
+
+                sb.Append(csharp, start, i - start);
+                continue;
+            }
+
+            sb.Append(csharp[i]);
+            i++;
+        }
+
+        var rewritten = RewriteCode(sb.ToString(), csharp);
+        rewritten = Regex.Replace(rewritten, @"COUNT\(\)\s*FROM", "COUNT() FROM", RegexOptions.IgnoreCase);
+        rewritten = Regex.Replace(rewritten, @"Soql\.query<\w+>\(@""(SELECT\s+COUNT\(\)[^""]*)""", "Soql.countQuery(@\"$1\"", RegexOptions.IgnoreCase);
+        rewritten = rewritten.Replace("override string toString()", "string toString()");
+        rewritten = FixApexProperties(rewritten);
+        rewritten = FixPropertySetterAssignments(rewritten);
+        rewritten = FixMapInitializers(rewritten);
+        rewritten = FixBaseConstructorCalls(rewritten);
+        rewritten = Regex.Replace(rewritten, @"\b(object|string|bool|int|decimal|Datetime|Date|ID|SObject|Intermediary|ParentRecordData)\s+(\w+)\s*;", "$1 $2 = default;");
+        rewritten = RenameShadowingLocals(rewritten);
+        rewritten = UsingSObjectsRegex.Replace(rewritten, "using Apex.SObjects;");
+        if (!rewritten.Contains("using Apex.SObjects;"))
+        {
+            rewritten = rewritten.Replace("using Apex.System;", "using Apex.SObjects;\n    using Apex.System;");
+        }
+
+        return rewritten;
+    }
+
+    private static string RewriteCode(string masked, string original)
+    {
+        // masked currently contains original strings because we copied them; rewrite only outside strings
+        var output = new StringBuilder(original.Length + 64);
+        var i = 0;
+        while (i < original.Length)
+        {
+            if (original[i] == '"' || (original[i] == '@' && i + 1 < original.Length && original[i + 1] == '"'))
+            {
+                var start = i;
+                if (original[i] == '@')
+                {
+                    i += 2;
+                    while (i < original.Length)
+                    {
+                        if (original[i] == '"' && i + 1 < original.Length && original[i + 1] == '"')
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        if (original[i] == '"')
+                        {
+                            i++;
+                            break;
+                        }
+
+                        i++;
+                    }
+                }
+                else
+                {
+                    i++;
+                    while (i < original.Length)
+                    {
+                        if (original[i] == '\\' && i + 1 < original.Length)
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        if (original[i] == '"')
+                        {
+                            i++;
+                            break;
+                        }
+
+                        i++;
+                    }
+                }
+
+                output.Append(original, start, i - start);
+                continue;
+            }
+
+            var nextString = NextStringStart(original, i);
+            var chunk = original.Substring(i, nextString - i);
+            chunk = chunk.Replace("=>", ",");
+            chunk = Regex.Replace(chunk, @"\bSystem\.(AccessLevel|debug|now|today|assert|assertEquals|assertNotEquals)\b", "Apex.System.System.$1");
+            chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref)\b", "@$1");
+            chunk = ApexSObjectRegex.Replace(chunk, "SObject");
+            chunk = ApexSObjectTypeRegex.Replace(chunk, "SObjectType");
+            chunk = ApexSObjectFieldRegex.Replace(chunk, "SObjectField");
+            chunk = ApexDateTimeTypeRegex.Replace(chunk, "Datetime");
+            chunk = Regex.Replace(chunk, @"\bSystem\.(\w*Exception)\b", "$1");
+            chunk = Regex.Replace(chunk, @"(?<!\(Type\))\btypeof\s*\(", "(Type)typeof(");
+            chunk = Regex.Replace(chunk, @"\blong\.valueOf\s*\(", "Long.valueOf(");
+            chunk = Regex.Replace(chunk, @"\bdecimal\.valueOf\s*\(", "Decimal.valueOf(");
+            chunk = Regex.Replace(chunk, @"\bstring\.valueOfGmt\s*\(", "String.valueOfGmt(");
+            chunk = Regex.Replace(chunk, @"\bstring\.valueOf\s*\(", "String.valueOf(");
+            chunk = Regex.Replace(chunk, @"\bDecimal\b(?!\s*\.\s*valueOf)", "decimal");
+            chunk = Regex.Replace(chunk, @"\bDisplayType\.id\b", "DisplayType.ID");
+            chunk = Regex.Replace(chunk, @"\bDisplayType\.Reference\b", "DisplayType.REFERENCE");
+            chunk = ApexIdTypeRegex.Replace(chunk, "ID");
+            chunk = CanonicalizeTypeNames(chunk);
+            chunk = chunk.Replace("Schema.SObjectType", "SObjectType")
+                .Replace("Schema.SObjectField", "SObjectField")
+                .Replace("Schema.DisplayType", "DisplayType")
+                .Replace("Schema.DescribeFieldResult", "DescribeFieldResult")
+                .Replace("Schema.DescribeSObjectResult", "DescribeSObjectResult")
+                .Replace("Schema.ChildRelationship", "ChildRelationship")
+                .Replace("Schema.RecordTypeInfo", "RecordTypeInfo")
+                .Replace("Schema.SoapType", "SoapType");
+            output.Append(chunk);
+            i = nextString;
+        }
+
+        return output.ToString();
+    }
+
+    private static string CanonicalizeTypeNames(string chunk)
+    {
+        if (CanonicalTypes.Count == 0)
+        {
+            return chunk;
+        }
+
+        return Regex.Replace(chunk, @"\b[A-Za-z_][A-Za-z0-9_]*\b", match =>
+        {
+            var canonical = FindCanonicalType(match.Value);
+            if (canonical == null)
+            {
+                return match.Value;
+            }
+
+            if (IsTypePosition(chunk, match.Index, match.Value.Length))
+            {
+                return canonical;
+            }
+
+            return match.Value;
+        });
+    }
+
+    private static string FindCanonicalType(string identifier)
+    {
+        foreach (var typeName in CanonicalTypes)
+        {
+            if (string.Equals(typeName, identifier, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(typeName, identifier, StringComparison.Ordinal))
+            {
+                return typeName;
+            }
+        }
+
+        return null;
+    }
+
+    private static readonly HashSet<string> DeclarationModifiers = new(StringComparer.Ordinal)
+    {
+        "public", "private", "protected", "internal", "static", "readonly", "virtual", "override",
+        "abstract", "sealed", "partial", "async", "const", "volatile", "extern", "unsafe", "event",
+        "new", "as", "is", "return", "throw", "case", "ref", "out", "in", "params", "using", "namespace"
+    };
+
+    private static readonly HashSet<string> ProtectedKeywords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "typeof", "string", "object", "int", "bool", "base", "new", "is", "as", "class", "void", "true", "false", "null"
+    };
+
+    private static bool IsTypePosition(string text, int index, int length)
+    {
+        var identifier = text.Substring(index, length);
+        if (ProtectedKeywords.Contains(identifier))
+        {
+            return false;
+        }
+
+        var after = index + length;
+        while (after < text.Length && char.IsWhiteSpace(text[after]))
+        {
+            after++;
+        }
+
+        if (after < text.Length && text[after] == '<')
+        {
+            return true;
+        }
+
+        var beforeDecl = index - 1;
+        while (beforeDecl >= 0 && char.IsWhiteSpace(text[beforeDecl]))
+        {
+            beforeDecl--;
+        }
+
+        var declPrefix = text.Substring(Math.Max(0, beforeDecl - 10), Math.Max(0, beforeDecl - Math.Max(0, beforeDecl - 10) + 1));
+        if (declPrefix.TrimEnd().EndsWith("class", StringComparison.Ordinal) ||
+            declPrefix.TrimEnd().EndsWith("interface", StringComparison.Ordinal) ||
+            declPrefix.TrimEnd().EndsWith("enum", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var previous = PreviousWord(text, index);
+        if (previous == ">" || (previous != null && !DeclarationModifiers.Contains(previous)))
+        {
+            // The identifier after a type name is the declared variable, not another type.
+            return false;
+        }
+
+        if (after < text.Length && (char.IsLetter(text[after]) || text[after] == '_' || text[after] == '@'))
+        {
+            var next = after;
+            while (next < text.Length && (char.IsLetterOrDigit(text[next]) || text[next] == '_' || text[next] == '@'))
+            {
+                next++;
+            }
+
+            var nextWord = text.Substring(after, next - after);
+            if (nextWord is "is" or "as" or "in")
+            {
+                return false;
+            }
+
+            if (nextWord is not ("get" or "set" or "class"))
+            {
+                return true;
+            }
+        }
+
+        var before = index - 1;
+        while (before >= 0 && char.IsWhiteSpace(text[before]))
+        {
+            before--;
+        }
+
+        if (before >= 0 && (text[before] == '<' || text[before] == ':') && after < text.Length && (text[after] == '>' || text[after] == ',' || text[after] == '{' || char.IsWhiteSpace(text[after]) || text[after] == '\n'))
+        {
+            return true;
+        }
+
+        if (before >= 0 && text[before] == ',' && InsideGenericArguments(text, index) &&
+            after < text.Length && (text[after] == '>' || text[after] == ','))
+        {
+            return true;
+        }
+
+        if (before >= 0 && text[before] == ':')
+        {
+            return true;
+        }
+
+        if (before >= 0 && text[before] == '(' && after < text.Length && text[after] == ')')
+        {
+            var afterParen = after + 1;
+            while (afterParen < text.Length && char.IsWhiteSpace(text[afterParen]))
+            {
+                afterParen++;
+            }
+
+            if (afterParen < text.Length && (char.IsLetter(text[afterParen]) || text[afterParen] == '(' || text[afterParen] == '@'))
+            {
+                return true;
+            }
+        }
+
+        var prefixStart = Math.Max(0, index - 12);
+        var prefix = text.Substring(prefixStart, index - prefixStart).TrimEnd();
+        return prefix.EndsWith("new", StringComparison.Ordinal) ||
+               prefix.EndsWith(" as", StringComparison.Ordinal) ||
+               prefix.EndsWith(" is", StringComparison.Ordinal) ||
+               prefix.EndsWith("as", StringComparison.Ordinal) ||
+               prefix.EndsWith("is", StringComparison.Ordinal);
+    }
+
+    private static string PreviousWord(string text, int index)
+    {
+        var end = index - 1;
+        while (end >= 0 && char.IsWhiteSpace(text[end]))
+        {
+            end--;
+        }
+
+        if (end < 0)
+        {
+            return null;
+        }
+
+        if (text[end] == '>')
+        {
+            return ">";
+        }
+
+        if (!char.IsLetterOrDigit(text[end]) && text[end] != '_')
+        {
+            return null;
+        }
+
+        var start = end;
+        while (start >= 0 && (char.IsLetterOrDigit(text[start]) || text[start] == '_'))
+        {
+            start--;
+        }
+
+        return text.Substring(start + 1, end - start);
+    }
+
+    private static bool InsideGenericArguments(string text, int index)
+    {
+        var depth = 0;
+        for (var i = index - 1; i >= 0; i--)
+        {
+            if (text[i] == '>')
+            {
+                depth++;
+            }
+            else if (text[i] == '<')
+            {
+                if (depth == 0)
+                {
+                    return true;
+                }
+
+                depth--;
+            }
+            else if (text[i] is ';' or '{' or '}')
+            {
+                return false;
+            }
+        }
+
+        return false;
+    }
+
+    private static string FixApexProperties(string code)
+    {
+        return Regex.Replace(
+            code,
+            @"(public|private|protected|internal)\s+([\w.<>,\s\?]+?)\s+(\w+)\s*\{\s*get;\s*set\s*\{",
+            match =>
+            {
+                var accessibility = match.Groups[1].Value;
+                var type = match.Groups[2].Value.Trim();
+                var name = match.Groups[3].Value;
+                return $"{accessibility} {type} _{name};\n        {accessibility} {type} {name}\n        {{\n            get {{ return _{name}; }}\n            set\n            {{";
+            });
+    }
+
+    private static string FixPropertySetterAssignments(string code)
+    {
+        foreach (Match match in Regex.Matches(code, @"\b(\w+)\s+(\w+)\s*\{\s*get \{ return _(\w+); \}"))
+        {
+            var name = match.Groups[2].Value;
+            var backing = match.Groups[3].Value;
+            if (name != backing)
+            {
+                continue;
+            }
+
+            code = Regex.Replace(code, $@"(?<![\w\.]){Regex.Escape(name)}\s*=\s*value;", $"_{name} = value;");
+        }
+
+        return code;
+    }
+
+    private static string RenameShadowingLocals(string code)
+    {
+        return Regex.Replace(
+            code,
+            @"\b([A-Za-z_][\w.<>,\?]*)\s+(\w+)\s*=\s*\2\s*\(",
+            "$1 $2 = this.$2(");
+    }
+
+    private static IEnumerable<string> FindCollidingMembers(string code)
+    {
+        var methodNames = Regex.Matches(code, @"\b(?:public|private|protected|internal)(?:\s+static)?\s+[\w.<>,\?\[\]]+\s+(\w+)\s*\(")
+            .Select(m => m.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        var fieldNames = Regex.Matches(code, @"\b(?:public|private|protected|internal)(?:\s+static)?(?:\s+readonly)?\s+[\w.<>,\?\[\]]+\s+(\w+)\s*(=|;)")
+            .Select(m => m.Groups[1].Value)
+            .ToHashSet(StringComparer.Ordinal);
+        return methodNames.Intersect(fieldNames).Where(name => name is not ("get" or "set" or "class"));
+    }
+
+    private static string FixBaseConstructorCalls(string code)
+    {
+        return Regex.Replace(
+            code,
+            @"(public\s+\w+\s*\([^)]*\))\s*\{\s*base\(([^;]*)\);",
+            "$1 : base($2)\n        {");
+    }
+
+    private static string FixMapInitializers(string code)
+    {
+        var output = new StringBuilder();
+        var index = 0;
+        while (index < code.Length)
+        {
+            var start = code.IndexOf("new Map<", index, StringComparison.Ordinal);
+            if (start < 0)
+            {
+                output.Append(code, index, code.Length - index);
+                break;
+            }
+
+            output.Append(code, index, start - index);
+            var brace = code.IndexOf('{', start);
+            var genericEnd = code.IndexOf('>', start);
+            if (brace < 0 || genericEnd < 0 || brace > genericEnd + 3)
+            {
+                output.Append(code[start]);
+                index = start + 1;
+                continue;
+            }
+
+            var end = FindMatchingBrace(code, brace);
+            if (end < 0)
+            {
+                output.Append(code, start, code.Length - start);
+                break;
+            }
+
+            var inner = code.Substring(brace + 1, end - brace - 1);
+            output.Append(code, start, brace - start + 1);
+            output.Append(WrapMapPairs(inner));
+            output.Append('}');
+            index = end + 1;
+        }
+
+        return output.ToString();
+    }
+
+    private static int FindMatchingBrace(string code, int openIndex)
+    {
+        var depth = 0;
+        for (var i = openIndex; i < code.Length; i++)
+        {
+            if (code[i] == '"')
+            {
+                i++;
+                while (i < code.Length && code[i] != '"')
+                {
+                    if (code[i] == '\\') i++;
+                    i++;
+                }
+                continue;
+            }
+
+            if (code[i] == '{') depth++;
+            else if (code[i] == '}')
+            {
+                depth--;
+                if (depth == 0) return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string WrapMapPairs(string inner)
+    {
+        var parts = new List<string>();
+        var current = new StringBuilder();
+        var depth = 0;
+        var inString = false;
+        for (var i = 0; i < inner.Length; i++)
+        {
+            var ch = inner[i];
+            if (inString)
+            {
+                current.Append(ch);
+                if (ch == '\\' && i + 1 < inner.Length)
+                {
+                    current.Append(inner[++i]);
+                    continue;
+                }
+
+                if (ch == '"')
+                {
+                    inString = false;
+                }
+
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                inString = true;
+                current.Append(ch);
+                continue;
+            }
+
+            if (ch is '{' or '(') depth++;
+            if (ch is '}' or ')') depth = Math.Max(0, depth - 1);
+            if (ch == ',' && depth == 0)
+            {
+                parts.Add(current.ToString().Trim());
+                current.Clear();
+                continue;
+            }
+
+            current.Append(ch);
+        }
+
+        if (!string.IsNullOrWhiteSpace(current.ToString()))
+        {
+            parts.Add(current.ToString().Trim());
+        }
+
+        if (parts.Count == 0 || parts.Count % 2 != 0 || parts.Any(p => p.StartsWith("{")))
+        {
+            return inner;
+        }
+
+        var wrapped = new List<string>();
+        for (var i = 0; i < parts.Count; i += 2)
+        {
+            wrapped.Add("{" + parts[i] + ", " + parts[i + 1] + "}");
+        }
+
+        return string.Join(", ", wrapped);
+    }
+
+    private static string RenameDuplicateLocals(string code)
+    {
+        var declarations = Regex.Matches(code, @"(?m)^[ \t]*(?:[A-Za-z_][\w\.<>,\?]*)\s+(\w+)\s*(=|;)")
+            .Cast<Match>()
+            .Where(match => match.Groups[1].Value is not ("get" or "set" or "class"))
+            .OrderBy(match => match.Groups[1].Index)
+            .ToList();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var serials = new Dictionary<string, int>(StringComparer.Ordinal);
+        var text = code;
+        var offset = 0;
+        for (var i = 0; i < declarations.Count; i++)
+        {
+            var name = declarations[i].Groups[1].Value;
+            if (!seen.Add(name))
+            {
+                serials.TryGetValue(name, out var serial);
+                serial++;
+                serials[name] = serial;
+                var renamed = name + serial;
+                var index = declarations[i].Groups[1].Index + offset;
+                text = text.Remove(index, name.Length).Insert(index, renamed);
+                offset += renamed.Length - name.Length;
+                var tailStart = index + renamed.Length;
+                var next = declarations.Skip(i + 1).FirstOrDefault(other => other.Groups[1].Value == name);
+                var tailEnd = next == null ? text.Length : next.Groups[1].Index + offset;
+                var middle = text.Substring(tailStart, tailEnd - tailStart);
+                var replaced = Regex.Replace(middle, $@"\b{Regex.Escape(name)}\b", renamed);
+                text = text.Substring(0, tailStart) + replaced + text.Substring(tailEnd);
+                offset += replaced.Length - middle.Length;
+            }
+        }
+
+        return text;
+    }
+
+    private static string RenameShadowedDuplicateLocals(string code)
+    {
+        var bodies = new List<(int Start, int End)>();
+        foreach (Match match in Regex.Matches(code, @"\)\s*\{"))
+        {
+            var open = code.IndexOf('{', match.Index);
+            var close = FindMatchingBrace(code, open);
+            if (open >= 0 && close > open)
+            {
+                bodies.Add((open, close));
+            }
+        }
+
+        var builder = new StringBuilder(code);
+        foreach (var body in bodies.OrderByDescending(item => item.End - item.Start))
+        {
+            var slice = builder.ToString(body.Start, body.End - body.Start + 1);
+            var rewritten = slice;
+            foreach (Match declaration in Regex.Matches(slice, @"\b(?:SObjectType|Matcher)\s+(comparableSot|matcher)\b").Cast<Match>().Reverse())
+            {
+                var name = declaration.Groups[1].Value;
+                var earlier = Regex.Matches(slice.Substring(0, declaration.Index), $@"\b(?:SObjectType|Matcher)\s+{name}\b").Count;
+                if (earlier == 0)
+                {
+                    continue;
+                }
+
+                var renamed = name + (earlier + 1);
+                var nameIndex = declaration.Index + declaration.Length - name.Length;
+                rewritten = rewritten.Substring(0, nameIndex) + renamed + rewritten.Substring(nameIndex + name.Length);
+                var head = rewritten.Substring(0, nameIndex + renamed.Length);
+                var tail = Regex.Replace(rewritten.Substring(nameIndex + renamed.Length), $@"\b{name}\b(?!\s*\()", renamed);
+                rewritten = head + tail;
+            }
+
+            if (rewritten != slice)
+            {
+                builder.Remove(body.Start, body.End - body.Start + 1);
+                builder.Insert(body.Start, rewritten);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private static string RewriteApexEquality(string code)
+    {
+        var output = new StringBuilder();
+        var index = 0;
+        while (index < code.Length)
+        {
+            if (code[index] == '/' && index + 1 < code.Length && code[index + 1] == '/')
+            {
+                var start = index;
+                while (index < code.Length && code[index] != '\n')
+                {
+                    index++;
+                }
+
+                output.Append(code, start, index - start);
+                continue;
+            }
+
+            if (code[index] == '/' && index + 1 < code.Length && code[index + 1] == '*')
+            {
+                var start = index;
+                index += 2;
+                while (index + 1 < code.Length && !(code[index] == '*' && code[index + 1] == '/'))
+                {
+                    index++;
+                }
+
+                index = Math.Min(code.Length, index + 2);
+                output.Append(code, start, index - start);
+                continue;
+            }
+
+            if (code[index] == '"')
+            {
+                var start = index;
+                index++;
+                while (index < code.Length)
+                {
+                    if (code[index] == '\\' && index + 1 < code.Length)
+                    {
+                        index += 2;
+                        continue;
+                    }
+
+                    if (code[index] == '"')
+                    {
+                        index++;
+                        break;
+                    }
+
+                    index++;
+                }
+
+                output.Append(code, start, index - start);
+                continue;
+            }
+
+            if (index + 1 < code.Length && (code.Substring(index, 2) == "==" || code.Substring(index, 2) == "!=") &&
+                (index == 0 || code[index - 1] != '=') && (index + 2 >= code.Length || code[index + 2] != '='))
+            {
+                var op = code.Substring(index, 2);
+                var leftEnd = output.Length;
+                var leftStart = FindExpressionStart(output.ToString(), leftEnd);
+                var rightEnd = FindExpressionEnd(code, index + 2);
+                if (leftStart < leftEnd && rightEnd > index + 2)
+                {
+                    var leftRaw = output.ToString(leftStart, leftEnd - leftStart);
+                    var left = leftRaw.Trim();
+                    var prefix = string.Empty;
+                    if (left.StartsWith("return ", StringComparison.Ordinal))
+                    {
+                        prefix = leftRaw.Substring(0, leftRaw.IndexOf("return", StringComparison.Ordinal)) + "return ";
+                        left = left.Substring("return ".Length).Trim();
+                    }
+
+                    var right = code.Substring(index + 2, rightEnd - index - 2).Trim();
+                    if (left.Length == 0 || right.Length == 0 || left.Contains("ApexEquals."))
+                    {
+                        output.Append(code[index]);
+                        index++;
+                        continue;
+                    }
+
+                    output.Length = leftStart;
+                    var call = op == "==" ? "ApexEquals.Eq" : "ApexEquals.Neq";
+                    output.Append(prefix).Append(call).Append('(').Append(left).Append(", ").Append(right).Append(')');
+                    index = rightEnd;
+                    continue;
+                }
+            }
+
+            output.Append(code[index]);
+            index++;
+        }
+
+        return output.ToString();
+    }
+
+    private static int FindExpressionStart(string text, int end)
+    {
+        var index = end - 1;
+        while (index >= 0 && char.IsWhiteSpace(text[index]))
+        {
+            index--;
+        }
+
+        var depth = 0;
+        while (index >= 0)
+        {
+            var ch = text[index];
+            if (ch is ')' or ']' or '}')
+            {
+                depth++;
+            }
+            else if (ch is '(' or '[' or '{')
+            {
+                if (depth == 0)
+                {
+                    break;
+                }
+
+                depth--;
+            }
+            else if (depth == 0 && ch == '?' && index + 1 < text.Length && text[index + 1] == '.')
+            {
+                index--;
+                continue;
+            }
+            else if (depth == 0 && (ch is ';' or ',' or '=' or '<' or '>' or '!' or '&' or '|' or '?' or ':'))
+            {
+                break;
+            }
+
+            index--;
+        }
+
+        return index + 1;
+    }
+
+    private static int FindExpressionEnd(string text, int start)
+    {
+        var index = start;
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+
+        var depth = 0;
+        while (index < text.Length)
+        {
+            var ch = text[index];
+            if (ch == '"')
+            {
+                index++;
+                while (index < text.Length && text[index] != '"')
+                {
+                    if (text[index] == '\\') index++;
+                    index++;
+                }
+            }
+            else if (ch is '(' or '[' or '{')
+            {
+                depth++;
+            }
+            else if (ch is ')' or ']' or '}')
+            {
+                if (depth == 0)
+                {
+                    break;
+                }
+
+                depth--;
+            }
+            else if (depth == 0 && ch == '?' && index + 1 < text.Length && text[index + 1] == '.')
+            {
+                index++;
+                continue;
+            }
+            else if (depth == 0 && (ch is ';' or ',' or '=' or '<' or '>' or '&' or '|' or '?' or ':'))
+            {
+                break;
+            }
+
+            index++;
+        }
+
+        return index;
+    }
+
+    private static string FixStringComparisons(string code)
+    {
+        var strings = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Match match in Regex.Matches(code, @"\bstring\s+(\w+)"))
+        {
+            strings.Add(match.Groups[1].Value);
+        }
+
+        return Regex.Replace(code, @"\b(\w+)\s*(<=|>=|<|>)\s*(\w+)\b", match =>
+        {
+            var left = match.Groups[1].Value;
+            var op = match.Groups[2].Value;
+            var right = match.Groups[3].Value;
+            if (!strings.Contains(left) || !strings.Contains(right))
+            {
+                return match.Value;
+            }
+
+            return $"string.CompareOrdinal({left}, {right}) {op} 0";
+        });
+    }
+
+    private static int NextStringStart(string text, int start)
+    {
+        for (var i = start; i < text.Length; i++)
+        {
+            if (text[i] == '"')
+            {
+                return i;
+            }
+
+            if (text[i] == '@' && i + 1 < text.Length && text[i + 1] == '"')
+            {
+                return i;
+            }
+        }
+
+        return text.Length;
+    }
+}

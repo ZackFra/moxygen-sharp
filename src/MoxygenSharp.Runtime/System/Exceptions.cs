@@ -1,0 +1,206 @@
+namespace Apex.System;
+
+public class Exception : global::System.Exception
+{
+    public Exception() { }
+    public Exception(string message) : base(message) { }
+    public Exception(global::System.Exception inner) : base(inner?.Message, inner) { }
+    public Exception(string message, global::System.Exception inner) : base(message, inner) { }
+
+    public string getMessage() => Message;
+    public string getStackTraceString() => StackTrace;
+    public string getTypeName() => GetType().Name;
+    public void setMessage(string message) { }
+}
+
+public class DmlException : Exception
+{
+    public DmlException() { }
+    public DmlException(string message) : base(message) { }
+    public DmlException(global::System.Exception inner) : base(inner) { }
+    public DmlException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class QueryException : Exception
+{
+    public QueryException() { }
+    public QueryException(string message) : base(message) { }
+    public QueryException(global::System.Exception inner) : base(inner) { }
+    public QueryException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class SObjectException : Exception
+{
+    public SObjectException() { }
+    public SObjectException(string message) : base(message) { }
+    public SObjectException(global::System.Exception inner) : base(inner) { }
+    public SObjectException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class NullPointerException : Exception
+{
+    public NullPointerException() { }
+    public NullPointerException(string message) : base(message) { }
+    public NullPointerException(global::System.Exception inner) : base(inner) { }
+    public NullPointerException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class IllegalArgumentException : Exception
+{
+    public IllegalArgumentException() { }
+    public IllegalArgumentException(string message) : base(message) { }
+    public IllegalArgumentException(global::System.Exception inner) : base(inner) { }
+    public IllegalArgumentException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class NoAccessException : Exception
+{
+    public NoAccessException() { }
+    public NoAccessException(string message) : base(message) { }
+    public NoAccessException(global::System.Exception inner) : base(inner) { }
+    public NoAccessException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class TypeException : Exception
+{
+    public TypeException() { }
+    public TypeException(string message) : base(message) { }
+    public TypeException(global::System.Exception inner) : base(inner) { }
+    public TypeException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class JSONException : Exception
+{
+    public JSONException() { }
+    public JSONException(string message) : base(message) { }
+    public JSONException(global::System.Exception inner) : base(inner) { }
+    public JSONException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class StringException : Exception
+{
+    public StringException() { }
+    public StringException(string message) : base(message) { }
+    public StringException(global::System.Exception inner) : base(inner) { }
+    public StringException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class MathException : Exception
+{
+    public MathException() { }
+    public MathException(string message) : base(message) { }
+    public MathException(global::System.Exception inner) : base(inner) { }
+    public MathException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class ListException : Exception
+{
+    public ListException() { }
+    public ListException(string message) : base(message) { }
+    public ListException(global::System.Exception inner) : base(inner) { }
+    public ListException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class AssertException : Exception
+{
+    public AssertException() { }
+    public AssertException(string message) : base(message) { }
+    public AssertException(global::System.Exception inner) : base(inner) { }
+    public AssertException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class InvalidParameterValueException : Exception
+{
+    public InvalidParameterValueException() { }
+    public InvalidParameterValueException(string message) : base(message) { }
+    public InvalidParameterValueException(global::System.Exception inner) : base(inner) { }
+    public InvalidParameterValueException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class LimitException : Exception
+{
+    public LimitException() { }
+    public LimitException(string message) : base(message) { }
+    public LimitException(global::System.Exception inner) : base(inner) { }
+    public LimitException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class SecurityException : Exception
+{
+    public SecurityException() { }
+    public SecurityException(string message) : base(message) { }
+    public SecurityException(global::System.Exception inner) : base(inner) { }
+    public SecurityException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class SerializationException : Exception
+{
+    public SerializationException() { }
+    public SerializationException(string message) : base(message) { }
+    public SerializationException(global::System.Exception inner) : base(inner) { }
+    public SerializationException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class CalloutException : Exception
+{
+    public CalloutException() { }
+    public CalloutException(string message) : base(message) { }
+    public CalloutException(global::System.Exception inner) : base(inner) { }
+    public CalloutException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class VisualforceException : Exception
+{
+    public VisualforceException() { }
+    public VisualforceException(string message) : base(message) { }
+    public VisualforceException(global::System.Exception inner) : base(inner) { }
+    public VisualforceException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class HandledException : Exception
+{
+    public HandledException() { }
+    public HandledException(string message) : base(message) { }
+    public HandledException(global::System.Exception inner) : base(inner) { }
+    public HandledException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class FinalException : Exception
+{
+    public FinalException() { }
+    public FinalException(string message) : base(message) { }
+    public FinalException(global::System.Exception inner) : base(inner) { }
+    public FinalException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class NoSuchElementException : Exception
+{
+    public NoSuchElementException() { }
+    public NoSuchElementException(string message) : base(message) { }
+    public NoSuchElementException(global::System.Exception inner) : base(inner) { }
+    public NoSuchElementException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class EmailException : Exception
+{
+    public EmailException() { }
+    public EmailException(string message) : base(message) { }
+    public EmailException(global::System.Exception inner) : base(inner) { }
+    public EmailException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class AsyncException : Exception
+{
+    public AsyncException() { }
+    public AsyncException(string message) : base(message) { }
+    public AsyncException(global::System.Exception inner) : base(inner) { }
+    public AsyncException(string message, global::System.Exception inner) : base(message, inner) { }
+}
+
+public class InvalidReadOnlyUserDmlException : Exception
+{
+    public InvalidReadOnlyUserDmlException() { }
+    public InvalidReadOnlyUserDmlException(string message) : base(message) { }
+    public InvalidReadOnlyUserDmlException(global::System.Exception inner) : base(inner) { }
+    public InvalidReadOnlyUserDmlException(string message, global::System.Exception inner) : base(message, inner) { }
+}

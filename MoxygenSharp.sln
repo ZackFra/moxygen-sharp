@@ -1,0 +1,64 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ApexSharp.ApexParser", "third_party\apexparser\ApexSharp.ApexParser\ApexSharp.ApexParser.csproj", "{FF667E4B-0C23-4A76-B414-4010A1A39248}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ApexSharp.ApexToCSharp", "third_party\apexparser\ApexSharp.ApexToCSharp\ApexSharp.ApexToCSharp.csproj", "{3E3DEABE-8A79-41B0-AB43-10656BEF5F1D}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ApexSharp.CSharpToApex", "third_party\apexparser\ApexSharp.CSharpToApex\ApexSharp.CSharpToApex.csproj", "{68A3686A-696F-48B9-9E2F-9D77AF3ED031}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ApexSharp.ApexParser.Tests", "third_party\apexparser\ApexSharp.ApexParser.Tests\ApexSharp.ApexParser.Tests.csproj", "{869227AC-A3BF-443C-957A-D22A66376A22}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MoxygenSharp.Runtime", "src\MoxygenSharp.Runtime\MoxygenSharp.Runtime.csproj", "{A1B2C3D4-1111-2222-3333-444455556666}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MoxygenSharp.Transpiler", "src\MoxygenSharp.Transpiler\MoxygenSharp.Transpiler.csproj", "{A1B2C3D4-1111-2222-3333-444455556667}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MoxygenSharp.Moxygen", "src\MoxygenSharp.Moxygen\MoxygenSharp.Moxygen.csproj", "{A1B2C3D4-1111-2222-3333-444455556668}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MoxygenSharp.Cli", "src\MoxygenSharp.Cli\MoxygenSharp.Cli.csproj", "{A1B2C3D4-1111-2222-3333-444455556669}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MoxygenSharp.Tests", "tests\MoxygenSharp.Tests\MoxygenSharp.Tests.csproj", "{A1B2C3D4-1111-2222-3333-444455556670}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FF667E4B-0C23-4A76-B414-4010A1A39248}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FF667E4B-0C23-4A76-B414-4010A1A39248}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FF667E4B-0C23-4A76-B414-4010A1A39248}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FF667E4B-0C23-4A76-B414-4010A1A39248}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3E3DEABE-8A79-41B0-AB43-10656BEF5F1D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3E3DEABE-8A79-41B0-AB43-10656BEF5F1D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3E3DEABE-8A79-41B0-AB43-10656BEF5F1D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3E3DEABE-8A79-41B0-AB43-10656BEF5F1D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{68A3686A-696F-48B9-9E2F-9D77AF3ED031}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{68A3686A-696F-48B9-9E2F-9D77AF3ED031}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{68A3686A-696F-48B9-9E2F-9D77AF3ED031}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{68A3686A-696F-48B9-9E2F-9D77AF3ED031}.Release|Any CPU.Build.0 = Release|Any CPU
+		{869227AC-A3BF-443C-957A-D22A66376A22}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{869227AC-A3BF-443C-957A-D22A66376A22}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{869227AC-A3BF-443C-957A-D22A66376A22}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{869227AC-A3BF-443C-957A-D22A66376A22}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556666}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556666}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556666}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556666}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556667}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556667}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556667}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556667}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556668}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556668}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556668}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556668}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556669}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556669}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556669}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556669}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556670}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556670}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556670}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-1111-2222-3333-444455556670}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

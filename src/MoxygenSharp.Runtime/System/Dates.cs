@@ -1,0 +1,134 @@
+namespace Apex.System;
+
+public sealed class Date : IComparable<Date>
+{
+    private readonly global::System.DateTime value;
+    public Date(global::System.DateTime value) { this.value = value.Date; }
+
+    public static Date today() => new(global::System.DateTime.Today);
+    public static Date newInstance(int year, int month, int day) => new(new global::System.DateTime(year, month, day));
+    public static Date valueOf(string value) => new(global::System.DateTime.Parse(value.Substring(0, 10)));
+    public static Date valueOf(object value) => value is Date d ? d : valueOf(Convert.ToString(value));
+
+    public int year() => value.Year;
+    public int month() => value.Month;
+    public int day() => value.Day;
+    public Date addDays(int days) => new(value.AddDays(days));
+    public Date addMonths(int months) => new(value.AddMonths(months));
+    public Date addYears(int years) => new(value.AddYears(years));
+    public Date toStartOfMonth() => newInstance(year(), month(), 1);
+    public Date toStartOfWeek() => addDays(-(int)value.DayOfWeek);
+    public int daysBetween(Date other) => (other.value - value).Days;
+    public int dayOfYear() => value.DayOfYear;
+    public int daysInMonth() => global::System.DateTime.DaysInMonth(year(), month());
+    public bool isSameDay(Date other) => other != null && value == other.value;
+    public int monthsBetween(Date other) => ((other.year() - year()) * 12) + other.month() - month();
+    public string format() => value.ToString("yyyy-MM-dd");
+    public string toString() => format();
+    public Datetime toDatetime() => Datetime.newInstance(this, Time.newInstance(0, 0, 0, 0));
+    public global::System.DateTime toDateTime() => value;
+    public override string ToString() => format();
+
+    public int CompareTo(Date other) => value.CompareTo(other?.value ?? default);
+    public static bool operator ==(Date left, Date right) => Equals(left, right);
+    public static bool operator !=(Date left, Date right) => !Equals(left, right);
+    public static bool operator >(Date left, Date right) => left?.value > right?.value;
+    public static bool operator <(Date left, Date right) => left?.value < right?.value;
+    public static bool operator >=(Date left, Date right) => left?.value >= right?.value;
+    public static bool operator <=(Date left, Date right) => left?.value <= right?.value;
+    public override bool Equals(object obj) => obj is Date other && value == other.value;
+    public override int GetHashCode() => value.GetHashCode();
+}
+
+public sealed class Time
+{
+    public int Hour { get; }
+    public int Minute { get; }
+    public int Second { get; }
+    public int Millisecond { get; }
+    public Time(int hour, int minute, int second, int millisecond)
+    {
+        Hour = hour; Minute = minute; Second = second; Millisecond = millisecond;
+    }
+
+    public static Time newInstance(int hour, int minute, int second, int millisecond) => new(hour, minute, second, millisecond);
+    public int hour() => Hour;
+    public int minute() => Minute;
+    public int second() => Second;
+    public int millisecond() => Millisecond;
+    private int stamp() => (((Hour * 60) + Minute) * 60 + Second) * 1000 + Millisecond;
+    public static bool operator ==(Time left, Time right) => left?.stamp() == right?.stamp();
+    public static bool operator !=(Time left, Time right) => !(left == right);
+    public static bool operator >(Time left, Time right) => left?.stamp() > right?.stamp();
+    public static bool operator <(Time left, Time right) => left?.stamp() < right?.stamp();
+    public static bool operator >=(Time left, Time right) => left?.stamp() >= right?.stamp();
+    public static bool operator <=(Time left, Time right) => left?.stamp() <= right?.stamp();
+    public override bool Equals(object obj) => obj is Time other && stamp() == other.stamp();
+    public override int GetHashCode() => stamp();
+}
+
+public sealed class Datetime : IComparable<Datetime>
+{
+    private readonly global::System.DateTime value;
+    public Datetime(global::System.DateTime value) { this.value = global::System.DateTime.SpecifyKind(value, global::System.DateTimeKind.Utc); }
+
+    public static Datetime now() => new(global::System.DateTime.UtcNow);
+    public static Datetime newInstance(long milliseconds) => new(global::System.DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime);
+    public static Datetime newInstance(Date date, Time time) => newInstanceGmt(date, time);
+    public static Datetime newInstanceGmt(Date date, Time time) =>
+        new(new global::System.DateTime(date.year(), date.month(), date.day(), time.hour(), time.minute(), time.second(), time.millisecond(), global::System.DateTimeKind.Utc));
+    public static Datetime newInstanceGmt(int year, int month, int day) => newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(0, 0, 0, 0));
+    public static Datetime newInstanceGmt(int year, int month, int day, int hour, int minute, int second) =>
+        newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(hour, minute, second, 0));
+    public static Datetime newInstance(int year, int month, int day, int hour, int minute, int second) =>
+        newInstanceGmt(year, month, day, hour, minute, second);
+    public static Datetime valueOf(string value) => valueOfGmt(value);
+    public static Datetime valueOfGmt(string value)
+    {
+        var parsed = global::System.DateTime.Parse(value.Replace("T", " ").TrimEnd('Z'), null, global::System.Globalization.DateTimeStyles.AssumeUniversal | global::System.Globalization.DateTimeStyles.AdjustToUniversal);
+        return new Datetime(parsed);
+    }
+
+    public Date date() => dateGmt();
+    public Date dateGmt() => new(value);
+    public int year() => value.Year;
+    public int month() => value.Month;
+    public int day() => value.Day;
+    public int hour() => value.Hour;
+    public int minute() => value.Minute;
+    public int second() => value.Second;
+    public int yearGmt() => value.Year;
+    public int monthGmt() => value.Month;
+    public int dayGmt() => value.Day;
+    public int hourGmt() => value.Hour;
+    public Datetime addDays(int days) => new(value.AddDays(days));
+    public Datetime addHours(int hours) => new(value.AddHours(hours));
+    public Datetime addMinutes(int minutes) => new(value.AddMinutes(minutes));
+    public Datetime addSeconds(int seconds) => new(value.AddSeconds(seconds));
+    public Datetime addMonths(int months) => new(value.AddMonths(months));
+    public Datetime addYears(int years) => new(value.AddYears(years));
+    public long getTime() => new DateTimeOffset(value).ToUnixTimeMilliseconds();
+    public string format() => value.ToString("yyyy-MM-dd HH:mm:ss");
+    public string formatGmt(string pattern) => value.ToString(pattern.Replace("yyyy", "yyyy"));
+    public override string ToString() => format();
+    public global::System.DateTime toDateTime() => value;
+
+    public int CompareTo(Datetime other) => value.CompareTo(other?.value ?? default);
+    public static bool operator ==(Datetime left, Datetime right) => Equals(left, right);
+    public static bool operator !=(Datetime left, Datetime right) => !Equals(left, right);
+    public static bool operator >(Datetime left, Datetime right) => left?.value > right?.value;
+    public static bool operator <(Datetime left, Datetime right) => left?.value < right?.value;
+    public static bool operator >=(Datetime left, Datetime right) => left?.value >= right?.value;
+    public static bool operator <=(Datetime left, Datetime right) => left?.value <= right?.value;
+    public static implicit operator Datetime(Date date) => date == null ? null : date.toDatetime();
+    public static bool operator <(Datetime left, Date right) => left < (Datetime)right;
+    public static bool operator >(Datetime left, Date right) => left > (Datetime)right;
+    public static bool operator <=(Datetime left, Date right) => left <= (Datetime)right;
+    public static bool operator >=(Datetime left, Date right) => left >= (Datetime)right;
+    public static bool operator <(Date left, Datetime right) => (Datetime)left < right;
+    public static bool operator >(Date left, Datetime right) => (Datetime)left > right;
+    public static bool operator <=(Date left, Datetime right) => (Datetime)left <= right;
+    public static bool operator >=(Date left, Datetime right) => (Datetime)left >= right;
+    public override bool Equals(object obj) => obj is Datetime other && value == other.value;
+    public override int GetHashCode() => value.GetHashCode();
+}

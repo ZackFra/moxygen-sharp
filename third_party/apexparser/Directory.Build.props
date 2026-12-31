@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <!-- StyleCop 1.1.1-beta is not compatible with current SDKs; keep analysis off during the net8 upgrade. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NU1701;CS0618;CS1591</NoWarn>
+  </PropertyGroup>
+</Project>
