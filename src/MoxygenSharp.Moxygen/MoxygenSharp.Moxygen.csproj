@@ -12,11 +12,14 @@
     <Compile Include="generated\**\*.cs" />
   </ItemGroup>
   <Target Name="TranspileMoxygenApex" BeforeTargets="CoreCompile">
-    <MSBuild Projects="$(MSBuildThisFileDirectory)..\MoxygenSharp.Transpiler\MoxygenSharp.Transpiler.csproj" Targets="Build" Properties="Configuration=$(Configuration)" />
     <Exec Command="dotnet exec &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../MoxygenSharp.Transpiler/bin/$(Configuration)/net8.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/moxygen/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; Moxygen" />
   </Target>
   <ItemGroup>
     <ProjectReference Include="..\MoxygenSharp.Runtime\MoxygenSharp.Runtime.csproj" />
+    <ProjectReference Include="..\MoxygenSharp.Transpiler\MoxygenSharp.Transpiler.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
     <PackageReference Include="NUnit" Version="3.14.0" />
   </ItemGroup>
 </Project>
