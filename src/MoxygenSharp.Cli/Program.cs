@@ -18,7 +18,7 @@ if (args[0] == "transpile")
         return 1;
     }
 
-    var results = ApexTranspiler.ConvertDirectory(args[1], args[2], "UserApex");
+    var results = ApexTranspiler.ConvertDirectory(args[1], args[2], "UserApex", includeTests: true);
     var failed = results.Where(result => !result.Success).ToList();
     Console.WriteLine($"Transpiled {results.Count - failed.Count}/{results.Count} files");
     foreach (var failure in failed)
@@ -55,7 +55,7 @@ static int Run(string apexDir, string entry)
     var work = Path.Combine(Path.GetTempPath(), "moxygen-sharp-" + Guid.NewGuid().ToString("N"));
     var generated = Path.Combine(work, "generated");
     Directory.CreateDirectory(generated);
-    var results = ApexTranspiler.ConvertDirectory(apexDir, generated, "UserApex");
+    var results = ApexTranspiler.ConvertDirectory(apexDir, generated, "UserApex", includeTests: true);
     var failed = results.Where(result => !result.Success).ToList();
     if (failed.Count > 0)
     {
