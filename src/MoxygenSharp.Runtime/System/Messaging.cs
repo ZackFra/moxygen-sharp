@@ -20,6 +20,13 @@ public class Messaging
     private static readonly List<MassEmailMessage> SentMass = new();
     private static readonly Regex MergeFieldPattern = new(@"\{!\s*([^}]+?)\s*\}", RegexOptions.CultureInvariant);
 
+    // Licensed-org documented defaults. Developer Edition limits are edition-specific,
+    // and this runtime has no org edition.
+    private const int MassEmailTargetIdLimit = 250;
+    private const int DailyMassEmailLimit = 5000;
+    private static int massEmailRecipientsUsed;
+    private static global::System.DateTime? massEmailDayUtc;
+
     public static List<SingleEmailMessage> sentEmails() => new(Sent);
 
     public static List<MassEmailMessage> sentMassEmails() => new(SentMass);
@@ -28,6 +35,22 @@ public class Messaging
     {
         Sent.clear();
         SentMass.clear();
+        massEmailRecipientsUsed = 0;
+        massEmailDayUtc = null;
+    }
+
+    public static void reserveMassEmailCapacity(int amountReserved)
+    {
+        EnsureMassEmailDay();
+        if (amountReserved < 0)
+        {
+            throw new IllegalArgumentException("amountReserved must be zero or greater.");
+        }
+
+        if (massEmailRecipientsUsed + amountReserved > DailyMassEmailLimit)
+        {
+            throw new HandledException("The daily limit for the org would be exceeded by this request.");
+        }
     }
 
     public static SingleEmailMessage renderStoredEmailTemplate(string templateId, string whoId, string whatId) =>
@@ -165,15 +188,40 @@ public class Messaging
 
     public static SendEmailResult[] sendEmail(List<MassEmailMessage> messages, bool allOrNothing)
     {
+        EnsureMassEmailDay();
         var results = new List<SendEmailResult>();
+        var deliveries = new List<(MassEmailMessage Message, int Billable)>();
+        SendEmailResult firstFailure = null;
+        var pendingBillable = 0;
         if (messages != null)
         {
             foreach (var message in messages)
             {
-                CaptureMassEmail(message);
-                SentMass.add(message);
+                var failure = EvaluateMassEmailLimits(message, pendingBillable);
+                if (failure != null)
+                {
+                    results.add(failure);
+                    firstFailure ??= failure;
+                    continue;
+                }
+
+                var billable = CountBillableMassRecipients(message);
+                pendingBillable += billable;
+                deliveries.add((message, billable));
                 results.add(new SendEmailResult { success = true });
             }
+        }
+
+        if (allOrNothing && firstFailure != null)
+        {
+            throw new EmailException(FirstErrorMessage(firstFailure));
+        }
+
+        foreach (var delivery in deliveries)
+        {
+            CaptureMassEmail(delivery.Message);
+            SentMass.add(delivery.Message);
+            massEmailRecipientsUsed += delivery.Billable;
         }
 
         return results.ToArray();
@@ -852,6 +900,81 @@ public class Messaging
         {
             message.setTemplateName(rendered.getTemplateName());
         }
+    }
+
+    private static void EnsureMassEmailDay()
+    {
+        var today = global::System.DateTime.UtcNow.Date;
+        if (massEmailDayUtc == today)
+        {
+            return;
+        }
+
+        massEmailDayUtc = today;
+        massEmailRecipientsUsed = 0;
+    }
+
+    private static SendEmailResult EvaluateMassEmailLimits(MassEmailMessage message, int pendingBillable)
+    {
+        var targets = message?.getTargetObjectIds() ?? new List<ID>();
+        if (targets.size() > MassEmailTargetIdLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "Too many target object ids.");
+        }
+
+        var billable = CountBillableMassRecipients(message);
+        if (massEmailRecipientsUsed + pendingBillable + billable > DailyMassEmailLimit)
+        {
+            return MassEmailFailure(
+                "MASS_MAIL_LIMIT_EXCEEDED",
+                "The daily mass email limit for the org would be exceeded by this request.");
+        }
+
+        return null;
+    }
+
+    private static int CountBillableMassRecipients(MassEmailMessage message)
+    {
+        var count = 0;
+        var targets = message?.getTargetObjectIds() ?? new List<ID>();
+        foreach (var target in targets)
+        {
+            if (!IsInternalUserRecipient(target))
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    private static bool IsInternalUserRecipient(ID id)
+    {
+        if (id == null)
+        {
+            return false;
+        }
+
+        var record = LoadRecord(id);
+        if (record != null)
+        {
+            return string.Equals(record.ApiName, "User", StringComparison.OrdinalIgnoreCase);
+        }
+
+        var value = id.ToString();
+        return !string.IsNullOrEmpty(value) && value.StartsWith("005", StringComparison.Ordinal);
+    }
+
+    private static SendEmailResult MassEmailFailure(string statusCode, string message)
+    {
+        var error = new SendEmailError
+        {
+            statusCode = statusCode,
+            message = message
+        };
+        var result = new SendEmailResult { success = false };
+        result.errors.add(error);
+        return result;
     }
 
     private static void CaptureMassEmail(MassEmailMessage message)
