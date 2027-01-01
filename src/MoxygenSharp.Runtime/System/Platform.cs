@@ -127,7 +127,9 @@ public static class EncodingUtil
     public static string base64Encode(Blob input) => Convert.ToBase64String(input == null ? Array.Empty<byte>() : global::System.Text.Encoding.UTF8.GetBytes(input.ToString()));
     public static Blob base64Decode(string input) => new(Convert.FromBase64String(input ?? string.Empty));
     public static string urlEncode(string input, string encoding) => Uri.EscapeDataString(input ?? string.Empty);
+    public static string urlDecode(string input, string encoding) => Uri.UnescapeDataString((input ?? string.Empty).Replace("+", " "));
     public static string convertToHex(Blob input) => Convert.ToHexString(input?.bytes() ?? Array.Empty<byte>()).ToLowerInvariant();
+    public static Blob convertFromHex(string input) => Blob.valueOf(Convert.FromHexString(input ?? string.Empty));
 }
 
 public static class ApexPages

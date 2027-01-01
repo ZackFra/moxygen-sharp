@@ -8,7 +8,20 @@ public sealed class Date : IComparable<Date>
     public static Date today() => new(global::System.DateTime.Today);
     public static Date newInstance(int year, int month, int day) => new(new global::System.DateTime(year, month, day));
     public static Date valueOf(string value) => new(global::System.DateTime.Parse(value.Substring(0, 10)));
-    public static Date valueOf(object value) => value is Date d ? d : valueOf(Convert.ToString(value));
+    public static Date valueOf(object value) => value is Date d ? d : value is Datetime dt ? dt.date() : valueOf(Convert.ToString(value));
+    public static Date parse(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) throw new TypeException("Invalid date: " + value);
+        var culture = global::System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        if (global::System.DateTime.TryParse(value, culture, global::System.Globalization.DateTimeStyles.None, out var parsed))
+        {
+            return new Date(parsed);
+        }
+
+        throw new TypeException("Invalid date: " + value);
+    }
+    public static int daysInMonth(int year, int month) => global::System.DateTime.DaysInMonth(year, month);
+    public static bool isLeapYear(int year) => global::System.DateTime.IsLeapYear(year);
 
     public int year() => value.Year;
     public int month() => value.Month;
@@ -24,7 +37,12 @@ public sealed class Date : IComparable<Date>
     public bool isSameDay(Date other) => other != null && value == other.value;
     public int monthsBetween(Date other) => ((other.year() - year()) * 12) + other.month() - month();
     public string format() => value.ToString("yyyy-MM-dd");
+    public string format(string pattern) => value.ToString(ToNetPattern(pattern));
+    public int compareTo(Date other) => CompareTo(other);
     public string toString() => format();
+
+    private static string ToNetPattern(string pattern) =>
+        (pattern ?? "yyyy-MM-dd").Replace("EEEE", "dddd").Replace("E", "ddd");
     public Datetime toDatetime() => Datetime.newInstance(this, Time.newInstance(0, 0, 0, 0));
     public global::System.DateTime toDateTime() => value;
     public override string ToString() => format();
@@ -38,6 +56,7 @@ public sealed class Date : IComparable<Date>
     public static bool operator <=(Date left, Date right) => left?.value <= right?.value;
     public static Date operator +(Date left, int days) => left.addDays(days);
     public static Date operator -(Date left, int days) => left.addDays(-days);
+    public int hashCode() => value.GetHashCode();
     public override bool Equals(object obj) => obj is Date other && value == other.value;
     public override int GetHashCode() => value.GetHashCode();
 }
@@ -58,6 +77,24 @@ public sealed class Time
     public int minute() => Minute;
     public int second() => Second;
     public int millisecond() => Millisecond;
+    public Time addHours(int hours) => addMilliseconds(hours * 3600000);
+    public Time addMinutes(int minutes) => addMilliseconds(minutes * 60000);
+    public Time addSeconds(int seconds) => addMilliseconds(seconds * 1000);
+    public Time addMilliseconds(int milliseconds)
+    {
+        const int day = 86400000;
+        var total = stamp() + milliseconds;
+        total %= day;
+        if (total < 0) total += day;
+        var ms = total % 1000;
+        total /= 1000;
+        var sec = total % 60;
+        total /= 60;
+        var min = total % 60;
+        var hour = total / 60;
+        return new Time(hour, min, sec, ms);
+    }
+    public string toString() => Hour.ToString("00") + ":" + Minute.ToString("00") + ":" + Second.ToString("00") + "." + Millisecond.ToString("000") + "Z";
     private int stamp() => (((Hour * 60) + Minute) * 60 + Second) * 1000 + Millisecond;
     public static bool operator ==(Time left, Time right) => left?.stamp() == right?.stamp();
     public static bool operator !=(Time left, Time right) => !(left == right);
@@ -89,6 +126,18 @@ public sealed class Datetime : IComparable<Datetime>
     public static Datetime newInstance(int year, int month, int day, int hour, int minute, int second) =>
         newInstanceGmt(year, month, day, hour, minute, second);
     public static Datetime valueOf(string value) => valueOfGmt(value);
+    public static Datetime parse(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) throw new TypeException("Invalid datetime: " + value);
+        var culture = global::System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        if (global::System.DateTime.TryParse(value, culture, global::System.Globalization.DateTimeStyles.None, out var parsed))
+        {
+            return new Datetime(parsed);
+        }
+
+        throw new TypeException("Invalid datetime: " + value);
+    }
+    public static Datetime parseGmt(string value) => valueOfGmt(value);
     public static Datetime valueOfGmt(string value)
     {
         var parsed = global::System.DateTime.Parse(value.Replace("T", " ").TrimEnd('Z'), null, global::System.Globalization.DateTimeStyles.AssumeUniversal | global::System.Globalization.DateTimeStyles.AdjustToUniversal);
@@ -121,6 +170,7 @@ public sealed class Datetime : IComparable<Datetime>
     public Datetime addMonths(int months) => new(value.AddMonths(months));
     public Datetime addYears(int years) => new(value.AddYears(years));
     public long getTime() => new DateTimeOffset(value).ToUnixTimeMilliseconds();
+    public int compareTo(Datetime other) => CompareTo(other);
     public string format() => value.ToString("yyyy-MM-dd HH:mm:ss");
     public string format(string pattern) => value.ToString(ToNetPattern(pattern));
     public string formatGmt(string pattern) => value.ToString(ToNetPattern(pattern));
@@ -147,6 +197,7 @@ public sealed class Datetime : IComparable<Datetime>
     public static bool operator >(Date left, Datetime right) => (Datetime)left > right;
     public static bool operator <=(Date left, Datetime right) => (Datetime)left <= right;
     public static bool operator >=(Date left, Datetime right) => (Datetime)left >= right;
+    public int hashCode() => value.GetHashCode();
     public override bool Equals(object obj) => obj is Datetime other && value == other.value;
     public override int GetHashCode() => value.GetHashCode();
 }

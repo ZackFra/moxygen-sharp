@@ -86,6 +86,40 @@ public class List<T> : global::System.Collections.Generic.List<T>
     public string toString() => "[" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "]";
     public Iterator<T> iterator() => new(this);
     public T[] asArray() => ToArray();
+    public bool equals(object other)
+    {
+        if (other is not List<T> list || list.Count != Count) return false;
+        for (var i = 0; i < Count; i++)
+        {
+            if (!EqualityComparer<T>.Default.Equals(this[i], list[i])) return false;
+        }
+
+        return true;
+    }
+    public int hashCode()
+    {
+        var hash = 1;
+        foreach (var item in this)
+        {
+            hash = unchecked((31 * hash) + ApexHash.Of(item));
+        }
+
+        return hash;
+    }
+    public SObjectType getSObjectType()
+    {
+        if (Count > 0 && this[0] is SObject row)
+        {
+            return row.getSObjectType();
+        }
+
+        if (typeof(SObject).IsAssignableFrom(typeof(T)))
+        {
+            return SchemaCatalog.GetType(typeof(T).Name);
+        }
+
+        throw new TypeException("List does not contain SObjects");
+    }
 
     public static implicit operator List<SObject>(List<T> source)
     {
@@ -154,6 +188,40 @@ public class Set<T> : global::System.Collections.Generic.HashSet<T>
     public Set<T> clone() => new(this);
     public List<T> asList() => new(this);
     public string toString() => "{" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "}";
+    public bool removeAll(IEnumerable<T> items)
+    {
+        var changed = false;
+        if (items == null) return false;
+        foreach (var item in items)
+        {
+            changed |= Remove(item);
+        }
+
+        return changed;
+    }
+    public bool removeAll(List<T> items) => removeAll((IEnumerable<T>)items);
+    public bool removeAll(Set<T> items) => removeAll((IEnumerable<T>)items);
+    public bool retainAll(IEnumerable<T> items)
+    {
+        if (items == null) return false;
+        var keep = items as global::System.Collections.Generic.ISet<T> ?? new global::System.Collections.Generic.HashSet<T>(items);
+        var remove = this.Where(item => !keep.Contains(item)).ToList();
+        foreach (var item in remove) Remove(item);
+        return remove.Count > 0;
+    }
+    public bool retainAll(List<T> items) => retainAll((IEnumerable<T>)items);
+    public bool retainAll(Set<T> items) => retainAll((IEnumerable<T>)items);
+    public bool equals(object other)
+    {
+        if (other is not Set<T> set || set.Count != Count) return false;
+        return this.All(set.Contains);
+    }
+    public int hashCode()
+    {
+        var hash = 0;
+        foreach (var item in this) hash = unchecked(hash + ApexHash.Of(item));
+        return hash;
+    }
 }
 
 public class Map<TKey, TValue> : Dictionary<TKey, TValue>
@@ -228,6 +296,41 @@ public class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public Map<TKey, TValue> clone() => new(this);
     public Map<TKey, TValue> deepClone() => clone();
     public string toString() => "{" + string.Join(", ", this.OrderBy(pair => Convert.ToString(pair.Key), StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value)) + "}";
+    public bool equals(object other)
+    {
+        if (other is not Map<TKey, TValue> map || map.Count != Count) return false;
+        foreach (var pair in this)
+        {
+            if (!map.TryGetValue(pair.Key, out var value) || !EqualityComparer<TValue>.Default.Equals(pair.Value, value))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+    public int hashCode()
+    {
+        var hash = 0;
+        foreach (var pair in this)
+        {
+            hash = unchecked(hash + (ApexHash.Of(pair.Key) ^ ApexHash.Of(pair.Value)));
+        }
+
+        return hash;
+    }
+}
+
+internal static class ApexHash
+{
+    public static int Of(object value)
+    {
+        if (value == null) return 0;
+        if (value is string text) return Apex.ApexSharp.Extensions.StringExtensions.hashCode(text);
+        if (value is int i) return i;
+        if (value is long l) return unchecked((int)(l ^ (l >> 32)));
+        return value.GetHashCode();
+    }
 }
 
 public class Iterator<T>

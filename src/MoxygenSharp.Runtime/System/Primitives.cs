@@ -111,9 +111,32 @@ public static class Math
     public static double mod(double a, double b) => a % b;
     public static int mod(int a, int b) => a % b;
     public static double floor(double value) => global::System.Math.Floor(value);
+    public static double floor(decimal value) => global::System.Math.Floor((double)value);
     public static double ceil(double value) => global::System.Math.Ceiling(value);
+    public static double ceil(decimal value) => global::System.Math.Ceiling((double)value);
     public static double round(double value) => global::System.Math.Round(value);
+    public static int round(decimal value) => (int)global::System.Math.Round(value, MidpointRounding.AwayFromZero);
     public static double random() => global::System.Random.Shared.NextDouble();
+    public static double sqrt(double value) => global::System.Math.Sqrt(value);
+    public static double pow(double value, double exponent) => global::System.Math.Pow(value, exponent);
+    public static int signum(int value) => global::System.Math.Sign(value);
+    public static int signum(long value) => global::System.Math.Sign(value);
+    public static int signum(double value) => global::System.Math.Sign(value);
+    public static int signum(decimal value) => global::System.Math.Sign(value);
+    public static double log(double value) => global::System.Math.Log(value);
+    public static double log10(double value) => global::System.Math.Log10(value);
+    public static double exp(double value) => global::System.Math.Exp(value);
+    public static double cbrt(double value) => global::System.Math.Cbrt(value);
+    public static double sin(double value) => global::System.Math.Sin(value);
+    public static double cos(double value) => global::System.Math.Cos(value);
+    public static double tan(double value) => global::System.Math.Tan(value);
+    public static double asin(double value) => global::System.Math.Asin(value);
+    public static double acos(double value) => global::System.Math.Acos(value);
+    public static double atan(double value) => global::System.Math.Atan(value);
+    public static double atan2(double y, double x) => global::System.Math.Atan2(y, x);
+    public static long abs(long value) => global::System.Math.Abs(value);
+    public static long max(long a, long b) => global::System.Math.Max(a, b);
+    public static long min(long a, long b) => global::System.Math.Min(a, b);
 }
 
 public static class UserInfo
@@ -133,6 +156,11 @@ public static class UserInfo
     public static string getDefaultCurrency() => "USD";
     public static string getSessionId() => "local-session";
     public static bool isMultiCurrencyOrganization() => false;
+    public static string getUserType() => "Standard";
+    public static ID getUserRoleId() => null;
+    public static bool isCurrentUserLicensed(string namespacePrefix) => true;
+    public static string getUiTheme() => "Theme4d";
+    public static string getUiThemeDisplayed() => "Theme4d";
 }
 
 public class TimeZone
@@ -288,7 +316,21 @@ public class System
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => Database.executeBatch(batch, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    public static int hashCode(object value) => value == null ? 0 : value.GetHashCode();
+    public static int hashCode(object value) => value == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value.GetHashCode();
+    public static bool equals(object left, object right)
+    {
+        if (left is string leftText && right is string rightText)
+        {
+            return string.Equals(leftText, rightText, StringComparison.Ordinal);
+        }
+
+        return Apex.ApexSharp.Extensions.ApexEquals.Eq(left, right);
+    }
+    public static bool isBatch() => false;
+    public static bool isFuture() => false;
+    public static bool isQueueable() => false;
+    public static bool isScheduled() => false;
+    public static PageReference currentPageReference() => ApexPages.currentPage();
 
     public static void debug(object value) => Console.WriteLine(value);
     public static void debug(LoggingLevel level, object value) => Console.WriteLine(value);
