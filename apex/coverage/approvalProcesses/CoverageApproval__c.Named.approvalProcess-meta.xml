@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ApprovalProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <allowRecall>true</allowRecall>
+    <allowedSubmitters><type>allInternalUsers</type></allowedSubmitters>
+    <entryCriteria><formula>FALSE</formula></entryCriteria>
+    <initialSubmissionActions><action><name>Set_Owner</name><type>FieldUpdate</type></action><action><name>Next_Stage</name><type>FieldUpdate</type></action></initialSubmissionActions>
+    <approvalStep><allowDelegate>false</allowDelegate><assignedApprover><approver><type>adhoc</type></approver></assignedApprover><label>One Label</label><name>One</name></approvalStep>
+    <finalApprovalRecordLock>false</finalApprovalRecordLock>
+    <finalRejectionRecordLock>false</finalRejectionRecordLock>
+    <label>Named Label</label>
+    <processOrder>7</processOrder>
+</ApprovalProcess>

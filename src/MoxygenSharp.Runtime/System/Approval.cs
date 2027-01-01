@@ -2,25 +2,9 @@ using System;
 
 namespace Apex.System;
 
-public static class Approval
+public static partial class Approval
 {
     private static readonly HashSet<ID> LockedIds = new();
-
-    public class ProcessSubmitRequest
-    {
-        private ID objectId;
-        public void setObjectId(ID value) => objectId = value;
-        public ID getObjectId() => objectId;
-        public void setComments(string comments) { }
-        public void setSubmitterId(ID submitter) { }
-    }
-
-    public class ProcessResult
-    {
-        public bool isSuccess() => true;
-        public ID getInstanceId() => ID.valueOf("04g000000000001");
-        public List<ID> getNewWorkitemIds() => new();
-    }
 
     public class LockResult
     {
@@ -41,8 +25,6 @@ public static class Approval
         public ID getId() => success ? id : null;
         public List<Database.Error> getErrors() => errors ?? new List<Database.Error>();
     }
-
-    public static ProcessResult process(ProcessSubmitRequest request) => new();
 
     public static bool isLocked(ID id)
     {

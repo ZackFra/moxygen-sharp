@@ -16,6 +16,10 @@ public static class LocalDatabase
     public static Action<ID, Datetime> SetCreatedDateHandler { get; set; }
     public static Action SeedStandardPricebookHandler { get; set; }
 
+    public static Action<SObject> StoreHandler { get; set; }
+    public static Action<ID> RemoveHandler { get; set; }
+    public static Func<string, IEnumerable<SObject>> AllHandler { get; set; }
+
     public static SObject GetById(ID id) => GetByIdHandler?.Invoke(id);
 }
 
@@ -133,6 +137,10 @@ public class Database
     public static List<SaveResult> update(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
+        return UpdateWithoutLimits(records, allOrNone);
+    }
+    internal static List<SaveResult> UpdateWithoutLimits(List<SObject> records, bool allOrNone)
+    {
         return SaveHolidays(records, allOrNone, updating: true, (ready, flag) =>
         {
             ActivityAccountRuntime.Prepare(ready);
