@@ -16,6 +16,18 @@ internal static class PlatformCompatSupport
     private static readonly string[] Annotations = { "RestResource", "HttpGet", "HttpPost", "HttpPut", "HttpPatch", "HttpDelete" };
     private static readonly string[] LimitNames = { "getPublishImmediateDML", "getLimitPublishImmediateDML", "getDmlStatements", "getLimitDmlStatements", "getDmlRows", "getLimitDmlRows" };
 
+    // Runs last: earlier passes restore the source casing of identifiers.
+    public static void Apply(string dir, string ns)
+    {
+        if (ns == "Moxygen") return;
+        foreach (var file in Directory.GetFiles(dir, "*.cs"))
+        {
+            var code = File.ReadAllText(file);
+            var updated = Postprocess(code, ns);
+            if (updated != code) File.WriteAllText(file, updated);
+        }
+    }
+
     public static string Postprocess(string code, string ns)
     {
         if (ns == "Moxygen" || code == null) return code;
