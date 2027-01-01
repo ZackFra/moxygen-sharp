@@ -183,7 +183,7 @@ public class DescribeFieldResult
     public string getLabel() => field.Name;
     public DisplayType getType() => field.Type;
     public bool isNillable() => field.Nillable;
-    public bool isCreateable() => !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
+    public bool isCreateable() => !isCalculated() && !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
     public bool isUpdateable() => isCreateable();
     public bool isAccessible() => true;
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
@@ -193,9 +193,11 @@ public class DescribeFieldResult
     public bool isFilterable() => true;
     public bool isSortable() => true;
     public int getLength() => field.Type == DisplayType.STRING ? 255 : 0;
-    public int getScale() => 0;
+    public int getScale() => field.Scale;
     public int getPrecision() => 18;
-    public bool isCalculated() => false;
+    public bool isCalculated() => !string.IsNullOrWhiteSpace(field.Formula);
+    public string getCalculatedFormula() => field.Formula;
+    public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
     public bool isAutoNumber() => false;
     public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);
     public bool isUnique() => string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
