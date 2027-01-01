@@ -218,7 +218,7 @@ public static class SoqlAggregate
         {
             // Masks list kept keys; the most detailed groups come first.
             for (var mask = (1 << n) - 1; mask >= 0; mask--) masks.Add(mask);
-            masks = masks.OrderByDescending(mask => global::System.Numerics.BitOperations.PopCount((uint)mask)).ThenBy(mask => mask).ToList();
+            masks = new List<int>(masks.OrderByDescending(mask => global::System.Numerics.BitOperations.PopCount((uint)mask)).ThenBy(mask => mask));
         }
         else masks.Add((1 << n) - 1);
 

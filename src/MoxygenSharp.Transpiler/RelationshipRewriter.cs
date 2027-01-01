@@ -115,9 +115,36 @@ internal sealed partial class StandardFieldRewriter
         foreach (var (file, code) in candidates)
         {
             var updated = rewriter.relPattern.IsMatch(code) ? rewriter.RewriteRelFile(code) : code;
+            updated = rewriter.InitLocals(updated);
             updated = rewriter.RewriteRelInitializers(updated, 0);
             if (updated != code) File.WriteAllText(file, updated);
         }
+    }
+
+    private static readonly Regex BareLocal = new(@"(?<=[;{}]\s*)(?<t>[A-Z]\w*)\s+@?\w+(?=\s*;)", RegexOptions.Compiled);
+
+    // Apex locals start as null; C# requires definite assignment.
+    private string InitLocals(string code)
+    {
+        if (!BareLocal.IsMatch(code)) return code;
+        var masked = SourceScanner.Mask(code, true);
+        var edits = new List<(int, int, string)>();
+        foreach (Match m in BareLocal.Matches(masked))
+        {
+            if (!IsRecord(m.Groups["t"].Value)) continue;
+            var depth = new Stack<int>();
+            for (var i = 0; i < m.Index; i++)
+            {
+                if (masked[i] == '{') depth.Push(i);
+                else if (masked[i] == '}' && depth.Count > 0) depth.Pop();
+            }
+            if (depth.Count == 0) continue;
+            var brace = depth.Peek();
+            var from = masked.LastIndexOfAny(new[] { ';', '{', '}' }, Math.Max(brace - 1, 0)) + 1;
+            if (Regex.IsMatch(masked.Substring(from, brace - from), @"\b(class|struct|interface|record|enum)\b")) continue;
+            edits.Add((m.Index + m.Length, 0, " = null"));
+        }
+        return SourceScanner.Apply(code, edits);
     }
 
     private bool IsRecord(string type) => type != null && !classes.ContainsKey(type) && (customTypes.ContainsKey(type) || (Declared.ContainsKey(type) && StandardSchema.Canonical(type) == type));

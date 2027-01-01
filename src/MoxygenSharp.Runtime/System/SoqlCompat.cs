@@ -22,7 +22,7 @@ public static class SoqlCompat
     private static readonly Regex FieldsCall = new(@"^FIELDS\s*\(\s*(\w+)\s*\)$", I);
     private static readonly Regex AnyFields = new(@"(?<![\w.])FIELDS\s*\(", I);
     private static readonly Regex DateConst = new(@"(?<![\w.:-])\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?(?![\w])", I);
-    private static readonly Regex ChildLimit = new(@"\bLIMIT\s+(?:\d+|:\s*[\w.]+)(?=\))", I);
+    private static readonly Regex Glued = new(@"\)(?=[A-Za-z])", RegexOptions.Compiled);
     private static readonly Regex Path = new(@"(?<![\w.:$])(?<!:\s)([A-Za-z_]\w*)\.([A-Za-z_][\w.]*)", RegexOptions.Compiled);
 
     internal sealed class Shape
@@ -294,10 +294,12 @@ public static class SoqlCompat
         foreach (Match m in DateConst.Matches(masked))
         {
             var name = "mxdate" + n++;
-            binds[name] = ParseDate(m.Value);
+            var value = ParseDate(m.Value);
+            // The engine compares datetime binds in ISO form.
+            binds[name] = value is Datetime t ? t.toDateTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) : value;
             edits.Add((m.Index, m.Length, ":" + name));
         }
-        foreach (Match m in ChildLimit.Matches(masked)) edits.Add((m.Index + m.Length, 0, " "));
+        foreach (Match m in Glued.Matches(masked)) edits.Add((m.Index + 1, 0, " "));
         soql = Apply(soql, edits);
         return Rewrite(soql, binds, null, false);
     }
@@ -432,6 +434,7 @@ public static class SoqlCompat
 
     internal static int Compare(object a, object b)
     {
+        if (a is Datetime && b is string sb && DateConst.Match(sb) is { Success: true } mb && mb.Length == sb.Length) b = ParseDate(sb);
         if (IsNumber(a) && IsNumber(b)) return Number(a).CompareTo(Number(b));
         if (a is Date da && b is Date db) return da.CompareTo(db);
         if (a is Date or Datetime && b is Date or Datetime) return Stamp(a).CompareTo(Stamp(b));

@@ -29,7 +29,7 @@ public static partial class Sosl
 
     public static Results find(string sosl, params object[] parameters) => Execute(sosl, parameters, null, AccessLevel.SYSTEM_MODE, null);
 
-    internal static Results Execute(string sosl, object[] parameters, Map<string, object> named, AccessLevel level, List<string> objects)
+    internal static Results Execute(string sosl, object[] parameters, Map<string, object> named, AccessLevel level, Apex.System.List<string> objects)
     {
         Limits.recordSosl();
         var results = new Results();
@@ -56,7 +56,7 @@ public static partial class Sosl
         var binds = named ?? new Map<string, object>();
         if (named == null && parameters != null)
         {
-            var edits = new List<(int, int, string)>();
+            var edits = new Apex.System.List<(int, int, string)>();
             foreach (Match m in Regex.Matches(DataCompatRuntime.Mask(rest), @"(?<!\d):\s*([A-Za-z_][\w.]*)"))
             {
                 if (next >= parameters.Length) break;
@@ -121,7 +121,7 @@ public static partial class Sosl
 
         if (fields.Length == 0) fields = fixedIds != null ? "Id" : "Id, Name";
         var local = new Map<string, object>(binds);
-        var conditions = new List<string>();
+        var conditions = new Apex.System.List<string>();
         if (Get("WHERE") is { } where) conditions.Add("(" + where + ")");
         var limit = Get("LIMIT");
         var offset = Get("OFFSET");
@@ -129,14 +129,14 @@ public static partial class Sosl
 
         if (fixedIds != null)
         {
-            local["mxfixed"] = new List<object>(fixedIds.Cast<object>());
+            local["mxfixed"] = new Apex.System.List<object>(fixedIds.Cast<object>());
             conditions.Add("Id IN :mxfixed");
         }
         else if (shaped)
         {
             // Match on the full rows first so ORDER BY, LIMIT, and OFFSET apply to hits only.
             var candidates = Database.query($"SELECT {fields} FROM {target}");
-            var hits = new List<object>();
+            var hits = new Apex.System.List<object>();
             foreach (var row in candidates)
             {
                 if (Matches(row, term, scope) || Matches(SoqlCompat.Stored(row.Id), term, scope)) hits.Add(row.Id);
@@ -170,22 +170,22 @@ public static partial class Search
 
     public static SearchResults find(string sosl, AccessLevel accessLevel)
     {
-        var objects = new List<string>();
+        var objects = new Apex.System.List<string>();
         var rows = Sosl.Execute(sosl, null, null, accessLevel, objects);
         return new SearchResults(objects, rows);
     }
 
     public class SearchResults
     {
-        private readonly Dictionary<string, List<SearchResult>> byType = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Apex.System.List<SearchResult>> byType = new(StringComparer.OrdinalIgnoreCase);
 
-        internal SearchResults(List<string> objects, Results rows)
+        internal SearchResults(Apex.System.List<string> objects, Results rows)
         {
-            for (var i = 0; i < objects.Count; i++) byType[objects[i]] = new List<SearchResult>(rows[i].Select(r => new SearchResult(r)));
+            for (var i = 0; i < objects.Count; i++) byType[objects[i]] = new Apex.System.List<SearchResult>(rows[i].Select(r => new SearchResult(r)));
         }
 
-        public List<SearchResult> get(string sObjectType) =>
-            sObjectType != null && byType.TryGetValue(sObjectType, out var found) ? found : new List<SearchResult>();
+        public Apex.System.List<SearchResult> get(string sObjectType) =>
+            sObjectType != null && byType.TryGetValue(sObjectType, out var found) ? found : new Apex.System.List<SearchResult>();
     }
 
     public class SearchResult
@@ -219,7 +219,7 @@ public static partial class Soql
     public static Search.SearchResults dynamicFind(string sosl, AccessLevel level, object scope, params object[] locals)
     {
         var binds = Sosl.ResolveDynamic(ref sosl, (s) => { var b = ResolveBinds(ref s, scope, locals); return (s, b); });
-        var objects = new List<string>();
+        var objects = new Apex.System.List<string>();
         var rows = Sosl.Execute(sosl, null, binds, level, objects);
         return new Search.SearchResults(objects, rows);
     }

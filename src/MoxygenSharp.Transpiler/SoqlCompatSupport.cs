@@ -36,6 +36,10 @@ internal static class SoqlCompatSupport
             apex = apex.Replace("if (relationshipName != null && relationshipName.contains('.')) {",
                 "if (SoqlCompat.Active && relationshipName != null && relationshipName.contains('.')) { fieldValue = SoqlCompat.Read(storedRecord(sObj), relationshipName); } else if (relationshipName != null && relationshipName.contains('.')) {");
         }
+        else if (apex.Contains("class LimitParser"))
+        {
+            apex = apex.Replace("if (subquery.length() != 0) {", "if (subquery.length() != 0 && !(SoqlCompat.Active && subquery.startsWith(')'))) {");
+        }
         else if (apex.Contains("class LikeHandler"))
         {
             apex = apex.Replace("String regexPattern =", "if (SoqlCompat.Active) { return SoqlCompat.Like(sObjectFieldValue, fieldValue); }\n        String regexPattern =");
@@ -63,6 +67,8 @@ internal static class SoqlCompatSupport
             var inner = masked.Substring(open, close - open + 1);
             // The upstream splitter reads every colon as a bind.
             query = SourceScanner.Apply(query, TimeConst.Matches(inner).Select(m => (m.Index, m.Length, m.Value.Replace(":", Marker))).ToList());
+            // Inline SOQL spells an escaped LIKE wildcard with two backslashes.
+            if (query.Contains(@"\\")) query = Regex.Replace(query, @"'(?:\\.|[^'\\])*'", lit => lit.Value.Replace(@"\\_", @"\_").Replace(@"\\%", @"\%"));
             sb.Append(query);
             i = close + 1;
             if (!start.Groups[1].Value.Equals("find", StringComparison.OrdinalIgnoreCase)) continue;
