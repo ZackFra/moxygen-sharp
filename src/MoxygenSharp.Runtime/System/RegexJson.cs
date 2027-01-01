@@ -119,7 +119,7 @@ public class JSONParser
 
 public static class JSON
 {
-    public static JSONGenerator createGenerator(bool pretty) => new();
+    public static JSONGenerator createGenerator(bool pretty) => new(pretty);
     public static JSONParser createParser(string json) => new(json);
     public static string serialize(object value) => JsonSerializer.Serialize(ToPlain(value));
     public static string serializePretty(object value) => JsonSerializer.Serialize(ToPlain(value), new JsonSerializerOptions { WriteIndented = true });
@@ -343,24 +343,502 @@ public static class JSON
 
 public class JSONGenerator
 {
-    private readonly Dictionary<string, object> values = new();
-    private object written;
-    public void writeStartObject() { }
-    public void writeEndObject() { }
-    public void writeStringField(string name, string value) => values[name] = value;
-    public void writeObjectField(string name, object value) => values[name] = value;
-    public void writeObject(object value) => written = value;
-    public void writeBooleanField(string name, bool value) => values[name] = value;
-    public void writeNumberField(string name, object value) => values[name] = value;
-    public void writeNullField(string name) => values[name] = null;
-    public void writeStartArray() { }
-    public void writeEndArray() { }
-    public void writeFieldName(string name) { }
-    public void writeString(string value) { }
-    public string getAsString() => JSON.serialize(written ?? values);
+    private readonly bool pretty;
+    private readonly List<Container> stack = new();
+    private readonly global::System.Collections.Generic.HashSet<object> visiting = new(global::System.Collections.Generic.ReferenceEqualityComparer.Instance);
+    private IJsonNode root;
+    private string pendingName;
+    private bool closed;
+
+    public JSONGenerator() : this(false) { }
+
+    public JSONGenerator(bool pretty)
+    {
+        this.pretty = pretty;
+    }
+
+    public void close()
+    {
+        if (closed) return;
+        while (stack.Count > 0)
+        {
+            if (stack[stack.Count - 1].IsObject) writeEndObject();
+            else writeEndArray();
+        }
+
+        closed = true;
+    }
+
+    public bool isClosed() => closed;
+
+    public string getAsString()
+    {
+        close();
+        return root == null ? string.Empty : root.Render(pretty, 0);
+    }
+
+    public void writeStartObject()
+    {
+        EnsureOpen();
+        var node = new ObjectNode();
+        Attach(node);
+        stack.Add(new Container(node, true));
+    }
+
+    public void writeEndObject()
+    {
+        EnsureOpen();
+        if (stack.Count == 0 || !stack[stack.Count - 1].IsObject)
+        {
+            throw new JSONException("Cannot write end of object in the current JSON generator context");
+        }
+
+        if (pendingName != null)
+        {
+            throw new JSONException("Cannot end object while a field name is waiting for a value");
+        }
+
+        stack.RemoveAt(stack.Count - 1);
+    }
+
+    public void writeStartArray()
+    {
+        EnsureOpen();
+        var node = new ArrayNode();
+        Attach(node);
+        stack.Add(new Container(node, false));
+    }
+
+    public void writeEndArray()
+    {
+        EnsureOpen();
+        if (stack.Count == 0 || stack[stack.Count - 1].IsObject)
+        {
+            throw new JSONException("Cannot write end of array in the current JSON generator context");
+        }
+
+        stack.RemoveAt(stack.Count - 1);
+    }
+
+    public void writeFieldName(string name)
+    {
+        EnsureOpen();
+        if (stack.Count == 0 || !stack[stack.Count - 1].IsObject)
+        {
+            throw new JSONException("Field names can only be written inside a JSON object");
+        }
+
+        if (pendingName != null)
+        {
+            throw new JSONException("Cannot write a field name before the previous field value");
+        }
+
+        if (name == null)
+        {
+            throw new JSONException("Field name cannot be null");
+        }
+
+        pendingName = name;
+    }
+
+    public void writeString(string value) => WriteRaw(value == null ? "null" : Quote(value));
+    public void writeBoolean(bool value) => WriteRaw(value ? "true" : "false");
+    public void writeNull() => WriteRaw("null");
+    public void writeNumber(int value) => WriteRaw(value.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
+    public void writeNumber(long value) => WriteRaw(value.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
+    public void writeNumber(double value) => WriteRaw(FormatDouble(value));
+    public void writeNumber(decimal value) => WriteRaw(value.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
+    public void writeNumber(object value)
+    {
+        if (value == null)
+        {
+            writeNull();
+            return;
+        }
+
+        switch (value)
+        {
+            case int i: writeNumber(i); break;
+            case long l: writeNumber(l); break;
+            case short s: writeNumber(s); break;
+            case byte b: writeNumber(b); break;
+            case decimal d: writeNumber(d); break;
+            case double db: writeNumber(db); break;
+            case float f: writeNumber((double)f); break;
+            default:
+                writeNumber(Convert.ToDecimal(value, global::System.Globalization.CultureInfo.InvariantCulture));
+                break;
+        }
+    }
+
+    public void writeDate(Date value) => writeString(value == null ? null : value.format());
+    public void writeDateTime(Datetime value) => writeString(value == null ? null : FormatDateTime(value));
+    public void writeTime(Time value) => writeString(value == null ? null : value.toString());
+    public void writeId(ID value) => writeString(value == null ? null : value.toString());
+    public void writeBlob(Blob value) => writeString(value == null ? null : Convert.ToBase64String(value.bytes()));
+
+    public void writeObject(object value)
+    {
+        EnsureOpen();
+        WriteGenerated(value);
+    }
+
+    public void writeStringField(string name, string value)
+    {
+        writeFieldName(name);
+        writeString(value);
+    }
+
+    public void writeBooleanField(string name, bool value)
+    {
+        writeFieldName(name);
+        writeBoolean(value);
+    }
+
+    public void writeNumberField(string name, int value)
+    {
+        writeFieldName(name);
+        writeNumber(value);
+    }
+
+    public void writeNumberField(string name, long value)
+    {
+        writeFieldName(name);
+        writeNumber(value);
+    }
+
+    public void writeNumberField(string name, double value)
+    {
+        writeFieldName(name);
+        writeNumber(value);
+    }
+
+    public void writeNumberField(string name, decimal value)
+    {
+        writeFieldName(name);
+        writeNumber(value);
+    }
+
+    public void writeNumberField(string name, object value)
+    {
+        writeFieldName(name);
+        writeNumber(value);
+    }
+
+    public void writeNullField(string name)
+    {
+        writeFieldName(name);
+        writeNull();
+    }
+
+    public void writeObjectField(string name, object value)
+    {
+        writeFieldName(name);
+        writeObject(value);
+    }
+
+    public void writeDateField(string name, Date value)
+    {
+        writeFieldName(name);
+        writeDate(value);
+    }
+
+    public void writeDateTimeField(string name, Datetime value)
+    {
+        writeFieldName(name);
+        writeDateTime(value);
+    }
+
+    public void writeTimeField(string name, Time value)
+    {
+        writeFieldName(name);
+        writeTime(value);
+    }
+
+    public void writeIdField(string name, ID value)
+    {
+        writeFieldName(name);
+        writeId(value);
+    }
+
+    public void writeBlobField(string name, Blob value)
+    {
+        writeFieldName(name);
+        writeBlob(value);
+    }
+
+    private void WriteGenerated(object value)
+    {
+        switch (value)
+        {
+            case null:
+                writeNull();
+                return;
+            case string s:
+                writeString(s);
+                return;
+            case bool b:
+                writeBoolean(b);
+                return;
+            case int or long or short or byte or decimal or double or float:
+                writeNumber(value);
+                return;
+            case Date d:
+                writeDate(d);
+                return;
+            case Datetime dt:
+                writeDateTime(dt);
+                return;
+            case Time t:
+                writeTime(t);
+                return;
+            case ID id:
+                writeId(id);
+                return;
+            case Blob blob:
+                writeBlob(blob);
+                return;
+            case SObject sobj:
+                WriteGenerated(JSON.deserializeUntyped(JSON.serialize(sobj)));
+                return;
+            case Map<string, object> map:
+                writeStartObject();
+                foreach (var key in map.keySet())
+                {
+                    writeFieldName(key);
+                    WriteGenerated(map.get(key));
+                }
+
+                writeEndObject();
+                return;
+        }
+
+        if (value is global::System.Collections.IDictionary dictionary)
+        {
+            writeStartObject();
+            foreach (global::System.Collections.DictionaryEntry entry in dictionary)
+            {
+                writeFieldName(Convert.ToString(entry.Key));
+                WriteGenerated(entry.Value);
+            }
+
+            writeEndObject();
+            return;
+        }
+
+        if (value is global::System.Collections.IEnumerable enumerable and not string)
+        {
+            writeStartArray();
+            foreach (var item in enumerable)
+            {
+                WriteGenerated(item);
+            }
+
+            writeEndArray();
+            return;
+        }
+
+        if (!value.GetType().IsValueType)
+        {
+            if (!visiting.Add(value))
+            {
+                throw new JSONException("Cannot serialize a circular Apex object graph");
+            }
+        }
+
+        try
+        {
+            writeStartObject();
+            var seen = new global::System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            const global::System.Reflection.BindingFlags flags =
+                global::System.Reflection.BindingFlags.Instance |
+                global::System.Reflection.BindingFlags.Public |
+                global::System.Reflection.BindingFlags.NonPublic;
+            foreach (var field in value.GetType().GetFields(flags))
+            {
+                if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
+                if (!seen.Add(field.Name)) continue;
+                writeFieldName(field.Name);
+                WriteGenerated(field.GetValue(value));
+            }
+
+            foreach (var prop in value.GetType().GetProperties(flags))
+            {
+                if (!prop.CanRead || prop.GetIndexParameters().Length > 0) continue;
+                if (prop.GetMethod == null || prop.GetMethod.IsStatic) continue;
+                if (!seen.Add(prop.Name)) continue;
+                object propValue;
+                try { propValue = prop.GetValue(value); }
+                catch (global::System.Exception) { continue; }
+                writeFieldName(prop.Name);
+                WriteGenerated(propValue);
+            }
+
+            writeEndObject();
+        }
+        finally
+        {
+            if (!value.GetType().IsValueType) visiting.Remove(value);
+        }
+    }
+
+    private void WriteRaw(string raw)
+    {
+        EnsureOpen();
+        Attach(new RawNode(raw));
+    }
+
+    private void Attach(IJsonNode node)
+    {
+        if (stack.Count == 0)
+        {
+            if (root != null)
+            {
+                throw new JSONException("JSON generator already has a root value");
+            }
+
+            root = node;
+            return;
+        }
+
+        var current = stack[stack.Count - 1];
+        if (current.IsObject)
+        {
+            if (pendingName == null)
+            {
+                throw new JSONException("Cannot write a value inside a JSON object without a field name");
+            }
+
+            ((ObjectNode)current.Node).Fields.Add((pendingName, node));
+            pendingName = null;
+            return;
+        }
+
+        ((ArrayNode)current.Node).Items.Add(node);
+    }
+
+    private void EnsureOpen()
+    {
+        if (closed)
+        {
+            throw new JSONException("Cannot write to a closed JSON generator");
+        }
+    }
+
+    private static string Quote(string value) => JsonSerializer.Serialize(value);
+
+    private static string FormatDouble(double value)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value))
+        {
+            throw new JSONException("Cannot write a non-finite JSON number");
+        }
+
+        return value.ToString("G17", global::System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    private static string FormatDateTime(Datetime value) =>
+        value.toDateTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", global::System.Globalization.CultureInfo.InvariantCulture);
+
+    private sealed class Container
+    {
+        public Container(IJsonNode node, bool isObject)
+        {
+            Node = node;
+            IsObject = isObject;
+        }
+
+        public bool IsObject { get; }
+        public IJsonNode Node { get; }
+    }
+
+    private interface IJsonNode
+    {
+        bool IsScalar { get; }
+        string Render(bool pretty, int indent);
+    }
+
+    private sealed class RawNode : IJsonNode
+    {
+        private readonly string raw;
+        public RawNode(string raw) { this.raw = raw; }
+        public bool IsScalar => true;
+        public string Render(bool pretty, int indent) => raw;
+    }
+
+    private sealed class ObjectNode : IJsonNode
+    {
+        public List<(string Name, IJsonNode Value)> Fields { get; } = new();
+        public bool IsScalar => false;
+
+        public string Render(bool pretty, int indent)
+        {
+            if (Fields.Count == 0) return "{}";
+            var builder = new global::System.Text.StringBuilder();
+            builder.Append('{');
+            for (var i = 0; i < Fields.Count; i++)
+            {
+                if (i > 0) builder.Append(',');
+                if (pretty)
+                {
+                    builder.Append('\n');
+                    builder.Append(' ', (indent + 1) * 2);
+                }
+
+                builder.Append(Quote(Fields[i].Name));
+                builder.Append(pretty ? " : " : ":");
+                builder.Append(Fields[i].Value.Render(pretty, indent + 1));
+            }
+
+            if (pretty)
+            {
+                builder.Append('\n');
+                builder.Append(' ', indent * 2);
+            }
+
+            builder.Append('}');
+            return builder.ToString();
+        }
+    }
+
+    private sealed class ArrayNode : IJsonNode
+    {
+        public List<IJsonNode> Items { get; } = new();
+        public bool IsScalar => false;
+
+        public string Render(bool pretty, int indent)
+        {
+            if (Items.Count == 0) return "[]";
+            var scalarsOnly = pretty && Items.TrueForAll(item => item.IsScalar);
+            var builder = new global::System.Text.StringBuilder();
+            builder.Append('[');
+            if (scalarsOnly) builder.Append(' ');
+            for (var i = 0; i < Items.Count; i++)
+            {
+                if (i > 0) builder.Append(pretty && scalarsOnly ? ", " : ",");
+                if (pretty && !scalarsOnly)
+                {
+                    builder.Append('\n');
+                    builder.Append(' ', (indent + 1) * 2);
+                }
+
+                builder.Append(Items[i].Render(pretty, indent + 1));
+            }
+
+            if (scalarsOnly) builder.Append(' ');
+            if (pretty && !scalarsOnly)
+            {
+                builder.Append('\n');
+                builder.Append(' ', indent * 2);
+            }
+
+            builder.Append(']');
+            return builder.ToString();
+        }
+    }
 }
 
 public static class JSONSupport
 {
-    public static JSONGenerator createGenerator(bool pretty) => new();
+    public static JSONGenerator createGenerator(bool pretty) => new(pretty);
 }
