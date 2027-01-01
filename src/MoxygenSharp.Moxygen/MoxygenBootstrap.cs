@@ -68,11 +68,9 @@ public static class MoxygenBootstrap
         {
             PrepareQuery(query);
             binds = NormalizeBinds(binds);
-            var rows = binds == null || binds.size() == 0
+            return binds == null || binds.size() == 0
                 ? MockDatabase.query(query)
                 : MockDatabase.queryWithBinds(query, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
-            FormulaRuntime.Apply(rows);
-            return rows;
         };
         LocalDatabase.AggregateHandler = (query, binds) =>
         {

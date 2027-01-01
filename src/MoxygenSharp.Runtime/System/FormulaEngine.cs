@@ -18,6 +18,7 @@ internal sealed class FormulaDefinition
     public bool TreatBlanksAsZero { get; init; }
     public int Scale { get; init; }
     public string[] ReferencedFields { get; init; }
+    public Dictionary<string, object> InputTypes { get; init; }
     public bool Supported { get; init; }
 }
 
@@ -34,6 +35,8 @@ public static class FormulaRuntime
 {
     [ThreadStatic]
     private static HashSet<string> evaluating;
+
+    private static readonly Dictionary<string, FormulaDefinition> Definitions = new(StringComparer.OrdinalIgnoreCase);
 
     public static bool IsCalculated(string objectName, string fieldName) =>
         Describe(objectName, fieldName)?.isCalculated() == true;
@@ -202,9 +205,16 @@ public static class FormulaRuntime
             return null;
         }
 
+        var cacheKey = objectName + "." + describe.getName();
+        if (Definitions.TryGetValue(cacheKey, out var cached))
+        {
+            return cached;
+        }
+
         var formula = NormalizeFormula(describe.getCalculatedFormula(), objectName);
-        var compiled = SformulaHost.TryCompile(formula, BuildInputTypes(objectName, formula), describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.getScale()), out var fields);
-        return new FormulaDefinition
+        var inputTypes = BuildInputTypes(objectName, formula);
+        var compiled = SformulaHost.TryCompile(formula, inputTypes, describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.getScale()), out var fields);
+        var definition = new FormulaDefinition
         {
             ObjectName = objectName,
             FieldName = fieldName,
@@ -213,8 +223,11 @@ public static class FormulaRuntime
             TreatBlanksAsZero = describe.isFormulaTreatNullNumberAsZero(),
             Scale = describe.getScale(),
             ReferencedFields = fields,
+            InputTypes = inputTypes,
             Supported = compiled
         };
+        Definitions[cacheKey] = definition;
+        return definition;
     }
 
     private static DescribeFieldResult Describe(string objectName, string fieldName)
@@ -445,7 +458,7 @@ public static class FormulaRuntime
             ["blankAsZero"] = definition.TreatBlanksAsZero,
             ["returnType"] = ReturnType(definition.ResultType),
             ["scale"] = ScaleOption(definition.Scale),
-            ["inputTypes"] = BuildInputTypes(definition.ObjectName, definition.Formula),
+            ["inputTypes"] = definition.InputTypes ?? BuildInputTypes(definition.ObjectName, definition.Formula),
             ["context"] = BuildContext(record, definition)
         };
     }
