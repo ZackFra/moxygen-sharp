@@ -59,6 +59,7 @@ public class Database
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
         Limits.recordQuery(rows.size());
+        FormulaRuntime.Apply(rows);
         return new QueryRows(rows);
     }
 

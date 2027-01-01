@@ -488,7 +488,12 @@ public static class SchemaCatalog
         Field("Task", "WhoId", DisplayType.REFERENCE, "Who", "Contact,Lead"),
         Field("Task", "CompletedDateTime", DisplayType.DATETIME),
         Field("Task", "ActivityDate", DisplayType.DATE),
-        Field("Task", "Priority", DisplayType.PICKLIST)
+        Field("Task", "Priority", DisplayType.PICKLIST),
+        Field("Task", "WhatName__c", DisplayType.STRING) with { Formula = "What.Name" },
+        Field("Task", "WhoName__c", DisplayType.STRING) with { Formula = "Who.Name" },
+        Field("Task", "WhoEmail__c", DisplayType.STRING) with { Formula = "Who.Email" },
+        Field("Task", "LowerWhatName__c", DisplayType.STRING) with { Formula = "what.name" },
+        Field("Task", "LowerWhoEmail__c", DisplayType.STRING) with { Formula = "who.email" }
     }).ToArray();
 
     private static FieldDef[] OrderFields() => CommonFields("Order").Concat(new[]
