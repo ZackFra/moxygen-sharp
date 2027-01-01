@@ -407,7 +407,8 @@ public static class SchemaCatalog
         Field("Contact", "Phone", DisplayType.PHONE),
         Field("Contact", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
         Field("Contact", "Title", DisplayType.STRING),
-        Field("Contact", "MailingCity", DisplayType.STRING)
+        Field("Contact", "MailingCity", DisplayType.STRING),
+        Field("Contact", "HasOptedOutOfEmail", DisplayType.BOOLEAN)
     }).ToArray();
 
     private static FieldDef[] OpportunityFields() => CommonFields("Opportunity").Concat(new[]
@@ -435,6 +436,7 @@ public static class SchemaCatalog
         Field("Lead", "ConvertedOpportunityId", DisplayType.REFERENCE, "ConvertedOpportunity", "Opportunity"),
         Field("Lead", "ConvertedDate", DisplayType.DATE),
         Field("Lead", "LastActivityDate", DisplayType.DATE),
+        Field("Lead", "HasOptedOutOfEmail", DisplayType.BOOLEAN),
         Field("Lead", "Name", DisplayType.STRING)
     }).ToArray();
 
