@@ -108,6 +108,8 @@ private class CoveragePlatformCompatTest {
 
     @IsTest
     static void eventsDeliverInOrder() {
+        CoveragePlatformSupport.received.clear();
+        CoveragePlatformSupport.errors.clear();
         List<Database.SaveResult> results = EventBus.publish(new List<CoverageSignal__e>{
             new CoverageSignal__e(Message__c = 'a'), new CoverageSignal__e(Message__c = 'b')
         });
@@ -121,6 +123,8 @@ private class CoveragePlatformCompatTest {
 
     @IsTest
     static void eventValidationAndUuid() {
+        CoveragePlatformSupport.received.clear();
+        CoveragePlatformSupport.errors.clear();
         Database.SaveResult bad = EventBus.publish(new CoverageSignal__e(Message__c = 'x'.repeat(100)));
         Assert.isFalse(bad.isSuccess());
         CoverageSignal__e e = (CoverageSignal__e) CoverageSignal__e.SObjectType.newSObject(null, true);
@@ -129,6 +133,8 @@ private class CoveragePlatformCompatTest {
 
     @IsTest
     static void publishBehavior() {
+        CoveragePlatformSupport.received.clear();
+        CoveragePlatformSupport.errors.clear();
         Savepoint sp = Database.setSavepoint();
         EventBus.publish(new CoverageCommit__e(Message__c = 'lost'));
         EventBus.publish(new CoverageSignal__e(Message__c = 'kept'));
@@ -142,6 +148,8 @@ private class CoveragePlatformCompatTest {
 
     @IsTest
     static void eventRetries() {
+        CoveragePlatformSupport.received.clear();
+        CoveragePlatformSupport.errors.clear();
         EventBus.publish(new CoverageSignal__e(Message__c = 'retry'));
         Test.getEventBus().deliver();
         Test.getEventBus().deliver();
@@ -153,6 +161,8 @@ private class CoveragePlatformCompatTest {
 
     @IsTest
     static void eventCheckpointAndChain() {
+        CoveragePlatformSupport.received.clear();
+        CoveragePlatformSupport.errors.clear();
         EventBus.publish(new List<CoverageSignal__e>{
             new CoverageSignal__e(Message__c = 'checkpoint'), new CoverageSignal__e(Message__c = 'chain')
         });
