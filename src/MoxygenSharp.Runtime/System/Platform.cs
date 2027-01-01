@@ -43,6 +43,8 @@ public static class Limits
     {
         queries++;
         queryRows += rows;
+        enforce(queries, getLimitQueries(), "Too many SOQL queries: " + queries);
+        enforce(queryRows, getLimitQueryRows(), "Too many query rows: " + queryRows);
     }
 
     public static void recordDml() => recordDml(0);
@@ -51,10 +53,19 @@ public static class Limits
     {
         dmlStatements++;
         dmlRows += rows;
+        enforce(dmlStatements, getLimitDmlStatements(), "Too many DML statements: " + dmlStatements);
+        enforce(dmlRows, getLimitDmlRows(), "Too many DML rows: " + dmlRows);
     }
 
-    public static void recordCallout() => callouts++;
+    public static void recordCallout()
+    {
+        callouts++;
+        enforce(callouts, getLimitCallouts(), "Too many callouts: " + callouts);
+    }
+
     public static void recordQueueable() => queueableJobs++;
+
+    public static void recordFuture() => futureCalls++;
 
     public static void reset()
     {
@@ -70,7 +81,19 @@ public static class Limits
         emailInvocations = 0;
     }
 
-    public static void recordSosl() => soslQueries++;
+    public static void recordSosl()
+    {
+        soslQueries++;
+        enforce(soslQueries, getLimitSoslQueries(), "Too many SOSL queries: " + soslQueries);
+    }
+
+    private static void enforce(int used, int limit, string message)
+    {
+        if (used > limit)
+        {
+            throw new LimitException(message);
+        }
+    }
 }
 
 public class Savepoint

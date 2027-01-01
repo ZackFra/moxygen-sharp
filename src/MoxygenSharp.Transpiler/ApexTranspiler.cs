@@ -155,7 +155,7 @@ public static class ApexTranspiler
             var args = string.Join(", ", parameters.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(parameter => parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries).Last()));
             var futureName = name + "_future" + suffix++;
-            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            AsyncRuntime.Enqueue(() => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
+            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            Limits.recordFuture();\n            AsyncRuntime.Enqueue(() => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
             var methodStart = attribute + signature.Index;
             code = code.Substring(0, methodStart) + replacement + code.Substring(closeBrace + 1);
             searchFrom = methodStart + replacement.Length;
