@@ -24,6 +24,7 @@ internal static class BusinessHoursRuntime
         }
 
         var hours = Load(businessHoursId);
+        RefreshHolidays();
         return IsOpen(hours, ToLocal(hours, target));
     }
 
@@ -40,6 +41,7 @@ internal static class BusinessHoursRuntime
             return null;
         }
 
+        RefreshHolidays();
         var local = ToLocal(hours, target);
         if (IsOpen(hours, local))
         {
@@ -64,6 +66,7 @@ internal static class BusinessHoursRuntime
             return startDate;
         }
 
+        RefreshHolidays();
         var local = ToLocal(hours, startDate);
         return FromLocal(hours, Walk(hours, local, remaining));
     }
@@ -81,6 +84,7 @@ internal static class BusinessHoursRuntime
             return 0;
         }
 
+        RefreshHolidays();
         var start = ToLocal(hours, startDate);
         var end = ToLocal(hours, endDate);
         if (end < start)
@@ -123,6 +127,16 @@ internal static class BusinessHoursRuntime
 
     private static bool IsOpen(SObject hours, global::System.DateTime local)
     {
+        if (!IsWeekdayOpen(hours, local))
+        {
+            return false;
+        }
+
+        return !HolidayCloses(local);
+    }
+
+    private static bool IsWeekdayOpen(SObject hours, global::System.DateTime local)
+    {
         if (!IsActive(hours))
         {
             return false;
@@ -160,34 +174,19 @@ internal static class BusinessHoursRuntime
 
     private static global::System.DateTime? FindNextStart(SObject hours, global::System.DateTime local)
     {
-        for (var offset = 0; offset < 14; offset++)
+        global::System.DateTime? best = null;
+        for (var offset = -1; offset <= 32; offset++)
         {
-            var day = local.Date.AddDays(offset);
-            var window = Window(hours, (int)day.DayOfWeek);
-            if (window.Closed)
+            foreach (var interval in OpenIntervals(hours, local.Date.AddDays(offset)))
             {
-                continue;
-            }
-
-            if (window.AllDay)
-            {
-                var start = day;
-                if (start > local)
+                if (interval.Start > local && (best == null || interval.Start < best.Value))
                 {
-                    return start;
+                    best = interval.Start;
                 }
-
-                continue;
-            }
-
-            var open = day.Add(window.Start);
-            if (open > local)
-            {
-                return open;
             }
         }
 
-        return null;
+        return best;
     }
 
     private static global::System.DateTime Walk(SObject hours, global::System.DateTime local, long remainingMs)
@@ -307,27 +306,12 @@ internal static class BusinessHoursRuntime
 
     private static global::System.DateTime? CurrentWindowEnd(SObject hours, global::System.DateTime local)
     {
-        var time = local.TimeOfDay;
-        var today = Window(hours, (int)local.DayOfWeek);
-        if (today.AllDay)
+        foreach (var interval in NearbyOpenIntervals(hours, local))
         {
-            return local.Date.AddDays(1);
-        }
-
-        if (!today.Closed && !today.Overnight && time >= today.Start && time < today.End)
-        {
-            return local.Date.Add(today.End);
-        }
-
-        if (!today.Closed && today.Overnight && time >= today.Start)
-        {
-            return local.Date.AddDays(1).Add(today.End);
-        }
-
-        var previous = Window(hours, ((int)local.DayOfWeek + 6) % 7);
-        if (previous.Overnight && time < previous.End)
-        {
-            return local.Date.Add(previous.End);
+            if (local >= interval.Start && local < interval.End)
+            {
+                return interval.End;
+            }
         }
 
         return null;
@@ -336,31 +320,199 @@ internal static class BusinessHoursRuntime
     private static global::System.DateTime? CurrentWindowStart(SObject hours, global::System.DateTime local)
     {
         var probe = local.AddMilliseconds(-1);
-        var time = probe.TimeOfDay;
-        var day = probe.Date;
-        var today = Window(hours, (int)probe.DayOfWeek);
-        if (today.AllDay)
+        foreach (var interval in NearbyOpenIntervals(hours, probe))
         {
-            return day;
-        }
-
-        if (!today.Closed && !today.Overnight && time >= today.Start && time < today.End)
-        {
-            return day.Add(today.Start);
-        }
-
-        if (!today.Closed && today.Overnight && time >= today.Start)
-        {
-            return day.Add(today.Start);
-        }
-
-        var previous = Window(hours, ((int)probe.DayOfWeek + 6) % 7);
-        if (previous.Overnight && time < previous.End)
-        {
-            return day.AddDays(-1).Add(previous.Start);
+            if (probe >= interval.Start && probe < interval.End)
+            {
+                return interval.Start;
+            }
         }
 
         return null;
+    }
+
+    private static List<OpenInterval> NearbyOpenIntervals(SObject hours, global::System.DateTime local)
+    {
+        var intervals = new List<OpenInterval>();
+        intervals.AddRange(OpenIntervals(hours, local.Date.AddDays(-1)));
+        intervals.AddRange(OpenIntervals(hours, local.Date));
+        intervals.AddRange(OpenIntervals(hours, local.Date.AddDays(1)));
+        return intervals;
+    }
+
+    private static List<OpenInterval> OpenIntervals(SObject hours, global::System.DateTime day)
+    {
+        var intervals = new List<OpenInterval>();
+        AddWeekdayInterval(hours, day, intervals);
+        SubtractHolidays(intervals, day);
+        return intervals;
+    }
+
+    private static void AddWeekdayInterval(SObject hours, global::System.DateTime day, List<OpenInterval> intervals)
+    {
+        if (!IsActive(hours))
+        {
+            return;
+        }
+
+        var window = Window(hours, (int)day.DayOfWeek);
+        if (window.Closed)
+        {
+            return;
+        }
+
+        if (window.AllDay)
+        {
+            intervals.Add(new OpenInterval(day, day.AddDays(1)));
+            return;
+        }
+
+        if (window.Overnight)
+        {
+            intervals.Add(new OpenInterval(day.Add(window.Start), day.AddDays(1).Add(window.End)));
+            return;
+        }
+
+        intervals.Add(new OpenInterval(day.Add(window.Start), day.Add(window.End)));
+    }
+
+    private static void SubtractHolidays(List<OpenInterval> intervals, global::System.DateTime day)
+    {
+        foreach (var holiday in HolidayClosures())
+        {
+            if (!holiday.AppliesOn(day) && !holiday.AppliesOn(day.AddDays(1)) && !holiday.AppliesOn(day.AddDays(-1)))
+            {
+                continue;
+            }
+
+            var closed = holiday.Interval();
+            for (var i = intervals.Count - 1; i >= 0; i--)
+            {
+                var current = intervals[i];
+                if (closed.End <= current.Start || closed.Start >= current.End)
+                {
+                    continue;
+                }
+
+                intervals.RemoveAt(i);
+                if (closed.Start > current.Start)
+                {
+                    intervals.Add(new OpenInterval(current.Start, closed.Start));
+                }
+
+                if (closed.End < current.End)
+                {
+                    intervals.Add(new OpenInterval(closed.End, current.End));
+                }
+            }
+        }
+    }
+
+    private static bool HolidayCloses(global::System.DateTime local)
+    {
+        foreach (var holiday in HolidayClosures())
+        {
+            var closed = holiday.Interval();
+            if (local >= closed.Start && local < closed.End)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static List<HolidayClosure> holidayCache;
+
+    private static void RefreshHolidays()
+    {
+        holidayCache = LoadHolidays();
+    }
+
+    private static List<HolidayClosure> HolidayClosures() => holidayCache ?? LoadHolidays();
+
+    private static List<HolidayClosure> LoadHolidays()
+    {
+        var closures = new List<HolidayClosure>();
+        List<SObject> rows;
+        try
+        {
+            rows = LocalDatabase.QueryHandler?.Invoke(
+                "SELECT Id, ActivityDate, IsAllDay, StartTimeInMinutes, EndTimeInMinutes, IsRecurrence FROM Holiday",
+                new Map<string, object>()) ?? new List<SObject>();
+        }
+        catch (Exception)
+        {
+            return closures;
+        }
+
+        foreach (var row in rows)
+        {
+            // Recurrence expansion is not implemented; a recurring Holiday still
+            // closes its stored ActivityDate when that date is present.
+            var date = AsDate(row.get("ActivityDate"));
+            if (date == null)
+            {
+                continue;
+            }
+
+            var startMinutes = AsInt(row.get("StartTimeInMinutes"));
+            var endMinutes = AsInt(row.get("EndTimeInMinutes"));
+            var allDay = row.get("IsAllDay") is bool allDayFlag
+                ? allDayFlag
+                : startMinutes == null || endMinutes == null;
+            if (!allDay && (startMinutes == null || endMinutes == null || endMinutes <= startMinutes))
+            {
+                continue;
+            }
+
+            closures.Add(new HolidayClosure(date.Value, allDay, startMinutes ?? 0, endMinutes ?? 0));
+        }
+
+        return closures;
+    }
+
+    private static DateTime? AsDate(object value)
+    {
+        if (value is Date date)
+        {
+            return date.toDateTime().Date;
+        }
+
+        if (value is Datetime datetime)
+        {
+            return datetime.date().toDateTime().Date;
+        }
+
+        if (value is global::System.DateTime net)
+        {
+            return net.Date;
+        }
+
+        if (value is string text && !string.IsNullOrWhiteSpace(text) &&
+            global::System.DateTime.TryParse(text, out var parsed))
+        {
+            return parsed.Date;
+        }
+
+        return null;
+    }
+
+    private static int? AsInt(object value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Convert.ToInt32(value);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static global::System.DateTime? FindPreviousOpen(SObject hours, global::System.DateTime local)
@@ -486,5 +638,45 @@ internal static class BusinessHoursRuntime
         public bool Overnight { get; init; }
         public TimeSpan Start { get; init; }
         public TimeSpan End { get; init; }
+    }
+
+    private readonly struct OpenInterval
+    {
+        public OpenInterval(global::System.DateTime start, global::System.DateTime end)
+        {
+            Start = start;
+            End = end;
+        }
+
+        public global::System.DateTime Start { get; }
+        public global::System.DateTime End { get; }
+    }
+
+    private sealed class HolidayClosure
+    {
+        public HolidayClosure(global::System.DateTime date, bool allDay, int startMinutes, int endMinutes)
+        {
+            Date = date.Date;
+            AllDay = allDay;
+            StartMinutes = startMinutes;
+            EndMinutes = endMinutes;
+        }
+
+        public global::System.DateTime Date { get; }
+        public bool AllDay { get; }
+        public int StartMinutes { get; }
+        public int EndMinutes { get; }
+
+        public bool AppliesOn(global::System.DateTime day) => day.Date == Date;
+
+        public OpenInterval Interval()
+        {
+            if (AllDay)
+            {
+                return new OpenInterval(Date, Date.AddDays(1));
+            }
+
+            return new OpenInterval(Date.AddMinutes(StartMinutes), Date.AddMinutes(EndMinutes));
+        }
     }
 }
