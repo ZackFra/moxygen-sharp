@@ -78,23 +78,40 @@ public class Messaging
     public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
     {
         var results = new List<SendEmailResult>();
+        var deliveries = new List<SingleEmailMessage>();
+        var filterPlans = new List<OptOutFilterPlan>();
+        SendEmailResult firstFailure = null;
         if (messages != null)
         {
             foreach (var message in messages)
             {
                 ApplyTemplateIfNeeded(message);
                 ApplyTreatBodiesAsTemplate(message);
-                var failure = OptOutFailure(message);
-                if (failure != null)
+                var evaluation = EvaluateOptOut(message);
+                if (evaluation.Failure != null)
                 {
-                    results.add(failure);
+                    results.add(evaluation.Failure);
+                    firstFailure ??= evaluation.Failure;
                     continue;
                 }
 
-                SaveActivityIfNeeded(message);
-                Sent.add(message);
+                deliveries.add(message);
+                filterPlans.add(evaluation.FilterPlan);
                 results.add(new SendEmailResult { success = true });
             }
+        }
+
+        if (allOrNothing && firstFailure != null)
+        {
+            throw new EmailException(FirstErrorMessage(firstFailure));
+        }
+
+        for (var i = 0; i < deliveries.size(); i++)
+        {
+            var message = deliveries[i];
+            ApplyFilterPlan(message, filterPlans[i]);
+            SaveActivityIfNeeded(message);
+            Sent.add(message);
         }
 
         return results.ToArray();
@@ -436,43 +453,251 @@ public class Messaging
         }
     }
 
-    private static SendEmailResult OptOutFailure(SingleEmailMessage message)
+    private sealed class OptOutEvaluation
     {
+        public SendEmailResult Failure { get; set; }
+        public OptOutFilterPlan FilterPlan { get; set; }
+    }
+
+    private sealed class OptOutFilterPlan
+    {
+        public List<string> ToAddresses { get; set; }
+        public List<string> CcAddresses { get; set; }
+        public List<string> BccAddresses { get; set; }
+    }
+
+    private static OptOutEvaluation EvaluateOptOut(SingleEmailMessage message)
+    {
+        var evaluation = new OptOutEvaluation();
         if (message == null || !EnforcesOptOut(message.getOptOutPolicy()))
         {
-            return null;
+            return evaluation;
         }
 
-        var target = LoadRecord(ParseId(message.getTargetObjectId()));
-        if (!IsOptedOutRecipient(target))
+        var optedOut = CollectOptedOutRecipients(message);
+        if (optedOut.Count == 0)
         {
-            return null;
+            return evaluation;
         }
 
+        if (string.Equals(message.getOptOutPolicy(), "REJECT", StringComparison.OrdinalIgnoreCase))
+        {
+            evaluation.Failure = OptOutFailure(optedOut[0].Id, message.getOptOutPolicy());
+            return evaluation;
+        }
+
+        var plan = BuildFilterPlan(message, optedOut);
+        if (!HasRemainingRecipient(message, plan, optedOut))
+        {
+            evaluation.Failure = OptOutFailure(optedOut[0].Id, message.getOptOutPolicy());
+            return evaluation;
+        }
+
+        evaluation.FilterPlan = plan;
+        return evaluation;
+    }
+
+    private static SendEmailResult OptOutFailure(string recipientId, string policy)
+    {
+        var setting = string.Equals(policy, "FILTER", StringComparison.OrdinalIgnoreCase) ? "FILTER" : "REJECT";
         var error = new SendEmailError
         {
             statusCode = "EMAIL_OPTED_OUT",
-            message = "A single email message was sent with the REJECT setting in the optOutPolicy field to recipients that have opted out from receiving email.",
-            targetObjectId = message.getTargetObjectId()
+            message = "A single email message was sent with the " + setting + " setting in the optOutPolicy field to recipients that have opted out from receiving email.",
+            targetObjectId = recipientId
         };
         var result = new SendEmailResult { success = false };
         result.errors.add(error);
         return result;
     }
 
-    private static bool EnforcesOptOut(string policy) =>
-        string.Equals(policy, "FILTER", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(policy, "REJECT", StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsOptedOutRecipient(SObject record)
+    private static List<(string Id, SObject Record)> CollectOptedOutRecipients(SingleEmailMessage message)
     {
-        if (record == null)
+        var optedOut = new List<(string Id, SObject Record)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Consider(string recipientId)
+        {
+            if (!TryParseRecipientId(recipientId, out var parsedId))
+            {
+                return;
+            }
+
+            var normalizedId = parsedId.ToString();
+            if (!seen.Add(normalizedId))
+            {
+                return;
+            }
+
+            var record = LoadCheckedRecipient(normalizedId);
+            if (IsOptedOutRecipient(record))
+            {
+                optedOut.Add((record.Id?.ToString() ?? normalizedId, record));
+            }
+        }
+
+        if (message.getTreatTargetObjectAsRecipient())
+        {
+            Consider(message.getTargetObjectId());
+        }
+
+        ConsiderAddressIds(message.getToAddresses(), Consider);
+        ConsiderAddressIds(message.getCcAddresses(), Consider);
+        ConsiderAddressIds(message.getBccAddresses(), Consider);
+        return optedOut;
+    }
+
+    private static void ConsiderAddressIds(List<string> addresses, Action<string> consider)
+    {
+        if (addresses == null)
+        {
+            return;
+        }
+
+        foreach (var address in addresses)
+        {
+            if (TryParseRecipientId(address, out var id))
+            {
+                consider(id.ToString());
+            }
+        }
+    }
+
+    private static OptOutFilterPlan BuildFilterPlan(SingleEmailMessage message, List<(string Id, SObject Record)> optedOut)
+    {
+        return new OptOutFilterPlan
+        {
+            ToAddresses = FilterAddresses(message.getToAddresses(), optedOut),
+            CcAddresses = FilterAddresses(message.getCcAddresses(), optedOut),
+            BccAddresses = FilterAddresses(message.getBccAddresses(), optedOut)
+        };
+    }
+
+    private static List<string> FilterAddresses(List<string> addresses, List<(string Id, SObject Record)> optedOut)
+    {
+        var remaining = new List<string>();
+        if (addresses == null)
+        {
+            return remaining;
+        }
+
+        foreach (var address in addresses)
+        {
+            if (!IsOptedOutAddress(address, optedOut))
+            {
+                remaining.add(address);
+            }
+        }
+
+        return remaining;
+    }
+
+    private static bool HasRemainingRecipient(
+        SingleEmailMessage message,
+        OptOutFilterPlan plan,
+        List<(string Id, SObject Record)> optedOut)
+    {
+        if ((plan.ToAddresses != null && plan.ToAddresses.size() > 0) ||
+            (plan.CcAddresses != null && plan.CcAddresses.size() > 0) ||
+            (plan.BccAddresses != null && plan.BccAddresses.size() > 0))
+        {
+            return true;
+        }
+
+        if (!message.getTreatTargetObjectAsRecipient())
         {
             return false;
         }
 
-        if (!string.Equals(record.ApiName, "Contact", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(record.ApiName, "Lead", StringComparison.OrdinalIgnoreCase))
+        var targetId = message.getTargetObjectId();
+        return !string.IsNullOrWhiteSpace(targetId) && !IsOptedOutAddress(targetId, optedOut);
+    }
+
+    private static void ApplyFilterPlan(SingleEmailMessage message, OptOutFilterPlan plan)
+    {
+        if (message == null || plan == null)
+        {
+            return;
+        }
+
+        message.setToAddresses(plan.ToAddresses);
+        message.setCcAddresses(plan.CcAddresses);
+        message.setBccAddresses(plan.BccAddresses);
+    }
+
+    private static bool IsOptedOutAddress(string address, List<(string Id, SObject Record)> optedOut)
+    {
+        if (!TryParseRecipientId(address, out var id))
+        {
+            return false;
+        }
+
+        foreach (var recipient in optedOut)
+        {
+            if (IdsEqual(id, recipient.Id) || IdsEqual(id, recipient.Record?.Id))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IdsEqual(ID left, string right)
+    {
+        if (left == null || string.IsNullOrWhiteSpace(right) || !TryParseRecipientId(right, out var parsed))
+        {
+            return false;
+        }
+
+        return left.Equals(parsed);
+    }
+
+    private static bool IdsEqual(ID left, ID right) => left != null && right != null && left.Equals(right);
+
+    private static SObject LoadCheckedRecipient(string recipientId)
+    {
+        if (!TryParseRecipientId(recipientId, out var id))
+        {
+            return null;
+        }
+
+        var record = LoadRecord(id);
+        return IsCheckedRecipientType(record) ? record : null;
+    }
+
+    private static bool TryParseRecipientId(string value, out ID id)
+    {
+        id = null;
+        if (string.IsNullOrWhiteSpace(value) || value.IndexOf('@') >= 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            id = ID.valueOf(value);
+            return true;
+        }
+        catch (global::System.Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool EnforcesOptOut(string policy) =>
+        string.Equals(policy, "FILTER", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(policy, "REJECT", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsCheckedRecipientType(SObject record) =>
+        record != null &&
+        (string.Equals(record.ApiName, "Contact", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(record.ApiName, "Lead", StringComparison.OrdinalIgnoreCase) ||
+         string.Equals(record.ApiName, "User", StringComparison.OrdinalIgnoreCase));
+
+    private static bool IsOptedOutRecipient(SObject record)
+    {
+        if (!IsCheckedRecipientType(record))
         {
             return false;
         }
@@ -484,6 +709,17 @@ public class Messaging
         }
 
         return value != null && Convert.ToBoolean(value);
+    }
+
+    private static string FirstErrorMessage(SendEmailResult result)
+    {
+        var errors = result?.getErrors();
+        if (errors != null && errors.size() > 0 && !string.IsNullOrEmpty(errors[0].getMessage()))
+        {
+            return errors[0].getMessage();
+        }
+
+        return "SendEmail failed.";
     }
 
     private static void SaveActivityIfNeeded(SingleEmailMessage message)
@@ -582,6 +818,11 @@ public class Messaging
         for (var i = 0; i < targets.size(); i++)
         {
             var whoId = targets[i];
+            if (IsOptedOutRecipient(LoadRecord(whoId)))
+            {
+                continue;
+            }
+
             var whatId = i < whatIds.size() ? whatIds[i] : null;
             var rendered = templateId == null
                 ? new SingleEmailMessage()
