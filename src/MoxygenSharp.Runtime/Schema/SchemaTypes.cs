@@ -100,10 +100,10 @@ public partial class SObjectType
         return record;
     }
 
-    public bool isAccessible() => true;
-    public bool isCreateable() => true;
-    public bool isUpdateable() => true;
-    public bool isDeletable() => true;
+    public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
+    public bool isCreateable() => SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isUpdateable() => SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isDeletable() => SecurityRuntime.Can(name, AccessOp.Delete);
     public bool isQueryable() => true;
     public override string ToString() => name;
     public string getDescribeName() => name;
@@ -121,7 +121,7 @@ public class SObjectField
     public override string ToString() => describe.getName();
 }
 
-public class DescribeSObjectResult
+public partial class DescribeSObjectResult
 {
     public DescribeSObjectResult(SObjectType token, string name, string keyPrefix, FieldDef[] fields, ChildRelationshipDef[] children, bool isCustom)
     {
@@ -152,13 +152,13 @@ public class DescribeSObjectResult
     public string getPluralLabel() => getLabelPlural();
     public string getKeyPrefix() => keyPrefix;
     public bool isCustom() => custom;
-    public bool isDeletable() => true;
-    public bool isUpdateable() => true;
+    public bool isDeletable() => SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isUpdateable() => SecurityRuntime.Can(name, AccessOp.Edit);
     public bool isSearchable() => true;
     public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? name + "s";
     public string getLocalName() => name;
-    public bool isAccessible() => true;
-    public bool isCreateable() => true;
+    public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
+    public bool isCreateable() => SecurityRuntime.Can(name, AccessOp.Create);
     public bool isQueryable() => true;
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
@@ -248,7 +248,7 @@ public partial class DescribeFieldResult
     public string getName() => field.Name;
     public DisplayType getType() => field.Type;
     public bool isMasterDetail() => field.MasterDetail;
-    public bool isAccessible() => true;
+    public bool isAccessible() => SecurityRuntime.CanField(this, AccessOp.Read);
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
     public string getRelationshipName()
     {

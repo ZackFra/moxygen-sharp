@@ -91,6 +91,7 @@ public static partial class SchemaCatalog
         RegisterStandard("BusinessHours", "01m", BusinessHoursFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Holiday", "0C0", HolidayFields(), Array.Empty<ChildRelationshipDef>());
         RegisterApprovalObjects();
+        RegisterSecurityObjects();
     }
 
     public static Map<string, SObjectType> GlobalDescribe()

@@ -141,23 +141,23 @@ public static class Math
 
 public static class UserInfo
 {
-    public static ID getUserId() => ID.valueOf("005000000000001");
-    public static string getUserName() => "local@moxygen.sharp";
-    public static string getName() => "Local User";
-    public static ID getProfileId() => ID.valueOf("00e000000000001");
-    public static string getLocale() => "en_US";
-    public static TimeZone getTimeZone() => TimeZone.getTimeZone("America/Los_Angeles");
+    public static ID getUserId() => SecurityRuntime.UserId;
+    public static string getUserName() => SecurityRuntime.UserText("Username", "local@moxygen.sharp");
+    public static string getName() => SecurityRuntime.UserName();
+    public static ID getProfileId() => SecurityRuntime.ProfileId;
+    public static string getLocale() => SecurityRuntime.UserText("LocaleSidKey", "en_US", "en_US");
+    public static TimeZone getTimeZone() => TimeZone.getTimeZone(SecurityRuntime.UserText("TimeZoneSidKey", "America/Los_Angeles", "America/Los_Angeles"));
     public static ID getOrganizationId() => ID.valueOf("00D000000000001");
     public static string getOrganizationName() => "Moxygen Sharp";
-    public static string getFirstName() => "Local";
-    public static string getLastName() => "User";
-    public static string getUserEmail() => "local@moxygen.sharp";
-    public static string getLanguage() => "en_US";
+    public static string getFirstName() => SecurityRuntime.UserText("FirstName", "Local");
+    public static string getLastName() => SecurityRuntime.UserText("LastName", "User");
+    public static string getUserEmail() => SecurityRuntime.UserText("Email", "local@moxygen.sharp");
+    public static string getLanguage() => SecurityRuntime.UserText("LanguageLocaleKey", "en_US", "en_US");
     public static string getDefaultCurrency() => "USD";
     public static string getSessionId() => "local-session";
     public static bool isMultiCurrencyOrganization() => false;
     public static string getUserType() => "Standard";
-    public static ID getUserRoleId() => ID.valueOf("00E000000000001");
+    public static ID getUserRoleId() => SecurityRuntime.RoleId;
     public static bool isCurrentUserLicensed(string namespacePrefix) => true;
     public static string getUiTheme() => "Theme4d";
     public static string getUiThemeDisplayed() => "Theme4d";
@@ -231,6 +231,7 @@ public static class CustomPermissionRuntime
                 }
             }
 
+            SecurityRuntime.AddProfileSet(assignedPermissionSets);
             if (assignedPermissionSets.Count == 0)
             {
                 return false;
@@ -484,12 +485,7 @@ public class System
         if (!Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException(Convert.ToString(message) ?? $"Expected {expected} but was {actual}");
     }
     public static void assertNotEquals(object expected, object actual) { if (Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException("Expected values to differ"); }
-    public static IDisposable runAs(SObject user) => new RunAsScope();
-
-    private sealed class RunAsScope : IDisposable
-    {
-        public void Dispose() { }
-    }
+    public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
 }
 
 public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST }

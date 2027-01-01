@@ -14,7 +14,7 @@ public partial class Exception : global::System.Exception
     public void setMessage(string message) { _apexMessage = message; }
 }
 
-public class DmlException : Exception
+public partial class DmlException : Exception
 {
     public DmlException() { }
     public DmlException(string message) : base(message) { }
@@ -45,7 +45,7 @@ public class DmlException : Exception
 }
 
 // Status codes are plain strings in this runtime.
-public static class StatusCode
+public static partial class StatusCode
 {
     public const string ALREADY_IN_PROCESS = "ALREADY_IN_PROCESS";
     public const string NO_APPLICABLE_PROCESS = "NO_APPLICABLE_PROCESS";
@@ -63,7 +63,7 @@ public static class StatusCode
     public const string INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST = "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST";
 }
 
-public class QueryException : Exception
+public partial class QueryException : Exception
 {
     public QueryException() { }
     public QueryException(string message) : base(message) { }

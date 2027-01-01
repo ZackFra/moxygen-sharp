@@ -74,7 +74,7 @@ public static partial class Soql
             return soql;
         }
 
-        return Regex.Replace(soql, @"\s+WITH\s+(USER_MODE|SYSTEM_MODE|SECURITY_ENFORCED)\b", string.Empty, RegexOptions.IgnoreCase);
+        return SecurityEnforcement.Strip(soql);
     }
 
     private static Map<string, object> BuildBinds(ref string soql, object[] parameters)

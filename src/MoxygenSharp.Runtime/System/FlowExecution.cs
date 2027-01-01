@@ -738,7 +738,7 @@ internal sealed class FlowExecution
         {
             if (SystemFields.Contains(pair.Key)) continue;
             var field = FormulaRuntime.FlowField(record.ApiName, pair.Key);
-            if (field != null && (update ? field.isUpdateable() : field.isCreateable()))
+            if (field != null && (update ? field.SchemaUpdateable : field.SchemaCreateable))
             {
                 copy.put(field.getName(), pair.Value);
             }

@@ -475,7 +475,7 @@ public class GroupMember : SObject
     public ID GroupId { get => get("GroupId") as ID; set => put("GroupId", value); }
     public ID UserOrGroupId { get => get("UserOrGroupId") as ID; set => put("UserOrGroupId", value); }
 }
-public class PermissionSet : SObject
+public partial class PermissionSet : SObject
 {
     public PermissionSet() : base("PermissionSet") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("PermissionSet");
@@ -483,7 +483,7 @@ public class PermissionSet : SObject
     public new string Name { get => get("Name") as string; set => put("Name", value); }
     public string Label { get => get("Label") as string; set => put("Label", value); }
 }
-public class PermissionSetAssignment : SObject
+public partial class PermissionSetAssignment : SObject
 {
     public PermissionSetAssignment() : base("PermissionSetAssignment") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("PermissionSetAssignment");

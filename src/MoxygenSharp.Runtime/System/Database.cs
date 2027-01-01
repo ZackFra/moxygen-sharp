@@ -54,13 +54,14 @@ public class QueryRows : List<SObject>
     }
 }
 
-public class Database
+public partial class Database
 {
     public static QueryRows query(string query) => queryWithBinds(query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE);
     public static QueryRows query(string query, Apex.System.System.AccessLevel accessLevel) => queryWithBinds(query, new Map<string, object>(), accessLevel);
     public static QueryRows queryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
+        query = SecurityEnforcement.Prepare(query, accessLevel);
         var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
         Limits.recordQuery(rows.size());
         ActivityAccountRuntime.ApplyQuery(rows);
@@ -74,6 +75,7 @@ public class Database
     public static List<AggregateResult> aggregateQueryWithBinds(string query, Map<string, object> binds)
     {
         if (LocalDatabase.AggregateHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
+        query = SecurityEnforcement.Strip(query);
         var rows = LocalDatabase.AggregateHandler(query, binds ?? new Map<string, object>()) ?? new List<AggregateResult>();
         Limits.recordQuery(rows.size());
         return rows;
@@ -81,6 +83,7 @@ public class Database
 
     public static int countQuery(string query)
     {
+        query = SecurityEnforcement.Strip(query);
         var count = LocalDatabase.CountHandler?.Invoke(query, new Map<string, object>()) ?? Database.query(query).size();
         if (LocalDatabase.CountHandler != null)
         {
@@ -89,9 +92,10 @@ public class Database
 
         return count;
     }
-    public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel) => countQuery(query);
+    public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel) => countQuery(SecurityEnforcement.Prepare(query, accessLevel));
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
+        query = SecurityEnforcement.Prepare(query, accessLevel);
         var count = LocalDatabase.CountHandler?.Invoke(query, binds ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
@@ -123,8 +127,6 @@ public class Database
         ApplyOptions(records, options);
         return insert(records, options?.OptAllOrNone ?? true);
     }
-    public static List<SaveResult> insert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => insert(records, allOrNone);
-    public static SaveResult insert(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => insert(record, allOrNone);
 
     public static SaveResult update(SObject record) => update(record, AllOrNone(record, true));
     public static SaveResult update(SObject record, bool allOrNone) => update(new List<SObject> { record }, allOrNone).get(0);
@@ -152,8 +154,6 @@ public class Database
         ApplyOptions(records, options);
         return update(records, options?.OptAllOrNone ?? true);
     }
-    public static List<SaveResult> update(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(records, allOrNone);
-    public static SaveResult update(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(record, allOrNone);
 
     public static UpsertResult upsert(SObject record) => upsert(new List<SObject> { record }, true).get(0);
     public static UpsertResult upsert(SObject record, string externalIdField) => upsert(new List<SObject> { record }, externalIdField, true).get(0);
@@ -214,12 +214,6 @@ public class Database
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field) => upsert(records, field, true);
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone) =>
         upsert(records ?? new List<SObject>(), field?.getDescribe()?.getName(), allOrNone);
-    public static UpsertResult upsert(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(record, allOrNone);
-    public static UpsertResult upsert(SObject record, SObjectField field, Apex.System.System.AccessLevel accessLevel) => upsert(record, field, true);
-    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, Apex.System.System.AccessLevel accessLevel) => upsert(records, field, true);
-    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(record, field, allOrNone);
-    public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
-    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, field, allOrNone);
 
     public static UndeleteResult undelete(SObject record) => undelete(record, true);
     public static UndeleteResult undelete(ID id) => undelete(id, true);
@@ -243,13 +237,11 @@ public class Database
 
     public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
     public static List<UndeleteResult> undelete(List<SObject> records) => undelete(records, true);
-    public static UndeleteResult undelete(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => undelete(record, allOrNone);
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
         return TriggerDispatcher.Undelete(records, allOrNone, DataCompatRuntime.Undelete);
     }
-    public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => undelete(records, allOrNone);
     public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(LocalDatabase.GetById(id), allOrNone);
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
     {
@@ -735,9 +727,10 @@ public class Database
     }
 
     public static QueryLocator getQueryLocator(string query) => new(query);
-    public static QueryLocator getQueryLocator(string query, Apex.System.System.AccessLevel accessLevel) => new(query);
     public static QueryLocator getQueryLocatorWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel) =>
-        new(query, () => queryWithBinds(query, binds, accessLevel));
+        getQueryLocatorWithBinds(query, SecurityEnforcement.Prepare(query, accessLevel), binds);
+    private static QueryLocator getQueryLocatorWithBinds(string query, string stripped, Map<string, object> binds) =>
+        new(query, () => queryWithBinds(stripped, binds, Apex.System.System.AccessLevel.SYSTEM_MODE));
     public static QueryLocator getQueryLocator(IEnumerable<SObject> rows)
     {
         var captured = new List<SObject>(rows);

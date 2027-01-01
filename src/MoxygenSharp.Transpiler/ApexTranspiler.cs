@@ -35,11 +35,11 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
-        apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(apexCode, ns));
-        return DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
+        apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(SecuritySupport.Preprocess(apexCode, ns), ns));
+        return SecuritySupport.Postprocess(DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
         var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
-        return FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))); });
+        return FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))); }));
     }
 
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
@@ -127,6 +127,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenRecordTypes.cs"), RecordTypeSupport.Emit(RecordTypeSupport.Discover(roots)));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenValidationRules.cs"), ValidationRuleSupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenApprovalProcesses.cs"), ApprovalProcessSupport.Emit(roots));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenSecurity.cs"), SecuritySupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenFlows.cs"), FlowSupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
@@ -592,7 +593,7 @@ public static class ApexTranspiler
         "FeedComment", "Partner", "TaskRelation", "EventRelation", "Topic", "TopicAssignment", "WorkOrder",
         "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder",
         "ApexClass", "ApexTrigger", "ApexPage", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours", "Holiday",
-        "ProcessDefinition", "ProcessNode", "ProcessInstance", "ProcessInstanceStep", "ProcessInstanceWorkitem", "ProcessInstanceHistory"
+        "ProcessDefinition", "ProcessNode", "ProcessInstance", "ProcessInstanceStep", "ProcessInstanceWorkitem", "ProcessInstanceHistory", "ObjectPermissions", "FieldPermissions"
     };
 
     private static string MakeTopLevelTypesPublic(string code)

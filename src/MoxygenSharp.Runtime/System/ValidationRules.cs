@@ -226,7 +226,7 @@ public static class ValidationRuleRuntime
             foreach (var pair in incoming.getPopulatedFieldsAsMap())
             {
                 var describe = fields?.get(pair.Key)?.getDescribe();
-                if (stored != null && describe != null && !describe.isUpdateable())
+                if (stored != null && describe != null && !describe.SchemaUpdateable)
                 {
                     continue;
                 }
