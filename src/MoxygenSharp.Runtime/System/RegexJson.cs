@@ -1,3 +1,5 @@
+using global::System.Globalization;
+using global::System.Reflection;
 using global::System.Text.Json;
 using global::System.Text.RegularExpressions;
 
@@ -275,7 +277,10 @@ public static class JSON
         return global::System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(target);
     }
 
-    private static object ToPlain(object value)
+    private static object ToPlain(object value) =>
+        ToPlain(value, new HashSet<object>(ReferenceEqualityComparer.Instance));
+
+    private static object ToPlain(object value, HashSet<object> visiting)
     {
         switch (value)
         {
@@ -284,18 +289,18 @@ public static class JSON
                 var dict = new Dictionary<string, object>();
                 foreach (var pair in sobj.getPopulatedFieldsAsMap())
                 {
-                    dict[pair.Key] = ToPlain(pair.Value);
+                    dict[pair.Key] = ToPlain(pair.Value, visiting);
                 }
                 foreach (var parent in sobj.GetParents())
                 {
-                    dict[parent.Key] = ToPlain(parent.Value);
+                    dict[parent.Key] = ToPlain(parent.Value, visiting);
                 }
 
                 foreach (var child in sobj.GetChildren())
                 {
                     dict[child.Key] = new Dictionary<string, object>
                     {
-                        ["records"] = ToPlain(child.Value),
+                        ["records"] = ToPlain(child.Value, visiting),
                         ["totalSize"] = child.Value?.size() ?? 0,
                         ["done"] = true
                     };
@@ -307,15 +312,90 @@ public static class JSON
             case ID id: return id.ToString();
             case Date d: return d.ToString();
             case Datetime dt: return dt.ToString();
+            case Time t: return t.toString();
             case Map<string, object> map:
                 var m = new Dictionary<string, object>();
-                foreach (var key in map.keySet()) m[key] = ToPlain(map.get(key));
+                foreach (var key in map.keySet()) m[key] = ToPlain(map.get(key), visiting);
                 return m;
+            case IDictionary dictionary:
+                var mapped = new Dictionary<string, object>();
+                foreach (DictionaryEntry entry in dictionary)
+                {
+                    mapped[MapKey(entry.Key, visiting)] = ToPlain(entry.Value, visiting);
+                }
+
+                return mapped;
             case IEnumerable enumerable when value is not string:
-                return enumerable.Cast<object>().Select(ToPlain).ToList();
-            default: return value;
+                return enumerable.Cast<object>().Select(item => ToPlain(item, visiting)).ToList();
+            default:
+                if (IsJsonScalar(value)) return value;
+                if (value.GetType().IsEnum) return value.ToString();
+                return ToPlainApexObject(value, visiting);
         }
     }
+
+    private static bool IsJsonScalar(object value) =>
+        value is string or bool or byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal or char;
+
+    private static string MapKey(object key, HashSet<object> visiting)
+    {
+        if (key == null) return "null";
+        var plain = ToPlain(key, visiting);
+        if (plain is bool flag) return flag ? "true" : "false";
+        return Convert.ToString(plain, CultureInfo.InvariantCulture);
+    }
+
+    private static Dictionary<string, object> ToPlainApexObject(object value, HashSet<object> visiting)
+    {
+        if (!value.GetType().IsValueType && !visiting.Add(value))
+        {
+            throw new JSONException("Cannot serialize a circular Apex object graph");
+        }
+
+        try
+        {
+            var dict = new Dictionary<string, object>();
+            const BindingFlags flags =
+                BindingFlags.Instance |
+                BindingFlags.Public |
+                BindingFlags.NonPublic |
+                BindingFlags.DeclaredOnly;
+            for (var type = value.GetType(); type != null && type != typeof(object); type = type.BaseType)
+            {
+                foreach (var field in type.GetFields(flags))
+                {
+                    if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
+                    if (IsTransient(field) || dict.ContainsKey(field.Name)) continue;
+                    dict[field.Name] = ToPlain(field.GetValue(value), visiting);
+                }
+
+                foreach (var prop in type.GetProperties(flags))
+                {
+                    if (!prop.CanRead || prop.GetIndexParameters().Length > 0) continue;
+                    if (prop.GetMethod == null || prop.GetMethod.IsStatic) continue;
+                    if (prop.Name.Contains('<', StringComparison.Ordinal)) continue;
+                    if (IsTransient(prop) || dict.ContainsKey(prop.Name)) continue;
+                    object propValue;
+                    try { propValue = prop.GetValue(value); }
+                    catch (Exception) { continue; }
+                    dict[prop.Name] = ToPlain(propValue, visiting);
+                }
+            }
+
+            return dict;
+        }
+        finally
+        {
+            if (!value.GetType().IsValueType) visiting.Remove(value);
+        }
+    }
+
+    private static bool IsTransient(MemberInfo member) =>
+        member.GetCustomAttributes(true).Any(attribute =>
+        {
+            var name = attribute.GetType().Name;
+            return name is "Transient" or "TransientAttribute";
+        });
 
     private static object FromElement(JsonElement element)
     {
