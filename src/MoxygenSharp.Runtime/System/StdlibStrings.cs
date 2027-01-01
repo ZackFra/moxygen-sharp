@@ -207,9 +207,7 @@ public static class StdlibStringExtensions
 
 public static class StdlibEnumExtensions
 {
-    public static string name<T>(this T value) where T : struct, Enum => value.ToString();
-    public static int ordinal<T>(this T value) where T : struct, Enum => Array.IndexOf(Enum.GetValues<T>(), value);
-    public static int compareTo<T>(this T value, T other) where T : struct, Enum => ordinal(value) - ordinal(other);
+    public static int compareTo<T>(this T value, T other) where T : struct, Enum => ApexEnumMethods.ordinal(value) - ApexEnumMethods.ordinal(other);
     public static bool equals<T>(this T value, object other) where T : struct, Enum => value.Equals(other);
     public static int hashCode<T>(this T value) where T : struct, Enum => value.GetHashCode();
     public static int hashCode(this object value) => ApexValues.Hash(value ?? throw new NullPointerException());
