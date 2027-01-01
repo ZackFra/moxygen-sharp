@@ -454,5 +454,5 @@ public static class SchemaCatalog
         => new(objectName, name, type, relationshipName, referenceTo, nillable);
 }
 
-public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable, string[] PicklistValues = null);
+public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable, string[] PicklistValues = null, string Formula = null, bool TreatBlanksAsZero = false, int Scale = 0);
 public sealed record ChildRelationshipDef(string RelationshipName, string ChildObject, string FieldName);

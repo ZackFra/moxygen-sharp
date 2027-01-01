@@ -105,8 +105,16 @@ public class SObject
                 ?.get(fieldName.Substring(fieldName.IndexOf('.') + 1));
         }
 
+        if (FormulaRuntime.IsCalculated(ApiName, fieldName))
+        {
+            return FormulaRuntime.Read(this, fieldName);
+        }
+
         return fields.TryGetValue(fieldName, out var value) ? Coerce(fieldName, value) : null;
     }
+
+    internal object GetStoredField(string fieldName) =>
+        fields.TryGetValue(fieldName, out var value) ? Coerce(fieldName, value) : null;
 
     private static Datetime AsDatetime(object value)
     {

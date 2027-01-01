@@ -11,6 +11,9 @@ public sealed class CustomField
     public string ReferenceTo { get; init; }
     public string RelationshipName { get; init; }
     public string[] PicklistValues { get; init; }
+    public string Formula { get; init; }
+    public bool TreatBlanksAsZero { get; init; }
+    public int Scale { get; init; }
 }
 
 public sealed class CustomObject
@@ -131,7 +134,8 @@ public static class CustomObjectSupport
         {
             var fields = string.Join(", ", custom.Fields.Select(field =>
                 "new FieldDef(\"" + custom.Name + "\", \"" + field.Name + "\", " + DisplayType(field.Type) + ", " +
-                Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) + ")"));
+                Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) +
+                ", " + Quote(field.Formula) + ", " + (field.TreatBlanksAsZero ? "true" : "false") + ", " + field.Scale + ")"));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "());");
             prefix++;
         }
@@ -258,7 +262,26 @@ public static class CustomObjectSupport
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        return new CustomField { Name = name, Type = type, ReferenceTo = reference, RelationshipName = relationship, PicklistValues = picklist.Length == 0 ? null : picklist };
+        var formula = document.Root?.Element(ns + "formula")?.Value;
+        var treatBlanks = document.Root?.Element(ns + "formulaTreatBlanksAs")?.Value;
+        var scaleText = document.Root?.Element(ns + "scale")?.Value;
+        var scale = 0;
+        if (!string.IsNullOrWhiteSpace(scaleText))
+        {
+            int.TryParse(scaleText, out scale);
+        }
+
+        return new CustomField
+        {
+            Name = name,
+            Type = type,
+            ReferenceTo = reference,
+            RelationshipName = relationship,
+            PicklistValues = picklist.Length == 0 ? null : picklist,
+            Formula = string.IsNullOrWhiteSpace(formula) ? null : formula,
+            TreatBlanksAsZero = string.Equals(treatBlanks, "BlankAsZero", StringComparison.OrdinalIgnoreCase),
+            Scale = scale
+        };
     }
 
     private static string DisplayType(string type) => (type ?? "Text") switch
@@ -301,7 +324,7 @@ public static class CustomObjectSupport
         };
     }
 
-    private static string Quote(string value) => value == null ? "null" : "\"" + value + "\"";
+    private static string Quote(string value) => value == null ? "null" : "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
     private static string PicklistLiteral(string[] values)
     {
