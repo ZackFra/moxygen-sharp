@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SetupListValue__c</fullName>
+    <label>Setup List Value</label>
+    <type>Text</type>
+    <formula>$Setup.CoverageListSetting__c.Value__c</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+</CustomField>

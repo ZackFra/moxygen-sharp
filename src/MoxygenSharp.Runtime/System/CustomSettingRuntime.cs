@@ -6,6 +6,8 @@ namespace Apex.System;
 // getValues returns only the row for that owner. getInstance merges lower levels over higher ones.
 // A row whose Name is Org, and which has no SetupOwnerId, is treated as the organization default
 // so existing coverage rows keep evaluating. SetupOwnerId is the Salesforce owner when it is set.
+// List custom settings are keyed by Name. getInstance(name) and getValues(name) return that row,
+// or null when the name is missing. getAll returns a map of Name to row. List rows are not merged.
 public static class CustomSettingRuntime
 {
     public static SObject GetInstance(string apiName) => GetInstance(apiName, IdText(UserInfo.getUserId()));
@@ -50,6 +52,43 @@ public static class CustomSettingRuntime
 
         var row = FindOwner(LoadRows(apiName), owner.Trim(), false);
         return row == null ? null : Copy(apiName, row);
+    }
+
+    public static SObject GetListValue(string apiName, string dataSetName)
+    {
+        if (string.IsNullOrWhiteSpace(dataSetName))
+        {
+            return null;
+        }
+
+        var wanted = dataSetName.Trim();
+        foreach (var row in LoadRows(apiName))
+        {
+            var name = Convert.ToString(row.GetStoredField("Name") ?? row.get("Name"));
+            if (string.Equals(name, wanted, StringComparison.Ordinal))
+            {
+                return Copy(apiName, row);
+            }
+        }
+
+        return null;
+    }
+
+    public static Map<string, SObject> GetListAll(string apiName)
+    {
+        var all = new Map<string, SObject>();
+        foreach (var row in LoadRows(apiName))
+        {
+            var name = Convert.ToString(row.GetStoredField("Name") ?? row.get("Name"));
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            all.put(name, Copy(apiName, row));
+        }
+
+        return all;
     }
 
     private static SObject Merge(string apiName, string ownerId, SObject lowest, SObject middle, SObject highest)

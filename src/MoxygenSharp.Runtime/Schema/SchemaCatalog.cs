@@ -8,6 +8,7 @@ public static class SchemaCatalog
     private static readonly Dictionary<string, SObjectType> Types = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, string> PrefixToName = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Func<SObject>> Factories = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> CustomSettingsTypes = new(StringComparer.OrdinalIgnoreCase);
     private static int customPrefixCount;
 
     static SchemaCatalog()
@@ -205,6 +206,22 @@ public static class SchemaCatalog
         };
     }
 
+    public static string GetCustomSettingsType(string apiName)
+    {
+        if (string.IsNullOrWhiteSpace(apiName))
+        {
+            return null;
+        }
+
+        return CustomSettingsTypes.TryGetValue(apiName, out var type) ? type : null;
+    }
+
+    public static bool IsHierarchyCustomSetting(string apiName) =>
+        string.Equals(GetCustomSettingsType(apiName), "Hierarchy", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsListCustomSetting(string apiName) =>
+        string.Equals(GetCustomSettingsType(apiName), "List", StringComparison.OrdinalIgnoreCase);
+
     public static SObjectType TypeFromId(ID id)
     {
         var prefix = id?.ToString();
@@ -224,9 +241,19 @@ public static class SchemaCatalog
 
     public static void RegisterCustom(string apiName, string prefix, FieldDef[] extraFields, Func<SObject> factory)
     {
+        RegisterCustom(apiName, prefix, extraFields, factory, null);
+    }
+
+    public static void RegisterCustom(string apiName, string prefix, FieldDef[] extraFields, Func<SObject> factory, string customSettingsType)
+    {
         if (string.IsNullOrWhiteSpace(apiName))
         {
             return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(customSettingsType))
+        {
+            CustomSettingsTypes[apiName] = customSettingsType.Trim();
         }
 
         if (factory != null)
