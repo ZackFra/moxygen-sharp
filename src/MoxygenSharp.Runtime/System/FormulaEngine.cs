@@ -157,8 +157,19 @@ public static class FormulaRuntime
     {
         foreach (var referenced in definition.ReferencedFields ?? Array.Empty<string>())
         {
-            var fieldName = referenced.Contains('.') ? referenced.Substring(0, referenced.IndexOf('.')) : referenced;
-            if (!record.isSet(fieldName))
+            if (referenced.Contains('.'))
+            {
+                var relationshipName = referenced.Substring(0, referenced.IndexOf('.'));
+                var lookupField = LookupFieldName(record.ApiName, relationshipName);
+                if (record.isSet(lookupField) || LoadRelated(record, relationshipName) != null)
+                {
+                    continue;
+                }
+
+                return true;
+            }
+
+            if (!record.isSet(referenced))
             {
                 return true;
             }
@@ -176,7 +187,7 @@ public static class FormulaRuntime
         }
 
         var formula = NormalizeFormula(describe.getCalculatedFormula(), objectName);
-        var compiled = SformulaHost.TryCompile(formula, BuildInputTypes(objectName), describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.getScale()), out var fields);
+        var compiled = SformulaHost.TryCompile(formula, BuildInputTypes(objectName, formula), describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.getScale()), out var fields);
         return new FormulaDefinition
         {
             ObjectName = objectName,
@@ -200,7 +211,18 @@ public static class FormulaRuntime
         return SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap()?.get(fieldName)?.getDescribe();
     }
 
-    private static Dictionary<string, object> BuildInputTypes(string objectName)
+    private static Dictionary<string, object> BuildInputTypes(string objectName, string formula = null)
+    {
+        var types = FieldTypes(objectName);
+        foreach (var path in FieldPaths(formula))
+        {
+            AddPathTypes(types, objectName, path);
+        }
+
+        return types;
+    }
+
+    private static Dictionary<string, object> FieldTypes(string objectName)
     {
         var types = new Dictionary<string, object>(StringComparer.Ordinal);
         var fields = SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap();
@@ -221,6 +243,56 @@ public static class FormulaRuntime
         }
 
         return types;
+    }
+
+    private static void AddPathTypes(Dictionary<string, object> types, string objectName, string path)
+    {
+        if (types == null || string.IsNullOrWhiteSpace(path) || !path.Contains('.'))
+        {
+            return;
+        }
+
+        var parts = path.Split('.');
+        var currentTypes = types;
+        var currentObject = objectName;
+        for (var index = 0; index < parts.Length; index++)
+        {
+            var part = parts[index];
+            if (index == parts.Length - 1)
+            {
+                var field = FieldDescribe(currentObject, part);
+                if (field != null)
+                {
+                    currentTypes[field.getName()] = FieldType(field);
+                }
+
+                return;
+            }
+
+            if (!TryRelationship(currentObject, part, out var relationshipName, out var targetObject))
+            {
+                return;
+            }
+
+            if (!currentTypes.TryGetValue(relationshipName, out var existing) || existing is not Dictionary<string, object> relationshipType)
+            {
+                relationshipType = new Dictionary<string, object>(StringComparer.Ordinal)
+                {
+                    ["type"] = "object",
+                    ["sobject"] = targetObject,
+                    ["properties"] = FieldTypes(targetObject)
+                };
+                currentTypes[relationshipName] = relationshipType;
+            }
+
+            currentTypes = relationshipType["properties"] as Dictionary<string, object>;
+            if (currentTypes == null)
+            {
+                return;
+            }
+
+            currentObject = targetObject;
+        }
     }
 
     private static Dictionary<string, object> FieldType(DescribeFieldResult describe)
@@ -264,7 +336,7 @@ public static class FormulaRuntime
             ["blankAsZero"] = definition.TreatBlanksAsZero,
             ["returnType"] = ReturnType(definition.ResultType),
             ["scale"] = ScaleOption(definition.Scale),
-            ["inputTypes"] = BuildInputTypes(definition.ObjectName),
+            ["inputTypes"] = BuildInputTypes(definition.ObjectName, definition.Formula),
             ["context"] = BuildContext(record, definition)
         };
     }
@@ -282,6 +354,7 @@ public static class FormulaRuntime
         {
             if (referenced.Contains('.'))
             {
+                AddRelatedContext(context, record, referenced);
                 continue;
             }
 
@@ -298,6 +371,56 @@ public static class FormulaRuntime
         }
 
         return context;
+    }
+
+    // sformula expects nested relationship objects, for example
+    // { "Account__r": { "Name": "Acme" } }. A missing parent is supplied as
+    // null so related fields stay blank, matching Salesforce formula blanks.
+    private static void AddRelatedContext(Dictionary<string, object> context, SObject record, string path)
+    {
+        var parts = path.Split('.');
+        if (parts.Length < 2)
+        {
+            return;
+        }
+
+        var currentContext = context;
+        var currentRecord = record;
+        for (var index = 0; index < parts.Length - 1; index++)
+        {
+            var relationshipName = CanonicalRelationshipName(currentRecord?.ApiName, parts[index]) ?? parts[index];
+            var related = LoadRelated(currentRecord, relationshipName);
+            if (related == null)
+            {
+                if (!currentContext.ContainsKey(relationshipName))
+                {
+                    currentContext[relationshipName] = null;
+                }
+
+                return;
+            }
+
+            if (!currentContext.TryGetValue(relationshipName, out var existing) || existing is not Dictionary<string, object> nested)
+            {
+                nested = new Dictionary<string, object>(StringComparer.Ordinal);
+                currentContext[relationshipName] = nested;
+            }
+
+            currentContext = nested;
+            currentRecord = related;
+        }
+
+        var fieldName = parts[parts.Length - 1];
+        var describe = FieldDescribe(currentRecord?.ApiName, fieldName);
+        if (describe == null || currentRecord == null)
+        {
+            return;
+        }
+
+        var raw = describe.isCalculated()
+            ? FormulaRuntime.Read(currentRecord, describe.getName())
+            : currentRecord.GetStoredField(describe.getName());
+        currentContext[describe.getName()] = ContextValue(raw, describe.getType());
     }
 
     private static object ContextValue(object raw, DisplayType type)
@@ -356,22 +479,10 @@ public static class FormulaRuntime
             return formula;
         }
 
-        var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var map = SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap();
-        if (map != null)
-        {
-            foreach (var name in map.keySet())
-            {
-                var describe = map.get(name)?.getDescribe();
-                if (describe?.getName() != null)
-                {
-                    fields[describe.getName()] = describe.getName();
-                }
-            }
-        }
-
         var output = new global::System.Text.StringBuilder(formula.Length);
         var index = 0;
+        var pathObject = objectName;
+        var afterDot = false;
         while (index < formula.Length)
         {
             var current = formula[index];
@@ -399,6 +510,8 @@ public static class FormulaRuntime
                     index++;
                 }
 
+                pathObject = objectName;
+                afterDot = false;
                 continue;
             }
 
@@ -439,26 +552,58 @@ public static class FormulaRuntime
                     lookahead++;
                 }
 
-                if (lookahead < formula.Length && formula[lookahead] == '(')
+                var nextIsCall = lookahead < formula.Length && formula[lookahead] == '(';
+                var nextIsDot = lookahead < formula.Length && formula[lookahead] == '.';
+                if (nextIsCall)
                 {
                     output.Append(identifier.ToUpperInvariant());
+                    pathObject = objectName;
+                    afterDot = false;
                 }
                 else if (string.Equals(identifier, "TRUE", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(identifier, "FALSE", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(identifier, "NULL", StringComparison.OrdinalIgnoreCase))
                 {
                     output.Append(identifier.ToUpperInvariant());
+                    pathObject = objectName;
+                    afterDot = false;
                 }
-                else if (fields.TryGetValue(identifier, out var canonical))
+                else if (nextIsDot && TryRelationship(pathObject, identifier, out var relationshipName, out var targetObject))
                 {
-                    output.Append(canonical);
+                    output.Append(relationshipName);
+                    pathObject = targetObject;
+                    afterDot = false;
+                }
+                else if (TryFieldName(pathObject, identifier, out var canonicalField))
+                {
+                    output.Append(canonicalField);
+                    pathObject = objectName;
+                    afterDot = false;
+                }
+                else if (!afterDot && TryFieldName(objectName, identifier, out var rootField))
+                {
+                    output.Append(rootField);
+                    pathObject = objectName;
+                    afterDot = false;
                 }
                 else
                 {
                     output.Append(identifier);
+                    pathObject = objectName;
+                    afterDot = false;
                 }
 
                 continue;
+            }
+
+            if (current == '.')
+            {
+                afterDot = true;
+            }
+            else if (!char.IsWhiteSpace(current))
+            {
+                pathObject = objectName;
+                afterDot = false;
             }
 
             output.Append(current);
@@ -466,6 +611,232 @@ public static class FormulaRuntime
         }
 
         return output.ToString();
+    }
+
+    private static List<string> FieldPaths(string formula)
+    {
+        var paths = new List<string>();
+        if (string.IsNullOrEmpty(formula))
+        {
+            return paths;
+        }
+
+        var index = 0;
+        while (index < formula.Length)
+        {
+            var current = formula[index];
+            if (current == '"' || current == '\'')
+            {
+                index++;
+                while (index < formula.Length)
+                {
+                    if (formula[index] == '\\' && index + 1 < formula.Length)
+                    {
+                        index += 2;
+                        continue;
+                    }
+
+                    if (formula[index] == current)
+                    {
+                        index++;
+                        break;
+                    }
+
+                    index++;
+                }
+
+                continue;
+            }
+
+            if (current == '/' && index + 1 < formula.Length && formula[index + 1] == '*')
+            {
+                index += 2;
+                while (index < formula.Length)
+                {
+                    if (formula[index] == '*' && index + 1 < formula.Length && formula[index + 1] == '/')
+                    {
+                        index += 2;
+                        break;
+                    }
+
+                    index++;
+                }
+
+                continue;
+            }
+
+            if (!IsFormulaIdentifierStart(current))
+            {
+                index++;
+                continue;
+            }
+
+            var start = index;
+            index++;
+            while (index < formula.Length && IsFormulaIdentifierPart(formula[index]))
+            {
+                index++;
+            }
+
+            var path = formula.Substring(start, index - start);
+            var lookahead = index;
+            while (lookahead < formula.Length && char.IsWhiteSpace(formula[lookahead]))
+            {
+                lookahead++;
+            }
+
+            if (lookahead < formula.Length && formula[lookahead] == '(')
+            {
+                continue;
+            }
+
+            while (lookahead < formula.Length && formula[lookahead] == '.')
+            {
+                lookahead++;
+                while (lookahead < formula.Length && char.IsWhiteSpace(formula[lookahead]))
+                {
+                    lookahead++;
+                }
+
+                if (lookahead >= formula.Length || !IsFormulaIdentifierStart(formula[lookahead]))
+                {
+                    break;
+                }
+
+                var partStart = lookahead;
+                lookahead++;
+                while (lookahead < formula.Length && IsFormulaIdentifierPart(formula[lookahead]))
+                {
+                    lookahead++;
+                }
+
+                path += "." + formula.Substring(partStart, lookahead - partStart);
+                index = lookahead;
+                while (lookahead < formula.Length && char.IsWhiteSpace(formula[lookahead]))
+                {
+                    lookahead++;
+                }
+            }
+
+            if (path.Contains('.'))
+            {
+                paths.Add(path);
+            }
+        }
+
+        return paths;
+    }
+
+    private static DescribeFieldResult FieldDescribe(string objectName, string fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(objectName) || string.IsNullOrWhiteSpace(fieldName))
+        {
+            return null;
+        }
+
+        return SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap()?.get(fieldName)?.getDescribe();
+    }
+
+    private static bool TryFieldName(string objectName, string identifier, out string canonical)
+    {
+        canonical = null;
+        var describe = FieldDescribe(objectName, identifier);
+        if (describe?.getName() == null)
+        {
+            return false;
+        }
+
+        canonical = describe.getName();
+        return true;
+    }
+
+    private static bool TryRelationship(string objectName, string identifier, out string relationshipName, out string targetObject)
+    {
+        relationshipName = null;
+        targetObject = null;
+        var fields = SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap();
+        if (fields == null || string.IsNullOrWhiteSpace(identifier))
+        {
+            return false;
+        }
+
+        foreach (var name in fields.keySet())
+        {
+            var describe = fields.get(name)?.getDescribe();
+            if (describe == null || string.IsNullOrWhiteSpace(describe.getRelationshipName()))
+            {
+                continue;
+            }
+
+            if (!string.Equals(describe.getRelationshipName(), identifier, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var targets = describe.getReferenceTo();
+            if (targets == null || targets.size() != 1 || targets.get(0) == null)
+            {
+                return false;
+            }
+
+            relationshipName = describe.getRelationshipName();
+            targetObject = targets.get(0).ToString();
+            return !string.IsNullOrWhiteSpace(targetObject);
+        }
+
+        return false;
+    }
+
+    private static string CanonicalRelationshipName(string objectName, string identifier) =>
+        TryRelationship(objectName, identifier, out var relationshipName, out _) ? relationshipName : identifier;
+
+    // Custom lookup values can be stored as strings after SOQL. Resolve those
+    // ids here so formula reads can load the parent without changing SObject.
+    private static SObject LoadRelated(SObject record, string relationshipName)
+    {
+        if (record == null || string.IsNullOrWhiteSpace(relationshipName))
+        {
+            return null;
+        }
+
+        var related = record.getSObject(relationshipName);
+        if (related != null)
+        {
+            return related;
+        }
+
+        var lookupField = LookupFieldName(record.ApiName, relationshipName);
+        var raw = record.GetStoredField(lookupField) ?? record.get(lookupField);
+        ID relatedId = raw as ID;
+        if (relatedId == null && raw is string text && text.Length is 15 or 18)
+        {
+            relatedId = ID.valueOf(text);
+        }
+
+        return relatedId == null ? null : LocalDatabase.GetById(relatedId);
+    }
+
+    private static string LookupFieldName(string objectName, string relationshipName)
+    {
+        var fields = SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap();
+        if (fields != null && !string.IsNullOrWhiteSpace(relationshipName))
+        {
+            foreach (var name in fields.keySet())
+            {
+                var describe = fields.get(name)?.getDescribe();
+                if (describe != null && string.Equals(describe.getRelationshipName(), relationshipName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return describe.getName();
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(relationshipName) && relationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase))
+        {
+            return relationshipName.Substring(0, relationshipName.Length - 3) + "__c";
+        }
+
+        return string.IsNullOrWhiteSpace(relationshipName) ? relationshipName : relationshipName + "Id";
     }
 
     private static bool IsFormulaIdentifierStart(char value) =>
