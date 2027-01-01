@@ -205,6 +205,7 @@ public class DescribeFieldResult
     public string getSummaryFilterField() => field.SummaryFilterField;
     public string getSummaryFilterOperation() => field.SummaryFilterOperation;
     public string getSummaryFilterValue() => field.SummaryFilterValue;
+    public string getSummaryFilters() => field.SummaryFilters;
     public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
     public bool isAutoNumber() => false;
     public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);

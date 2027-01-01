@@ -20,6 +20,7 @@ public sealed class CustomField
     public string SummaryFilterField { get; init; }
     public string SummaryFilterOperation { get; init; }
     public string SummaryFilterValue { get; init; }
+    public string SummaryFilters { get; init; }
     public string ReturnType { get; set; }
 }
 
@@ -172,7 +173,8 @@ public static class CustomObjectSupport
                 ", " + Quote(field.Formula) + ", " + (field.TreatBlanksAsZero ? "true" : "false") + ", " + field.Scale +
                 ", " + Quote(field.SummaryOperation) + ", " + Quote(field.SummaryForeignKey) + ", " + Quote(field.SummarizedField) +
                 ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) +
-                ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") + ")"));
+                ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") +
+                ", " + Quote(field.SummaryFilters) + ")"));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "());");
             prefix++;
         }
@@ -328,13 +330,19 @@ public static class CustomObjectSupport
         string filterField = null;
         string filterOperation = null;
         string filterValue = null;
-        var filter = document.Root?.Elements(ns + "summaryFilterItems").FirstOrDefault();
+        var filters = document.Root?.Elements(ns + "summaryFilterItems").ToList() ?? new List<XElement>();
+        var filter = filters.FirstOrDefault();
         if (filter != null)
         {
             filterField = filter.Element(ns + "field")?.Value;
             filterOperation = filter.Element(ns + "operation")?.Value;
             filterValue = filter.Element(ns + "value")?.Value;
         }
+
+        var encodedFilters = string.Join("\u001e", filters.Select(item =>
+            (item.Element(ns + "field")?.Value ?? string.Empty) + "\u001f" +
+            (item.Element(ns + "operation")?.Value ?? string.Empty) + "\u001f" +
+            (item.Element(ns + "value")?.Value ?? string.Empty)));
 
         return new CustomField
         {
@@ -351,7 +359,8 @@ public static class CustomObjectSupport
             SummarizedField = string.IsNullOrWhiteSpace(summarizedField) ? null : summarizedField.Trim(),
             SummaryFilterField = string.IsNullOrWhiteSpace(filterField) ? null : filterField.Trim(),
             SummaryFilterOperation = string.IsNullOrWhiteSpace(filterOperation) ? null : filterOperation.Trim(),
-            SummaryFilterValue = filterValue
+            SummaryFilterValue = filterValue,
+            SummaryFilters = string.IsNullOrWhiteSpace(encodedFilters) ? null : encodedFilters
         };
     }
 
