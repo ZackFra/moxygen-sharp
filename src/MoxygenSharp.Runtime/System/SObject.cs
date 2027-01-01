@@ -145,6 +145,18 @@ public class SObject
 
         var field = SchemaCatalog.GetType(ApiName)?.getDescribe()?.fields?.getMap()?.get(fieldName);
         var display = field?.getDescribe()?.getType();
+        if (display == DisplayType.BASE64)
+        {
+            try
+            {
+                return new Blob(Convert.FromBase64String(text));
+            }
+            catch (FormatException)
+            {
+                return Blob.valueOf(text);
+            }
+        }
+
         if (display == DisplayType.DATETIME || display == DisplayType.DATE ||
             fieldName.EndsWith("Date", StringComparison.OrdinalIgnoreCase) ||
             fieldName.EndsWith("DateTime", StringComparison.OrdinalIgnoreCase))
@@ -168,11 +180,6 @@ public class SObject
         if (value is string s && fieldName.EndsWith("Id", StringComparison.OrdinalIgnoreCase) && s.Length is 15 or 18)
         {
             value = ID.valueOf(s);
-        }
-
-        if (value is string body && string.Equals(fieldName, "Body", StringComparison.OrdinalIgnoreCase))
-        {
-            value = Blob.valueOf(body);
         }
 
         fields[fieldName] = Coerce(fieldName, value);
