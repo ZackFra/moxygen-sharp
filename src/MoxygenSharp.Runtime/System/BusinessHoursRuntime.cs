@@ -1083,6 +1083,8 @@ internal static class BusinessHoursRuntime
             }
         }
 
+        internal static int? MonthOf(string month) => MonthNumber(month);
+
         private static int? MonthNumber(string month)
         {
             if (string.IsNullOrWhiteSpace(month))
@@ -1123,4 +1125,190 @@ internal static class BusinessHoursRuntime
     }
 
     private static string AsString(object value) => value as string;
+
+    public static string ValidateHoliday(SObject record, bool updating)
+    {
+        if (record == null || !string.Equals(record.ApiName, "Holiday", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        SObject stored = null;
+        if (updating && record.Id != null)
+        {
+            stored = LocalDatabase.GetById(record.Id);
+        }
+
+        var merged = MergeHoliday(stored, record);
+        if (updating && stored != null && record.getPopulatedFieldsAsMap().containsKey("IsRecurrence"))
+        {
+            var incoming = AsBool(record.get("IsRecurrence"));
+            var previous = AsBool(stored.get("IsRecurrence")) ?? false;
+            if (incoming != null && incoming.Value != previous)
+            {
+                return "IsRecurrence cannot be updated";
+            }
+        }
+
+        var recurring = AsBool(merged.get("IsRecurrence")) ?? false;
+        if (!recurring)
+        {
+            return null;
+        }
+
+        var type = AsString(merged.get("RecurrenceType"));
+        if (string.IsNullOrWhiteSpace(type))
+        {
+            return "Required fields are missing: [RecurrenceType]";
+        }
+
+        var start = AsDate(merged.get("RecurrenceStartDate"));
+        if (start == null)
+        {
+            return "Required fields are missing: [RecurrenceStartDate]";
+        }
+
+        var interval = AsInt(merged.get("RecurrenceInterval"));
+        if (interval == null || interval < 1)
+        {
+            return "Required fields are missing: [RecurrenceInterval]";
+        }
+
+        var end = AsDate(merged.get("RecurrenceEndDateOnly"));
+        if (end != null && end < start)
+        {
+            return "RecurrenceStartDate must be before RecurrenceEndDateOnly";
+        }
+
+        var dayOfMonth = AsInt(merged.get("RecurrenceDayOfMonth"));
+        var mask = AsInt(merged.get("RecurrenceDayOfWeekMask"));
+        var instance = AsString(merged.get("RecurrenceInstance"));
+        var month = MonthNumber(AsString(merged.get("RecurrenceMonthOfYear")));
+
+        switch (type)
+        {
+            case "RecursDaily":
+            case "RecursEveryWeekday":
+                return null;
+            case "RecursWeekly":
+                return mask == null ? "Required fields are missing: [RecurrenceDayOfWeekMask]" : null;
+            case "RecursMonthly":
+                return dayOfMonth == null || dayOfMonth < 1 || dayOfMonth > 31
+                    ? "Required fields are missing: [RecurrenceDayOfMonth]"
+                    : null;
+            case "RecursMonthlyNth":
+                if (mask == null)
+                {
+                    return "Required fields are missing: [RecurrenceDayOfWeekMask]";
+                }
+
+                return string.IsNullOrWhiteSpace(instance) ? "Required fields are missing: [RecurrenceInstance]" : null;
+            case "RecursYearly":
+                if (dayOfMonth == null || dayOfMonth < 1 || dayOfMonth > 31)
+                {
+                    return "Required fields are missing: [RecurrenceDayOfMonth]";
+                }
+
+                return month == null ? "Required fields are missing: [RecurrenceMonthOfYear]" : null;
+            case "RecursYearlyNth":
+                if (mask == null)
+                {
+                    return "Required fields are missing: [RecurrenceDayOfWeekMask]";
+                }
+
+                if (string.IsNullOrWhiteSpace(instance))
+                {
+                    return "Required fields are missing: [RecurrenceInstance]";
+                }
+
+                return month == null ? "Required fields are missing: [RecurrenceMonthOfYear]" : null;
+            default:
+                return "RecurrenceType is invalid: " + type;
+        }
+    }
+
+    public static void ApplyNextOccurrence(List<SObject> rows)
+    {
+        if (rows == null)
+        {
+            return;
+        }
+
+        var today = Date.today().toDateTime().Date;
+        foreach (var row in rows)
+        {
+            if (row == null || !string.Equals(row.ApiName, "Holiday", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var source = row;
+            if (row.Id != null)
+            {
+                try
+                {
+                    source = LocalDatabase.GetById(row.Id) ?? row;
+                }
+                catch (global::System.Exception)
+                {
+                    source = row;
+                }
+            }
+
+            row.put("NextOccurrenceDate", NextOccurrence(source, today));
+        }
+    }
+
+    private static Date NextOccurrence(SObject row, global::System.DateTime today)
+    {
+        if (!(row.get("IsRecurrence") is bool recurring) || !recurring)
+        {
+            return null;
+        }
+
+        var rule = RecurrenceRule.FromRow(row, AsDate(row.get("ActivityDate")));
+        if (rule == null)
+        {
+            return null;
+        }
+
+        var cursor = today < rule.Start ? rule.Start : today;
+        var limit = rule.End ?? cursor.AddDays(3660);
+        while (cursor <= limit)
+        {
+            if (rule.Matches(cursor))
+            {
+                return new Date(cursor);
+            }
+
+            cursor = cursor.AddDays(1);
+        }
+
+        return null;
+    }
+
+    private static SObject MergeHoliday(SObject stored, SObject incoming)
+    {
+        if (stored == null)
+        {
+            return incoming;
+        }
+
+        var merged = new Holiday();
+        foreach (var field in stored.getPopulatedFieldsAsMap())
+        {
+            merged.put(field.Key, field.Value);
+        }
+
+        foreach (var field in incoming.getPopulatedFieldsAsMap())
+        {
+            merged.put(field.Key, field.Value);
+        }
+
+        return merged;
+    }
+
+    private static bool? AsBool(object value) => value is bool flag ? flag : null;
+
+    private static int? MonthNumber(string month) => RecurrenceRule.MonthOf(month);
 }

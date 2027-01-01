@@ -60,6 +60,7 @@ public class Database
         var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
         Limits.recordQuery(rows.size());
         FormulaRuntime.Apply(rows);
+        BusinessHoursRuntime.ApplyNextOccurrence(rows);
         return new QueryRows(rows);
     }
 
@@ -106,7 +107,7 @@ public class Database
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
-        return TriggerDispatcher.Insert(records, allOrNone, LocalDatabase.InsertHandler);
+        return SaveHolidays(records, allOrNone, updating: false, (ready, flag) => TriggerDispatcher.Insert(ready, flag, LocalDatabase.InsertHandler));
     }
     public static List<SaveResult> insert(List<SObject> records, DMLOptions options)
     {
@@ -127,7 +128,7 @@ public class Database
     public static List<SaveResult> update(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
-        return TriggerDispatcher.Update(records, allOrNone, LocalDatabase.UpdateHandler);
+        return SaveHolidays(records, allOrNone, updating: true, (ready, flag) => TriggerDispatcher.Update(ready, flag, LocalDatabase.UpdateHandler));
     }
     public static List<SaveResult> update(List<SObject> records, DMLOptions options)
     {
@@ -156,6 +157,18 @@ public class Database
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
+        if (records != null)
+        {
+            foreach (var record in records)
+            {
+                var failure = BusinessHoursRuntime.ValidateHoliday(record, record?.Id != null);
+                if (failure != null && allOrNone)
+                {
+                    throw new DmlException(failure);
+                }
+            }
+        }
+
         return TriggerDispatcher.Upsert(records, allOrNone, LocalDatabase.UpsertHandler);
     }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
@@ -731,5 +744,67 @@ public class Database
 
             batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
         });
+    }
+
+    private static List<SaveResult> SaveHolidays(
+        List<SObject> records,
+        bool allOrNone,
+        bool updating,
+        Func<List<SObject>, bool, List<SaveResult>> save)
+    {
+        if (records == null || records.size() == 0)
+        {
+            return save(records, allOrNone);
+        }
+
+        var errors = new string[records.size()];
+        var failed = false;
+        for (var i = 0; i < records.size(); i++)
+        {
+            errors[i] = BusinessHoursRuntime.ValidateHoliday(records[i], updating);
+            if (errors[i] == null)
+            {
+                continue;
+            }
+
+            failed = true;
+            if (allOrNone)
+            {
+                throw new DmlException(errors[i]);
+            }
+        }
+
+        if (!failed)
+        {
+            return save(records, allOrNone);
+        }
+
+        var ready = new List<SObject>();
+        for (var i = 0; i < records.size(); i++)
+        {
+            if (errors[i] == null)
+            {
+                ready.add(records[i]);
+            }
+        }
+
+        var saved = ready.size() == 0 ? new List<SaveResult>() : save(ready, false);
+        var results = new List<SaveResult>();
+        var cursor = 0;
+        for (var i = 0; i < records.size(); i++)
+        {
+            if (errors[i] != null)
+            {
+                var result = new SaveResult { success = false };
+                result.errors.add(new Error { message = errors[i], statusCode = "REQUIRED_FIELD_MISSING" });
+                results.add(result);
+                continue;
+            }
+
+            results.add(saved[cursor]);
+            cursor++;
+        }
+
+        return results;
     }
 }
