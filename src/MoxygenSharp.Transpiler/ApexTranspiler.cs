@@ -155,7 +155,13 @@ public static class ApexTranspiler
             var args = string.Join(", ", parameters.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(parameter => parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries).Last()));
             var futureName = name + "_future" + suffix++;
-            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            Limits.recordFuture();\n            AsyncRuntime.Enqueue(() => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
+            var className = Regex.Match(code, @"\bclass\s+(\w+)").Groups[1].Value;
+            if (string.IsNullOrWhiteSpace(className))
+            {
+                className = "Future";
+            }
+
+            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            Limits.recordFuture();\n            var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
             var methodStart = attribute + signature.Index;
             code = code.Substring(0, methodStart) + replacement + code.Substring(closeBrace + 1);
             searchFrom = methodStart + replacement.Length;
@@ -572,7 +578,8 @@ public static class ApexTranspiler
         "AccountTeamMember", "CaseContactRole", "CaseTeamMember", "GroupMember", "PermissionSet",
         "PermissionSetAssignment", "EmailMessage", "EmailTemplate", "Quote", "QuoteLineItem", "QuoteDocument",
         "FeedComment", "Partner", "TaskRelation", "EventRelation", "Topic", "TopicAssignment", "WorkOrder",
-        "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder"
+        "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder",
+        "ApexClass", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours"
     };
 
     private static string MakeTopLevelTypesPublic(string code)

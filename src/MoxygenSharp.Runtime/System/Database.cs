@@ -671,9 +671,9 @@ public class Database
     public static ID executeBatch(object batch) => executeBatch(batch, 200);
     public static ID executeBatch(object batch, int scope)
     {
-        var jobId = AsyncRuntime.NextJobId();
+        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, batch?.GetType().Name, null);
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(() => RunBatch(batch, scope, jobId));
+        AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));
         return jobId;
     }
 

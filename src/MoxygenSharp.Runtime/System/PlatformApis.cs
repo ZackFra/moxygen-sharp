@@ -313,12 +313,6 @@ public static class Approval
     public static ProcessResult process(ProcessSubmitRequest request) => new();
 }
 
-public static class BusinessHours
-{
-    public static bool isWithin(ID businessHoursId, Datetime target) => true;
-    public static ID defaultHours() => ID.valueOf("01m000000000001");
-}
-
 public static class Site
 {
     public static string getName() => "local";

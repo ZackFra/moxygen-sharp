@@ -78,6 +78,12 @@ public static class SchemaCatalog
         RegisterStandard("ContentDocument", "069", ContentDocumentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("AggregateResult", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Name", "000", PolymorphicNameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ApexClass", "01p", ApexClassFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("AsyncApexJob", "707", AsyncApexJobFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("CronJobDetail", "08a", CronJobDetailFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("CronTrigger", "08e", CronTriggerFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("UserLicense", "100", UserLicenseFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("BusinessHours", "01m", BusinessHoursFields(), Array.Empty<ChildRelationshipDef>());
     }
 
     public static Map<string, SObjectType> GlobalDescribe()
@@ -183,6 +189,12 @@ public static class SchemaCatalog
             "ContentVersion" => new ContentVersion(),
             "ContentDocument" => new ContentDocument(),
             "QuickText" => new QuickText(),
+            "ApexClass" => new ApexClass(),
+            "AsyncApexJob" => new AsyncApexJob(),
+            "CronJobDetail" => new CronJobDetail(),
+            "CronTrigger" => new CronTrigger(),
+            "UserLicense" => new UserLicense(),
+            "BusinessHours" => new BusinessHours(),
             _ => new SObject(apiName)
         };
     }
@@ -771,6 +783,77 @@ public static class SchemaCatalog
         Field("Folder", "Name", DisplayType.STRING),
         Field("Folder", "DeveloperName", DisplayType.STRING),
         Field("Folder", "Type", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] SetupFields(string objectName) => new[]
+    {
+        Field(objectName, "Id", DisplayType.ID),
+        Field(objectName, "CreatedDate", DisplayType.DATETIME),
+        Field(objectName, "CreatedById", DisplayType.REFERENCE, "CreatedBy", "User"),
+        Field(objectName, "LastModifiedDate", DisplayType.DATETIME),
+        Field(objectName, "LastModifiedById", DisplayType.REFERENCE, "LastModifiedBy", "User"),
+        Field(objectName, "SystemModstamp", DisplayType.DATETIME)
+    };
+
+    private static FieldDef[] ApexClassFields() => SetupFields("ApexClass").Concat(new[]
+    {
+        Field("ApexClass", "Name", DisplayType.STRING, nillable: false),
+        Field("ApexClass", "NamespacePrefix", DisplayType.STRING),
+        Field("ApexClass", "Status", DisplayType.PICKLIST),
+        Field("ApexClass", "IsValid", DisplayType.BOOLEAN),
+        Field("ApexClass", "ApiVersion", DisplayType.DOUBLE),
+        Field("ApexClass", "LengthWithoutComments", DisplayType.INTEGER)
+    }).ToArray();
+
+    private static FieldDef[] AsyncApexJobFields() => SetupFields("AsyncApexJob").Concat(new[]
+    {
+        Field("AsyncApexJob", "Status", DisplayType.PICKLIST),
+        Field("AsyncApexJob", "JobType", DisplayType.PICKLIST),
+        Field("AsyncApexJob", "ApexClassId", DisplayType.REFERENCE, "ApexClass", "ApexClass"),
+        Field("AsyncApexJob", "CronTriggerId", DisplayType.REFERENCE, "CronTrigger", "CronTrigger"),
+        Field("AsyncApexJob", "MethodName", DisplayType.STRING),
+        Field("AsyncApexJob", "ExtendedStatus", DisplayType.STRING),
+        Field("AsyncApexJob", "JobItemsProcessed", DisplayType.INTEGER),
+        Field("AsyncApexJob", "TotalJobItems", DisplayType.INTEGER),
+        Field("AsyncApexJob", "NumberOfErrors", DisplayType.INTEGER),
+        Field("AsyncApexJob", "CompletedDate", DisplayType.DATETIME)
+    }).ToArray();
+
+    private static FieldDef[] CronJobDetailFields() => SetupFields("CronJobDetail").Concat(new[]
+    {
+        Field("CronJobDetail", "Name", DisplayType.STRING),
+        Field("CronJobDetail", "JobType", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] CronTriggerFields() => SetupFields("CronTrigger").Concat(new[]
+    {
+        Field("CronTrigger", "CronJobDetailId", DisplayType.REFERENCE, "CronJobDetail", "CronJobDetail"),
+        Field("CronTrigger", "State", DisplayType.PICKLIST),
+        Field("CronTrigger", "NextFireTime", DisplayType.DATETIME),
+        Field("CronTrigger", "PreviousFireTime", DisplayType.DATETIME),
+        Field("CronTrigger", "StartTime", DisplayType.DATETIME),
+        Field("CronTrigger", "EndTime", DisplayType.DATETIME),
+        Field("CronTrigger", "CronExpression", DisplayType.STRING),
+        Field("CronTrigger", "TimeZoneSidKey", DisplayType.STRING),
+        Field("CronTrigger", "TimesTriggered", DisplayType.INTEGER),
+        Field("CronTrigger", "OwnerId", DisplayType.REFERENCE, "Owner", "User")
+    }).ToArray();
+
+    private static FieldDef[] UserLicenseFields() => SetupFields("UserLicense").Concat(new[]
+    {
+        Field("UserLicense", "Name", DisplayType.STRING),
+        Field("UserLicense", "LicenseDefinitionKey", DisplayType.STRING),
+        Field("UserLicense", "Status", DisplayType.PICKLIST),
+        Field("UserLicense", "TotalLicenses", DisplayType.INTEGER),
+        Field("UserLicense", "UsedLicenses", DisplayType.INTEGER)
+    }).ToArray();
+
+    private static FieldDef[] BusinessHoursFields() => SetupFields("BusinessHours").Concat(new[]
+    {
+        Field("BusinessHours", "Name", DisplayType.STRING, nillable: false),
+        Field("BusinessHours", "IsDefault", DisplayType.BOOLEAN),
+        Field("BusinessHours", "IsActive", DisplayType.BOOLEAN),
+        Field("BusinessHours", "TimeZoneSidKey", DisplayType.STRING)
     }).ToArray();
 
     private static FieldDef Field(string objectName, string name, DisplayType type, string relationshipName = null, string referenceTo = null, bool nillable = true)

@@ -14,12 +14,20 @@ public static class MoxygenBootstrap
     private static bool staticResourcesLoaded;
     private static bool organizationLoaded;
     private static bool metadataSeeded;
+    private static bool apexClassesLoaded;
+    private static bool userLicenseLoaded;
+    private static bool businessHoursLoaded;
+    private static readonly System.Collections.Generic.Dictionary<string, ID> ApexClassIds = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Reset()
     {
         initialized = false;
         staticResourcesLoaded = false;
         organizationLoaded = false;
+        apexClassesLoaded = false;
+        userLicenseLoaded = false;
+        businessHoursLoaded = false;
+        ApexClassIds.Clear();
         ClearStaticCollection(typeof(DataStore), "mockRecords");
         ClearStaticCollection(typeof(DataStore), "deletedRecords");
         ClearStaticCollection(typeof(Selector), "queries");
@@ -201,6 +209,196 @@ public static class MoxygenBootstrap
         {
             LoadOrganization();
         }
+
+        if (query != null && (query.Contains("ApexClass", StringComparison.OrdinalIgnoreCase) ||
+                              query.Contains("AsyncApexJob", StringComparison.OrdinalIgnoreCase)))
+        {
+            SeedApexClasses();
+        }
+
+        if (query != null && query.Contains("AsyncApexJob", StringComparison.OrdinalIgnoreCase))
+        {
+            SyncAsyncJobs();
+        }
+
+        if (query != null && (query.Contains("CronTrigger", StringComparison.OrdinalIgnoreCase) ||
+                              query.Contains("CronJobDetail", StringComparison.OrdinalIgnoreCase)))
+        {
+            SyncCronTriggers();
+        }
+
+        if (query != null && query.Contains("UserLicense", StringComparison.OrdinalIgnoreCase))
+        {
+            SeedUserLicense();
+        }
+
+        if (query != null && query.Contains("BusinessHours", StringComparison.OrdinalIgnoreCase))
+        {
+            SeedBusinessHours();
+        }
+    }
+
+    private static void SeedApexClasses()
+    {
+        if (apexClassesLoaded)
+        {
+            return;
+        }
+
+        var names = new System.Collections.Generic.SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            System.Type[] types;
+            try
+            {
+                types = assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                types = ex.Types.Where(type => type != null).ToArray();
+            }
+            catch
+            {
+                continue;
+            }
+
+            foreach (var type in types)
+            {
+                if (type == null || !type.IsClass || type.IsNested || type.ContainsGenericParameters)
+                {
+                    continue;
+                }
+
+                if (type.Namespace is not ("UserApex" or "Moxygen"))
+                {
+                    continue;
+                }
+
+                if (type.Name.StartsWith("Moxygen", StringComparison.Ordinal) ||
+                    TriggerDispatcher.IsRegisteredTrigger(type.Name))
+                {
+                    continue;
+                }
+
+                names.Add(type.Name);
+            }
+        }
+
+        var index = 1;
+        foreach (var name in names)
+        {
+            var id = ID.valueOf("01p" + index.ToString("000000000000"));
+            ApexClassIds[name] = id;
+            var apexClass = new ApexClass
+            {
+                Id = id,
+                Name = name,
+                NamespacePrefix = null,
+                Status = "Active",
+                IsValid = true,
+                ApiVersion = 61.0m,
+                LengthWithoutComments = 1
+            };
+            UpsertSetupRecord(apexClass);
+            index++;
+        }
+
+        apexClassesLoaded = true;
+    }
+
+    private static void SyncAsyncJobs()
+    {
+        SeedApexClasses();
+        foreach (var job in AsyncRuntime.TrackedJobs)
+        {
+            var record = new AsyncApexJob
+            {
+                Id = job.Id,
+                Status = job.Status,
+                JobType = job.JobType,
+                ApexClassId = job.ClassName != null && ApexClassIds.TryGetValue(job.ClassName, out var classId) ? classId : null,
+                CronTriggerId = job.CronTriggerId,
+                MethodName = job.MethodName,
+                ExtendedStatus = job.ExtendedStatus,
+                JobItemsProcessed = job.JobItemsProcessed,
+                TotalJobItems = job.TotalJobItems,
+                NumberOfErrors = job.NumberOfErrors,
+                CompletedDate = job.CompletedDate
+            };
+            record.put("CreatedDate", job.CreatedDate);
+            UpsertSetupRecord(record);
+        }
+    }
+
+    private static void SyncCronTriggers()
+    {
+        foreach (var trigger in AsyncRuntime.TrackedCronTriggers)
+        {
+            var detail = new CronJobDetail
+            {
+                Id = trigger.CronJobDetailId,
+                Name = trigger.JobName,
+                JobType = "7"
+            };
+            UpsertSetupRecord(detail);
+
+            var record = new CronTrigger
+            {
+                Id = trigger.Id,
+                CronJobDetailId = trigger.CronJobDetailId,
+                State = trigger.State,
+                NextFireTime = trigger.NextFireTime,
+                PreviousFireTime = trigger.PreviousFireTime,
+                StartTime = trigger.StartTime,
+                CronExpression = trigger.CronExpression,
+                TimeZoneSidKey = "America/Los_Angeles",
+                TimesTriggered = trigger.TimesTriggered,
+                OwnerId = UserInfo.getUserId()
+            };
+            UpsertSetupRecord(record);
+        }
+    }
+
+    private static void SeedUserLicense()
+    {
+        if (userLicenseLoaded)
+        {
+            return;
+        }
+
+        UpsertSetupRecord(new UserLicense
+        {
+            Id = ID.valueOf("100000000000001"),
+            Name = "Salesforce",
+            LicenseDefinitionKey = "SFDC",
+            Status = "Active",
+            TotalLicenses = 10,
+            UsedLicenses = 1
+        });
+        userLicenseLoaded = true;
+    }
+
+    private static void SeedBusinessHours()
+    {
+        if (businessHoursLoaded)
+        {
+            return;
+        }
+
+        UpsertSetupRecord(new BusinessHours
+        {
+            Id = ID.valueOf("01m000000000001"),
+            Name = "Default",
+            IsDefault = true,
+            IsActive = true,
+            TimeZoneSidKey = "America/Los_Angeles"
+        });
+        businessHoursLoaded = true;
+    }
+
+    private static void UpsertSetupRecord(SObject record)
+    {
+        DataStore.put(record);
     }
 
     private static void LoadOrganization()
