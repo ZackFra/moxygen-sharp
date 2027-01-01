@@ -35,6 +35,7 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
+        apexCode = LanguageCompatSupport.Preprocess(apexCode, ns);
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
         var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
         return LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)));
@@ -124,6 +125,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenValidationRules.cs"), ValidationRuleSupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
+        LanguageCompatSupport.Postprocess(results, csharpDir, ns);
         return results;
     }
 

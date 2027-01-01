@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public class Exception : global::System.Exception
+public partial class Exception : global::System.Exception
 {
     private string _apexMessage;
 
@@ -11,8 +11,6 @@ public class Exception : global::System.Exception
 
     public override string Message => _apexMessage ?? base.Message;
     public string getMessage() => Message;
-    public string getStackTraceString() => StackTrace;
-    public string getTypeName() => GetType().Name;
     public void setMessage(string message) { _apexMessage = message; }
 }
 
