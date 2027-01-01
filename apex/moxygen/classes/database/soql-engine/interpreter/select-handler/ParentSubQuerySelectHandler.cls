@@ -85,6 +85,11 @@ public with sharing class ParentSubQuerySelectHandler implements ISelectHandler 
         String parentRecordApiName = (String) parentInfo.get(
             'parentObjApiName'
         );
+        if (parentRecord == null || parentRecord.Id == null) {
+            sObjClone.put(fieldApiName, null);
+            sObjClone.put(fieldRelationshipName, null);
+            return Common.recordFromMap(sObjClone, objApiName);
+        }
         fieldParts.remove(0);
         if (!fieldParts.isEmpty()) {
             if (sObjClone.containsKey(fieldRelationshipName)) {

@@ -1958,18 +1958,21 @@ public static class FormulaRuntime
             return null;
         }
 
-        var related = record.getSObject(relationshipName);
-        if (related == null)
+        var lookupField = LookupFieldName(record.ApiName, relationshipName);
+        var raw = record.GetStoredField(lookupField) ?? record.get(lookupField);
+        ID relatedId = raw as ID;
+        if (relatedId == null && raw is string text && text.Length is 15 or 18)
         {
-            var lookupField = LookupFieldName(record.ApiName, relationshipName);
-            var raw = record.GetStoredField(lookupField) ?? record.get(lookupField);
-            ID relatedId = raw as ID;
-            if (relatedId == null && raw is string text && text.Length is 15 or 18)
-            {
-                relatedId = ID.valueOf(text);
-            }
+            relatedId = ID.valueOf(text);
+        }
 
-            related = relatedId == null ? null : LocalDatabase.GetById(relatedId);
+        // Prefer the stored related row. SOQL parent projections can omit
+        // fields such as Account.BillingCity even when Account.Name was selected.
+        var related = relatedId == null ? null : LocalDatabase.GetById(relatedId);
+        related ??= record.getSObject(relationshipName);
+        if (related != null && related.Id != null)
+        {
+            related = LocalDatabase.GetById(related.Id) ?? related;
         }
 
         return related != null && LookupAllows(record.ApiName, relationshipName, related.ApiName) ? related : null;
