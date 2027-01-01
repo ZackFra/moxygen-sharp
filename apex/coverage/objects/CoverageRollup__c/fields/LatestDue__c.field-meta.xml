@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LatestDue__c</fullName>
+    <label>Latest Due</label>
+    <summarizedField>CoverageRollupLine__c.Due__c</summarizedField>
+    <summaryForeignKey>CoverageRollupLine__c.Parent__c</summaryForeignKey>
+    <summaryOperation>max</summaryOperation>
+    <type>Summary</type>
+</CustomField>

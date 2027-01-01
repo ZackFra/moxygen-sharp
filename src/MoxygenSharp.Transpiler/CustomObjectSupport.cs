@@ -7,13 +7,20 @@ namespace MoxygenSharp.Transpiler;
 public sealed class CustomField
 {
     public string Name { get; init; }
-    public string Type { get; init; }
+    public string Type { get; set; }
     public string ReferenceTo { get; init; }
     public string RelationshipName { get; init; }
     public string[] PicklistValues { get; init; }
     public string Formula { get; init; }
     public bool TreatBlanksAsZero { get; init; }
-    public int Scale { get; init; }
+    public int Scale { get; set; }
+    public string SummaryOperation { get; init; }
+    public string SummaryForeignKey { get; init; }
+    public string SummarizedField { get; init; }
+    public string SummaryFilterField { get; init; }
+    public string SummaryFilterOperation { get; init; }
+    public string SummaryFilterValue { get; init; }
+    public string ReturnType { get; set; }
 }
 
 public sealed class CustomObject
@@ -87,6 +94,14 @@ public static class CustomObjectSupport
             }
         }
 
+        foreach (var custom in objects.Values)
+        {
+            foreach (var field in custom.Fields)
+            {
+                ResolveSummaryType(objects, custom, field);
+            }
+        }
+
         foreach (var source in apexSources)
         {
             var text = source ?? string.Empty;
@@ -133,9 +148,11 @@ public static class CustomObjectSupport
         foreach (var custom in objects)
         {
             var fields = string.Join(", ", custom.Fields.Select(field =>
-                "new FieldDef(\"" + custom.Name + "\", \"" + field.Name + "\", " + DisplayType(field.Type) + ", " +
+                "new FieldDef(\"" + custom.Name + "\", \"" + field.Name + "\", " + DisplayType(EffectiveType(field)) + ", " +
                 Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) +
-                ", " + Quote(field.Formula) + ", " + (field.TreatBlanksAsZero ? "true" : "false") + ", " + field.Scale + ")"));
+                ", " + Quote(field.Formula) + ", " + (field.TreatBlanksAsZero ? "true" : "false") + ", " + field.Scale +
+                ", " + Quote(field.SummaryOperation) + ", " + Quote(field.SummaryForeignKey) + ", " + Quote(field.SummarizedField) +
+                ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) + ")"));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "());");
             prefix++;
         }
@@ -223,7 +240,7 @@ public static class CustomObjectSupport
                     continue;
                 }
 
-                var clr = ClrType(field.Type);
+                var clr = ClrType(EffectiveType(field));
                 builder.AppendLine("    public " + clr + " " + field.Name + " { get => " + Getter(field) + "; set => put(\"" + field.Name + "\", value); }");
                 if (!string.IsNullOrWhiteSpace(field.RelationshipName) && field.RelationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase))
                 {
@@ -271,6 +288,20 @@ public static class CustomObjectSupport
             int.TryParse(scaleText, out scale);
         }
 
+        var summaryOperation = document.Root?.Element(ns + "summaryOperation")?.Value;
+        var summaryForeignKey = document.Root?.Element(ns + "summaryForeignKey")?.Value;
+        var summarizedField = document.Root?.Element(ns + "summarizedField")?.Value;
+        string filterField = null;
+        string filterOperation = null;
+        string filterValue = null;
+        var filter = document.Root?.Elements(ns + "summaryFilterItems").FirstOrDefault();
+        if (filter != null)
+        {
+            filterField = filter.Element(ns + "field")?.Value;
+            filterOperation = filter.Element(ns + "operation")?.Value;
+            filterValue = filter.Element(ns + "value")?.Value;
+        }
+
         return new CustomField
         {
             Name = name,
@@ -280,9 +311,56 @@ public static class CustomObjectSupport
             PicklistValues = picklist.Length == 0 ? null : picklist,
             Formula = string.IsNullOrWhiteSpace(formula) ? null : formula,
             TreatBlanksAsZero = string.Equals(treatBlanks, "BlankAsZero", StringComparison.OrdinalIgnoreCase),
-            Scale = scale
+            Scale = scale,
+            SummaryOperation = string.IsNullOrWhiteSpace(summaryOperation) ? null : summaryOperation.Trim(),
+            SummaryForeignKey = string.IsNullOrWhiteSpace(summaryForeignKey) ? null : summaryForeignKey.Trim(),
+            SummarizedField = string.IsNullOrWhiteSpace(summarizedField) ? null : summarizedField.Trim(),
+            SummaryFilterField = string.IsNullOrWhiteSpace(filterField) ? null : filterField.Trim(),
+            SummaryFilterOperation = string.IsNullOrWhiteSpace(filterOperation) ? null : filterOperation.Trim(),
+            SummaryFilterValue = filterValue
         };
     }
+
+    private static void ResolveSummaryType(Dictionary<string, CustomObject> objects, CustomObject custom, CustomField field)
+    {
+        if (!string.Equals(field.Type, "Summary", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(field.SummaryOperation))
+        {
+            return;
+        }
+
+        field.ReturnType = "Number";
+        if (string.Equals(field.SummaryOperation, "count", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(field.SummarizedField))
+        {
+            field.Type = "Number";
+            return;
+        }
+
+        var summarized = field.SummarizedField;
+        var dot = summarized.LastIndexOf('.');
+        var childName = dot < 0 ? null : summarized.Substring(0, dot);
+        var childFieldName = dot < 0 ? summarized : summarized.Substring(dot + 1);
+        CustomField childField = null;
+        if (!string.IsNullOrWhiteSpace(childName) && objects.TryGetValue(childName, out var child))
+        {
+            childField = child.Fields.FirstOrDefault(item => string.Equals(item.Name, childFieldName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        var resolved = childField?.Type ?? "Number";
+        if (string.Equals(resolved, "Summary", StringComparison.OrdinalIgnoreCase))
+        {
+            resolved = childField?.ReturnType ?? "Number";
+        }
+
+        field.ReturnType = resolved;
+        field.Type = resolved;
+        if (field.Scale == 0 && childField != null)
+        {
+            field.Scale = childField.Scale;
+        }
+    }
+
+    private static string EffectiveType(CustomField field) =>
+        string.IsNullOrWhiteSpace(field.ReturnType) ? field.Type : field.ReturnType;
 
     private static string DisplayType(string type) => (type ?? "Text") switch
     {
@@ -313,7 +391,7 @@ public static class CustomObjectSupport
     private static string Getter(CustomField field)
     {
         var name = field.Name;
-        return ClrType(field.Type) switch
+        return ClrType(EffectiveType(field)) switch
         {
             "bool?" => "get(\"" + name + "\") as bool?",
             "decimal?" => "get(\"" + name + "\") == null ? null : Convert.ToDecimal(get(\"" + name + "\"))",

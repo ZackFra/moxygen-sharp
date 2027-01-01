@@ -195,8 +195,15 @@ public class DescribeFieldResult
     public int getLength() => field.Type == DisplayType.STRING ? 255 : 0;
     public int getScale() => field.Scale;
     public int getPrecision() => 18;
-    public bool isCalculated() => !string.IsNullOrWhiteSpace(field.Formula);
+    public bool isCalculated() => !string.IsNullOrWhiteSpace(field.Formula) || IsRollup();
+    public bool IsRollup() => !string.IsNullOrWhiteSpace(field.SummaryOperation);
     public string getCalculatedFormula() => field.Formula;
+    public string getSummaryOperation() => field.SummaryOperation;
+    public string getSummaryForeignKey() => field.SummaryForeignKey;
+    public string getSummarizedField() => field.SummarizedField;
+    public string getSummaryFilterField() => field.SummaryFilterField;
+    public string getSummaryFilterOperation() => field.SummaryFilterOperation;
+    public string getSummaryFilterValue() => field.SummaryFilterValue;
     public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
     public bool isAutoNumber() => false;
     public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);
