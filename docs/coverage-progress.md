@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `12e1434` (`Merge pull request #23`). Coverage after that merge: 78 Apex tests in `apex/coverage`.
+Master is `8a94742` (`Merge pull request #24`). Coverage after that merge: 82 Apex tests in `apex/coverage`.
 
 ## Landed on master
 
@@ -41,6 +41,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #21 | `6f6353d` | Coverage progress log updated through formula functions and merge reparenting. |
 | #22 | `ce91a11` | `SingleEmailMessage` bcc sender, priority, references, template id and name, document and entity attachments, opt-out policy, and template flags. |
 | #23 | `12e1434` | `JSON.serialize` and `JSON.serializePretty` walk custom Apex class fields, nested objects, lists, maps, and SObjects. Coverage: 78. |
+| #24 | `8a94742` | Queryable `ApexClass`, `AsyncApexJob`, `CronTrigger`, `CronJobDetail`, `UserLicense`, and `BusinessHours`. Job rows follow the current test. `System.schedule` returns the `CronTrigger` id. |
 
 ## Still missing or partial
 
@@ -52,11 +53,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Record types beyond the master describe stub and stored `RecordTypeId`.
 - Real approval processes, flows beyond a no-op interview, and ConnectApi.
 - Visualforce beyond page references and DOM parsing.
-- Setup objects still left out on master: `ApexClass`, `AsyncApexJob`, `CronTrigger`, `UserLicense`, `BusinessHours`.
-
-## Open
-
-- PR #24, `cursor/moxygen-setup-objects-3b68`: queryable setup objects and job rows. Local coverage: 75 on the pre-merge master.
+- Setup gaps: `ApexTrigger`, `ApexPage`, `System.abortJob`, and `BusinessHours` weekday windows. `BusinessHours.isWithin` still returns true.
 
 ## In progress
 
@@ -64,4 +61,4 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Next slice
 
-Land the setup-object pull request, then replace the hand-written formula evaluator with the existing engine that keeps the current formula tests passing.
+Replace the hand-written formula evaluator with the existing engine that keeps the current formula tests passing.
