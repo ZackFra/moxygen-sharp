@@ -19,8 +19,6 @@ public partial class List<T> : IApexCollection
         return list;
     }
 
-    public static implicit operator T[](List<T> list) => list?.ToArray();
-
     public List<T> deepClone() => deepClone(false, false, false);
     public List<T> deepClone(bool preserveId) => deepClone(preserveId, false, false);
     public List<T> deepClone(bool preserveId, bool preserveReadonlyTimestamps) => deepClone(preserveId, preserveReadonlyTimestamps, false);
