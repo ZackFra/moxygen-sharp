@@ -135,26 +135,30 @@ public static class JSON
     }
     public static object deserializeUntyped(string json) => FromElement(JsonDocument.Parse(json).RootElement);
 
-    public static object deserialize(string json, Type apexType)
+    public static object deserialize(string json, Type apexType) => Deserialize(json, apexType, false);
+
+    public static object deserializeStrict(string json, Type apexType) => Deserialize(json, apexType, true);
+
+    private static object Deserialize(string json, Type apexType, bool strict)
     {
         var untyped = deserializeUntyped(json);
         if (apexType == null) return untyped;
         var target = apexType.clr();
         if (target != null && target != typeof(object) && untyped is not Map<string, object>)
         {
-            return ConvertValue(untyped, target);
+            return ConvertValue(untyped, target, strict);
         }
 
         var instance = CreateDeserializeInstance(apexType);
         if (instance is SObject sobj && untyped is Map<string, object> map)
         {
-            PopulateSObject(sobj, map);
+            PopulateSObject(sobj, map, strict);
             return sobj;
         }
 
         if (untyped is Map<string, object> fields)
         {
-            Populate(instance, fields);
+            Populate(instance, fields, strict);
         }
 
         return instance;
@@ -176,7 +180,7 @@ public static class JSON
         return CreateInstance(clr ?? typeof(object));
     }
 
-    private static void Populate(object instance, Map<string, object> fields)
+    private static void Populate(object instance, Map<string, object> fields, bool strict)
     {
         const BindingFlags flags =
             BindingFlags.Instance |
@@ -186,25 +190,43 @@ public static class JSON
         foreach (var key in fields.keySet())
         {
             if (string.IsNullOrEmpty(key)) continue;
+            var known = false;
             for (var type = instance.GetType(); type != null && type != typeof(object); type = type.BaseType)
             {
                 var prop = type.GetProperty(key, flags)
                     ?? type.GetProperty(char.ToUpperInvariant(key[0]) + key.Substring(1), flags);
-                if (prop != null && prop.CanWrite)
+                if (prop != null)
                 {
-                    prop.SetValue(instance, ConvertValue(fields.get(key), prop.PropertyType));
+                    known = true;
+                    if (prop.CanWrite)
+                    {
+                        prop.SetValue(instance, ConvertValue(fields.get(key), prop.PropertyType, strict));
+                    }
                 }
 
                 var field = type.GetField(key, flags);
                 if (field != null)
                 {
-                    field.SetValue(instance, ConvertValue(fields.get(key), field.FieldType));
+                    known = true;
+                    field.SetValue(instance, ConvertValue(fields.get(key), field.FieldType, strict));
                 }
+            }
+
+            if (strict && !known)
+            {
+                throw new JSONException("Unknown field: " + ApexTypeName(instance.GetType()) + "." + key);
             }
         }
     }
 
-    private static object ConvertValue(object value, global::System.Type target)
+    private static string ApexTypeName(global::System.Type type)
+    {
+        if (type == null) return "Object";
+        if (type.DeclaringType == null) return type.Name;
+        return ApexTypeName(type.DeclaringType) + "." + type.Name;
+    }
+
+    private static object ConvertValue(object value, global::System.Type target, bool strict = false)
     {
         if (value == null) return null;
         if (target == null || target == typeof(object)) return value;
@@ -245,7 +267,7 @@ public static class JSON
             {
                 foreach (var item in enumerable)
                 {
-                    list.Add(ConvertValue(item, itemType));
+                    list.Add(ConvertValue(item, itemType, strict));
                 }
             }
 
@@ -262,7 +284,7 @@ public static class JSON
             {
                 foreach (var key in source.keySet())
                 {
-                    put.Invoke(map, new[] { ConvertValue(key, keyType), ConvertValue(source.get(key), valueType) });
+                    put.Invoke(map, new[] { ConvertValue(key, keyType, strict), ConvertValue(source.get(key), valueType, strict) });
                 }
             }
 
@@ -276,11 +298,11 @@ public static class JSON
                 : CreateInstance(underlying);
             if (child is SObject sobj)
             {
-                PopulateSObject(sobj, nested);
+                PopulateSObject(sobj, nested, strict);
                 return sobj;
             }
 
-            Populate(child, nested);
+            Populate(child, nested, strict);
             return child;
         }
 
@@ -299,13 +321,18 @@ public static class JSON
         return Time.newInstance(hour, minute, second, millisecond);
     }
 
-    private static void PopulateSObject(SObject sobj, Map<string, object> map)
+    private static void PopulateSObject(SObject sobj, Map<string, object> map, bool strict = false)
     {
         foreach (var key in map.keySet())
         {
             if (string.Equals(key, "attributes", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
+            }
+
+            if (strict && !IsKnownSObjectJsonName(sobj, key))
+            {
+                throw new JSONException("No such column '" + key + "' on sobject of type " + sobj.ApiName);
             }
 
             var value = map.get(key);
@@ -329,7 +356,7 @@ public static class JSON
                             }
 
                             var created = SchemaCatalog.NewSObject(typeName);
-                            PopulateSObject(created, childMap);
+                            PopulateSObject(created, childMap, strict);
                             children.add(created);
                         }
                     }
@@ -348,13 +375,39 @@ public static class JSON
                 }
 
                 var parent = SchemaCatalog.NewSObject(parentType);
-                PopulateSObject(parent, parentMap);
+                PopulateSObject(parent, parentMap, strict);
                 sobj.putSObject(key, parent);
                 continue;
             }
 
             sobj.put(key, value);
         }
+    }
+
+    private static bool IsKnownSObjectJsonName(SObject sobj, string key)
+    {
+        if (string.IsNullOrEmpty(key) || sobj == null) return false;
+        var describe = SchemaCatalog.GetType(sobj.ApiName)?.getDescribe();
+        if (describe == null) return false;
+        if (describe.fields.getMap().containsKey(key)) return true;
+
+        foreach (var child in describe.getChildRelationships())
+        {
+            if (string.Equals(child.getRelationshipName(), key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        foreach (var field in describe.fields.getMap().values())
+        {
+            if (string.Equals(field.getDescribe().getRelationshipName(), key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static object CreateInstance(global::System.Type target)
@@ -522,7 +575,6 @@ public class JSONGenerator
 {
     private readonly bool pretty;
     private readonly List<Container> stack = new();
-    private readonly global::System.Collections.Generic.HashSet<object> visiting = new(global::System.Collections.Generic.ReferenceEqualityComparer.Instance);
     private IJsonNode root;
     private string pendingName;
     private bool closed;
@@ -815,48 +867,7 @@ public class JSONGenerator
             return;
         }
 
-        if (!value.GetType().IsValueType)
-        {
-            if (!visiting.Add(value))
-            {
-                throw new JSONException("Cannot serialize a circular Apex object graph");
-            }
-        }
-
-        try
-        {
-            writeStartObject();
-            var seen = new global::System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
-            const global::System.Reflection.BindingFlags flags =
-                global::System.Reflection.BindingFlags.Instance |
-                global::System.Reflection.BindingFlags.Public |
-                global::System.Reflection.BindingFlags.NonPublic;
-            foreach (var field in value.GetType().GetFields(flags))
-            {
-                if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
-                if (!seen.Add(field.Name)) continue;
-                writeFieldName(field.Name);
-                WriteGenerated(field.GetValue(value));
-            }
-
-            foreach (var prop in value.GetType().GetProperties(flags))
-            {
-                if (!prop.CanRead || prop.GetIndexParameters().Length > 0) continue;
-                if (prop.GetMethod == null || prop.GetMethod.IsStatic) continue;
-                if (!seen.Add(prop.Name)) continue;
-                object propValue;
-                try { propValue = prop.GetValue(value); }
-                catch (global::System.Exception) { continue; }
-                writeFieldName(prop.Name);
-                WriteGenerated(propValue);
-            }
-
-            writeEndObject();
-        }
-        finally
-        {
-            if (!value.GetType().IsValueType) visiting.Remove(value);
-        }
+        WriteGenerated(JSON.deserializeUntyped(JSON.serialize(value)));
     }
 
     private void WriteRaw(string raw)
