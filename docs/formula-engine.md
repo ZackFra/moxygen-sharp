@@ -24,9 +24,11 @@ The runtime hosts that bundle with [Jint](https://github.com/sebastienros/jint) 
 `FormulaRuntime` still owns formula field reads and query apply. The adapter:
 
 - Builds sformula `inputTypes` from the object's schema, including picklist and multipicklist types.
+- Adds nested object types for parent-relationship paths such as `Account.Name` and `Account__r.Name` when the lookup has a single target object.
+- Loads the related record through the lookup or relationship name and supplies those values to sformula as nested context objects, for example `{ "Account__r": { "Name": "Acme" } }`. Custom lookup ids that come back from SOQL as strings are resolved before that load.
 - Passes `formulaTreatBlanksAs` as `blankAsZero`.
 - Passes the field return type and, when the field scale is greater than zero, that scale so number results are rounded.
 - Treats a formula that sformula cannot parse or evaluate as unsupported. Unsupported formulas stay null unless a stored value is already present.
-- Leaves relationship formulas unsupported unless the related values are already on the record context.
+- When the related record is missing, supplies `null` for that relationship in the sformula context. sformula then treats the related fields as blank: text results are null, and numeric blanks follow the formula field's treat-blanks setting. This matches Salesforce formula behavior for an empty parent lookup.
 
-sformula is case-sensitive. The adapter rewrites function names to uppercase and field names to the object's API names before evaluation, so Salesforce formulas that differ only by case still evaluate. `$User`, `$Label`, and other global variables are not provided.
+sformula is case-sensitive. The adapter rewrites function names to uppercase and field and relationship names to their API names before evaluation, so Salesforce formulas that differ only by case still evaluate. `$User`, `$Label`, roll-up summaries, and other global variables are not provided.
