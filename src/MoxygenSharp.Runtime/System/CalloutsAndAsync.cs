@@ -227,17 +227,51 @@ public interface SchedulableContext
 }
 
 
+public enum AsyncJobKind
+{
+    Batch,
+    Future,
+    Queueable,
+    Scheduled
+}
+
 public static class AsyncRuntime
 {
     private static readonly Queue<Action> Jobs = new();
     private static int jobCount;
     private static bool draining;
+    private static int batchDepth;
+    private static int futureDepth;
+    private static int queueableDepth;
+    private static int scheduledDepth;
+
+    public static bool IsBatch => batchDepth > 0;
+    public static bool IsFuture => futureDepth > 0;
+    public static bool IsQueueable => queueableDepth > 0;
+    public static bool IsScheduled => scheduledDepth > 0;
 
     public static void Reset()
     {
         Jobs.Clear();
         jobCount = 0;
         draining = false;
+        batchDepth = 0;
+        futureDepth = 0;
+        queueableDepth = 0;
+        scheduledDepth = 0;
+    }
+
+    public static void Run(AsyncJobKind kind, Action action)
+    {
+        Enter(kind);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            Exit(kind);
+        }
     }
 
     public static void Enqueue(Action job)
@@ -280,6 +314,44 @@ public static class AsyncRuntime
     {
         jobCount++;
         return ID.valueOf("707" + jobCount.ToString("000000000000"));
+    }
+
+    private static void Enter(AsyncJobKind kind)
+    {
+        switch (kind)
+        {
+            case AsyncJobKind.Batch:
+                batchDepth++;
+                break;
+            case AsyncJobKind.Future:
+                futureDepth++;
+                break;
+            case AsyncJobKind.Queueable:
+                queueableDepth++;
+                break;
+            case AsyncJobKind.Scheduled:
+                scheduledDepth++;
+                break;
+        }
+    }
+
+    private static void Exit(AsyncJobKind kind)
+    {
+        switch (kind)
+        {
+            case AsyncJobKind.Batch:
+                if (batchDepth > 0) batchDepth--;
+                break;
+            case AsyncJobKind.Future:
+                if (futureDepth > 0) futureDepth--;
+                break;
+            case AsyncJobKind.Queueable:
+                if (queueableDepth > 0) queueableDepth--;
+                break;
+            case AsyncJobKind.Scheduled:
+                if (scheduledDepth > 0) scheduledDepth--;
+                break;
+        }
     }
 }
 
