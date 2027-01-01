@@ -493,7 +493,14 @@ public static class SchemaCatalog
         Field("Task", "WhoName__c", DisplayType.STRING) with { Formula = "Who.Name" },
         Field("Task", "WhoEmail__c", DisplayType.STRING) with { Formula = "Who.Email" },
         Field("Task", "LowerWhatName__c", DisplayType.STRING) with { Formula = "what.name" },
-        Field("Task", "LowerWhoEmail__c", DisplayType.STRING) with { Formula = "who.email" }
+        Field("Task", "LowerWhoEmail__c", DisplayType.STRING) with { Formula = "who.email" },
+        Field("Task", "WhatAccountName__c", DisplayType.STRING) with { Formula = "What.Account.Name" },
+        Field("Task", "LowerWhatAccountName__c", DisplayType.STRING) with { Formula = "what.account.name" },
+        Field("Task", "WhatBillingCity__c", DisplayType.STRING) with { Formula = "What.BillingCity" },
+        Field("Task", "WhatAccountCity__c", DisplayType.STRING) with { Formula = "What.Account.BillingCity" },
+        Field("Task", "WhatOpportunityAmount__c", DisplayType.CURRENCY) with { Formula = "What.Opportunity.Amount", Scale = 2 },
+        Field("Task", "WhoContactEmail__c", DisplayType.STRING) with { Formula = "Who.Contact.Email" },
+        Field("Task", "WhoCompany__c", DisplayType.STRING) with { Formula = "Who.Company" }
     }).ToArray();
 
     private static FieldDef[] OrderFields() => CommonFields("Order").Concat(new[]
