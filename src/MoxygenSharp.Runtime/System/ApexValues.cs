@@ -1267,11 +1267,6 @@ public static partial class ApexValues
     public static bool? Switch(ApexBoolean o) => o;
     public static bool Switch(bool o) => o;
     public static object Box(ApexBoolean o) => o?.Raw;
-    public static int Raw(ApexInteger o) => ApexInteger.V(o);
-    public static long Raw(ApexLong o) => ApexLong.V(o);
-    public static decimal Raw(ApexDecimal o) => ApexDecimal.V(o);
-    public static double Raw(ApexDouble o) => ApexDouble.V(o);
-    public static T Raw<T>(T o) => o;
 }
 
 public static class ApexValueExtensions
