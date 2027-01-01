@@ -52,6 +52,8 @@ public static class SchemaCatalog
         RegisterStandard("GroupMember", "011", GroupMemberFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("PermissionSet", "0PS", PermissionSetFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("PermissionSetAssignment", "0Pa", PermissionSetAssignmentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("CustomPermission", "0CP", CustomPermissionFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("SetupEntityAccess", "0J0", SetupEntityAccessFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("EmailMessage", "02s", EmailMessageFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("EmailTemplate", "00X", EmailTemplateFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Quote", "0Q0", QuoteFields(), Array.Empty<ChildRelationshipDef>());
@@ -168,6 +170,8 @@ public static class SchemaCatalog
             "GroupMember" => new GroupMember(),
             "PermissionSet" => new PermissionSet(),
             "PermissionSetAssignment" => new PermissionSetAssignment(),
+            "CustomPermission" => new CustomPermission(),
+            "SetupEntityAccess" => new SetupEntityAccess(),
             "EmailMessage" => new EmailMessage(),
             "EmailTemplate" => new EmailTemplate(),
             "Quote" => new Quote(),
@@ -772,6 +776,23 @@ public static class SchemaCatalog
     {
         Field("PermissionSetAssignment", "AssigneeId", DisplayType.REFERENCE, "Assignee", "User"),
         Field("PermissionSetAssignment", "PermissionSetId", DisplayType.REFERENCE, "PermissionSet", "PermissionSet")
+    }).ToArray();
+
+    private static FieldDef[] CustomPermissionFields() => SetupFields("CustomPermission").Concat(new[]
+    {
+        Field("CustomPermission", "DeveloperName", DisplayType.STRING, nillable: false),
+        Field("CustomPermission", "MasterLabel", DisplayType.STRING, nillable: false),
+        Field("CustomPermission", "Label", DisplayType.STRING),
+        Field("CustomPermission", "Description", DisplayType.TEXTAREA),
+        Field("CustomPermission", "NamespacePrefix", DisplayType.STRING),
+        Field("CustomPermission", "IsDeleted", DisplayType.BOOLEAN)
+    }).ToArray();
+
+    private static FieldDef[] SetupEntityAccessFields() => SetupFields("SetupEntityAccess").Concat(new[]
+    {
+        Field("SetupEntityAccess", "ParentId", DisplayType.REFERENCE, "Parent", "PermissionSet", nillable: false),
+        Field("SetupEntityAccess", "SetupEntityId", DisplayType.REFERENCE, nillable: false),
+        Field("SetupEntityAccess", "SetupEntityType", DisplayType.PICKLIST)
     }).ToArray();
 
     private static FieldDef[] EmailMessageFields() => CommonFields("EmailMessage").Concat(new[]

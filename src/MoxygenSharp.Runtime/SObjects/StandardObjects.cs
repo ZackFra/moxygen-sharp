@@ -482,6 +482,33 @@ public class PermissionSetAssignment : SObject
     public ID AssigneeId { get => get("AssigneeId") as ID; set => put("AssigneeId", value); }
     public ID PermissionSetId { get => get("PermissionSetId") as ID; set => put("PermissionSetId", value); }
 }
+public class CustomPermission : SObject
+{
+    public CustomPermission() : base("CustomPermission") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CustomPermission");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
+    public string MasterLabel { get => get("MasterLabel") as string; set => put("MasterLabel", value); }
+    public string Label { get => get("Label") as string; set => put("Label", value); }
+    public new string Description { get => get("Description") as string; set => put("Description", value); }
+    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+}
+public class SetupEntityAccess : SObject
+{
+    public SetupEntityAccess() : base("SetupEntityAccess") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("SetupEntityAccess");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID ParentId { get => AsId(get("ParentId")); set => put("ParentId", value); }
+    public ID SetupEntityId { get => AsId(get("SetupEntityId")); set => put("SetupEntityId", value); }
+    public string SetupEntityType { get => get("SetupEntityType") as string; set => put("SetupEntityType", value); }
+    public SObject Parent => getSObject("Parent");
+
+    private static ID AsId(object value)
+    {
+        if (value is ID id) return id;
+        return value is string text && !string.IsNullOrWhiteSpace(text) ? ID.valueOf(text) : null;
+    }
+}
 public class EmailMessage : SObject
 {
     public EmailMessage() : base("EmailMessage") { }

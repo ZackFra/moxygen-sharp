@@ -577,7 +577,7 @@ public static class ApexTranspiler
         "CampaignMember", "CampaignMemberStatus", "OpportunityContactRole", "OpportunityTeamMember",
         "OpportunityCompetitor", "OpportunityHistory", "AccountContactRelation", "AccountContactRole",
         "AccountTeamMember", "CaseContactRole", "CaseTeamMember", "GroupMember", "PermissionSet",
-        "PermissionSetAssignment", "EmailMessage", "EmailTemplate", "Quote", "QuoteLineItem", "QuoteDocument",
+        "PermissionSetAssignment", "CustomPermission", "SetupEntityAccess", "EmailMessage", "EmailTemplate", "Quote", "QuoteLineItem", "QuoteDocument",
         "FeedComment", "Partner", "TaskRelation", "EventRelation", "Topic", "TopicAssignment", "WorkOrder",
         "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder",
         "ApexClass", "ApexTrigger", "ApexPage", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours", "Holiday"
