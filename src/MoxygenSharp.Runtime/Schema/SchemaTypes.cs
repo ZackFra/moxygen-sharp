@@ -185,6 +185,7 @@ public class DescribeFieldResult
     public bool isNillable() => field.Nillable;
     public bool isCreateable() => field.Createable && !isCalculated() && !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
     public bool isUpdateable() => field.Updateable && isCreateable();
+    public bool isMasterDetail() => field.MasterDetail;
     public bool isAccessible() => true;
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
     public string getRelationshipName() => field.RelationshipName;

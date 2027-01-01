@@ -185,18 +185,25 @@ private class CoverageActivityAccountTest {
         insert account;
         Invoice__c invoice = new Invoice__c(Name = 'Activity Invoice', Account__c = account.Id);
         insert invoice;
+        ActivityAccountChild__c child = new ActivityAccountChild__c(Name = 'Activity Child', Account__c = account.Id);
+        insert child;
         Contract contract = new Contract(AccountId = account.Id, Status = 'Draft', StartDate = Date.today(), ContractTerm = 12);
         insert contract;
 
         Task invoiceTask = new Task(Subject = 'Invoice What', Status = 'Not Started', WhatId = invoice.Id);
         insert invoiceTask;
+        Task childTask = new Task(Subject = 'Child What', Status = 'Not Started', WhatId = child.Id);
+        insert childTask;
         Task contractTask = new Task(Subject = 'Contract What', Status = 'Not Started', WhatId = contract.Id);
         insert contractTask;
 
         Task foundInvoice = [SELECT AccountId, AccountName__c FROM Task WHERE Id = :invoiceTask.Id];
+        Task foundChild = [SELECT AccountId, AccountName__c FROM Task WHERE Id = :childTask.Id];
         Task foundContract = [SELECT AccountId, Account.Name FROM Task WHERE Id = :contractTask.Id];
-        Assert.areEqual(account.Id, foundInvoice.AccountId, 'custom account child supplies account id');
-        Assert.areEqual('Custom Account Triggered', foundInvoice.get('AccountName__c'), 'custom what account formula');
+        Assert.areEqual(null, foundInvoice.AccountId, 'custom account lookup does not supply account id');
+        Assert.areEqual(null, foundInvoice.get('AccountName__c'), 'custom lookup what leaves account formula blank');
+        Assert.areEqual(account.Id, foundChild.AccountId, 'custom master-detail account child supplies account id');
+        Assert.areEqual('Custom Account Triggered', foundChild.get('AccountName__c'), 'custom master-detail what account formula');
         Assert.areEqual(account.Id, foundContract.AccountId, 'contract what supplies account id');
         Assert.areEqual('Custom Account Triggered', foundContract.Account.Name, 'contract account relationship name');
     }

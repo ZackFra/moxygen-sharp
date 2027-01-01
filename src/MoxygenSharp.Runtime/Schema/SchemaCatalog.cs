@@ -484,7 +484,7 @@ public static class SchemaCatalog
     {
         Field(objectName, "Subject", DisplayType.STRING),
         Field(objectName, "Status", DisplayType.PICKLIST),
-        Field(objectName, "WhatId", DisplayType.REFERENCE, "What", "Account,Opportunity,Case,Contact"),
+        Field(objectName, "WhatId", DisplayType.REFERENCE, "What", "Account,Opportunity,Case,Contact,Contract"),
         Field(objectName, "WhoId", DisplayType.REFERENCE, "Who", "Contact,Lead"),
         Field(objectName, "AccountId", DisplayType.REFERENCE, "Account", "Account") with { Createable = false, Updateable = false },
         Field(objectName, "CompletedDateTime", DisplayType.DATETIME),
@@ -940,5 +940,5 @@ public static class SchemaCatalog
         => new(objectName, name, type, relationshipName, referenceTo, nillable);
 }
 
-public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable, string[] PicklistValues = null, string Formula = null, bool TreatBlanksAsZero = false, int Scale = 0, string SummaryOperation = null, string SummaryForeignKey = null, string SummarizedField = null, string SummaryFilterField = null, string SummaryFilterOperation = null, string SummaryFilterValue = null, bool Createable = true, bool Updateable = true);
+public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable, string[] PicklistValues = null, string Formula = null, bool TreatBlanksAsZero = false, int Scale = 0, string SummaryOperation = null, string SummaryForeignKey = null, string SummarizedField = null, string SummaryFilterField = null, string SummaryFilterOperation = null, string SummaryFilterValue = null, bool Createable = true, bool Updateable = true, bool MasterDetail = false);
 public sealed record ChildRelationshipDef(string RelationshipName, string ChildObject, string FieldName);

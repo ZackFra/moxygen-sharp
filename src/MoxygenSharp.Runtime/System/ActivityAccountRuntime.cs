@@ -164,7 +164,7 @@ internal static class ActivityAccountRuntime
         foreach (var name in fields.keySet())
         {
             var describe = fields.get(name)?.getDescribe();
-            if (describe?.getType() != DisplayType.REFERENCE || !ReferencesAccount(describe))
+            if (describe?.getType() != DisplayType.REFERENCE || !ReferencesAccount(describe) || describe.isMasterDetail() != true)
             {
                 continue;
             }

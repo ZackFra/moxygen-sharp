@@ -171,7 +171,8 @@ public static class CustomObjectSupport
                 Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) +
                 ", " + Quote(field.Formula) + ", " + (field.TreatBlanksAsZero ? "true" : "false") + ", " + field.Scale +
                 ", " + Quote(field.SummaryOperation) + ", " + Quote(field.SummaryForeignKey) + ", " + Quote(field.SummarizedField) +
-                ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) + ")"));
+                ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) +
+                ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") + ")"));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "());");
             prefix++;
         }
