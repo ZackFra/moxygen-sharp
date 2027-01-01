@@ -40,6 +40,28 @@ public sealed class ID : IEquatable<ID>
             throw new StringException("Invalid id: " + raw);
         }
 
-        return trimmed;
+        return trimmed.Length == 15 ? To18(trimmed) : trimmed;
+    }
+
+    private static string To18(string id15)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345";
+        var suffix = new char[3];
+        for (var block = 0; block < 3; block++)
+        {
+            var bits = 0;
+            for (var i = 0; i < 5; i++)
+            {
+                var c = id15[block * 5 + i];
+                if (c >= 'A' && c <= 'Z')
+                {
+                    bits |= 1 << i;
+                }
+            }
+
+            suffix[block] = alphabet[bits];
+        }
+
+        return id15 + new string(suffix);
     }
 }

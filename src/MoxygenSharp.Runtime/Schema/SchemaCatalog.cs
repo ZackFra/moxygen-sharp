@@ -28,10 +28,11 @@ public static class SchemaCatalog
         RegisterStandard("RecordType", "012", RecordTypeFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Profile", "00e", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("UserRole", "00E", NameFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Group", "00G", NameFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("StaticResource", "081", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Group", "00G", GroupFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("StaticResource", "081", StaticResourceFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("QuickText", "574", QuickTextFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("AggregateResult", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Name", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Name", "000", PolymorphicNameFields(), Array.Empty<ChildRelationshipDef>());
     }
 
     public static Map<string, SObjectType> GlobalDescribe()
@@ -88,6 +89,7 @@ public static class SchemaCatalog
             "UserRole" => new UserRole(),
             "Group" => new Group(),
             "StaticResource" => new StaticResource(),
+            "QuickText" => new QuickText(),
             _ => new SObject(apiName)
         };
     }
@@ -144,6 +146,34 @@ public static class SchemaCatalog
 
     private static FieldDef[] NameFields() => CommonFields("Name").Concat(new[] { Field("Name", "Name", DisplayType.STRING) }).ToArray();
 
+    private static FieldDef[] PolymorphicNameFields() => CommonFields("Name").Concat(new[]
+    {
+        Field("Name", "Name", DisplayType.STRING),
+        Field("Name", "FirstName", DisplayType.STRING),
+        Field("Name", "LastName", DisplayType.STRING),
+        Field("Name", "Type", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] GroupFields() => CommonFields("Group").Concat(new[]
+    {
+        Field("Group", "Name", DisplayType.STRING),
+        Field("Group", "DeveloperName", DisplayType.STRING),
+        Field("Group", "Type", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] StaticResourceFields() => CommonFields("StaticResource").Concat(new[]
+    {
+        Field("StaticResource", "Name", DisplayType.STRING),
+        Field("StaticResource", "Body", DisplayType.BASE64),
+        Field("StaticResource", "ContentType", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] QuickTextFields() => CommonFields("QuickText").Concat(new[]
+    {
+        Field("QuickText", "Name", DisplayType.STRING),
+        Field("QuickText", "Channel", DisplayType.MULTIPICKLIST)
+    }).ToArray();
+
     private static FieldDef[] AccountFields() => CommonFields("Account").Concat(new[]
     {
         Field("Account", "Name", DisplayType.STRING, nillable: false),
@@ -164,7 +194,9 @@ public static class SchemaCatalog
     {
         new ChildRelationshipDef("Contacts", "Contact", "AccountId"),
         new ChildRelationshipDef("Opportunities", "Opportunity", "AccountId"),
-        new ChildRelationshipDef("Cases", "Case", "AccountId")
+        new ChildRelationshipDef("Cases", "Case", "AccountId"),
+        new ChildRelationshipDef("Tasks", "Task", "WhatId"),
+        new ChildRelationshipDef("Events", "Event", "WhatId")
     };
 
     private static FieldDef[] ContactFields() => CommonFields("Contact").Concat(new[]
@@ -197,18 +229,23 @@ public static class SchemaCatalog
         Field("Lead", "Email", DisplayType.EMAIL)
     }).ToArray();
 
-    private static FieldDef[] CaseFields() => CommonFields("Case").Concat(new[]
+    private static FieldDef[] CaseFields() => CommonFields("Case").Where(field => field.Name != "OwnerId").Concat(new[]
     {
+        Field("Case", "OwnerId", DisplayType.REFERENCE, "Owner", "User,Group"),
         Field("Case", "Subject", DisplayType.STRING),
         Field("Case", "Status", DisplayType.PICKLIST),
         Field("Case", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
         Field("Case", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
-        Field("Case", "Origin", DisplayType.PICKLIST)
+        Field("Case", "Origin", DisplayType.PICKLIST),
+        Field("Case", "CaseNumber", DisplayType.STRING),
+        Field("Case", "ClosedDate", DisplayType.DATETIME),
+        Field("Case", "Type", DisplayType.PICKLIST)
     }).ToArray();
 
     private static FieldDef[] UserFields() => CommonFields("User").Concat(new[]
     {
         Field("User", "Name", DisplayType.STRING),
+        Field("User", "Type", DisplayType.STRING),
         Field("User", "Username", DisplayType.STRING),
         Field("User", "LastName", DisplayType.STRING),
         Field("User", "FirstName", DisplayType.STRING),
@@ -234,8 +271,10 @@ public static class SchemaCatalog
     {
         Field("Task", "Subject", DisplayType.STRING),
         Field("Task", "Status", DisplayType.PICKLIST),
-        Field("Task", "WhatId", DisplayType.REFERENCE, "What", "Account"),
-        Field("Task", "WhoId", DisplayType.REFERENCE, "Who", "Contact")
+        Field("Task", "WhatId", DisplayType.REFERENCE, "What", "Account,Opportunity,Case,Contact"),
+        Field("Task", "WhoId", DisplayType.REFERENCE, "Who", "Contact,Lead"),
+        Field("Task", "CompletedDateTime", DisplayType.DATETIME),
+        Field("Task", "ActivityDate", DisplayType.DATE)
     }).ToArray();
 
     private static FieldDef[] OrderFields() => CommonFields("Order").Concat(new[]

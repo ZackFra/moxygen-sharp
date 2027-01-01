@@ -29,6 +29,48 @@ public class SObject
         set => Id = value;
     }
 
+    public ID ID
+    {
+        get => Id;
+        set => Id = value;
+    }
+
+    public bool IsDeleted
+    {
+        get => get("IsDeleted") is bool deleted && deleted;
+        set => put("IsDeleted", value);
+    }
+
+    public Datetime CreatedDate
+    {
+        get => AsDatetime(get("CreatedDate"));
+        set => put("CreatedDate", value);
+    }
+
+    public Datetime LastModifiedDate
+    {
+        get => AsDatetime(get("LastModifiedDate"));
+        set => put("LastModifiedDate", value);
+    }
+
+    public ID OwnerId
+    {
+        get => get("OwnerId") as ID;
+        set => put("OwnerId", value);
+    }
+
+    public SObject Owner => getSObject("Owner");
+
+    public string Name { get => get("Name") as string; set => put("Name", value); }
+    public string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
+    public string LastName { get => get("LastName") as string; set => put("LastName", value); }
+    public string Type { get => get("Type") as string; set => put("Type", value); }
+    public string Subject { get => get("Subject") as string; set => put("Subject", value); }
+    public string Status { get => get("Status") as string; set => put("Status", value); }
+    public string Email { get => get("Email") as string; set => put("Email", value); }
+    public string Phone { get => get("Phone") as string; set => put("Phone", value); }
+    public string Channel { get => get("Channel") as string; set => put("Channel", value); }
+
     public virtual SObjectType getSObjectType() => SchemaCatalog.GetType(ApiName);
 
     public object get(string fieldName)
@@ -44,7 +86,51 @@ public class SObject
                 ?.get(fieldName.Substring(fieldName.IndexOf('.') + 1));
         }
 
-        return fields.TryGetValue(fieldName, out var value) ? value : null;
+        return fields.TryGetValue(fieldName, out var value) ? Coerce(fieldName, value) : null;
+    }
+
+    private static Datetime AsDatetime(object value)
+    {
+        if (value is Datetime datetime)
+        {
+            return datetime;
+        }
+
+        if (value is Date date)
+        {
+            return date.toDatetime();
+        }
+
+        if (value is string text && !string.IsNullOrWhiteSpace(text))
+        {
+            return Datetime.valueOf(text);
+        }
+
+        return null;
+    }
+
+    private object Coerce(string fieldName, object value)
+    {
+        if (value is not string text || string.IsNullOrWhiteSpace(text))
+        {
+            return value;
+        }
+
+        var field = SchemaCatalog.GetType(ApiName)?.getDescribe()?.fields?.getMap()?.get(fieldName);
+        var display = field?.getDescribe()?.getType();
+        if (display == DisplayType.DATETIME || display == DisplayType.DATE ||
+            fieldName.EndsWith("Date", StringComparison.OrdinalIgnoreCase) ||
+            fieldName.EndsWith("DateTime", StringComparison.OrdinalIgnoreCase))
+        {
+            if (display == DisplayType.DATE || (text.Length == 10 && text[4] == '-'))
+            {
+                return Date.valueOf(text);
+            }
+
+            return Datetime.valueOf(text);
+        }
+
+        return value;
     }
 
     public object get(SObjectField field) => get(field?.getDescribe()?.getName());
@@ -57,7 +143,12 @@ public class SObject
             value = ID.valueOf(s);
         }
 
-        fields[fieldName] = value;
+        if (value is string body && string.Equals(fieldName, "Body", StringComparison.OrdinalIgnoreCase))
+        {
+            value = Blob.valueOf(body);
+        }
+
+        fields[fieldName] = Coerce(fieldName, value);
         return previous;
     }
 
@@ -99,6 +190,10 @@ public class SObject
 
         return map;
     }
+
+    public IEnumerable<KeyValuePair<string, SObject>> GetParents() => parents;
+
+    public IEnumerable<KeyValuePair<string, List<SObject>>> GetChildren() => children;
 
     public bool isSet(string fieldName) => fields.ContainsKey(fieldName);
     public void clear() => fields.Clear();

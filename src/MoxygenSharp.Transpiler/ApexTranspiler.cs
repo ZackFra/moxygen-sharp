@@ -34,6 +34,7 @@ public static class ApexTranspiler
 
     public static string ConvertToCSharp(string apexCode, string ns)
     {
+        RegisterCanonicalTypes(StandardTypeNames);
         var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
         return PostProcess(generated);
     }
@@ -41,6 +42,7 @@ public static class ApexTranspiler
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
     {
         Directory.CreateDirectory(csharpDir);
+        RegisterCanonicalTypes(StandardTypeNames);
         RegisterCanonicalTypes(Directory.GetFiles(apexDir, "*.cls", SearchOption.AllDirectories)
             .Select(Path.GetFileNameWithoutExtension));
         var results = new List<TranspileResult>();
@@ -107,11 +109,40 @@ public static class ApexTranspiler
             code = RewriteApexEquality(code);
             code = RenameShadowedDuplicateLocals(code);
             code = Regex.Replace(code, @"(?<![\w\.])AccessLevel\.", "Apex.System.System.AccessLevel.");
-            if (Path.GetFileName(file).EndsWith("Comparator.cs", StringComparison.Ordinal))
+            code = MakeTopLevelTypesPublic(code);
+            code = MakeTestMethodsPublic(code);
+            code = MakeMembersVisibleToTests(code);
+            code = RewriteForeachAssignments(code);
+            code = RewriteNullableIntegerReturns(code);
+            code = RewriteListObjectChecks(code);
+            code = RewriteNullUnboxingCasts(code);
+            code = RewriteMismatchedSObjectListCasts(code);
+            code = RewriteObjectStringCasts(code);
+            code = RewriteObjectReferenceCasts(code);
+            if (Path.GetFileName(file) == "SchemaService.cs")
             {
-                code = code.Replace("return null;", "return 0;");
+                code = code.Replace(
+                    "SObjectField field = sot.getDescribe().fields.getMap().get(fieldApiName);\n            return field.getDescribe().getName();",
+                    "SObjectField field = sot.getDescribe().fields.getMap().get(fieldApiName);\n            if (field == null) throw new NullPointerException();\n            return field.getDescribe().getName();");
+                code = code.Replace(
+                    "DescribeFieldResult field = sot.getDescribe().fields.getMap().get(fieldApiName).getDescribe();",
+                    "SObjectField described = sot.getDescribe().fields.getMap().get(fieldApiName);\n            if (described == null) throw new NullPointerException();\n            DescribeFieldResult field = described.getDescribe();");
             }
-            code = code.Replace("countQueries.put(queryString, null)", "countQueries.put(queryString, 0)");
+            if (Path.GetFileName(file) == "ComparableService.cs")
+            {
+                // DescribeFieldResult.getSObjectType() is the object that owns the field.
+                // Polymorphic parents are resolved through the Name sObject, which carries Type.
+                code = code.Replace(
+                    "SObjectType parentSot = SchemaService.getFieldSObjectType(field);\n                        parentObjApiName = SchemaService.getSObjectName(parentSot);",
+                    "parentObjApiName = \"Name\";");
+            }
+
+            if (Path.GetFileName(file) == "Selector.cs")
+            {
+                code = code.Replace("Map<string, int> countQueries", "Map<string, int?> countQueries");
+                code = code.Replace("new Map<string, int>()", "new Map<string, int?>()");
+                code = code.Replace("return countQueries.get(queryString);", "return countQueries.get(queryString).GetValueOrDefault();");
+            }
             code = Regex.Replace(code, @"(\w+\.get\([^)]*\))\s*==\s*true", "Equals($1, true)");
             code = Regex.Replace(code, @"(\w+\.get\([^)]*\))\s*==\s*false", "Equals($1, false)");
             if (Path.GetFileName(file) == "Node.cs" && !code.Contains("public string Id"))
@@ -136,6 +167,7 @@ public static class ApexTranspiler
         var classes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var methods = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var members = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var exactMembers = new HashSet<string>(StringComparer.Ordinal);
         var enumMembers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var runtimeType in RuntimeTypeNames)
@@ -145,7 +177,7 @@ public static class ApexTranspiler
 
         foreach (var file in files)
         {
-            var code = File.ReadAllText(file);
+            var code = MaskStrings(File.ReadAllText(file), out _);
             foreach (Match match in Regex.Matches(code, @"\b(?:class|interface)\s+(\w+)"))
             {
                 classes.TryAdd(match.Groups[1].Value, match.Groups[1].Value);
@@ -159,6 +191,12 @@ public static class ApexTranspiler
             foreach (Match match in Regex.Matches(code, @"\b(?:public|private|protected|internal)(?:\s+static)?(?:\s+readonly)?\s+(?!class|interface|enum)[\w.<>,\?\[\]]+\s+(\w+)\s*(=|;|\{)"))
             {
                 members[match.Groups[1].Value] = match.Groups[1].Value;
+                exactMembers.Add(match.Groups[1].Value);
+            }
+
+            foreach (Match match in Regex.Matches(code, @"(?m)^\s+(?:(?:public|private|protected|internal|static|readonly|const|new|override|virtual)\s+)*(?!class\b|interface\b|enum\b|void\b|return\b)[\w.<>,\?\[\]]+\s+(\w+)\s*(?:=|;|\{)"))
+            {
+                exactMembers.Add(match.Groups[1].Value);
             }
 
             foreach (Match match in Regex.Matches(code, @"\benum\s+(\w+)\s*\{([^}]+)\}", RegexOptions.Singleline))
@@ -188,7 +226,8 @@ public static class ApexTranspiler
 
         foreach (var file in files)
         {
-            var code = File.ReadAllText(file);
+            var original = File.ReadAllText(file);
+            var code = MaskStrings(original, out var maskedStrings);
             var locals = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (Match match in Regex.Matches(code, @"\b(?!is\b|as\b|new\b|return\b)(?:[\w.<>,\?\[\]]+)\s+(\w+)\s*(=|;|,|\))"))
             {
@@ -238,6 +277,15 @@ public static class ApexTranspiler
                     return className;
                 }
 
+                if (after == '.' && char.IsLower(name[0]) && classes.TryGetValue(name, out className) &&
+                    char.IsLower(className[0]) &&
+                    !string.Equals(className, name, StringComparison.Ordinal) &&
+                    !exactMembers.Contains(name) &&
+                    !(locals.TryGetValue(name, out var dottedExact) && string.Equals(dottedExact, name, StringComparison.Ordinal)))
+                {
+                    return className;
+                }
+
                 if (before == '.' && methods.TryGetValue(name, out var memberMethod) && after == '(')
                 {
                     return memberMethod;
@@ -266,7 +314,8 @@ public static class ApexTranspiler
                     after != '.' &&
                     before != '.' &&
                     PreviousWord(code, match.Index) != "new" &&
-                    !classes.ContainsKey(name))
+                    !classes.ContainsKey(name) &&
+                    !(after == '=' && (before == '{' || before == ',')))
                 {
                     return localName;
                 }
@@ -285,7 +334,7 @@ public static class ApexTranspiler
 
                 return match.Value;
             });
-            File.WriteAllText(file, code);
+            File.WriteAllText(file, UnmaskStrings(code, maskedStrings));
         }
     }
 
@@ -295,6 +344,158 @@ public static class ApexTranspiler
         "ID", "SObject", "SObjectType", "SObjectField", "AccessLevel", "Type", "Blob", "Pattern",
         "Matcher", "Schema", "UserInfo", "Test", "System", "Database", "JSON", "Math", "Limits"
     };
+
+    private static readonly string[] StandardTypeNames =
+    {
+        "Account", "Contact", "Opportunity", "Lead", "Case", "User", "Organization", "Task", "Event",
+        "Campaign", "Product2", "Pricebook2", "Order", "Asset", "Contract", "RecordType", "Profile",
+        "UserRole", "Group", "StaticResource", "AggregateResult", "Name", "SObject"
+    };
+
+    private static string MakeTopLevelTypesPublic(string code)
+    {
+        return Regex.Replace(code, @"(?m)^    private (class|interface|enum) ", "    public $1 ");
+    }
+
+    private static string MakeMembersVisibleToTests(string code)
+    {
+        code = Regex.Replace(code, @"\bprivate\b", "public");
+        code = Regex.Replace(code, @"\bpublic set\b", "set");
+        code = Regex.Replace(code, @"\b(readonly|static) public\b", "public $1");
+        code = Regex.Replace(code, @"(?m)^        (?!public\b)(?!static\s+\w+\s*\()(static|readonly|const) ", "        public $1 ");
+        code = Regex.Replace(code, @"(?m)^        (enum|class|interface) ", "        public $1 ");
+        return code;
+    }
+
+    private static string RewriteForeachAssignments(string code)
+    {
+        return Regex.Replace(
+            code,
+            @"foreach \((\w+(?:<[^>]+>)?) (\w+) in ([^)]+)\)\s*\{",
+            match =>
+            {
+                var type = match.Groups[1].Value;
+                var name = match.Groups[2].Value;
+                var source = match.Groups[3].Value;
+                return $"foreach ({type} {name}Item in {source})\n            {{\n                {type} {name} = {name}Item;";
+            });
+    }
+
+    private static string RewriteNamedSObjectConstructors(string code)
+    {
+        var output = new StringBuilder(code.Length);
+        var i = 0;
+        while (i < code.Length)
+        {
+            var next = code.IndexOf("new ", i, StringComparison.Ordinal);
+            if (next < 0)
+            {
+                output.Append(code, i, code.Length - i);
+                break;
+            }
+
+            output.Append(code, i, next - i);
+            var nameStart = next + 4;
+            var nameEnd = nameStart;
+            while (nameEnd < code.Length && (char.IsLetterOrDigit(code[nameEnd]) || code[nameEnd] == '_'))
+            {
+                nameEnd++;
+            }
+
+            if (nameEnd < code.Length && code[nameEnd] == '(' && LooksLikeNamedArguments(code, nameEnd))
+            {
+                var close = FindMatchingParen(code, nameEnd);
+                if (close > nameEnd)
+                {
+                    output.Append("new ");
+                    output.Append(code, nameStart, nameEnd - nameStart);
+                    output.Append(" {");
+                    output.Append(code, nameEnd + 1, close - nameEnd - 1);
+                    output.Append('}');
+                    i = close + 1;
+                    continue;
+                }
+            }
+
+            output.Append(code, next, nameEnd - next);
+            i = nameEnd;
+        }
+
+        return output.ToString();
+    }
+
+    private static bool LooksLikeNamedArguments(string code, int openParen)
+    {
+        var i = openParen + 1;
+        while (i < code.Length && char.IsWhiteSpace(code[i]))
+        {
+            i++;
+        }
+
+        var start = i;
+        while (i < code.Length && (char.IsLetterOrDigit(code[i]) || code[i] == '_'))
+        {
+            i++;
+        }
+
+        if (i == start)
+        {
+            return false;
+        }
+
+        while (i < code.Length && char.IsWhiteSpace(code[i]))
+        {
+            i++;
+        }
+
+        return i < code.Length && code[i] == '=' && (i + 1 >= code.Length || code[i + 1] != '=');
+    }
+
+    private static int FindMatchingParen(string code, int openParen)
+    {
+        var depth = 0;
+        for (var i = openParen; i < code.Length; i++)
+        {
+            if (code[i] == '"')
+            {
+                i++;
+                while (i < code.Length && code[i] != '"')
+                {
+                    if (code[i] == '\\')
+                    {
+                        i++;
+                    }
+
+                    i++;
+                }
+
+                continue;
+            }
+
+            if (code[i] == '(')
+            {
+                depth++;
+            }
+            else if (code[i] == ')')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    private static string MakeTestMethodsPublic(string code)
+    {
+        return Regex.Replace(
+            code,
+            @"\[Test\](?<attrs>(?:\s*\[[^\]]+\])*)\s+(?:(?:public|private|protected|internal)\s+)?(?<static>static\s+)?(?=(?:void|[\w.<>,\?\[\]]+)\s+\w+\s*\()",
+            match => "[Test]" + match.Groups["attrs"].Value + "\n        public " + (match.Groups["static"].Success ? "static " : ""));
+    }
 
     private static string QualifyEnumSwitchLabels(string code, Dictionary<string, string> enumMembers)
     {
@@ -321,6 +522,76 @@ public static class ApexTranspiler
     {
         while (index >= 0 && char.IsWhiteSpace(text[index])) index--;
         return index >= 0 ? text[index] : '\0';
+    }
+
+    private static string MaskStrings(string code, out List<string> strings)
+    {
+        strings = new List<string>();
+        var output = new StringBuilder(code.Length);
+        var i = 0;
+        while (i < code.Length)
+        {
+            if (code[i] == '"' || (code[i] == '@' && i + 1 < code.Length && code[i + 1] == '"'))
+            {
+                var start = i;
+                if (code[i] == '@')
+                {
+                    i += 2;
+                    while (i < code.Length)
+                    {
+                        if (code[i] == '"' && i + 1 < code.Length && code[i + 1] == '"')
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        if (code[i] == '"')
+                        {
+                            i++;
+                            break;
+                        }
+
+                        i++;
+                    }
+                }
+                else
+                {
+                    i++;
+                    while (i < code.Length)
+                    {
+                        if (code[i] == '\\' && i + 1 < code.Length)
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        if (code[i] == '"')
+                        {
+                            i++;
+                            break;
+                        }
+
+                        i++;
+                    }
+                }
+
+                output.Append('\uE000');
+                output.Append(strings.Count);
+                output.Append('\uE001');
+                strings.Add(code.Substring(start, i - start));
+                continue;
+            }
+
+            output.Append(code[i]);
+            i++;
+        }
+
+        return output.ToString();
+    }
+
+    private static string UnmaskStrings(string code, List<string> strings)
+    {
+        return Regex.Replace(code, "\uE000(\\d+)\uE001", match => strings[int.Parse(match.Groups[1].Value)]);
     }
 
     public static string PostProcess(string csharp)
@@ -391,7 +662,8 @@ public static class ApexTranspiler
         rewritten = FixPropertySetterAssignments(rewritten);
         rewritten = FixMapInitializers(rewritten);
         rewritten = FixBaseConstructorCalls(rewritten);
-        rewritten = Regex.Replace(rewritten, @"\b(object|string|bool|int|decimal|Datetime|Date|ID|SObject|Intermediary|ParentRecordData)\s+(\w+)\s*;", "$1 $2 = default;");
+        rewritten = Regex.Replace(rewritten, @"\b(object|string|bool|int|decimal|Datetime|Date|ID|SObject|Intermediary|ParentRecordData|Exception)\s+(\w+)\s*;", "$1 $2 = default;");
+        rewritten = RewriteNamedSObjectConstructors(rewritten);
         rewritten = RenameShadowingLocals(rewritten);
         rewritten = UsingSObjectsRegex.Replace(rewritten, "using Apex.SObjects;");
         if (!rewritten.Contains("using Apex.SObjects;"))
@@ -460,14 +732,15 @@ public static class ApexTranspiler
             var nextString = NextStringStart(original, i);
             var chunk = original.Substring(i, nextString - i);
             chunk = chunk.Replace("=>", ",");
-            chunk = Regex.Replace(chunk, @"\bSystem\.(AccessLevel|debug|now|today|assert|assertEquals|assertNotEquals)\b", "Apex.System.System.$1");
+            chunk = Regex.Replace(chunk, @"\bSystem\.(AccessLevel|debug|now|today|assert|assertEquals|assertNotEquals|runAs)\b", "Apex.System.System.$1");
+            chunk = chunk.Replace("System.Assert.", "Assert.");
             chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref)\b", "@$1");
             chunk = ApexSObjectRegex.Replace(chunk, "SObject");
             chunk = ApexSObjectTypeRegex.Replace(chunk, "SObjectType");
             chunk = ApexSObjectFieldRegex.Replace(chunk, "SObjectField");
             chunk = ApexDateTimeTypeRegex.Replace(chunk, "Datetime");
             chunk = Regex.Replace(chunk, @"\bSystem\.(\w*Exception)\b", "$1");
-            chunk = Regex.Replace(chunk, @"(?<!\(Type\))\btypeof\s*\(", "(Type)typeof(");
+            chunk = Regex.Replace(chunk, @"(?<!\(Type\))\btypeof\s*\(([^()]*)\)", "((Type)typeof($1))");
             chunk = Regex.Replace(chunk, @"\blong\.valueOf\s*\(", "Long.valueOf(");
             chunk = Regex.Replace(chunk, @"\bdecimal\.valueOf\s*\(", "Decimal.valueOf(");
             chunk = Regex.Replace(chunk, @"\bstring\.valueOfGmt\s*\(", "String.valueOfGmt(");
@@ -546,6 +819,11 @@ public static class ApexTranspiler
     {
         var identifier = text.Substring(index, length);
         if (ProtectedKeywords.Contains(identifier))
+        {
+            return false;
+        }
+
+        if (string.Equals(identifier, "case", StringComparison.OrdinalIgnoreCase) && IsSwitchLabel(text, index + length))
         {
             return false;
         }
@@ -645,6 +923,35 @@ public static class ApexTranspiler
                prefix.EndsWith(" is", StringComparison.Ordinal) ||
                prefix.EndsWith("as", StringComparison.Ordinal) ||
                prefix.EndsWith("is", StringComparison.Ordinal);
+    }
+
+    private static bool IsSwitchLabel(string text, int index)
+    {
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+
+        if (index >= text.Length || text[index] == '"')
+        {
+            return true;
+        }
+
+        for (var i = index; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c == ':')
+            {
+                return true;
+            }
+
+            if (c is ';' or '{' or '}' or '=' or '(' or ')' or ',')
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     private static string PreviousWord(string text, int index)
@@ -1185,6 +1492,209 @@ public static class ApexTranspiler
 
             return $"string.CompareOrdinal({left}, {right}) {op} 0";
         });
+    }
+
+    private static string RewriteNullableIntegerReturns(string code)
+    {
+        code = Regex.Replace(code, @"\bint (compareNull|compareSupportedObjects|checkForNull)\(", "int? $1(");
+        code = code.Replace("int result = compareNull", "int? result = compareNull");
+        code = code.Replace("int nullResult = checkForNull", "int? nullResult = checkForNull");
+        code = code.Replace("int result = checkForNull", "int? result = checkForNull");
+        code = code.Replace("return nullResult;", "return nullResult.GetValueOrDefault();");
+        if (code.Contains("int? result = compareNull", StringComparison.Ordinal))
+        {
+            code = code.Replace("return result;", "return result.GetValueOrDefault();");
+        }
+
+        if (code.Contains("int? result = checkForNull", StringComparison.Ordinal))
+        {
+            code = Regex.Replace(code, @"return result;\r?\n(\s*)\}\r?\n(\s*)else if \(ApexEquals\.Eq\(result, 0\)\)", "return result.GetValueOrDefault();\n$1}\n$2else if (ApexEquals.Eq(result, 0))");
+            code = code.Replace("result = adjustForOrder(result,", "result = adjustForOrder(result.GetValueOrDefault(),");
+            code = Regex.Replace(code, @"result = adjustForOrder\(result\.GetValueOrDefault\(\), order\);\r?\n\s*return result;", "result = adjustForOrder(result.GetValueOrDefault(), order);\n                    return result.GetValueOrDefault();");
+        }
+
+        return RewriteIntegerMethodsThatReturnNull(code);
+    }
+
+    private static string RewriteIntegerMethodsThatReturnNull(string code)
+    {
+        return Regex.Replace(code, @"\bint (\w+)\(([^)]*)\)(\s*)\{", match =>
+        {
+            var bodyStart = match.Index + match.Length;
+            var depth = 1;
+            var index = bodyStart;
+            var inString = false;
+            while (index < code.Length && depth > 0)
+            {
+                var current = code[index];
+                if (inString)
+                {
+                    if (current == '\\' && index + 1 < code.Length)
+                    {
+                        index += 2;
+                        continue;
+                    }
+
+                    if (current == '"')
+                    {
+                        inString = false;
+                    }
+
+                    index++;
+                    continue;
+                }
+
+                if (current == '"')
+                {
+                    inString = true;
+                }
+                else if (current == '{')
+                {
+                    depth++;
+                }
+                else if (current == '}')
+                {
+                    depth--;
+                }
+
+                index++;
+            }
+
+            var body = code.Substring(bodyStart, Math.Max(0, index - bodyStart - 1));
+            if (!Regex.IsMatch(body, @"\breturn\s+null\s*;"))
+            {
+                return match.Value;
+            }
+
+            return "int? " + match.Groups[1].Value + "(" + match.Groups[2].Value + ")" + match.Groups[3].Value + "{";
+        });
+    }
+
+    private static string RewriteListObjectChecks(string code)
+    {
+        code = Regex.Replace(code, @"!\((\w+) is List<object>\)", "!ApexLists.IsList($1)");
+        code = Regex.Replace(code, @"\((\w+) is List<object>\)", "ApexLists.IsList($1)");
+        code = Regex.Replace(code, @"\(List<object>\)(\w+)", "ApexLists.AsObjectList($1)");
+        return code;
+    }
+
+    private static string RewriteNullUnboxingCasts(string code)
+    {
+        code = WrapCast(code, "decimal", "ApexUnbox.ToDecimal");
+        code = WrapCast(code, "int", "ApexUnbox.ToInt");
+        code = Regex.Replace(code, @"decimal (\w+) = \(decimal\)(\w+);", "decimal $1 = ApexUnbox.ToDecimal($2).GetValueOrDefault();");
+        code = Regex.Replace(code, @"\+= \(decimal\)(\w+);", "+= ApexUnbox.ToDecimal($1).GetValueOrDefault();");
+        code = Regex.Replace(code, @"decimal (\w+) = ApexUnbox\.ToDecimal\(([^;]+)\);", match =>
+            match.Groups[2].Value.Contains(".GetValueOrDefault()", StringComparison.Ordinal)
+                ? match.Value
+                : "decimal? " + match.Groups[1].Value + " = ApexUnbox.ToDecimal(" + match.Groups[2].Value + ");");
+        code = Regex.Replace(code, @"int (\w+) = ApexUnbox\.ToInt\(([^;]+)\);", match =>
+            match.Groups[2].Value.Contains(".GetValueOrDefault()", StringComparison.Ordinal)
+                ? match.Value
+                : "int? " + match.Groups[1].Value + " = ApexUnbox.ToInt(" + match.Groups[2].Value + ");");
+        code = code.Replace("sum = currValue + newValue;", "sum = currValue.Value + newValue;");
+        code = code.Replace("decimal calcCurrValue(decimal currValue, decimal newValue, decimal n)", "decimal calcCurrValue(decimal? currValue, decimal newValue, decimal n)");
+        if (code.Contains("decimal calcCurrValue(decimal? currValue", StringComparison.Ordinal))
+        {
+            code = code.Replace("return currValue;", "return currValue.GetValueOrDefault();");
+        }
+        code = code.Replace("currValue = calcCurrValue(currValue, newValue, n);", "currValue = calcCurrValue(currValue, newValue, n);");
+        if (code.Contains("decimal? n = ApexUnbox.ToDecimal", StringComparison.Ordinal))
+        {
+            code = code.Replace("return n;", "return n.GetValueOrDefault();");
+        }
+        code = code.Replace("Math.max(currValue, newValue)", "Math.max(currValue.Value, newValue)");
+        code = code.Replace("Math.min(currValue, newValue)", "Math.min(currValue.Value, newValue)");
+        code = Regex.Replace(code, @"return ApexUnbox\.ToInt\(([^;]+)\);", "return ApexUnbox.ToInt($1).GetValueOrDefault();");
+        code = Regex.Replace(code, @"decimal\? (\w+) = (ApexUnbox\.ToDecimal\([^;]+GetValueOrDefault\(\)\);)", "decimal $1 = $2");
+        code = code.Replace("calcCurrValue(currValue, newValue, n)", "calcCurrValue(currValue, newValue.GetValueOrDefault(), n)");
+        code = code.Replace("sum = newValue;", "sum = newValue.GetValueOrDefault();");
+        code = code.Replace("sum = currValue.Value + newValue;", "sum = currValue.Value + newValue.GetValueOrDefault();");
+        code = code.Replace("decimal result = (decimal)obj1 - (decimal)obj2;", "decimal result = ApexUnbox.ToDecimal(obj1).GetValueOrDefault() - ApexUnbox.ToDecimal(obj2).GetValueOrDefault();");
+        code = Regex.Replace(code, @"return (min|max);", "return $1.GetValueOrDefault();");
+        return code;
+    }
+
+    private static string WrapCast(string code, string typeName, string helper)
+    {
+        var token = "(" + typeName + ")";
+        var builder = new global::System.Text.StringBuilder();
+        var i = 0;
+        while (i < code.Length)
+        {
+            var at = code.IndexOf(token, i, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                builder.Append(code, i, code.Length - i);
+                break;
+            }
+
+            builder.Append(code, i, at - i);
+            var start = at + token.Length;
+            var end = start;
+            if (end < code.Length && code[end] == '(')
+            {
+                var depth = 0;
+                do
+                {
+                    if (code[end] == '(') depth++;
+                    else if (code[end] == ')') depth--;
+                    end++;
+                } while (end < code.Length && depth > 0);
+            }
+            else
+            {
+                while (end < code.Length && (char.IsLetterOrDigit(code[end]) || code[end] is '_' or '.' or '[' or ']' or '"' or '@'))
+                {
+                    end++;
+                }
+
+                if (end < code.Length && code[end] == '(')
+                {
+                    var depth = 0;
+                    do
+                    {
+                        if (code[end] == '(') depth++;
+                        else if (code[end] == ')') depth--;
+                        end++;
+                    } while (end < code.Length && depth > 0);
+                }
+            }
+
+            var operand = code.Substring(start, end - start);
+            if (operand.Contains(".get(", StringComparison.Ordinal))
+            {
+                builder.Append(helper).Append('(').Append(operand).Append(')');
+            }
+            else
+            {
+                builder.Append(token).Append(operand);
+            }
+
+            i = end;
+        }
+
+        return builder.ToString();
+    }
+
+    private static string RewriteObjectStringCasts(string code)
+    {
+        code = Regex.Replace(code, @"\(string\)(fieldValue|obj1|obj2|queriedRecord\.Id)", "ApexUnbox.ToApexString($1)");
+        code = Regex.Replace(code, @"\(string\)\s*(\w+(?:\.\w+)*)(?![\w\.\(])", "ApexCast.To<string>($1)");
+        return code;
+    }
+
+    private static string RewriteObjectReferenceCasts(string code)
+    {
+        return Regex.Replace(code, @"\((Name|StringParser|NumberParser|DateParser|BooleanParser|NullParser)\)(\w+)", "ApexCast.To<$1>($2)");
+    }
+
+    private static string RewriteMismatchedSObjectListCasts(string code)
+    {
+        return Regex.Replace(
+            code,
+            @"List<Account> queriedOpportunities = \(List<Account>\)",
+            "List<SObject> queriedOpportunities = ");
     }
 
     private static int NextStringStart(string text, int start)

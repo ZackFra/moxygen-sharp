@@ -2,25 +2,156 @@ using Apex.System;
 
 namespace Apex.SObjects;
 
-public class Account : SObject { public Account() : base("Account") { } public string Name { get => get("Name") as string; set => put("Name", value); } }
-public class Contact : SObject { public Contact() : base("Contact") { } public string LastName { get => get("LastName") as string; set => put("LastName", value); } public string FirstName { get => get("FirstName") as string; set => put("FirstName", value); } public string Email { get => get("Email") as string; set => put("Email", value); } }
-public class Opportunity : SObject { public Opportunity() : base("Opportunity") { } public string Name { get => get("Name") as string; set => put("Name", value); } }
-public class Lead : SObject { public Lead() : base("Lead") { } }
-public class Case : SObject { public Case() : base("Case") { } }
-public class User : SObject { public User() : base("User") { } }
-public class Organization : SObject { public Organization() : base("Organization") { } public int FiscalYearStartMonth { get => Convert.ToInt32(get("FiscalYearStartMonth") ?? 1); set => put("FiscalYearStartMonth", value); } public new static SObjectType getSObjectType() => SchemaCatalog.GetType("Organization"); }
-public class Task : SObject { public Task() : base("Task") { } }
-public class Event : SObject { public Event() : base("Event") { } }
-public class Campaign : SObject { public Campaign() : base("Campaign") { } }
-public class Product2 : SObject { public Product2() : base("Product2") { } }
-public class Pricebook2 : SObject { public Pricebook2() : base("Pricebook2") { } }
-public class Order : SObject { public Order() : base("Order") { } }
-public class Asset : SObject { public Asset() : base("Asset") { } }
-public class Contract : SObject { public Contract() : base("Contract") { } }
-public class RecordType : SObject { public RecordType() : base("RecordType") { } }
-public class Profile : SObject { public Profile() : base("Profile") { } }
-public class UserRole : SObject { public UserRole() : base("UserRole") { } }
-public class Group : SObject { public Group() : base("Group") { } }
-public class Name : SObject { public Name() : base("Name") { } public new static SObjectType getSObjectType() => SchemaCatalog.GetType("Name"); }
-public class StaticResource : SObject { public StaticResource() : base("StaticResource") { } public Blob Body { get => get("Body") as Blob; set => put("Body", value); } public Blob body { get => Body; set => Body = value; } }
+public class Account : SObject
+{
+    public Account() : base("Account") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Account");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public int? NumberOfEmployees { get => get("NumberOfEmployees") as int? ?? (get("NumberOfEmployees") == null ? null : Convert.ToInt32(get("NumberOfEmployees"))); set => put("NumberOfEmployees", value); }
+    public decimal? AnnualRevenue { get => get("AnnualRevenue") == null ? null : Convert.ToDecimal(get("AnnualRevenue")); set => put("AnnualRevenue", value); }
+    public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
+    public SObject Parent => getSObject("Parent");
+    public Apex.System.List<Contact> Contacts => CastChildren<Contact>(getSObjects("Contacts"));
+    public Apex.System.List<Opportunity> Opportunities => CastChildren<Opportunity>(getSObjects("Opportunities"));
+    public Apex.System.List<Task> Tasks => CastChildren<Task>(getSObjects("Tasks"));
+
+    private static Apex.System.List<T> CastChildren<T>(Apex.System.List<SObject> records) where T : SObject
+    {
+        if (records == null)
+        {
+            return null;
+        }
+
+        var result = new Apex.System.List<T>();
+        foreach (var record in records)
+        {
+            result.add(record as T);
+        }
+
+        return result;
+    }
+}
+
+public class Contact : SObject
+{
+    public Contact() : base("Contact") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Contact");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string LastName { get => get("LastName") as string; set => put("LastName", value); }
+    public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
+    public new string Email { get => get("Email") as string; set => put("Email", value); }
+    public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
+    public SObject Account => getSObject("Account");
+}
+
+public class Opportunity : SObject
+{
+    public Opportunity() : base("Opportunity") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Opportunity");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
+    public string StageName { get => get("StageName") as string; set => put("StageName", value); }
+    public Date CloseDate { get => get("CloseDate") as Date; set => put("CloseDate", value); }
+    public decimal? Amount { get => get("Amount") == null ? null : Convert.ToDecimal(get("Amount")); set => put("Amount", value); }
+}
+
+public class Lead : SObject
+{
+    public Lead() : base("Lead") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Lead");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+}
+
+public class Case : SObject
+{
+    public Case() : base("Case") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Case");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
+    public new string Status { get => get("Status") as string; set => put("Status", value); }
+}
+
+public class User : SObject
+{
+    public User() : base("User") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("User");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
+    public new string LastName { get => get("LastName") as string; set => put("LastName", value); }
+    public string Username { get => get("Username") as string; set => put("Username", value); }
+    public new string Email { get => get("Email") as string; set => put("Email", value); }
+    public string Alias { get => get("Alias") as string; set => put("Alias", value); }
+    public string TimeZoneSidKey { get => get("TimeZoneSidKey") as string; set => put("TimeZoneSidKey", value); }
+    public string LocaleSidKey { get => get("LocaleSidKey") as string; set => put("LocaleSidKey", value); }
+    public string EmailEncodingKey { get => get("EmailEncodingKey") as string; set => put("EmailEncodingKey", value); }
+    public string LanguageLocaleKey { get => get("LanguageLocaleKey") as string; set => put("LanguageLocaleKey", value); }
+    public ID ProfileId { get => get("ProfileId") as ID; set => put("ProfileId", value); }
+}
+
+public class Organization : SObject
+{
+    public Organization() : base("Organization") { }
+    public int FiscalYearStartMonth { get => Convert.ToInt32(get("FiscalYearStartMonth") ?? 1); set => put("FiscalYearStartMonth", value); }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Organization");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+}
+
+public class Task : SObject
+{
+    public Task() : base("Task") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Task");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
+    public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
+    public SObject What => getSObject("What");
+    public Datetime CompletedDateTime { get => get("CompletedDateTime") as Datetime; set => put("CompletedDateTime", value); }
+}
+
+public class Event : SObject { public Event() : base("Event") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Event"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Campaign : SObject { public Campaign() : base("Campaign") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Campaign"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Product2 : SObject { public Product2() : base("Product2") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Product2"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Pricebook2 : SObject { public Pricebook2() : base("Pricebook2") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Pricebook2"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Order : SObject { public Order() : base("Order") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Order"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Asset : SObject { public Asset() : base("Asset") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Asset"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Contract : SObject { public Contract() : base("Contract") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Contract"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class RecordType : SObject { public RecordType() : base("RecordType") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("RecordType"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Profile : SObject { public Profile() : base("Profile") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Profile"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class UserRole : SObject { public UserRole() : base("UserRole") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("UserRole"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Group : SObject
+{
+    public Group() : base("Group") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Group");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
+}
+public class Name : SObject { public Name() : base("Name") { } public new static Apex.System.SObjectType getSObjectType() => SchemaCatalog.GetType("Name"); }
+public class StaticResource : SObject
+{
+    public StaticResource() : base("StaticResource") { }
+    public Blob Body
+    {
+        get
+        {
+            var value = get("Body");
+            if (value is Blob blob) return blob;
+            if (value is string text) return Blob.valueOf(text);
+            return null;
+        }
+        set => put("Body", value);
+    }
+    public Blob body { get => Body; set => Body = value; }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("StaticResource");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+}
+public class QuickText : SObject
+{
+    public QuickText() : base("QuickText") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("QuickText");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Channel { get => get("Channel") as string; set => put("Channel", value); }
+}
 public class AggregateResultSObject : SObject { public AggregateResultSObject() : base("AggregateResult") { } }

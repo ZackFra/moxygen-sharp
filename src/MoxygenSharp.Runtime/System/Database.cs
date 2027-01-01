@@ -53,13 +53,31 @@ public class Database
     {
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
+        Limits.recordQuery(rows.size());
         return new QueryRows(rows);
     }
 
-    public static int countQuery(string query) => LocalDatabase.CountHandler?.Invoke(query, new Map<string, object>()) ?? Database.query(query).size();
+    public static int countQuery(string query)
+    {
+        var count = LocalDatabase.CountHandler?.Invoke(query, new Map<string, object>()) ?? Database.query(query).size();
+        if (LocalDatabase.CountHandler != null)
+        {
+            Limits.recordQuery(count);
+        }
+
+        return count;
+    }
     public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel) => countQuery(query);
-    public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel) =>
-        LocalDatabase.CountHandler?.Invoke(query, binds ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
+    public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
+    {
+        var count = LocalDatabase.CountHandler?.Invoke(query, binds ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
+        if (LocalDatabase.CountHandler != null)
+        {
+            Limits.recordQuery(count);
+        }
+
+        return count;
+    }
 
     public static SaveResult insert(SObject record) => insert(record, true);
     public static SaveResult insert(SObject record, bool allOrNone) => insert(new List<SObject> { record }, allOrNone).get(0);

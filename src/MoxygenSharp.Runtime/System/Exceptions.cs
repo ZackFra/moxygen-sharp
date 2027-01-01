@@ -2,15 +2,18 @@ namespace Apex.System;
 
 public class Exception : global::System.Exception
 {
-    public Exception() { }
-    public Exception(string message) : base(message) { }
-    public Exception(global::System.Exception inner) : base(inner?.Message, inner) { }
-    public Exception(string message, global::System.Exception inner) : base(message, inner) { }
+    private string _apexMessage;
 
+    public Exception() { }
+    public Exception(string message) : base(message) { _apexMessage = message; }
+    public Exception(global::System.Exception inner) : base(inner?.Message, inner) { _apexMessage = inner?.Message; }
+    public Exception(string message, global::System.Exception inner) : base(message, inner) { _apexMessage = message; }
+
+    public override string Message => _apexMessage ?? base.Message;
     public string getMessage() => Message;
     public string getStackTraceString() => StackTrace;
     public string getTypeName() => GetType().Name;
-    public void setMessage(string message) { }
+    public void setMessage(string message) { _apexMessage = message; }
 }
 
 public class DmlException : Exception

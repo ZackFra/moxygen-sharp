@@ -1,4 +1,7 @@
 using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
 using Apex.SObjects;
 using Apex.System;
 using Moxygen;
@@ -8,6 +11,26 @@ namespace MoxygenSharp.Moxygen;
 public static class MoxygenBootstrap
 {
     private static bool initialized;
+    private static bool staticResourcesLoaded;
+    private static bool organizationLoaded;
+
+    public static void Reset()
+    {
+        initialized = false;
+        staticResourcesLoaded = false;
+        organizationLoaded = false;
+        ClearStaticCollection(typeof(DataStore), "mockRecords");
+        ClearStaticCollection(typeof(DataStore), "deletedRecords");
+        ClearStaticCollection(typeof(Selector), "queries");
+        ClearStaticCollection(typeof(Selector), "aggregateQueries");
+        ClearStaticCollection(typeof(Selector), "countQueries");
+        ClearStaticCollection(typeof(Selector), "callMap");
+        SetStaticField(typeof(Selector), "wasCalled", false);
+        SetStaticField(typeof(fflib_IDGenerator), "fakeIdCount", 0);
+        SetStaticField(typeof(OrganizationSingleton), "org", null);
+        Limits.reset();
+        Initialize();
+    }
 
     public static void Initialize()
     {
@@ -23,13 +46,21 @@ public static class MoxygenBootstrap
         }
 
         LocalDatabase.QueryHandler = (query, binds) =>
-            binds == null || binds.size() == 0
+        {
+            PrepareQuery(query);
+            binds = NormalizeBinds(binds);
+            return binds == null || binds.size() == 0
                 ? MockDatabase.query(query)
                 : MockDatabase.queryWithBinds(query, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
+        };
         LocalDatabase.CountHandler = (query, binds) =>
-            binds == null || binds.size() == 0
+        {
+            PrepareQuery(query);
+            binds = NormalizeBinds(binds);
+            return binds == null || binds.size() == 0
                 ? MockDatabase.countQuery(query)
                 : MockDatabase.countQueryWithBinds(query, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
+        };
         LocalDatabase.InsertHandler = (records, allOrNone) => MockDatabase.doInsert(records, allOrNone);
         LocalDatabase.UpdateHandler = (records, allOrNone) => MockDatabase.doUpdate(records, allOrNone);
         LocalDatabase.UpsertHandler = (records, allOrNone) => MockDatabase.doUpsert(records, null, allOrNone);
@@ -37,12 +68,138 @@ public static class MoxygenBootstrap
         LocalDatabase.UndeleteHandler = (records, allOrNone) => MockDatabase.doUndelete(records, allOrNone);
         LocalDatabase.GetByIdHandler = id => DataStore.getById(id);
 
+        initialized = true;
+    }
+
+    private static void PrepareQuery(string query)
+    {
+        if (query != null && query.Contains("StaticResource", StringComparison.OrdinalIgnoreCase))
+        {
+            LoadStaticResources();
+        }
+
+        if (query != null && query.Contains("Organization", StringComparison.OrdinalIgnoreCase))
+        {
+            LoadOrganization();
+        }
+    }
+
+    private static void LoadOrganization()
+    {
+        if (organizationLoaded)
+        {
+            return;
+        }
+
         var organization = new Organization();
         organization.Id = ID.valueOf("00D000000000001");
         organization.put("Name", "Moxygen Sharp");
         organization.FiscalYearStartMonth = 1;
         MockDatabase.doMockInsert(organization);
+        organizationLoaded = true;
+    }
 
-        initialized = true;
+    private static Map<string, object> NormalizeBinds(Map<string, object> binds)
+    {
+        if (binds == null || binds.size() == 0)
+        {
+            return binds;
+        }
+
+        var normalized = new Map<string, object>();
+        foreach (var key in binds.keySet())
+        {
+            normalized.put(key?.ToLowerInvariant(), NormalizeBindValue(binds.get(key)));
+        }
+
+        return normalized;
+    }
+
+    private static object NormalizeBindValue(object value)
+    {
+        if (value is string || value is not System.Collections.IEnumerable enumerable)
+        {
+            return value;
+        }
+
+        var list = new List<object>();
+        foreach (var item in enumerable)
+        {
+            list.add(item);
+        }
+
+        return list;
+    }
+
+    private static void LoadStaticResources()
+    {
+        if (staticResourcesLoaded)
+        {
+            return;
+        }
+
+        var directory = FindStaticResourceDirectory();
+        if (directory == null)
+        {
+            return;
+        }
+
+        var index = 1;
+        foreach (var file in Directory.GetFiles(directory, "*.json").OrderBy(path => path, StringComparer.Ordinal))
+        {
+            var resource = new StaticResource();
+            resource.Name = Path.GetFileNameWithoutExtension(file);
+            resource.Body = Blob.valueOf(File.ReadAllText(file));
+            resource.Id = ID.valueOf("081" + index.ToString("000000000000"));
+            MockDatabase.doMockInsert(resource);
+            index++;
+        }
+
+        staticResourcesLoaded = true;
+    }
+
+    private static string FindStaticResourceDirectory()
+    {
+        var starts = new[]
+        {
+            AppContext.BaseDirectory,
+            Directory.GetCurrentDirectory()
+        };
+
+        foreach (var start in starts)
+        {
+            var current = new DirectoryInfo(start);
+            while (current != null)
+            {
+                var candidate = Path.Combine(current.FullName, "apex", "moxygen", "staticresources");
+                if (Directory.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                var outputCandidate = Path.Combine(current.FullName, "staticresources");
+                if (Directory.Exists(outputCandidate) && Directory.GetFiles(outputCandidate, "*.json").Length > 0)
+                {
+                    return outputCandidate;
+                }
+
+                current = current.Parent;
+            }
+        }
+
+        return null;
+    }
+
+    private static void ClearStaticCollection(global::System.Type type, string fieldName)
+    {
+        var field = type.GetField(fieldName, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        var value = field?.GetValue(null);
+        value?.GetType().GetMethod("clear")?.Invoke(value, null);
+    }
+
+    private static void SetStaticField(global::System.Type type, string fieldName, object value)
+    {
+        var field = type.GetField(fieldName, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        field?.SetValue(null, value);
     }
 }

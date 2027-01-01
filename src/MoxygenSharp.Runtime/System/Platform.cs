@@ -2,13 +2,32 @@ namespace Apex.System;
 
 public static class Limits
 {
-    public static int getQueries() => 0;
+    private static int queries;
+    private static int dmlStatements;
+    private static int queryRows;
+
+    public static int getQueries() => queries;
     public static int getLimitQueries() => 100;
-    public static int getDmlStatements() => 0;
+    public static int getDmlStatements() => dmlStatements;
     public static int getLimitDmlStatements() => 150;
-    public static int getQueryRows() => 0;
+    public static int getQueryRows() => queryRows;
     public static int getCpuTime() => 0;
     public static int getHeapSize() => 0;
+
+    public static void recordQuery(int rows)
+    {
+        queries++;
+        queryRows += rows;
+    }
+
+    public static void recordDml() => dmlStatements++;
+
+    public static void reset()
+    {
+        queries = 0;
+        dmlStatements = 0;
+        queryRows = 0;
+    }
 }
 
 public static class Trigger

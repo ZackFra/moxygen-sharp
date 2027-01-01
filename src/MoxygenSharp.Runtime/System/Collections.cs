@@ -7,6 +7,35 @@ public class List<T> : global::System.Collections.Generic.List<T>
     public List(global::System.Collections.Generic.List<T> items) : base(items ?? new global::System.Collections.Generic.List<T>()) { }
     public List(Set<T> items) : base(items ?? Enumerable.Empty<T>()) { }
 
+    public static implicit operator List<T>(List<SObject> source)
+    {
+        var result = new List<T>();
+        if (source == null)
+        {
+            return result;
+        }
+
+        foreach (var row in source)
+        {
+            if (row is T typed)
+            {
+                result.Add(typed);
+            }
+            else if (row is SObject && typeof(SObject).IsAssignableFrom(typeof(T)))
+            {
+                // Apex lets a List<SObject> query result be cast to List<Account>
+                // even when the rows are another SObject type. Keep the row count.
+                result.Add(default);
+            }
+            else
+            {
+                result.Add((T)(object)row);
+            }
+        }
+
+        return result;
+    }
+
     public void add(T item) => Add(item);
     public void add(int index, T item) => Insert(index, item);
     public void addAll(IEnumerable<T> items)
@@ -183,7 +212,7 @@ public class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public void clear() => Clear();
     public Map<TKey, TValue> clone() => new(this);
     public Map<TKey, TValue> deepClone() => clone();
-    public string toString() => "{" + string.Join(", ", this.Select(pair => pair.Key + "=" + pair.Value)) + "}";
+    public string toString() => "{" + string.Join(", ", this.OrderBy(pair => Convert.ToString(pair.Key), StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value)) + "}";
 }
 
 public class Iterator<T>

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ConformanceTestHost.cs" />
+  </ItemGroup>
+  <Target Name="TranspileApexSharpConformance" BeforeTargets="CoreCompile">
+    <Exec Command="dotnet exec &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/MoxygenSharp.Transpiler/bin/$(Configuration)/net8.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/apexsharp/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; UserApex --tests" />
+    <ItemGroup>
+      <Compile Include="generated\*.cs" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MoxygenSharp.Runtime\MoxygenSharp.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\MoxygenSharp.Moxygen\MoxygenSharp.Moxygen.csproj" />
+    <ProjectReference Include="..\..\src\MoxygenSharp.Transpiler\MoxygenSharp.Transpiler.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <Private>false</Private>
+    </ProjectReference>
+  </ItemGroup>
+</Project>

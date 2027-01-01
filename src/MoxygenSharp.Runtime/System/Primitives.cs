@@ -2,8 +2,28 @@ namespace Apex.System;
 
 public static class Integer
 {
-    public static int valueOf(object value) => Convert.ToInt32(value);
-    public static int valueOf(string value) => int.Parse(value);
+    public static int valueOf(object value)
+    {
+        try
+        {
+            return Convert.ToInt32(value);
+        }
+        catch (global::System.Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+        {
+            throw new TypeException("Invalid integer: " + value);
+        }
+    }
+
+    public static int valueOf(string value)
+    {
+        if (int.TryParse(value, out var parsed))
+        {
+            return parsed;
+        }
+
+        throw new TypeException("Invalid integer: " + value);
+    }
+
     public static string format(int value) => value.ToString();
 }
 
@@ -55,6 +75,12 @@ public static class String
     public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
 }
 
+public static class StringExtensions
+{
+    public static string rightPad(this string value, int length) => (value ?? string.Empty).PadRight(length);
+    public static string rightPad(this string value, int length, string pad) => (value ?? string.Empty).PadRight(length, string.IsNullOrEmpty(pad) ? ' ' : pad[0]);
+}
+
 public static class Math
 {
     public static int abs(int value) => global::System.Math.Abs(value);
@@ -64,6 +90,10 @@ public static class Math
     public static int min(int a, int b) => global::System.Math.Min(a, b);
     public static decimal max(decimal a, decimal b) => global::System.Math.Max(a, b);
     public static decimal min(decimal a, decimal b) => global::System.Math.Min(a, b);
+    public static decimal? max(decimal? a, decimal b) => a == null ? b : global::System.Math.Max(a.Value, b);
+    public static decimal? min(decimal? a, decimal b) => a == null ? b : global::System.Math.Min(a.Value, b);
+    public static decimal? max(decimal? a, decimal? b) => a == null ? b : b == null ? a : global::System.Math.Max(a.Value, b.Value);
+    public static decimal? min(decimal? a, decimal? b) => a == null ? b : b == null ? a : global::System.Math.Min(a.Value, b.Value);
     public static double max(double a, double b) => global::System.Math.Max(a, b);
     public static double min(double a, double b) => global::System.Math.Min(a, b);
     public static double mod(double a, double b) => a % b;
@@ -71,6 +101,7 @@ public static class Math
     public static double floor(double value) => global::System.Math.Floor(value);
     public static double ceil(double value) => global::System.Math.Ceiling(value);
     public static double round(double value) => global::System.Math.Round(value);
+    public static double random() => global::System.Random.Shared.NextDouble();
 }
 
 public static class UserInfo
@@ -87,7 +118,7 @@ public static class Test
 {
     public static bool Running { get; set; } = true;
     public static bool isRunningTest() => Running;
-    public static void startTest() { }
+    public static void startTest() { Limits.reset(); }
     public static void stopTest() { }
 }
 
@@ -106,26 +137,43 @@ public class Type
         if (string.IsNullOrWhiteSpace(name)) return null;
         var simple = name.Contains('.') ? name.Substring(name.LastIndexOf('.') + 1) : name;
 
+        global::System.Type fallback = null;
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            global::System.Type match = null;
+            global::System.Type[] types;
             try
             {
-                match = assembly.GetTypes().FirstOrDefault(t => string.Equals(t.Name, simple, StringComparison.OrdinalIgnoreCase));
+                types = assembly.GetTypes();
             }
             catch
             {
+                continue;
             }
 
-            if (match != null && match != typeof(SObject) && !typeof(SObject).IsAssignableFrom(match))
+            foreach (var match in types)
             {
-                return new Type(match, match.Name);
-            }
+                if (!string.Equals(match.Name, simple, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
 
-            if (match != null && typeof(SObject).IsAssignableFrom(match) && match != typeof(SObject))
-            {
-                return new Type(match, match.Name);
+                if (typeof(SObject).IsAssignableFrom(match) && match != typeof(SObject))
+                {
+                    return new Type(match, match.Name);
+                }
+
+                if (fallback == null && match.Namespace != null &&
+                    !match.Namespace.StartsWith("System", StringComparison.Ordinal) &&
+                    !match.Namespace.StartsWith("MS.", StringComparison.Ordinal))
+                {
+                    fallback = match;
+                }
             }
+        }
+
+        if (fallback != null)
+        {
+            return new Type(fallback, fallback.Name);
         }
 
         var sobject = SchemaCatalog.NewSObject(simple);
@@ -171,9 +219,15 @@ public class System
     public static void assertEquals(object expected, object actual) => assertEquals(expected, actual, null);
     public static void assertEquals(object expected, object actual, object message)
     {
-        if (!Equals(expected, actual)) throw new AssertException(Convert.ToString(message) ?? $"Expected {expected} but was {actual}");
+        if (!Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException(Convert.ToString(message) ?? $"Expected {expected} but was {actual}");
     }
-    public static void assertNotEquals(object expected, object actual) { if (Equals(expected, actual)) throw new AssertException("Expected values to differ"); }
+    public static void assertNotEquals(object expected, object actual) { if (Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException("Expected values to differ"); }
+    public static IDisposable runAs(SObject user) => new RunAsScope();
+
+    private sealed class RunAsScope : IDisposable
+    {
+        public void Dispose() { }
+    }
 }
 
 public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST }
@@ -183,6 +237,13 @@ public static class Assert
 {
     public static void areEqual(object expected, object actual) => System.assertEquals(expected, actual);
     public static void areEqual(object expected, object actual, string message) => System.assertEquals(expected, actual, message);
+    public static void areNotEqual(object expected, object actual) => System.assertNotEquals(expected, actual);
+    public static void areNotEqual(object expected, object actual, string message)
+    {
+        if (Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException(message ?? "Expected values to differ");
+    }
+    public static void fail() => throw new AssertException("Assertion failed");
+    public static void fail(string message) => throw new AssertException(message ?? "Assertion failed");
     public static void isTrue(bool condition) => System.assert(condition);
     public static void isTrue(bool condition, string message) => System.assert(condition, message);
     public static void isFalse(bool condition) => System.assert(!condition);
