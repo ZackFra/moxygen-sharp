@@ -12,7 +12,7 @@ public sealed class TriggerRegistration
     public Action Body { get; init; }
 }
 
-public static class TriggerDispatcher
+public static partial class TriggerDispatcher
 {
     private static readonly List<TriggerRegistration> Registrations = new();
     private static readonly Stack<TriggerFrame> Frames = new();
@@ -51,288 +51,26 @@ public static class TriggerDispatcher
     {
         RecordTypeRuntime.AssignInsertDefaults(records);
         FieldConstraints.ApplyDefaults(records);
-        return RunSave(records, allOrNone, "insert", handler, beforeNeedsOld: false, afterUsesNew: true);
+        return Execute(records, allOrNone, "insert", handler);
     }
 
     public static List<Database.SaveResult> Update(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.SaveResult>> handler)
     {
-        return RunSave(records, allOrNone, "update", handler, beforeNeedsOld: true, afterUsesNew: true);
+        return Execute(records, allOrNone, "update", handler);
     }
 
     public static List<Database.UpsertResult> Upsert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UpsertResult>> handler)
     {
         RecordTypeRuntime.AssignInsertDefaultsForUpsert(records);
         FieldConstraints.ApplyDefaults(records);
-        var validation = ValidationRuleRuntime.HasRules(records) ? new ValidationRuleRuntime.Batch(records, "upsert") : null;
-        if (validation != null)
-        {
-            var save = handler;
-            handler = (batch, flag) => validation.Save(batch, flag, save);
-        }
-
-        if (records == null || !HasRelevant(records, "insert") && !HasRelevant(records, "update"))
-        {
-            return handler(records, allOrNone);
-        }
-
-        var inserts = new List<SObject>();
-        var updates = new List<SObject>();
-        foreach (var record in records)
-        {
-            if (record?.Id == null)
-            {
-                inserts.add(record);
-            }
-            else
-            {
-                updates.add(record);
-            }
-        }
-
-        var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
-        try
-        {
-            Fire(inserts, "before", "insert", oldRecords: null);
-            Fire(updates, "before", "update", SnapshotOld(updates));
-            ThrowIfErrors(records, allOrNone);
-            var results = handler(records, allOrNone);
-            if (validation != null)
-            {
-                inserts = validation.AcceptedSubset(inserts);
-                updates = validation.AcceptedSubset(updates);
-            }
-
-            Fire(inserts, "after", "insert", oldRecords: null);
-            Fire(updates, "after", "update", FlowRuntime.UpsertPrior(updates) ?? SnapshotOld(updates));
-            if (HasErrors(records))
-            {
-                Rollback(savepoint);
-                ThrowIfErrors(records, true);
-            }
-
-            return results;
-        }
-        catch
-        {
-            Rollback(savepoint);
-            throw;
-        }
+        return Execute(records, allOrNone, "upsert", handler);
     }
 
-    public static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.DeleteResult>> handler)
-    {
-        if (records == null || !HasRelevant(records, "delete"))
-        {
-            return handler(records, allOrNone);
-        }
+    public static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.DeleteResult>> handler) =>
+        Execute(records, allOrNone, "delete", handler);
 
-        var oldRecords = SnapshotOld(records);
-        var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
-        try
-        {
-            Fire(records, "before", "delete", oldRecords);
-            ThrowIfErrors(records, allOrNone);
-            var results = handler(records, allOrNone);
-            Fire(records, "after", "delete", oldRecords);
-            if (HasErrors(records))
-            {
-                Rollback(savepoint);
-                ThrowIfErrors(records, true);
-            }
-
-            return results;
-        }
-        catch
-        {
-            Rollback(savepoint);
-            throw;
-        }
-    }
-
-    public static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UndeleteResult>> handler)
-    {
-        if (records == null || !HasRelevant(records, "undelete"))
-        {
-            return handler(records, allOrNone);
-        }
-
-        var results = handler(records, allOrNone);
-        Fire(records, "after", "undelete", oldRecords: null);
-        ThrowIfErrors(records, allOrNone);
-        return results;
-    }
-
-    private static List<Database.SaveResult> RunSave(
-        List<SObject> records,
-        bool allOrNone,
-        string operation,
-        Func<List<SObject>, bool, List<Database.SaveResult>> handler,
-        bool beforeNeedsOld,
-        bool afterUsesNew)
-    {
-        var validation = ValidationRuleRuntime.HasRules(records) ? new ValidationRuleRuntime.Batch(records, operation) : null;
-        if (validation != null)
-        {
-            var save = handler;
-            handler = (batch, flag) => validation.Save(batch, flag, save);
-        }
-
-        if (records == null || !HasRelevant(records, operation))
-        {
-            return handler(records, allOrNone);
-        }
-
-        var oldRecords = beforeNeedsOld ? SnapshotOld(records) : null;
-        var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
-        try
-        {
-            Fire(records, "before", operation, oldRecords);
-            ThrowIfErrors(records, allOrNone);
-            var results = handler(records, allOrNone);
-            if (validation != null)
-            {
-                Fire(validation.Accepted(records), "after", operation, validation.Accepted(oldRecords));
-            }
-            else
-            {
-                Fire(afterUsesNew ? records : records, "after", operation, oldRecords);
-            }
-            if (HasErrors(records))
-            {
-                Rollback(savepoint);
-                ThrowIfErrors(records, true);
-            }
-
-            return results;
-        }
-        catch
-        {
-            Rollback(savepoint);
-            throw;
-        }
-    }
-
-    private static void Fire(List<SObject> records, string timing, string operation, List<SObject> oldRecords)
-    {
-        if (records == null || records.size() == 0)
-        {
-            return;
-        }
-
-        if (timing == "before") FlowRuntime.Fire(records, timing, operation, oldRecords);
-        foreach (var group in records.Where(record => record != null).GroupBy(record => record.ApiName, StringComparer.OrdinalIgnoreCase))
-        {
-            var eventName = timing + " " + operation;
-            var matches = Registrations.Where(registration =>
-                string.Equals(registration.SObjectName, group.Key, StringComparison.OrdinalIgnoreCase) &&
-                registration.Events.Contains(eventName)).ToList();
-            if (matches.Count == 0)
-            {
-                continue;
-            }
-
-            if (Frames.Count >= MaxDepth)
-            {
-                throw new DmlException("Maximum trigger depth exceeded");
-            }
-
-            var current = group.ToList();
-            var news = new List<SObject>();
-            var olds = new List<SObject>();
-            for (var i = 0; i < records.size(); i++)
-            {
-                var record = records.get(i);
-                if (record == null || !string.Equals(record.ApiName, group.Key, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (operation != "delete")
-                {
-                    news.add(record);
-                }
-
-                if (oldRecords != null && i < oldRecords.size())
-                {
-                    olds.add(oldRecords.get(i));
-                }
-                else if (operation == "delete" || operation == "undelete")
-                {
-                    olds.add(record);
-                }
-            }
-
-            var frame = new TriggerFrame
-            {
-                IsBefore = timing == "before",
-                IsAfter = timing == "after",
-                IsInsert = operation == "insert",
-                IsUpdate = operation == "update",
-                IsDelete = operation == "delete",
-                IsUndelete = operation == "undelete",
-                NewRecords = operation == "delete" ? null : news,
-                OldRecords = operation == "insert" ? null : olds,
-                NewMap = BuildMap(operation == "delete" || (operation == "insert" && timing == "before") ? null : news),
-                OldMap = BuildMap(operation == "insert" ? null : olds)
-            };
-
-            Frames.Push(frame);
-            try
-            {
-                foreach (var match in matches)
-                {
-                    match.Body();
-                }
-            }
-            finally
-            {
-                Frames.Pop();
-            }
-        }
-        if (timing == "after") FlowRuntime.Fire(records, timing, operation, oldRecords);
-    }
-
-    private static List<SObject> SnapshotOld(List<SObject> records)
-    {
-        var snapshot = new List<SObject>();
-        if (records == null)
-        {
-            return snapshot;
-        }
-
-        foreach (var record in records)
-        {
-            if (record?.Id == null)
-            {
-                snapshot.add(record?.CopyRecord());
-                continue;
-            }
-
-            var stored = LocalDatabase.GetById(record.Id);
-            snapshot.add(stored == null ? record.CopyRecord() : stored.CopyRecord());
-        }
-
-        return snapshot;
-    }
-
-    private static Map<ID, SObject> BuildMap(List<SObject> records)
-    {
-        if (records == null)
-        {
-            return null;
-        }
-
-        var map = new Map<ID, SObject>();
-        foreach (var record in records)
-        {
-            if (record?.Id != null)
-            {
-                map.put(record.Id, record);
-            }
-        }
-
-        return map;
-    }
+    public static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UndeleteResult>> handler) =>
+        Execute(records, allOrNone, "undelete", handler);
 
     private static bool HasRelevant(List<SObject> records, string operation)
     {
@@ -364,24 +102,6 @@ public static class TriggerDispatcher
         }
 
         return false;
-    }
-
-    private static bool HasErrors(List<SObject> records)
-    {
-        return records != null && records.Any(record => record != null && record.hasErrors());
-    }
-
-    private static void ThrowIfErrors(List<SObject> records, bool allOrNone)
-    {
-        if (!allOrNone || !HasErrors(records))
-        {
-            return;
-        }
-
-        var message = records.Where(record => record != null && record.hasErrors())
-            .SelectMany(record => record.getErrors())
-            .FirstOrDefault() ?? "Trigger rejected the record";
-        throw new DmlException(message);
     }
 
     private static void Rollback(Savepoint savepoint)

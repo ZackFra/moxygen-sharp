@@ -221,6 +221,11 @@ public class Database
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, field, allOrNone);
 
+    public static UndeleteResult undelete(SObject record) => undelete(record, true);
+    public static UndeleteResult undelete(ID id) => undelete(id, true);
+    public static List<UndeleteResult> undelete(List<ID> ids) => undelete(ids, true);
+    public static List<DeleteResult> delete(List<ID> ids) => delete(ids, true);
+
     public static DeleteResult delete(SObject record) => delete(record, true);
     public static DeleteResult delete(SObject record, bool allOrNone) => delete(new List<SObject> { record }, allOrNone).get(0);
     public static DeleteResult delete(ID id) => delete(id, true);

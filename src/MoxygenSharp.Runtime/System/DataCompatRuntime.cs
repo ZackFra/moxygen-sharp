@@ -31,14 +31,15 @@ public static class DataCompatRuntime
     public static void Reset()
     {
         cascaded = new();
+        RelationshipDml.Reset();
         IncludeDeleted = false;
     }
 
-    public static object Snapshot() => new Dictionary<ID, List<ID>>(cascaded);
+    public static object Snapshot() => (new Dictionary<ID, List<ID>>(cascaded), RelationshipDml.Snapshot());
 
     public static void Restore(object snapshot)
     {
-        if (snapshot is Dictionary<ID, List<ID>> saved) cascaded = new Dictionary<ID, List<ID>>(saved);
+        if (snapshot is (Dictionary<ID, List<ID>> saved, object lookups)) { cascaded = new Dictionary<ID, List<ID>>(saved); RelationshipDml.Restore(lookups); }
     }
 
     // ---------- Required standard fields ----------
@@ -70,11 +71,12 @@ public static class DataCompatRuntime
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && Required.ContainsKey(record.ApiName);
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record));
 
     internal static Database.Error CheckRequired(SObject record, bool inserting)
     {
-        if (!HasRequired(record) || (inserting && record.Id != null)) return null;
+        if (RelationshipDml.CheckMasters(record, inserting) is { } master) return master;
+        if (record?.ApiName == null || !Required.ContainsKey(record.ApiName) || (inserting && record.Id != null)) return null;
         if (!inserting && (record.Id == null || Stored(record.Id) == null)) return null;
         var fields = SchemaCatalog.GetType(record.ApiName).getDescribe().fields.getMap();
         var missing = new List<string>();
@@ -201,7 +203,9 @@ public static class DataCompatRuntime
         return fields;
     }
 
-    internal static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone)
+    internal static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone) => RelationshipDml.Delete(records, allOrNone, DeleteCascade);
+
+    private static List<Database.DeleteResult> DeleteCascade(List<SObject> records, bool allOrNone)
     {
         var results = LocalDatabase.DeleteHandler(records, allOrNone);
         if (StoreHandler == null || SetDeletedHandler == null || results == null) return results;
@@ -253,7 +257,9 @@ public static class DataCompatRuntime
         return results;
     }
 
-    internal static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone)
+    internal static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone) => RelationshipDml.Undelete(UndeleteCascade(records, allOrNone));
+
+    private static List<Database.UndeleteResult> UndeleteCascade(List<SObject> records, bool allOrNone)
     {
         var results = LocalDatabase.UndeleteHandler(records, allOrNone);
         if (SetDeletedHandler == null || results == null) return results;
