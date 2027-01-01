@@ -245,7 +245,12 @@ public class Database
         public bool isSuccess() => success;
         public ID getId() => mergedId;
         public ID mergedId { get; set; }
-        public List<ID> getUpdatedRelatedIds() => new();
+        public List<ID> updatedRelatedIds { get; set; } = new();
+        public List<ID> mergedRecordIds { get; set; } = new();
+        public List<Error> errors { get; set; } = new();
+        public List<ID> getUpdatedRelatedIds() => updatedRelatedIds ?? new();
+        public List<ID> getMergedRecordIds() => mergedRecordIds ?? new();
+        public List<Error> getErrors() => errors ?? new List<Error>();
     }
 
     public static MergeResult merge(SObject master, SObject duplicate) => merge(master, new List<SObject> { duplicate }, true).get(0);
@@ -261,24 +266,184 @@ public class Database
         foreach (var duplicate in duplicates)
         {
             if (duplicate == null) continue;
+
+            var failure = ValidateMerge(master, duplicate);
+            if (failure != null)
+            {
+                if (allOrNone)
+                {
+                    throw new DmlException(failure);
+                }
+
+                results.add(FailedMerge(failure));
+                continue;
+            }
+
+            var masterFields = master.getSObjectType()?.getDescribe()?.fields?.getMap();
             foreach (var field in duplicate.getPopulatedFieldsAsMap())
             {
+                if (masterFields != null && masterFields.get(field.Key) == null)
+                {
+                    continue;
+                }
+
                 if (master.get(field.Key) == null)
                 {
                     master.put(field.Key, field.Value);
                 }
             }
 
+            var updatedRelatedIds = ReparentMergeChildren(master, duplicate);
             Database.update(master);
             if (duplicate.Id != null)
             {
                 Database.delete(duplicate);
             }
 
-            results.add(new MergeResult { mergedId = master.Id, success = true });
+            var mergedRecordIds = new List<ID>();
+            if (duplicate.Id != null)
+            {
+                mergedRecordIds.add(duplicate.Id);
+            }
+
+            results.add(new MergeResult
+            {
+                mergedId = master.Id,
+                success = true,
+                updatedRelatedIds = updatedRelatedIds,
+                mergedRecordIds = mergedRecordIds
+            });
         }
 
         return results;
+    }
+
+    private static string ValidateMerge(SObject master, SObject duplicate)
+    {
+        if (!string.Equals(master.ApiName, duplicate.ApiName, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Merge failed. Master and duplicate records must be the same sObject type.";
+        }
+
+        if (master.Id != null && duplicate.Id != null && master.Id.Equals(duplicate.Id))
+        {
+            return "Merge failed. Cannot merge a record with itself.";
+        }
+
+        return null;
+    }
+
+    private static MergeResult FailedMerge(string message)
+    {
+        var result = new MergeResult { success = false };
+        result.errors.add(new Error { message = message, statusCode = "MERGE_FAILED" });
+        return result;
+    }
+
+    private static List<ID> ReparentMergeChildren(SObject master, SObject duplicate)
+    {
+        var updatedRelatedIds = new List<ID>();
+        if (master?.Id == null || duplicate?.Id == null)
+        {
+            return updatedRelatedIds;
+        }
+
+        var seen = new Set<ID>();
+        foreach (var objectName in SchemaCatalog.GlobalDescribe().keySet())
+        {
+            if (SkipMergeScan(objectName))
+            {
+                continue;
+            }
+
+            var fields = SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap();
+            if (fields == null)
+            {
+                continue;
+            }
+
+            foreach (var fieldName in fields.keySet())
+            {
+                if (!IsMergeLookup(fields.get(fieldName), master.ApiName))
+                {
+                    continue;
+                }
+
+                List<SObject> children;
+                try
+                {
+                    children = QueryMergeChildren(objectName, fieldName, duplicate.Id);
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+
+                foreach (var child in children)
+                {
+                    if (child?.Id == null || child.Id.Equals(master.Id) || child.Id.Equals(duplicate.Id))
+                    {
+                        continue;
+                    }
+
+                    var patch = SchemaCatalog.NewSObject(child.ApiName);
+                    patch.Id = child.Id;
+                    patch.put(fieldName, master.Id);
+                    Database.update(patch);
+                    if (seen.add(child.Id))
+                    {
+                        updatedRelatedIds.add(child.Id);
+                    }
+                }
+            }
+        }
+
+        return updatedRelatedIds;
+    }
+
+    private static bool SkipMergeScan(string objectName) =>
+        string.Equals(objectName, "Organization", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(objectName, "StaticResource", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(objectName, "AggregateResult", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(objectName, "Name", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMergeLookup(SObjectField field, string masterType)
+    {
+        var describe = field?.getDescribe();
+        if (describe == null || describe.getType() != DisplayType.REFERENCE)
+        {
+            return false;
+        }
+
+        var fieldName = describe.getName();
+        if (string.Equals(fieldName, "Id", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fieldName, "OwnerId", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fieldName, "CreatedById", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fieldName, "LastModifiedById", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fieldName, "RecordTypeId", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        foreach (var reference in describe.getReferenceTo() ?? new List<SObjectType>())
+        {
+            if (reference != null && string.Equals(reference.ToString(), masterType, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static List<SObject> QueryMergeChildren(string objectName, string fieldName, ID duplicateId)
+    {
+        var binds = new Map<string, object>();
+        binds.put("duplicateId", duplicateId);
+        return Database.queryWithBinds(
+            "SELECT Id FROM " + objectName + " WHERE " + fieldName + " = :duplicateId",
+            binds,
+            Apex.System.System.AccessLevel.SYSTEM_MODE);
     }
 
     public static Savepoint setSavepoint() => LocalDatabase.SetSavepointHandler?.Invoke() ?? new Savepoint();
