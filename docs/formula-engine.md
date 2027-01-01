@@ -24,8 +24,8 @@ The runtime hosts that bundle with [Jint](https://github.com/sebastienros/jint) 
 `FormulaRuntime` still owns formula field reads and query apply. The adapter:
 
 - Builds sformula `inputTypes` from the object's schema, including picklist and multipicklist types.
-- Adds nested object types for parent-relationship paths such as `Account.Name` and `Account__r.Name` when the lookup has a single target object.
-- Loads the related record through the lookup or relationship name and supplies those values to sformula as nested context objects, for example `{ "Account__r": { "Name": "Acme" } }`. Custom lookup ids that come back from SOQL as strings are resolved before that load.
+- Adds nested object types for parent-relationship paths such as `Account.Name` and `Account__r.Name`. Single-target lookups use that target object's fields. Polymorphic lookups such as Task or Event `What` and `Who` union the fields of every referenced target so formulas such as `What.Name` and `Who.Email` can compile.
+- Loads the related record through the lookup or relationship name and supplies those values to sformula as nested context objects, for example `{ "Account__r": { "Name": "Acme" } }`. Custom lookup ids that come back from SOQL as strings are resolved before that load. For a polymorphic lookup, the adapter loads the related record when the lookup id identifies one of the declared target types, then reads fields from that record's actual type.
 - Adds nested object types and context values for `$User` and `$Label`. `$User` uses the current user the runtime already exposes through `UserInfo`, including `FirstName`, `LastName`, and `Id`. `$Label` uses the custom labels already compiled into the generated `Label` class. The adapter passes these as sformula context, for example `{ "$User": { "FirstName": "Local" }, "$Label": { "CoverageGreeting": "Hello coverage" } }`.
 - Treats a missing custom label as blank. The adapter still declares the referenced `$Label` property so sformula can evaluate the formula, and supplies `null` for that label. Text results stay null, matching formula blank behavior.
 - Passes `formulaTreatBlanksAs` as `blankAsZero`.

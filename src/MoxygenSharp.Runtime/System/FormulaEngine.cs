@@ -336,13 +336,13 @@ public static class FormulaRuntime
 
         var parts = path.Split('.');
         var currentTypes = types;
-        var currentObject = objectName;
+        var currentTargets = new[] { objectName };
         for (var index = 0; index < parts.Length; index++)
         {
             var part = parts[index];
             if (index == parts.Length - 1)
             {
-                var field = FieldDescribe(currentObject, part);
+                var field = FieldDescribeOnAny(currentTargets, part);
                 if (field != null)
                 {
                     currentTypes[field.getName()] = FieldType(field);
@@ -351,7 +351,7 @@ public static class FormulaRuntime
                 return;
             }
 
-            if (!TryRelationship(currentObject, part, out var relationshipName, out var targetObject))
+            if (!TryRelationshipOnAny(currentTargets, part, out var relationshipName, out var nextTargets))
             {
                 return;
             }
@@ -361,10 +361,20 @@ public static class FormulaRuntime
                 relationshipType = new Dictionary<string, object>(StringComparer.Ordinal)
                 {
                     ["type"] = "object",
-                    ["sobject"] = targetObject,
-                    ["properties"] = FieldTypes(targetObject)
+                    ["sobject"] = nextTargets.Length == 1 ? nextTargets[0] : "Name",
+                    ["properties"] = UnionFieldTypes(nextTargets)
                 };
                 currentTypes[relationshipName] = relationshipType;
+            }
+            else if (relationshipType["properties"] is Dictionary<string, object> existingProperties)
+            {
+                foreach (var pair in UnionFieldTypes(nextTargets))
+                {
+                    if (!existingProperties.ContainsKey(pair.Key))
+                    {
+                        existingProperties[pair.Key] = pair.Value;
+                    }
+                }
             }
 
             currentTypes = relationshipType["properties"] as Dictionary<string, object>;
@@ -373,8 +383,25 @@ public static class FormulaRuntime
                 return;
             }
 
-            currentObject = targetObject;
+            currentTargets = nextTargets;
         }
+    }
+
+    private static Dictionary<string, object> UnionFieldTypes(string[] objectNames)
+    {
+        var types = new Dictionary<string, object>(StringComparer.Ordinal);
+        foreach (var objectName in objectNames ?? Array.Empty<string>())
+        {
+            foreach (var pair in FieldTypes(objectName))
+            {
+                if (!types.ContainsKey(pair.Key))
+                {
+                    types[pair.Key] = pair.Value;
+                }
+            }
+        }
+
+        return types;
     }
 
     private static Dictionary<string, object> FieldType(DescribeFieldResult describe)
@@ -600,6 +627,7 @@ public static class FormulaRuntime
         var output = new global::System.Text.StringBuilder(formula.Length);
         var index = 0;
         var pathObject = objectName;
+        var pathTargets = new[] { objectName };
         var afterDot = false;
         while (index < formula.Length)
         {
@@ -629,6 +657,7 @@ public static class FormulaRuntime
                 }
 
                 pathObject = objectName;
+                pathTargets = new[] { objectName };
                 afterDot = false;
                 continue;
             }
@@ -676,6 +705,7 @@ public static class FormulaRuntime
                 {
                     output.Append(identifier.ToUpperInvariant());
                     pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
                 else if (string.Equals(identifier, "TRUE", StringComparison.OrdinalIgnoreCase)
@@ -684,48 +714,56 @@ public static class FormulaRuntime
                 {
                     output.Append(identifier.ToUpperInvariant());
                     pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
                 else if (nextIsDot && TryGlobalObject(identifier, out var globalName))
                 {
                     output.Append(globalName);
                     pathObject = globalName;
+                    pathTargets = new[] { globalName };
                     afterDot = false;
                 }
                 else if (afterDot && string.Equals(pathObject, "$User", StringComparison.Ordinal))
                 {
                     output.Append(CanonicalUserField(identifier));
                     pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
                 else if (afterDot && string.Equals(pathObject, "$Label", StringComparison.Ordinal))
                 {
                     output.Append(CanonicalLabelName(identifier));
                     pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
-                else if (nextIsDot && TryRelationship(pathObject, identifier, out var relationshipName, out var targetObject))
+                else if (nextIsDot && TryRelationshipOnAny(afterDot ? pathTargets : new[] { objectName }, identifier, out var relationshipName, out var nextTargets))
                 {
                     output.Append(relationshipName);
-                    pathObject = targetObject;
+                    pathTargets = nextTargets;
+                    pathObject = nextTargets[0];
                     afterDot = false;
                 }
-                else if (TryFieldName(pathObject, identifier, out var canonicalField))
+                else if (TryFieldNameOnAny(afterDot ? pathTargets : new[] { pathObject }, identifier, out var canonicalField))
                 {
                     output.Append(canonicalField);
                     pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
                 else if (!afterDot && TryFieldName(objectName, identifier, out var rootField))
                 {
                     output.Append(rootField);
                     pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
                 else
                 {
                     output.Append(identifier);
                     pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
 
@@ -739,6 +777,7 @@ public static class FormulaRuntime
             else if (!char.IsWhiteSpace(current))
             {
                 pathObject = objectName;
+                pathTargets = new[] { objectName };
                 afterDot = false;
             }
 
@@ -1093,10 +1132,38 @@ public static class FormulaRuntime
         return true;
     }
 
-    private static bool TryRelationship(string objectName, string identifier, out string relationshipName, out string targetObject)
+    private static bool TryFieldNameOnAny(string[] objectNames, string identifier, out string canonical)
+    {
+        canonical = null;
+        foreach (var objectName in objectNames ?? Array.Empty<string>())
+        {
+            if (TryFieldName(objectName, identifier, out canonical))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static DescribeFieldResult FieldDescribeOnAny(string[] objectNames, string fieldName)
+    {
+        foreach (var objectName in objectNames ?? Array.Empty<string>())
+        {
+            var describe = FieldDescribe(objectName, fieldName);
+            if (describe != null)
+            {
+                return describe;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool TryRelationship(string objectName, string identifier, out string relationshipName, out string[] targetObjects)
     {
         relationshipName = null;
-        targetObject = null;
+        targetObjects = Array.Empty<string>();
         var fields = SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap();
         if (fields == null || string.IsNullOrWhiteSpace(identifier))
         {
@@ -1117,14 +1184,44 @@ public static class FormulaRuntime
             }
 
             var targets = describe.getReferenceTo();
-            if (targets == null || targets.size() != 1 || targets.get(0) == null)
+            if (targets == null || targets.size() == 0)
+            {
+                return false;
+            }
+
+            var names = new List<string>();
+            for (var index = 0; index < targets.size(); index++)
+            {
+                var target = targets.get(index)?.ToString();
+                if (!string.IsNullOrWhiteSpace(target) && names.All(existing => !string.Equals(existing, target, StringComparison.OrdinalIgnoreCase)))
+                {
+                    names.Add(target);
+                }
+            }
+
+            if (names.Count == 0)
             {
                 return false;
             }
 
             relationshipName = describe.getRelationshipName();
-            targetObject = targets.get(0).ToString();
-            return !string.IsNullOrWhiteSpace(targetObject);
+            targetObjects = names.ToArray();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryRelationshipOnAny(string[] objectNames, string identifier, out string relationshipName, out string[] targetObjects)
+    {
+        relationshipName = null;
+        targetObjects = Array.Empty<string>();
+        foreach (var objectName in objectNames ?? Array.Empty<string>())
+        {
+            if (TryRelationship(objectName, identifier, out relationshipName, out targetObjects))
+            {
+                return true;
+            }
         }
 
         return false;
@@ -1135,6 +1232,7 @@ public static class FormulaRuntime
 
     // Custom lookup values can be stored as strings after SOQL. Resolve those
     // ids here so formula reads can load the parent without changing SObject.
+    // Polymorphic lookups such as Task.WhatId load whichever target type the id identifies.
     private static SObject LoadRelated(SObject record, string relationshipName)
     {
         if (record == null || string.IsNullOrWhiteSpace(relationshipName))
@@ -1143,20 +1241,35 @@ public static class FormulaRuntime
         }
 
         var related = record.getSObject(relationshipName);
-        if (related != null)
+        if (related == null)
         {
-            return related;
+            var lookupField = LookupFieldName(record.ApiName, relationshipName);
+            var raw = record.GetStoredField(lookupField) ?? record.get(lookupField);
+            ID relatedId = raw as ID;
+            if (relatedId == null && raw is string text && text.Length is 15 or 18)
+            {
+                relatedId = ID.valueOf(text);
+            }
+
+            related = relatedId == null ? null : LocalDatabase.GetById(relatedId);
         }
 
-        var lookupField = LookupFieldName(record.ApiName, relationshipName);
-        var raw = record.GetStoredField(lookupField) ?? record.get(lookupField);
-        ID relatedId = raw as ID;
-        if (relatedId == null && raw is string text && text.Length is 15 or 18)
+        return related != null && LookupAllows(record.ApiName, relationshipName, related.ApiName) ? related : null;
+    }
+
+    private static bool LookupAllows(string objectName, string relationshipName, string relatedApiName)
+    {
+        if (string.IsNullOrWhiteSpace(relatedApiName))
         {
-            relatedId = ID.valueOf(text);
+            return false;
         }
 
-        return relatedId == null ? null : LocalDatabase.GetById(relatedId);
+        if (!TryRelationship(objectName, relationshipName, out _, out var targets) || targets.Length == 0)
+        {
+            return true;
+        }
+
+        return targets.Any(target => string.Equals(target, relatedApiName, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string LookupFieldName(string objectName, string relationshipName)
