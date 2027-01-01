@@ -56,10 +56,12 @@ private class CoverageFormulaGlobalTest {
         insert record;
 
         Datetime before = Datetime.now();
-        CoverageFormula__c found = [SELECT TodayDate__c, TomorrowDate__c, LowerTodayDate__c, NowStamp__c, LowerNowStamp__c FROM CoverageFormula__c WHERE Id = :record.Id];
-        // Formula getters re-evaluate NOW() on read, so capture those values before the end of the window.
+        CoverageFormula__c found = [SELECT TodayDate__c, TomorrowDate__c, LowerTodayDate__c, NowStamp__c, LowerNowStamp__c, TimeNow__c, LowerTimeNow__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        // Formula getters re-evaluate NOW() and TIMENOW() on read, so capture those values before the end of the window.
         Datetime nowStamp = found.NowStamp__c;
         Datetime lowerNowStamp = found.LowerNowStamp__c;
+        Time timeNow = found.TimeNow__c;
+        Time lowerTimeNow = found.LowerTimeNow__c;
         Datetime after = Datetime.now();
 
         Assert.areEqual(Date.today(), found.TodayDate__c, 'today matches the runtime date');
@@ -69,5 +71,40 @@ private class CoverageFormulaGlobalTest {
         Assert.isNotNull(nowStamp, 'now is present');
         Assert.isTrue(nowStamp >= before && nowStamp <= after, 'now matches the runtime datetime');
         Assert.isTrue(lowerNowStamp >= before && lowerNowStamp <= after, 'lowercase now matches the runtime datetime');
+        Assert.isNotNull(timeNow, 'timenow is present');
+        Assert.isTrue(timeNow >= before.timeGmt() && timeNow <= after.timeGmt() || before.timeGmt() > after.timeGmt(), 'timenow matches the runtime GMT time');
+        Assert.isTrue(lowerTimeNow >= before.timeGmt() && lowerTimeNow <= after.timeGmt() || before.timeGmt() > after.timeGmt(), 'lowercase timenow matches the runtime GMT time');
+        Assert.areEqual(timeNow.hour(), record.TimeNow__c.hour(), 'in-memory timenow hour');
+    }
+
+    @IsTest
+    static void setupHierarchyCustomSettingEvaluates() {
+        CoverageFormula__c blank = new CoverageFormula__c();
+        blank.Name = 'Setup Blank';
+        insert blank;
+        Assert.areEqual(null, blank.SetupFlag__c, 'missing hierarchy setting stays blank');
+
+        CoverageSetting__c setting = new CoverageSetting__c();
+        setting.Name = 'Org';
+        setting.Flag__c = 'On';
+        insert setting;
+
+        CoverageFormula__c record = new CoverageFormula__c();
+        record.Name = 'Setup';
+        insert record;
+
+        Assert.areEqual('On', record.SetupFlag__c, 'in-memory hierarchy setting flag');
+        Assert.areEqual(CoverageSetting__c.getInstance().Flag__c, record.SetupFlag__c, 'setup matches stored custom setting');
+
+        CoverageFormula__c found = [SELECT SetupFlag__c, LowerSetupFlag__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        Assert.areEqual('On', found.SetupFlag__c, 'hierarchy setting flag');
+        Assert.areEqual('On', found.LowerSetupFlag__c, 'lowercase setup global');
+        Assert.areEqual('On', found.get('SetupFlag__c'), 'dynamic setup formula read');
+
+        setting.Flag__c = 'Off';
+        update setting;
+
+        CoverageFormula__c updated = [SELECT SetupFlag__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        Assert.areEqual('Off', updated.SetupFlag__c, 'setup follows updated hierarchy setting');
     }
 }

@@ -295,6 +295,12 @@ public static class FormulaRuntime
             return;
         }
 
+        if (string.Equals(globalName, "$Setup", StringComparison.Ordinal))
+        {
+            AddSetupPathTypes(globalType, parts);
+            return;
+        }
+
         var globalField = CanonicalGlobalField(globalName, member);
         if (!properties.ContainsKey(globalField))
         {
@@ -307,6 +313,11 @@ public static class FormulaRuntime
         if (string.Equals(globalName, "$User", StringComparison.Ordinal))
         {
             return UserFieldTypes();
+        }
+
+        if (string.Equals(globalName, "$Setup", StringComparison.Ordinal))
+        {
+            return new Dictionary<string, object>(StringComparer.Ordinal);
         }
 
         return TryGlobalSObject(globalName, out var objectName)
@@ -622,6 +633,12 @@ public static class FormulaRuntime
             return;
         }
 
+        if (string.Equals(globalName, "$Setup", StringComparison.Ordinal))
+        {
+            AddSetupContext(nested, parts);
+            return;
+        }
+
         var globalField = CanonicalGlobalField(globalName, member);
         var record = LoadGlobalRecord(globalName);
         if (record == null)
@@ -672,6 +689,11 @@ public static class FormulaRuntime
         if (raw is Date date)
         {
             return date.format();
+        }
+
+        if (raw is Time time)
+        {
+            return time.toString();
         }
 
         if (raw is Datetime datetime)
@@ -815,6 +837,14 @@ public static class FormulaRuntime
                     output.Append(CanonicalLabelName(identifier));
                     pathObject = objectName;
                     pathTargets = new[] { objectName };
+                    afterDot = false;
+                }
+                else if (afterDot && string.Equals(pathObject, "$Setup", StringComparison.Ordinal))
+                {
+                    var settingName = CanonicalSetupObject(identifier);
+                    output.Append(settingName);
+                    pathObject = settingName;
+                    pathTargets = new[] { settingName };
                     afterDot = false;
                 }
                 else if (afterDot && TryGlobalSObject(pathObject, out _))
@@ -1060,6 +1090,12 @@ public static class FormulaRuntime
         if (string.Equals(identifier, "$UserRole", StringComparison.OrdinalIgnoreCase))
         {
             canonical = "$UserRole";
+            return true;
+        }
+
+        if (string.Equals(identifier, "$Setup", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$Setup";
             return true;
         }
 
@@ -1323,10 +1359,10 @@ public static class FormulaRuntime
         return null;
     }
 
-    // Compile keeps TODAY()/NOW() as sformula functions. Evaluation rewrites them
-    // to DATEVALUE/DATETIMEVALUE literals from the same runtime clock Date.today()
-    // and Datetime.now() already use, so a cached formula definition cannot freeze
-    // the host JavaScript clock.
+    // Compile keeps TODAY()/NOW()/TIMENOW() as sformula functions. Evaluation rewrites
+    // them to DATEVALUE/DATETIMEVALUE/TIMEVALUE literals from the same runtime clock
+    // Date.today() and Datetime.now() already use, so a cached formula definition
+    // cannot freeze the host JavaScript clock. TIMENOW() is the current GMT time.
     private static string ApplyRuntimeClock(string formula)
     {
         if (string.IsNullOrEmpty(formula))
@@ -1405,7 +1441,8 @@ public static class FormulaRuntime
 
                 if (lookahead < formula.Length && formula[lookahead] == '('
                     && (string.Equals(identifier, "TODAY", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(identifier, "NOW", StringComparison.OrdinalIgnoreCase)))
+                        || string.Equals(identifier, "NOW", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(identifier, "TIMENOW", StringComparison.OrdinalIgnoreCase)))
                 {
                     lookahead++;
                     while (lookahead < formula.Length && char.IsWhiteSpace(formula[lookahead]))
@@ -1415,9 +1452,7 @@ public static class FormulaRuntime
 
                     if (lookahead < formula.Length && formula[lookahead] == ')')
                     {
-                        output.Append(string.Equals(identifier, "TODAY", StringComparison.OrdinalIgnoreCase)
-                            ? "DATEVALUE(\"" + Date.today().format() + "\")"
-                            : "DATETIMEVALUE(\"" + Datetime.now().formatGmt("yyyy-MM-dd HH:mm:ss") + "\")");
+                        output.Append(RuntimeClockLiteral(identifier));
                         index = lookahead + 1;
                         continue;
                     }
@@ -1432,6 +1467,269 @@ public static class FormulaRuntime
         }
 
         return output.ToString();
+    }
+
+    private static string RuntimeClockLiteral(string identifier)
+    {
+        if (string.Equals(identifier, "TODAY", StringComparison.OrdinalIgnoreCase))
+        {
+            return "DATEVALUE(\"" + Date.today().format() + "\")";
+        }
+
+        if (string.Equals(identifier, "TIMENOW", StringComparison.OrdinalIgnoreCase))
+        {
+            return "TIMEVALUE(\"" + Datetime.now().timeGmt().toString() + "\")";
+        }
+
+        return "DATETIMEVALUE(\"" + Datetime.now().formatGmt("yyyy-MM-dd HH:mm:ss") + "\")";
+    }
+
+    private static void AddSetupPathTypes(Dictionary<string, object> globalType, string[] parts)
+    {
+        if (globalType == null || parts == null || parts.Length < 3)
+        {
+            return;
+        }
+
+        var properties = globalType["properties"] as Dictionary<string, object>;
+        if (properties == null)
+        {
+            return;
+        }
+
+        var settingName = CanonicalSetupObject(parts[1]);
+        if (!properties.TryGetValue(settingName, out var existing) || existing is not Dictionary<string, object> settingType)
+        {
+            settingType = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["type"] = "object",
+                ["sobject"] = settingName,
+                ["properties"] = FieldTypes(settingName)
+            };
+            properties[settingName] = settingType;
+        }
+
+        var settingProperties = settingType["properties"] as Dictionary<string, object>;
+        if (settingProperties == null)
+        {
+            return;
+        }
+
+        var fieldName = CanonicalSetupField(settingName, parts[parts.Length - 1]);
+        if (!settingProperties.ContainsKey(fieldName))
+        {
+            var describe = FieldDescribe(settingName, fieldName);
+            settingProperties[fieldName] = describe == null
+                ? new Dictionary<string, object> { ["type"] = "string" }
+                : FieldType(describe);
+        }
+    }
+
+    private static void AddSetupContext(Dictionary<string, object> setup, string[] parts)
+    {
+        if (setup == null || parts == null || parts.Length < 3)
+        {
+            return;
+        }
+
+        var settingName = CanonicalSetupObject(parts[1]);
+        if (setup.TryGetValue(settingName, out var existing) && existing == null)
+        {
+            return;
+        }
+
+        if (existing is not Dictionary<string, object> nested)
+        {
+            nested = new Dictionary<string, object>(StringComparer.Ordinal);
+            setup[settingName] = nested;
+        }
+
+        var fieldName = CanonicalSetupField(settingName, parts[parts.Length - 1]);
+        var record = LoadSetupRecord(settingName);
+        if (record == null)
+        {
+            nested[fieldName] = null;
+            return;
+        }
+
+        var describe = FieldDescribe(settingName, fieldName);
+        var raw = describe?.isCalculated() == true
+            ? FormulaRuntime.Read(record, describe.getName())
+            : record.GetStoredField(describe?.getName() ?? fieldName) ?? record.get(fieldName);
+        nested[fieldName] = ContextValue(raw, describe?.getType() ?? DisplayType.STRING);
+    }
+
+    private static string CanonicalSetupObject(string identifier)
+    {
+        var describe = SchemaCatalog.GetType(identifier)?.getDescribe();
+        return describe?.getName() ?? identifier;
+    }
+
+    private static string CanonicalSetupField(string settingName, string identifier)
+    {
+        var describe = FieldDescribe(settingName, identifier);
+        return describe?.getName() ?? identifier;
+    }
+
+    // Hierarchy custom settings are stored as ordinary custom-object rows.
+    // The schema catalog does not record customSettingsType or SetupOwnerId, so
+    // $Setup reads those stored rows and prefers user, profile, then org owners
+    // when SetupOwnerId or Name identifies them. A single unlabeled org row,
+    // which is how coverage currently stores CoverageSetting__c, is used as-is.
+    private static SObject LoadSetupRecord(string settingName)
+    {
+        if (string.IsNullOrWhiteSpace(settingName) || SchemaCatalog.GetType(settingName) == null)
+        {
+            return null;
+        }
+
+        var rows = QueryGlobalRecords("SELECT " + SetupFieldList(settingName) + " FROM " + settingName);
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        var userId = IdText(UserInfo.getUserId());
+        var profileId = IdText(UserInfo.getProfileId());
+        var organizationId = IdText(UserInfo.getOrganizationId());
+        SObject userRow = null;
+        SObject profileRow = null;
+        SObject organizationRow = null;
+        foreach (var row in rows)
+        {
+            var owner = SetupOwnerText(row);
+            var name = Convert.ToString(row.GetStoredField("Name") ?? row.get("Name"), CultureInfo.InvariantCulture);
+            if (MatchesSetupOwner(owner, userId) || MatchesSetupOwner(name, userId))
+            {
+                userRow = row;
+            }
+            else if (MatchesSetupOwner(owner, profileId) || MatchesSetupOwner(name, profileId))
+            {
+                profileRow = row;
+            }
+            else if (MatchesSetupOwner(owner, organizationId) || MatchesSetupOwner(name, organizationId) || string.Equals(name, "Org", StringComparison.OrdinalIgnoreCase))
+            {
+                organizationRow = row;
+            }
+        }
+
+        if (userRow == null && profileRow == null && organizationRow == null)
+        {
+            return rows[0];
+        }
+
+        return MergeSetupRows(settingName, organizationRow, profileRow, userRow);
+    }
+
+    private static SObject MergeSetupRows(string settingName, SObject organizationRow, SObject profileRow, SObject userRow)
+    {
+        var merged = SchemaCatalog.NewSObject(settingName);
+        OverlaySetupRow(merged, organizationRow);
+        OverlaySetupRow(merged, profileRow);
+        OverlaySetupRow(merged, userRow);
+        return merged;
+    }
+
+    private static void OverlaySetupRow(SObject target, SObject source)
+    {
+        if (target == null || source == null)
+        {
+            return;
+        }
+
+        foreach (var field in source.getPopulatedFieldsAsMap())
+        {
+            if (field.Value == null)
+            {
+                continue;
+            }
+
+            target.put(field.Key, field.Value);
+        }
+    }
+
+    private static string SetupOwnerText(SObject row)
+    {
+        if (row == null)
+        {
+            return null;
+        }
+
+        var owner = row.GetStoredField("SetupOwnerId") ?? row.get("SetupOwnerId");
+        return IdText(owner);
+    }
+
+    private static string IdText(object value)
+    {
+        if (value is ID id)
+        {
+            return id.ToString();
+        }
+
+        var text = Convert.ToString(value, CultureInfo.InvariantCulture);
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
+    private static bool MatchesSetupOwner(string value, string expected)
+    {
+        if (string.IsNullOrWhiteSpace(value) || string.IsNullOrWhiteSpace(expected))
+        {
+            return false;
+        }
+
+        if (string.Equals(value, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return value.Length >= 15 && expected.Length >= 15
+            && string.Equals(value.Substring(0, 15), expected.Substring(0, 15), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string SetupFieldList(string settingName)
+    {
+        var names = new List<string>();
+        var fields = SchemaCatalog.GetType(settingName)?.getDescribe()?.fields?.getMap();
+        if (fields != null)
+        {
+            foreach (var name in fields.keySet())
+            {
+                var describe = fields.get(name)?.getDescribe();
+                if (describe?.getName() != null && !names.Contains(describe.getName()))
+                {
+                    names.Add(describe.getName());
+                }
+            }
+        }
+
+        if (!names.Contains("Id"))
+        {
+            names.Insert(0, "Id");
+        }
+
+        if (!names.Contains("Name"))
+        {
+            names.Add("Name");
+        }
+
+        return names.Count == 0 ? "Id, Name" : string.Join(", ", names);
+    }
+
+    private static List<SObject> QueryGlobalRecords(string query)
+    {
+        if (LocalDatabase.QueryHandler == null)
+        {
+            return new List<SObject>();
+        }
+
+        try
+        {
+            return LocalDatabase.QueryHandler(query, new Map<string, object>()) ?? new List<SObject>();
+        }
+        catch (global::System.Exception)
+        {
+            return new List<SObject>();
+        }
     }
 
     private static bool TryFindLabel(string identifier, out string canonical, out string value)
@@ -1685,6 +1983,7 @@ public static class FormulaRuntime
             DisplayType.DOUBLE or DisplayType.CURRENCY or DisplayType.PERCENT or DisplayType.INTEGER or DisplayType.LONG => AsNumber(value, definition),
             DisplayType.DATE => AsDate(value),
             DisplayType.DATETIME => AsDatetime(value),
+            DisplayType.TIME => AsTime(value),
             _ => AsText(value)
         };
     }
@@ -1740,6 +2039,33 @@ public static class FormulaRuntime
     {
         var text = Convert.ToString(value, CultureInfo.InvariantCulture);
         return string.IsNullOrWhiteSpace(text) ? null : Datetime.valueOf(text);
+    }
+
+    private static object AsTime(object value)
+    {
+        if (value is Time already)
+        {
+            return already;
+        }
+
+        var text = Convert.ToString(value, CultureInfo.InvariantCulture);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var trimmed = text.Trim().TrimEnd('Z');
+        var parts = trimmed.Split(':', '.');
+        if (parts.Length < 2
+            || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hour)
+            || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minute))
+        {
+            return null;
+        }
+
+        var second = parts.Length > 2 && int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedSecond) ? parsedSecond : 0;
+        var millisecond = parts.Length > 3 && int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedMs) ? parsedMs : 0;
+        return Time.newInstance(hour, minute, second, millisecond);
     }
 }
 

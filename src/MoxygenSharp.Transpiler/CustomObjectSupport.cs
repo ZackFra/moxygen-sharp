@@ -368,6 +368,7 @@ public static class CustomObjectSupport
         "Number" or "Currency" or "Percent" => "DisplayType.DOUBLE",
         "Date" => "DisplayType.DATE",
         "DateTime" => "DisplayType.DATETIME",
+        "Time" => "DisplayType.TIME",
         "Lookup" or "MasterDetail" or "Hierarchy" => "DisplayType.REFERENCE",
         "Email" => "DisplayType.EMAIL",
         "Phone" => "DisplayType.PHONE",
@@ -384,6 +385,7 @@ public static class CustomObjectSupport
         "Number" or "Currency" or "Percent" => "decimal?",
         "Date" => "Date",
         "DateTime" => "Datetime",
+        "Time" => "Time",
         "Lookup" or "MasterDetail" or "Hierarchy" => "ID",
         _ => "string"
     };
@@ -397,6 +399,7 @@ public static class CustomObjectSupport
             "decimal?" => "get(\"" + name + "\") == null ? null : Convert.ToDecimal(get(\"" + name + "\"))",
             "Date" => "get(\"" + name + "\") as Date",
             "Datetime" => "get(\"" + name + "\") as Datetime",
+            "Time" => "get(\"" + name + "\") as Time",
             "ID" => "get(\"" + name + "\") as ID",
             _ => "get(\"" + name + "\") as string"
         };
