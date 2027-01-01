@@ -26,6 +26,10 @@ private class CoverageDataCompatTest {
         return [SELECT COUNT_DISTINCT(Title) n FROM Contact];
     }
 
+    private static Contact loadDynamic(String soql) {
+        return Database.query(soql);
+    }
+
     private static Integer countFor(String title, String soql) {
         return Database.countQuery(soql);
     }
@@ -154,7 +158,9 @@ private class CoverageDataCompatTest {
         Contact target;
         try { target = [SELECT Id FROM Contact]; } catch (QueryException e) { failures++; }
         try { AggregateResult many = [SELECT Title, COUNT(Id) n FROM Contact GROUP BY Title]; } catch (QueryException e) { failures++; }
-        Assert.areEqual(5, failures);
+        try { target = Database.query('SELECT Id FROM Contact'); } catch (QueryException e) { failures++; }
+        try { loadDynamic('SELECT Id FROM Contact'); } catch (QueryException e) { failures++; }
+        Assert.areEqual(7, failures);
         Assert.areEqual('Alpha', load(rows[0].Id).LastName);
     }
 
