@@ -225,7 +225,7 @@ public class Database
     public static List<DeleteResult> delete(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
-        return TriggerDispatcher.Delete(records, allOrNone, LocalDatabase.DeleteHandler);
+        return TriggerDispatcher.Delete(records, allOrNone, DataCompatRuntime.Delete);
     }
 
     public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
@@ -234,7 +234,7 @@ public class Database
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
-        return TriggerDispatcher.Undelete(records, allOrNone, LocalDatabase.UndeleteHandler);
+        return TriggerDispatcher.Undelete(records, allOrNone, DataCompatRuntime.Undelete);
     }
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => undelete(records, allOrNone);
     public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(LocalDatabase.GetById(id), allOrNone);
@@ -297,6 +297,11 @@ public class Database
 
     public static MergeResult merge(SObject master, SObject duplicate) => merge(master, new List<SObject> { duplicate }, true).get(0);
     public static MergeResult merge(SObject master, ID duplicateId) => merge(master, LocalDatabase.GetById(duplicateId));
+    public static MergeResult merge(SObject master, SObject duplicate, bool allOrNone) => merge(master, new List<SObject> { duplicate }, allOrNone).get(0);
+    public static MergeResult merge(SObject master, ID duplicateId, bool allOrNone) => merge(master, LocalDatabase.GetById(duplicateId), allOrNone);
+    public static List<MergeResult> merge(SObject master, List<SObject> duplicates) => merge(master, duplicates, true);
+    public static List<MergeResult> merge(SObject master, List<ID> duplicateIds) => merge(master, duplicateIds, true);
+    public static List<MergeResult> merge(SObject master, List<ID> duplicateIds, bool allOrNone) => merge(master, new List<SObject>(duplicateIds.Select(LocalDatabase.GetById)), allOrNone);
     public static List<MergeResult> merge(SObject master, List<SObject> duplicates, bool allOrNone)
     {
         var results = new List<MergeResult>();
@@ -793,14 +798,14 @@ public class Database
 
     private static List<SaveResult> InsertActivities(List<SObject> records, bool allOrNone)
     {
-        var results = LocalDatabase.InsertHandler(records, allOrNone);
+        var results = DataCompatRuntime.AfterSave(records, LocalDatabase.InsertHandler(records, allOrNone), false);
         ActivityAccountRuntime.Apply(records, results);
         return results;
     }
 
     private static List<SaveResult> UpdateActivities(List<SObject> records, bool allOrNone)
     {
-        var results = LocalDatabase.UpdateHandler(records, allOrNone);
+        var results = DataCompatRuntime.AfterSave(records, LocalDatabase.UpdateHandler(records, allOrNone), true);
         ActivityAccountRuntime.Apply(records, results);
         return results;
     }
@@ -813,7 +818,7 @@ public class Database
             existed[i] = records.get(i)?.Id != null;
         }
 
-        var results = LocalDatabase.UpsertHandler(records, allOrNone);
+        var results = DataCompatRuntime.AfterSave(records, LocalDatabase.UpsertHandler(records, allOrNone), existed.Any(e => e));
         if (results != null && results.size() == existed.Length)
         {
             for (var i = 0; i < existed.Length; i++)

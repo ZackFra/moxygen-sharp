@@ -143,6 +143,7 @@ public static class MoxygenBootstrap
         };
 
         initialized = true;
+        DataCompatBridge.Install(PrepareQuery);
         if (!metadataSeeded)
         {
             CustomMetadataStore.Seed();
@@ -182,7 +183,7 @@ public static class MoxygenBootstrap
             foreach (var id in records.keySet())
             {
                 var record = records.get(id);
-                snapshot.Records.Add((sot, id, record?.clone(true, true, true, false)));
+                snapshot.Records.Add((sot, id, record?.CopyRecord()));
             }
         }
 
@@ -192,6 +193,7 @@ public static class MoxygenBootstrap
         }
 
         snapshot.Locked.AddRange(Approval.SnapshotLocks());
+        snapshot.Cascaded = DataCompatRuntime.Snapshot();
 
         return new Savepoint { State = snapshot };
     }
@@ -219,6 +221,7 @@ public static class MoxygenBootstrap
         }
 
         Approval.RestoreLocks(snapshot.Locked);
+        DataCompatRuntime.Restore(snapshot.Cascaded);
     }
 
     private sealed class StoreSnapshot
@@ -226,6 +229,7 @@ public static class MoxygenBootstrap
         public List<(SObjectType Type, ID Id, SObject Record)> Records { get; } = new();
         public List<ID> Deleted { get; } = new();
         public List<ID> Locked { get; } = new();
+        public object Cascaded;
     }
 
     private static void PrepareQuery(string query)
@@ -995,5 +999,50 @@ public static class MoxygenBootstrap
     {
         var field = type.GetField(fieldName, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
         field?.SetValue(null, value);
+    }
+}
+
+internal static class DataCompatBridge
+{
+    public static void Install(Action<string> prepare)
+    {
+        DataCompatRuntime.Reset();
+        DataCompatRuntime.StoreHandler = () => DataStore.mockRecords
+            .Where(t => t.Value != null)
+            .Select(t => new System.Collections.Generic.KeyValuePair<string, System.Collections.Generic.IEnumerable<SObject>>(t.Key.ToString(), t.Value.Values.ToArray()))
+            .ToArray();
+        DataCompatRuntime.SetDeletedHandler = (record, deleted) =>
+        {
+            if (deleted) DataStore.softDelete(record.Id);
+            else DataStore.restore(record.Id);
+            record.put("IsDeleted", deleted);
+        };
+
+        var query = LocalDatabase.QueryHandler;
+        var count = LocalDatabase.CountHandler;
+        var aggregate = LocalDatabase.AggregateHandler;
+        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => query(s, b));
+        LocalDatabase.CountHandler = (q, b) => Run(q, prepare, s => count(s, b));
+        LocalDatabase.AggregateHandler = (q, b) => Run(q, prepare, s => DataCompatRuntime.FillEmptyAggregate(s, aggregate(s, b)));
+    }
+
+    private static T Run<T>(string soql, Action<string> prepare, Func<string, T> handler)
+    {
+        soql = DataCompatRuntime.StripAllRows(soql, out var allRows);
+        if (soql != null && (soql.Contains("CreatedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("LastModifiedBy.", StringComparison.OrdinalIgnoreCase)))
+        {
+            prepare("User");
+        }
+
+        var previous = DataCompatRuntime.IncludeDeleted;
+        var previousUser = DataCompatRuntime.UserQuery;
+        DataCompatRuntime.IncludeDeleted = allRows;
+        DataCompatRuntime.UserQuery = true;
+        try { return handler(soql); }
+        finally
+        {
+            DataCompatRuntime.IncludeDeleted = previous;
+            DataCompatRuntime.UserQuery = previousUser;
+        }
     }
 }

@@ -37,7 +37,7 @@ public static class ValidationRuleRuntime
     }
 
     internal static bool HasRules(List<SObject> records) =>
-        records != null && records.Any(record => For(record) != null || FieldConstraints.For(record) != null);
+        records != null && records.Any(record => For(record) != null || FieldConstraints.For(record) != null || DataCompatRuntime.HasRequired(record));
 
     private static List<Rule> For(SObject record) =>
         record?.ApiName != null && Rules.TryGetValue(record.ApiName, out var rules) && rules.Count > 0 ? rules : null;
@@ -74,7 +74,7 @@ public static class ValidationRuleRuntime
                     {
                     }
 
-                    prior[i] = stored == null ? null : (SObject)stored.clone(true, true, true, false);
+                    prior[i] = stored == null ? null : stored.CopyRecord();
                 }
             }
         }
@@ -150,6 +150,7 @@ public static class ValidationRuleRuntime
                 return errors;
             }
 
+            if (DataCompatRuntime.CheckRequired(record, inserting[index]) is { } missing) { errors.add(missing); return errors; }
             if (FieldConstraints.For(record) != null && (inserting[index] ? record.Id == null : prior[index] != null))
             {
                 errors = constraints.Check(record, prior[index]);
@@ -220,7 +221,7 @@ public static class ValidationRuleRuntime
 
         private static SObject Merge(SObject incoming, SObject stored)
         {
-            var merged = stored == null ? SchemaCatalog.NewSObject(incoming.ApiName) : (SObject)stored.clone(true, true, true, false);
+            var merged = stored == null ? SchemaCatalog.NewSObject(incoming.ApiName) : stored.CopyRecord();
             var fields = incoming.getSObjectType()?.getDescribe()?.fields?.getMap();
             foreach (var pair in incoming.getPopulatedFieldsAsMap())
             {

@@ -141,10 +141,16 @@ public class List<T> : global::System.Collections.Generic.List<T>
 public class QueryList<T> : List<T>
 {
     public QueryList() { }
+    internal bool Strict;
     public QueryList(IEnumerable<T> items) : base(items) { }
 
     public static implicit operator T(QueryList<T> source)
     {
+        if (source != null && source.Strict && source.Count != 1)
+        {
+            throw new QueryException(source.Count == 0 ? "List has no rows for assignment to SObject" : "List has more than 1 row for assignment to SObject");
+        }
+
         if (source == null || source.Count == 0)
         {
             return default;
