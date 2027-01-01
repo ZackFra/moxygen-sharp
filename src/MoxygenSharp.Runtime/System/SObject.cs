@@ -79,17 +79,10 @@ public partial class SObject
     public string Channel { get => get("Channel") as string; set => put("Channel", value); }
     public string Description { get => get("Description") as string; set => put("Description", value); }
 
-    private readonly List<string> errors = new();
     private Database.DMLOptions dmlOptions;
 
     public void setOptions(Database.DMLOptions options) => dmlOptions = options;
     public Database.DMLOptions getOptions() => dmlOptions;
-
-    public void addError(string message) => errors.add(message ?? "Trigger rejected the record");
-    public void addError(Exception error) => addError(error?.getMessage());
-    public bool hasErrors() => errors.size() > 0;
-    public List<string> getErrors() => errors;
-    public void clearErrors() => errors.clear();
 
     public virtual SObjectType getSObjectType() => SchemaCatalog.GetType(ApiName);
 
@@ -226,6 +219,7 @@ public partial class SObject
 
     public object put(string fieldName, object value)
     {
+        CheckWritable();
         fields.TryGetValue(fieldName, out var previous);
         if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName))
         {
@@ -280,7 +274,7 @@ public partial class SObject
     public IEnumerable<KeyValuePair<string, List<SObject>>> GetChildren() => children;
 
     public bool isSet(string fieldName) => fields.ContainsKey(fieldName);
-    public void clear() => fields.Clear();
+    public void clear() { CheckWritable(); fields.Clear(); }
 
     public override string ToString() => ApiName + ":" + (Id?.ToString() ?? "null");
     public string toString() => ToString();

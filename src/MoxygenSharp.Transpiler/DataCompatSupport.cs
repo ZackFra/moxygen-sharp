@@ -43,7 +43,7 @@ internal static class DataCompatSupport
             return transpile(apex);
         }
 
-        var code = transpile(RewriteMerge(apex));
+        var code = TriggerSemanticsSupport.Postprocess(transpile(RewriteMerge(apex)), ns);
         code = RewriteDescribe(code);
         code = RewriteInline(code);
         return RewriteDynamic(code);

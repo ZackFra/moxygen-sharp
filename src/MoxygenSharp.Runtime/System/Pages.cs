@@ -310,7 +310,7 @@ internal static class ControllerDml
     public static bool Try(Func<IEnumerable<Database.SaveResult>> operation, IEnumerable<SObject> rows)
     {
         var list = rows.Where(row => row != null).ToList();
-        var preexisting = list.ToDictionary(row => row, row => row.getErrors().ToList(), (IEqualityComparer<SObject>)ReferenceEqualityComparer.Instance);
+        var preexisting = list.ToDictionary(row => row, row => row.getErrors().Select(e => e.getMessage()).ToList(), (IEqualityComparer<SObject>)ReferenceEqualityComparer.Instance);
         try
         {
             var failures = (operation() ?? Array.Empty<Database.SaveResult>()).Where(result => result != null && !result.isSuccess()).ToList();
@@ -328,7 +328,7 @@ internal static class ControllerDml
             var messages = new global::System.Collections.Generic.List<string>();
             foreach (var row in list)
             {
-                var added = row.getErrors().Skip(preexisting[row].Count).ToList();
+                var added = row.getErrors().Select(e => e.getMessage()).Skip(preexisting[row].Count).ToList();
                 if (added.Count == 0) continue;
                 messages.AddRange(added);
                 // Drop trigger errors so the same record can be saved again.
