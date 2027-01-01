@@ -94,7 +94,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- `cursor/moxygen-coverage-8-3b68`: generated standard schema, missing platform APIs, advanced SOQL and SOSL, platform events, callouts, limits, decimals, and class structure fixes. Local coverage NUnit: 528.
+- `cursor/moxygen-coverage-8-3b68`: generated standard schema, missing platform APIs, advanced SOQL and SOSL, platform events, callouts, limits, decimals, and class structure fixes. Local coverage NUnit and CLI: 637.Local coverage NUnit: 528.
 - `scripts/gen-standard-schema.py` generates standard objects and fields from the MIT-licensed data in `third_party/salesforce-schema`. Generated fields are writable and nillable. History and change events are not produced automatically.
 - `Finalizer`, `Request`, cache partitions, `OrgLimits`, field sets, `Invocable.Action`, cursors, and `Database.emptyRecycleBin` are available.
 - SOQL supports `FIELDS(STANDARD)`, `ROLLUP`, `CUBE`, `GROUPING`, aliases, and multi-level traversal. `FIELDS(ALL)` and `FIELDS(CUSTOM)` are rejected, as in Apex. SOSL supports `RETURNING` clauses. Assigning a `__r` parent resolves external ids on DML.
