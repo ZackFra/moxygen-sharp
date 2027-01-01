@@ -153,7 +153,7 @@ internal sealed class FlowDefinition
 }
 
 // Registry of flow metadata and dispatch of record-triggered flows.
-public static partial class FlowRuntime
+public static class FlowRuntime
 {
     private static readonly Dictionary<string, FlowDefinition> Flows = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, List<FlowDefinition>> Triggered = new(StringComparer.OrdinalIgnoreCase);
