@@ -4,10 +4,10 @@ public partial class Exception : global::System.Exception
 {
     private string _apexMessage;
 
-    public Exception() { }
-    public Exception(string message) : base(message) { _apexMessage = message; }
-    public Exception(global::System.Exception inner) : base(inner?.Message, inner) { _apexMessage = inner?.Message; }
-    public Exception(string message, global::System.Exception inner) : base(message, inner) { _apexMessage = message; }
+    public Exception() { ExceptionOrigin.Capture(this); }
+    public Exception(string message) : base(message) { _apexMessage = message; ExceptionOrigin.Capture(this); }
+    public Exception(global::System.Exception inner) : base(inner?.Message, inner) { _apexMessage = inner?.Message; ExceptionOrigin.Capture(this); }
+    public Exception(string message, global::System.Exception inner) : base(message, inner) { _apexMessage = message; ExceptionOrigin.Capture(this); }
 
     public override string Message => _apexMessage ?? base.Message;
     public string getMessage() => Message;

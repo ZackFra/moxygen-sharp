@@ -65,7 +65,7 @@ public partial class SObject
         set => put("RecordTypeId", value);
     }
 
-    public SObject Owner => getSObject("Owner");
+    public SObject Owner { get => getSObject("Owner"); set => AssignParent("Owner", value); }
     public RecordType RecordType => getSObject("RecordType") as RecordType;
 
     public string Name { get => get("Name") as string; set => put("Name", value); }
@@ -93,11 +93,15 @@ public partial class SObject
             return null;
         }
 
+        if (fieldName.Length == 17) RequireField(fieldName);
+
         if (fieldName.Contains('.'))
         {
             return getSObject(fieldName.Substring(0, fieldName.IndexOf('.')))
                 ?.get(fieldName.Substring(fieldName.IndexOf('.') + 1));
         }
+
+        if (stripped != null) CheckStripped(fieldName);
 
         if (FormulaRuntime.IsCalculated(ApiName, fieldName))
         {
@@ -215,11 +219,12 @@ public partial class SObject
         return Time.newInstance(hour, minute, second, millisecond);
     }
 
-    public object get(SObjectField field) => get(field?.getDescribe()?.getName());
+    public object get(SObjectField field) { RequireOwnField(field); return get(field?.getDescribe()?.getName()); }
 
     public object put(string fieldName, object value)
     {
         CheckWritable();
+        value = ApexBoxing.Unbox(value);
         fields.TryGetValue(fieldName, out var previous);
         if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName))
         {
@@ -253,8 +258,11 @@ public partial class SObject
 
     public void putSObject(string relationshipName, SObject value) => parents[relationshipName] = value;
 
-    public List<SObject> getSObjects(string relationshipName) =>
-        children.TryGetValue(relationshipName, out var records) ? records : null;
+    public List<SObject> getSObjects(string relationshipName)
+    {
+        if (stripped != null) CheckStripped(relationshipName);
+        return children.TryGetValue(relationshipName, out var records) ? records : null;
+    }
 
     public void putSObjects(string relationshipName, List<SObject> records) => children[relationshipName] = records;
 

@@ -62,11 +62,12 @@ public partial class Database
     {
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         query = SecurityEnforcement.Prepare(query, accessLevel);
-        var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
-        Limits.recordQuery(rows.size());
+        var rows = LocalDatabase.QueryHandler(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? new List<SObject>();
+        ConfigCompat.RecordQuery(query, rows.size());
         ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
+        SObject.MarkQueried(query, rows);
         return new QueryRows(rows);
     }
 
@@ -76,8 +77,8 @@ public partial class Database
     {
         if (LocalDatabase.AggregateHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         query = SecurityEnforcement.Strip(query);
-        var rows = LocalDatabase.AggregateHandler(query, binds ?? new Map<string, object>()) ?? new List<AggregateResult>();
-        Limits.recordQuery(rows.size());
+        var rows = LocalDatabase.AggregateHandler(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? new List<AggregateResult>();
+        ConfigCompat.RecordQuery(query, rows.size(), false);
         return rows;
     }
 
@@ -87,7 +88,7 @@ public partial class Database
         var count = LocalDatabase.CountHandler?.Invoke(query, new Map<string, object>()) ?? Database.query(query).size();
         if (LocalDatabase.CountHandler != null)
         {
-            Limits.recordQuery(count);
+            ConfigCompat.RecordQuery(query, count, false);
         }
 
         return count;
@@ -96,10 +97,10 @@ public partial class Database
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
         query = SecurityEnforcement.Prepare(query, accessLevel);
-        var count = LocalDatabase.CountHandler?.Invoke(query, binds ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
+        var count = LocalDatabase.CountHandler?.Invoke(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
-            Limits.recordQuery(count);
+            ConfigCompat.RecordQuery(query, count, false);
         }
 
         return count;
@@ -118,10 +119,14 @@ public partial class Database
         Limits.recordDml(records?.size() ?? 0);
         return SaveHolidays(records, allOrNone, updating: false, (ready, flag) =>
         {
+            if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
+            RelationshipAccess.Resolve(ready);
             ActivityAccountRuntime.Prepare(ready);
             return TriggerDispatcher.Insert(ready, flag, InsertActivities);
         });
     }
+    internal static List<SaveResult> InsertChunk(List<SObject> records, bool allOrNone) => TriggerDispatcher.Insert(records, allOrNone, InsertActivities);
+
     public static List<SaveResult> insert(List<SObject> records, DMLOptions options)
     {
         ApplyOptions(records, options);
@@ -139,12 +144,14 @@ public partial class Database
     public static List<SaveResult> update(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
-        return UpdateWithoutLimits(records, allOrNone);
+        DmlErrors.CheckUpdate(records, allOrNone);
+        return DmlErrors.Run("Update", records, () => UpdateWithoutLimits(records, allOrNone));
     }
     internal static List<SaveResult> UpdateWithoutLimits(List<SObject> records, bool allOrNone)
     {
         return SaveHolidays(records, allOrNone, updating: true, (ready, flag) =>
         {
+            RelationshipAccess.Resolve(ready);
             ActivityAccountRuntime.Prepare(ready);
             return TriggerDispatcher.Update(ready, flag, UpdateActivities);
         });
@@ -205,8 +212,9 @@ public partial class Database
             }
         }
 
+        RelationshipAccess.Resolve(records);
         ActivityAccountRuntime.Prepare(records);
-        return TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities);
+        return DmlErrors.Run("Upsert", records, () => TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities));
     }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
     public static UpsertResult upsert(SObject record, SObjectField field) => upsert(record, field, true);
@@ -232,7 +240,8 @@ public partial class Database
     public static List<DeleteResult> delete(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
-        return TriggerDispatcher.Delete(records, allOrNone, DataCompatRuntime.Delete);
+        DmlErrors.CheckDelete(records, allOrNone);
+        return DmlErrors.Run("Delete", records, () => TriggerDispatcher.Delete(records, allOrNone, DataCompatRuntime.Delete));
     }
 
     public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
@@ -349,7 +358,7 @@ public partial class Database
             Database.update(master);
             if (duplicate.Id != null)
             {
-                Database.delete(duplicate);
+                MergeTriggers.DeleteLoser(master, duplicate);
             }
 
             var mergedRecordIds = new List<ID>();
@@ -416,7 +425,7 @@ public partial class Database
 
             foreach (var fieldName in fields.keySet())
             {
-                if (!IsMergeLookup(fields.get(fieldName), master.ApiName))
+                if (!IsMergeLookup(fields.get(fieldName), master.ApiName) || SchemaCatalog.SkipGeneratedMergeScan(objectName, fieldName, duplicate.Id))
                 {
                     continue;
                 }
@@ -472,7 +481,8 @@ public partial class Database
             || string.Equals(fieldName, "OwnerId", StringComparison.OrdinalIgnoreCase)
             || string.Equals(fieldName, "CreatedById", StringComparison.OrdinalIgnoreCase)
             || string.Equals(fieldName, "LastModifiedById", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(fieldName, "RecordTypeId", StringComparison.OrdinalIgnoreCase))
+            || string.Equals(fieldName, "RecordTypeId", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fieldName, "MasterRecordId", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -498,23 +508,17 @@ public partial class Database
             Apex.System.System.AccessLevel.SYSTEM_MODE);
     }
 
-    public static Savepoint setSavepoint() => LocalDatabase.SetSavepointHandler?.Invoke() ?? new Savepoint();
-    public static void rollback(Savepoint savepoint)
-    {
-        if (savepoint != null)
-        {
-            LocalDatabase.RollbackHandler?.Invoke(savepoint);
-        }
-    }
+    public static Savepoint setSavepoint() => EventBusRuntime.Savepoint();
+    public static void rollback(Savepoint savepoint) => EventBusRuntime.Rollback(savepoint);
 
-    public class QueryLocator
+    public partial class QueryLocator
     {
         private readonly Func<List<SObject>> source;
         public string Query { get; }
         public QueryLocator(string query) { Query = query; }
         public QueryLocator(string query, Func<List<SObject>> source) { Query = query; this.source = source; }
         public string getQuery() => Query;
-        public List<SObject> records() => source == null ? Database.query(Query) : source();
+        public List<SObject> records() => Evaluate();
         public QueryLocatorIterator iterator() => new(records());
     }
 
@@ -525,9 +529,9 @@ public partial class Database
 
     public class DMLOptions
     {
-        public bool AllowFieldTruncation { get; set; }
+        public ApexBoolean AllowFieldTruncation { get; set; } = false;
         public string LocaleOptions { get; set; }
-        public bool OptAllOrNone { get; set; } = true;
+        public ApexBoolean OptAllOrNone { get; set; } = true;
         public AssignmentRuleHeader assignmentRuleHeader { get; set; }
         public DuplicateRuleHeader duplicateRuleHeader { get; set; }
         public EmailHeader emailHeader { get; set; }
@@ -539,15 +543,15 @@ public partial class Database
             emailHeader = new EmailHeader();
         }
 
-        public bool allowFieldTruncation { get => AllowFieldTruncation; set => AllowFieldTruncation = value; }
+        public ApexBoolean allowFieldTruncation { get => AllowFieldTruncation; set => AllowFieldTruncation = value; }
         public string localeOptions { get => LocaleOptions; set => LocaleOptions = value; }
-        public bool optAllOrNone { get => OptAllOrNone; set => OptAllOrNone = value; }
+        public ApexBoolean optAllOrNone { get => OptAllOrNone; set => OptAllOrNone = value; }
 
-        public bool getAllowFieldTruncation() => AllowFieldTruncation;
+        public bool getAllowFieldTruncation() => AllowFieldTruncation ?? false;
         public void setAllowFieldTruncation(bool value) => AllowFieldTruncation = value;
         public string getLocaleOptions() => LocaleOptions;
         public void setLocaleOptions(string value) => LocaleOptions = value;
-        public bool getOptAllOrNone() => OptAllOrNone;
+        public bool getOptAllOrNone() => OptAllOrNone ?? true;
         public void setOptAllOrNone(bool value) => OptAllOrNone = value;
     }
 
@@ -593,25 +597,7 @@ public partial class Database
         }
     }
 
-    public static List<DeleteResult> emptyRecycleBin(List<ID> ids)
-    {
-        var results = new List<DeleteResult>();
-        foreach (var id in ids ?? new List<ID>())
-        {
-            results.add(new DeleteResult { id = id, success = true });
-        }
-
-        return results;
-    }
-    public static DeleteResult emptyRecycleBin(SObject record) => emptyRecycleBin(new List<ID> { record?.Id }).get(0);
-    public static List<DeleteResult> emptyRecycleBin(List<SObject> records)
-    {
-        var ids = new List<ID>();
-        foreach (var record in records ?? new List<SObject>()) ids.add(record?.Id);
-        return emptyRecycleBin(ids);
-    }
-
-    public class LeadConvert
+    public partial class LeadConvert
     {
         private ID leadId;
         private string convertedStatus;
@@ -622,12 +608,12 @@ public partial class Database
         public string getConvertedStatus() => convertedStatus;
         public void setDoNotCreateOpportunity(bool value) => doNotCreateOpportunity = value;
         public bool isDoNotCreateOpportunity() => doNotCreateOpportunity;
-        public void setAccountId(ID value) { }
-        public void setContactId(ID value) { }
-        public void setOwnerId(ID value) { }
+        public void setAccountId(ID value) => accountId = value;
+        public void setContactId(ID value) => contactId = value;
+        public void setOwnerId(ID value) => ownerId = value;
     }
 
-    public class LeadConvertResult
+    public partial class LeadConvertResult
     {
         public bool success { get; set; } = true;
         public bool isSuccess() => success;
@@ -648,22 +634,33 @@ public partial class Database
         foreach (var request in requests ?? new List<LeadConvert>())
         {
             var lead = LocalDatabase.GetById(request?.getLeadId());
-            var account = SchemaCatalog.NewSObject("Account");
-            account.Name = lead?.get("Company") as string ?? lead?.Name ?? "Converted";
-            insert(account);
-            var contact = SchemaCatalog.NewSObject("Contact");
-            contact.put("LastName", lead?.get("LastName") ?? lead?.Name ?? "Converted");
-            contact.put("AccountId", account.Id);
-            insert(contact);
+            var account = request?.ExistingAccount() ?? SchemaCatalog.NewSObject("Account");
+            if (account.Id == null)
+            {
+                account.Name = lead?.get("Company") as string ?? lead?.Name ?? "Converted";
+                request?.ApplyOwner(account);
+                insert(account);
+            }
+            var contact = request?.ExistingContact() ?? SchemaCatalog.NewSObject("Contact");
+            if (contact.Id == null)
+            {
+                contact.put("LastName", lead?.get("LastName") ?? lead?.Name ?? "Converted");
+                contact.put("AccountId", account.Id);
+                request?.ApplyOwner(contact);
+                insert(contact);
+            }
             ID opportunityId = null;
             if (request == null || !request.isDoNotCreateOpportunity())
             {
-                var opportunity = SchemaCatalog.NewSObject("Opportunity");
-                opportunity.Name = account.Name;
+                var opportunity = request?.ExistingOpportunity() ?? SchemaCatalog.NewSObject("Opportunity");
+                if (opportunity.Id == null) {
+                opportunity.Name = request?.getOpportunityName() ?? account.Name;
+                request?.ApplyOwner(opportunity);
                 opportunity.put("StageName", "Prospecting");
                 opportunity.put("CloseDate", Date.today().addDays(30));
                 opportunity.put("AccountId", account.Id);
                 insert(opportunity);
+                }
                 opportunityId = opportunity.Id;
             }
 
@@ -726,11 +723,11 @@ public partial class Database
         }
     }
 
-    public static QueryLocator getQueryLocator(string query) => new(query);
+    public static QueryLocator getQueryLocator(string query) => new QueryLocator(query).Counted();
     public static QueryLocator getQueryLocatorWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel) =>
         getQueryLocatorWithBinds(query, SecurityEnforcement.Prepare(query, accessLevel), binds);
     private static QueryLocator getQueryLocatorWithBinds(string query, string stripped, Map<string, object> binds) =>
-        new(query, () => queryWithBinds(stripped, binds, Apex.System.System.AccessLevel.SYSTEM_MODE));
+        new QueryLocator(query, () => queryWithBinds(stripped, binds, Apex.System.System.AccessLevel.SYSTEM_MODE)).Counted();
     public static QueryLocator getQueryLocator(IEnumerable<SObject> rows)
     {
         var captured = new List<SObject>(rows);
@@ -739,6 +736,7 @@ public partial class Database
     public static QueryLocator getQueryLocator(IEnumerable<SObject> rows, Apex.System.System.AccessLevel accessLevel) => getQueryLocator(rows);
 
     public static ID executeBatch(object batch) => executeBatch(batch, 200);
+    public static ID executeBatch(object batch, int? scope) => executeBatch(batch, scope ?? 200);
     public static ID executeBatch(object batch, int scope)
     {
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, batch?.GetType().Name, null);
@@ -764,42 +762,17 @@ public partial class Database
 
     private static void RunBatch(object batch, int scope, ID jobId)
     {
-        AsyncRuntime.Run(AsyncJobKind.Batch, () =>
+        AsyncRuntime.Run(AsyncJobKind.Batch, () => CorpusApiRuntime.RunBatch(batch, jobId, () =>
         {
             var context = new JobContext(jobId);
             var start = batch.GetType().GetMethod("start")?.Invoke(batch, new object[] { context });
-            var rows = new List<SObject>();
-            if (start is QueryLocator locator)
-            {
-                rows = locator.records();
-            }
-            else if (start is global::System.Collections.IEnumerable raw)
-            {
-                foreach (var row in raw)
-                {
-                    if (row is SObject record)
-                    {
-                        rows.add(record);
-                    }
-                }
-            }
-
+            var rows = AsyncCompat.BatchRows(start);
             var execute = batch.GetType().GetMethod("execute");
-            var scopeType = execute?.GetParameters().ElementAtOrDefault(1)?.ParameterType ?? typeof(List<SObject>);
             var size = scope <= 0 ? 200 : scope;
-            for (var index = 0; index < rows.size(); index += size)
-            {
-                var chunk = (global::System.Collections.IList)Activator.CreateInstance(scopeType);
-                for (var offset = index; offset < rows.size() && offset < index + size; offset++)
-                {
-                    chunk.Add(rows.get(offset));
-                }
-
-                execute?.Invoke(batch, new object[] { context, chunk });
-            }
+            AsyncCompat.RunChunks(batch, context, execute, rows, size);
 
             batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
-        });
+        }));
     }
 
     private static List<SaveResult> InsertActivities(List<SObject> records, bool allOrNone)

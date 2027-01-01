@@ -42,7 +42,13 @@ public sealed class Date : IComparable<Date>
         }
     }
     public static Date newInstance(int year, int month, int day) => new(new global::System.DateTime(year, month, day));
-    public static Date valueOf(string value) => new(global::System.DateTime.Parse(value.Substring(0, 10)));
+    public static Date valueOf(string value)
+    {
+        if (value != null && value.Length >= 10 && global::System.DateTime.TryParse(value.Substring(0, 10), out var parsed)) return new Date(parsed);
+        if (value != null && value.Length < 10 && value.Length >= 8 && global::System.DateTime.TryParseExact(value, "yyyy-M-d", null, global::System.Globalization.DateTimeStyles.None, out parsed)) return new Date(parsed);
+        if (value == null) throw new NullPointerException("Argument cannot be null.");
+        throw new TypeException("Invalid date: " + value);
+    }
     public static Date valueOf(object value) => value is Date d ? d : value is Datetime dt ? dt.date() : valueOf(Convert.ToString(value));
     public static Date parse(string value)
     {
@@ -78,7 +84,7 @@ public sealed class Date : IComparable<Date>
 
     private static string ToNetPattern(string pattern) =>
         (pattern ?? "yyyy-MM-dd").Replace("EEEE", "dddd").Replace("E", "ddd");
-    public Datetime toDatetime() => Datetime.newInstance(this, Time.newInstance(0, 0, 0, 0));
+    public Datetime toDatetime() => Datetime.newInstanceGmt(this, Time.newInstance(0, 0, 0, 0));
     public global::System.DateTime toDateTime() => value;
     public override string ToString() => format();
 
@@ -91,6 +97,8 @@ public sealed class Date : IComparable<Date>
     public static bool operator <=(Date left, Date right) => left?.value <= right?.value;
     public static Date operator +(Date left, int days) => left.addDays(days);
     public static Date operator -(Date left, int days) => left.addDays(-days);
+    public static Date operator +(Date left, long days) => left.addDays((int)days);
+    public static Date operator -(Date left, long days) => left.addDays((int)-days);
     public int hashCode() => value.GetHashCode();
     public override bool Equals(object obj) => obj is Date other && value == other.value;
     public override int GetHashCode() => value.GetHashCode();
@@ -152,14 +160,14 @@ public sealed partial class Datetime : IComparable<Datetime>
         return new(new global::System.DateTime(utc.Year, utc.Month, utc.Day, utc.Hour, utc.Minute, utc.Second, global::System.DateTimeKind.Utc));
     }
     public static Datetime newInstance(long milliseconds) => new(global::System.DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime);
-    public static Datetime newInstance(Date date, Time time) => newInstanceGmt(date, time);
+    public static Datetime newInstance(Date date, Time time) => UserClock.FromLocal(newInstanceGmt(date, time));
     public static Datetime newInstanceGmt(Date date, Time time) =>
         new(new global::System.DateTime(date.year(), date.month(), date.day(), time.hour(), time.minute(), time.second(), time.millisecond(), global::System.DateTimeKind.Utc));
     public static Datetime newInstanceGmt(int year, int month, int day) => newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(0, 0, 0, 0));
     public static Datetime newInstanceGmt(int year, int month, int day, int hour, int minute, int second) =>
         newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(hour, minute, second, 0));
     public static Datetime newInstance(int year, int month, int day, int hour, int minute, int second) =>
-        newInstanceGmt(year, month, day, hour, minute, second);
+        UserClock.FromLocal(newInstanceGmt(year, month, day, hour, minute, second));
     public static Datetime valueOf(string value) => valueOfGmt(value);
     public static Datetime parse(string value)
     {
@@ -167,7 +175,7 @@ public sealed partial class Datetime : IComparable<Datetime>
         var culture = global::System.Globalization.CultureInfo.GetCultureInfo("en-US");
         if (global::System.DateTime.TryParse(value, culture, global::System.Globalization.DateTimeStyles.None, out var parsed))
         {
-            return new Datetime(parsed);
+            return UserClock.FromLocal(new Datetime(parsed));
         }
 
         throw new TypeException("Invalid datetime: " + value);
@@ -175,18 +183,19 @@ public sealed partial class Datetime : IComparable<Datetime>
     public static Datetime parseGmt(string value) => valueOfGmt(value);
     public static Datetime valueOfGmt(string value)
     {
-        var parsed = global::System.DateTime.Parse(value.Replace("T", " ").TrimEnd('Z'), null, global::System.Globalization.DateTimeStyles.AssumeUniversal | global::System.Globalization.DateTimeStyles.AdjustToUniversal);
+        if (!global::System.DateTime.TryParse(value.Replace("T", " ").TrimEnd('Z'), null, global::System.Globalization.DateTimeStyles.AssumeUniversal | global::System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed))
+            throw new TypeException("Invalid date/time: " + value);
         return new Datetime(parsed);
     }
 
-    public Date date() => dateGmt();
+    public Date date() => new(Local);
     public Date dateGmt() => new(value);
-    public int year() => value.Year;
-    public int month() => value.Month;
-    public int day() => value.Day;
-    public int hour() => value.Hour;
-    public int minute() => value.Minute;
-    public int second() => value.Second;
+    public int year() => Local.Year;
+    public int month() => Local.Month;
+    public int day() => Local.Day;
+    public int hour() => Local.Hour;
+    public int minute() => Local.Minute;
+    public int second() => Local.Second;
     public int yearGmt() => value.Year;
     public int monthGmt() => value.Month;
     public int dayGmt() => value.Day;
@@ -195,7 +204,7 @@ public sealed partial class Datetime : IComparable<Datetime>
     public int secondGmt() => value.Second;
     public int millisecond() => value.Millisecond;
     public int millisecondGmt() => value.Millisecond;
-    public Time time() => timeGmt();
+    public Time time() => Time.newInstance(Local.Hour, Local.Minute, value.Second, value.Millisecond);
     public Time timeGmt() => Time.newInstance(value.Hour, value.Minute, value.Second, value.Millisecond);
     public string formatLong() => format();
     public Datetime addDays(int days) => new(value.AddDays(days));
@@ -206,13 +215,13 @@ public sealed partial class Datetime : IComparable<Datetime>
     public Datetime addYears(int years) => new(value.AddYears(years));
     public long getTime() => new DateTimeOffset(value).ToUnixTimeMilliseconds();
     public int compareTo(Datetime other) => CompareTo(other);
-    public string format() => value.ToString("yyyy-MM-dd HH:mm:ss");
-    public string format(string pattern) => value.ToString(ToNetPattern(pattern));
+    public string format() => Local.ToString("yyyy-MM-dd HH:mm:ss");
+    public string format(string pattern) => Local.ToString(ToNetPattern(pattern));
     public string formatGmt(string pattern) => value.ToString(ToNetPattern(pattern));
 
     private static string ToNetPattern(string pattern) =>
         (pattern ?? "yyyy-MM-dd HH:mm:ss").Replace("EEEE", "dddd").Replace("E", "ddd");
-    public override string ToString() => format();
+    public override string ToString() => GmtText();
     public global::System.DateTime toDateTime() => value;
 
     public int CompareTo(Datetime other) => value.CompareTo(other?.value ?? default);

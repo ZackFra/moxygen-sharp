@@ -156,6 +156,73 @@ class Packaging(Base):
         self.put("m/objects/X__c.object", "<x/>")
         self.assertIn("unsupported", oc.discover(self.dir)[0].skip_reason())
 
+    def meta(self, rel, kind, body, extra=""):
+        self.put(rel, f'<?xml version="1.0" encoding="UTF-8"?>\n<{kind} xmlns="{oc.MDAPI}"{extra}>{body}</{kind}>\n')
+
+    def meta_case(self, d, label="X"):
+        self.case(f"{d}/T{os.path.basename(d)}")
+        self.meta(f"{d}/objects/X__c/X__c.object-meta.xml", "CustomObject", f"<label>{label}</label>")
+        self.meta(f"{d}/objects/X__c/fields/F__c.field-meta.xml", "CustomField", "<fullName>F__c</fullName><type>Text</type>")
+        self.meta(f"{d}/objects/Account/validationRules/V.validationRule-meta.xml", "ValidationRule", "<active>true</active>")
+        self.meta(f"{d}/customMetadata/C.One.md-meta.xml", "CustomMetadata",
+                  '<values><field>F__c</field><value xsi:type="xsd:string">v</value></values>',
+                  ' xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema"')
+        self.meta(f"{d}/labels/CustomLabels.labels-meta.xml", "CustomLabels", "<labels><fullName>Hi</fullName></labels>")
+        self.put(f"{d}/staticresources/R.csv", "a,b\n")
+
+    def test_metadata(self):
+        self.meta_case("a/M")
+        cases = oc.discover(self.dir)
+        self.assertIsNone(cases[0].skip_reason())
+        files = oc.package_files(cases, "62.0")
+        ns = {"m": oc.MDAPI}
+        x = ET.fromstring(files["objects/X__c.object"])
+        self.assertEqual(x.find("m:fields/m:fullName", ns).text, "F__c")
+        self.assertEqual(x.find("m:label", ns).text, "X")
+        acct = ET.fromstring(files["objects/Account.object"])
+        self.assertEqual(acct.find("m:validationRules/m:fullName", ns).text, "V")
+        self.assertIn('xmlns:xsd=', files["customMetadata/C.One.md"])
+        self.assertEqual(files["staticresources/R.resource"], b"a,b\n")
+        self.assertIn("text/csv", files["staticresources/R.resource-meta.xml"])
+        pkg = ET.fromstring(files["package.xml"])
+        types = {t.find("m:name", ns).text: [m.text for m in t.findall("m:members", ns)] for t in pkg.findall("m:types", ns)}
+        self.assertEqual(types["CustomObject"], ["X__c"])
+        self.assertEqual(types["CustomField"], ["X__c.F__c"])
+        self.assertEqual(types["CustomLabel"], ["Hi"])
+        self.assertEqual(types["CustomMetadata"], ["C.One"])
+        self.assertEqual(types["StaticResource"], ["R"])
+        oc.write_package(os.path.join(self.tmp.name, "pk"), files)
+        oc.zip_bytes(files)
+        self.meta("a/M/objects/X__c/X__c.object-meta.xml", "CustomObject", "<label>Y</label>")
+        self.assertNotEqual(cases[0].hash, oc.discover(self.dir)[0].hash)
+
+    def test_custom_setting_order(self):
+        self.case("a/M/T")
+        self.meta("a/M/objects/S__c/S__c.object-meta.xml", "CustomObject",
+                  "<label>S</label><pluralLabel>Ss</pluralLabel><customSettingsType>List</customSettingsType>")
+        self.meta("a/M/objects/S__c/fields/F__c.field-meta.xml", "CustomField", "<type>Text</type>")
+        root = ET.fromstring(oc.discover(self.dir)[0].metadata["objects/S__c.object"])
+        self.assertEqual([e.tag.split("}")[1] for e in root], ["customSettingsType", "fields", "label", "visibility"])
+
+    def test_metadata_batching(self):
+        self.meta_case("a/A")
+        self.meta_case("a/B")
+        self.meta_case("a/C", "Other")
+        self.case("a/D")
+        groups = oc.batches(oc.discover(self.dir), 10)
+        self.assertEqual([[c.name for c in g] for g in groups], [["D"], ["A", "B"], ["C"]])
+        self.assertEqual(oc.package_files(groups[1], "62.0")["package.xml"].count("<members>X__c</members>"), 1)
+
+    def test_invalid_identifiers(self):
+        ok = "X__c x = ns__Y__c.Z__r; C__mdt m; E__e e; G__Latitude__s; // a_\nString s = 'b__c'; System.Label.ns__Hi;"
+        self.assertEqual(oc.invalid_identifiers(ok), [])
+        self.assertEqual(oc.invalid_identifiers("int ex_; int a__zz; int ok_1;"), ["ex_", "a__zz"])
+        self.case("a/One", "Integer ex_ = 1;")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(oc.main([self.dir, "--dry-run", "--out", os.path.join(self.tmp.name, "pk")], env={}), 2)
+        self.assertIn("ex_", err.getvalue())
+
     def test_dry_run(self):
         self.case("a/One")
         out = os.path.join(self.tmp.name, "pk")
@@ -272,6 +339,24 @@ class EndToEnd(Base):
         self.case("a/A", "int x;")
         self.cli("--resume", "--local-report", self.local)
         self.assertEqual(self.srv.deploys[-1], ["A"])
+
+
+    def test_resume_runs_changed_local_only(self):
+        self.case("a/A")
+        self.case("a/B")
+        calls = []
+
+        def fake(directory, timeout, only=None):
+            calls.append(only)
+            return {"cases": [{"area": "a", "name": n, "status": "pass"} for n in "AB" if only is None or f"a/{n}" in only]}
+        orig, oc.run_local = oc.run_local, fake
+        self.addCleanup(setattr, oc, "run_local", orig)
+        self.assertEqual(self.cli()[0], 0)
+        self.case("a/B", "int x;")
+        code, out = self.cli("--resume")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(calls, [None, ["a/B"]])
+        self.assertEqual(oc.load(self.report)["summary"]["agree"], 2)
 
 
 class SfCli(Base):

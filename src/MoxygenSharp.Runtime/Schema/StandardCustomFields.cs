@@ -37,9 +37,9 @@ public static class StandardCustomFieldAccess
         return record;
     }
 
-    public static decimal? Number(object value) => value == null ? null : Convert.ToDecimal(value);
+    public static decimal? Number(object value) => value == null ? null : Convert.ToDecimal(ApexBoxing.Unbox(value));
 
-    public static bool? Flag(object value) => value as bool? ?? (value is string text && bool.TryParse(text, out var flag) ? flag : null);
+    public static bool? Flag(object value) => ApexBoxing.Unbox(value) as bool? ?? (value is string text && bool.TryParse(text, out var flag) ? flag : null);
 
     public static ID Reference(object value) => value as ID ?? (value is string text && text.Length is 15 or 18 ? ID.valueOf(text) : null);
 

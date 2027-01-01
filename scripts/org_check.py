@@ -9,6 +9,7 @@ import base64
 import hashlib
 import io
 import json
+import mimetypes
 import os
 import re
 import shutil
@@ -71,6 +72,192 @@ class Component:
         return self.ext == ".cls" and bool(TEST_RE.search(strip_code(self.source)))
 
 
+# ---------------------------------------------------------------- metadata
+
+META_EXT = ("-meta.xml", ".object", ".field", ".labels", ".resource")
+# folder -> (Metadata API type, file extension)
+META_KINDS = {
+    "customMetadata": ("CustomMetadata", "md"),
+    "customPermissions": ("CustomPermission", "customPermission"),
+    "globalValueSets": ("GlobalValueSet", "globalValueSet"),
+    "standardValueSets": ("StandardValueSet", "standardValueSet"),
+    "permissionsets": ("PermissionSet", "permissionset"),
+    "permissionsetgroups": ("PermissionSetGroup", "permissionsetgroup"),
+    "flows": ("Flow", "flow"),
+    "flowDefinitions": ("FlowDefinition", "flowDefinition"),
+    "groups": ("Group", "group"),
+    "roles": ("Role", "role"),
+    "queues": ("Queue", "queue"),
+    "layouts": ("Layout", "layout"),
+    "tabs": ("CustomTab", "tab"),
+    "quickActions": ("QuickAction", "quickAction"),
+    "approvalProcesses": ("ApprovalProcess", "approvalProcess"),
+    "duplicateRules": ("DuplicateRule", "duplicateRule"),
+    "remoteSiteSettings": ("RemoteSiteSetting", "remoteSite"),
+    "namedCredentials": ("NamedCredential", "namedCredential"),
+    "settings": ("Settings", "settings"),
+}
+# Decomposed sfdx object children -> Metadata API child type.
+OBJECT_CHILDREN = {
+    "fields": ("field", "CustomField"),
+    "validationRules": ("validationRule", "ValidationRule"),
+    "recordTypes": ("recordType", "RecordType"),
+    "fieldSets": ("fieldSet", "FieldSet"),
+    "listViews": ("listView", "ListView"),
+    "compactLayouts": ("compactLayout", "CompactLayout"),
+    "webLinks": ("webLink", "WebLink"),
+    "businessProcesses": ("businessProcess", "BusinessProcess"),
+}
+XML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n'
+
+
+class Unsupported(Exception):
+    pass
+
+
+def xml_root(text, expected=None):
+    try:
+        root = ET.fromstring(text.encode())
+    except ET.ParseError:
+        raise Unsupported from None
+    if expected and root.tag != f"{{{MDAPI}}}{expected}":
+        raise Unsupported
+    return root
+
+
+def xml_inner(text):
+    """Inner XML of the root element, kept verbatim so namespace prefixes survive."""
+    body = re.sub(r"^\s*(?:<\?.*?\?>|<!--.*?-->|\s)*", "", text, flags=re.S)
+    m = re.fullmatch(r"<[\w:]+[^>]*?(/?)>(?:(.*)</[\w:]+>)?\s*", body, re.S)
+    if not m:
+        raise Unsupported
+    return "" if m.group(1) else m.group(2)
+
+
+def child_names(root, tag):
+    return [e.findtext(f"{{{MDAPI}}}fullName") for e in root.findall(f"{{{MDAPI}}}{tag}")
+            if e.findtext(f"{{{MDAPI}}}fullName")]
+
+
+def load_metadata(base, files):
+    """Convert a case's metadata to Metadata API layout.
+
+    Returns ({path: content}, {(type, member)}, [unsupported top-level entries]).
+    """
+    out, members, bad = {}, set(), set()
+    objects = {}  # name -> [own xml or None, [children xml]]
+    consumed = set()
+
+    def obj(name):
+        return objects.setdefault(name, [None, []])
+
+    for f in files:
+        rel = os.path.relpath(f, base).split(os.sep)
+        top, leaf = rel[0], rel[-1]
+        if f in consumed or leaf.endswith((".cls", ".trigger", ".cls-meta.xml", ".trigger-meta.xml")):
+            continue
+        is_meta = leaf.endswith(META_EXT)
+        if top == "staticresources" and len(rel) > 1:
+            pass
+        elif not is_meta:
+            continue
+        try:
+            if top == "objects":
+                if len(rel) == 2 and leaf.endswith(".object"):
+                    name, text = leaf[:-len(".object")], read(f)
+                    root = xml_root(text, "CustomObject")
+                    obj(name)[0] = xml_inner(text)
+                    members.add(("CustomObject", name))
+                    for tag, kind in OBJECT_CHILDREN.values():
+                        members |= {(kind, f"{name}.{n}") for n in child_names(root, tag + ("es" if tag.endswith("s") else "s"))}
+                    continue
+                if len(rel) == 3 and leaf == f"{rel[1]}.object-meta.xml":
+                    text = read(f)
+                    xml_root(text, "CustomObject")
+                    obj(rel[1])[0] = xml_inner(text)
+                    members.add(("CustomObject", rel[1]))
+                    continue
+                if len(rel) == 4 and rel[2] in OBJECT_CHILDREN:
+                    tag, kind = OBJECT_CHILDREN[rel[2]]
+                    suffix = f".{tag}-meta.xml"
+                    if not leaf.endswith(suffix):
+                        raise Unsupported
+                    text, name = read(f), leaf[:-len(suffix)]
+                    root = xml_root(text, kind)
+                    inner = xml_inner(text)
+                    if root.find(f"{{{MDAPI}}}fullName") is None:
+                        inner = f"<fullName>{escape(name)}</fullName>" + inner
+                    obj(rel[1])[1].append((rel[2], f"<{rel[2]}>{inner}</{rel[2]}>"))
+                    members.add((kind, f"{rel[1]}.{name}"))
+                    continue
+                raise Unsupported
+            if len(rel) != 2:
+                raise Unsupported
+            if top == "labels" and leaf in ("CustomLabels.labels-meta.xml", "CustomLabels.labels"):
+                text = read(f)
+                members |= {("CustomLabel", n) for n in child_names(xml_root(text, "CustomLabels"), "labels")}
+                out["labels/CustomLabels.labels"] = text
+            elif top in META_KINDS:
+                kind, ext = META_KINDS[top]
+                suffix = next((x for x in (f".{ext}-meta.xml", f".{ext}") if leaf.endswith(x)), None)
+                if not suffix:
+                    raise Unsupported
+                text, name = read(f), leaf[:-len(suffix)]
+                xml_root(text, None if kind == "Settings" else kind)
+                out[f"{top}/{name}.{ext}"] = text
+                members.add((kind, name))
+            elif top == "staticresources":
+                meta_suffix = ".resource-meta.xml"
+                if leaf.endswith(meta_suffix):
+                    name = leaf[:-len(meta_suffix)]
+                    folder = os.path.dirname(f)
+                    cands = [os.path.join(folder, e) for e in sorted(os.listdir(folder))
+                             if os.path.splitext(e)[0] == name and not e.endswith(meta_suffix)]
+                    if len(cands) != 1 or not os.path.isfile(cands[0]):
+                        raise Unsupported
+                    content, meta = cands[0], read(f)
+                    xml_root(meta, "StaticResource")
+                else:
+                    name, ext = os.path.splitext(leaf)
+                    content = f
+                    meta_path = os.path.join(os.path.dirname(f), name + meta_suffix)
+                    if os.path.exists(meta_path):
+                        meta = read(meta_path)
+                        xml_root(meta, "StaticResource")
+                    else:
+                        ctype = mimetypes.guess_type(leaf)[0] or "text/plain"
+                        meta = (f'{XML_HEAD}<StaticResource xmlns="{MDAPI}"><cacheControl>Private</cacheControl>'
+                                f"<contentType>{ctype}</contentType></StaticResource>\n")
+                    consumed.add(meta_path)
+                consumed.add(content)
+                with open(content, "rb") as fh:
+                    out[f"staticresources/{name}.resource"] = fh.read()
+                out[f"staticresources/{name}{meta_suffix}"] = meta
+                members.add(("StaticResource", name))
+            else:
+                raise Unsupported
+        except Unsupported:
+            bad.add(top)
+
+    for name, (own, children) in objects.items():
+        if own is None and "__" in name:
+            bad.add("objects")
+            continue
+        own = own or ""
+        # Salesforce only recognizes a custom setting when customSettingsType comes first.
+        setting = re.search(r"<customSettingsType>.*?</customSettingsType>", own, re.S)
+        head = ""
+        if setting:
+            head = setting.group(0)
+            own = own[:setting.start()] + own[setting.end():]
+            own = re.sub(r"<(pluralLabel|nameField)>.*?</\1>", "", own, flags=re.S)
+            if "<visibility>" not in own:
+                own += "<visibility>Public</visibility>"
+        inner = head + "".join(x for _, x in sorted(children, key=lambda c: c[0])) + own
+        out[f"objects/{name}.object"] = f'{XML_HEAD}<CustomObject xmlns="{MDAPI}">{inner}</CustomObject>\n'
+    return out, members, sorted(bad)
+
+
 class Case:
     def __init__(self, area, path, is_dir):
         self.area = area
@@ -80,12 +267,12 @@ class Case:
         self.key = f"{area}/{self.name}"
         files = walk(path) if is_dir else [path]
         self.components = [Component(f) for f in files if os.path.splitext(f)[1] in KINDS]
-        self.unsupported = sorted({os.path.relpath(f, path).split(os.sep)[0] for f in files
-                                   if f.endswith(("-meta.xml", ".object", ".field", ".labels", ".resource"))
-                                   and not f.endswith((".cls-meta.xml", ".trigger-meta.xml"))})
+        self.metadata, self.members, self.unsupported = load_metadata(path, files) if is_dir else ({}, set(), [])
         digest = hashlib.sha256()
         for c in self.components:
             digest.update(os.path.relpath(c.path, os.path.dirname(path)).encode() + b"\0" + c.source.encode() + b"\0")
+        for name, content in sorted(self.metadata.items()):
+            digest.update(name.encode() + b"\0" + (content if isinstance(content, bytes) else content.encode()) + b"\0")
         self.hash = digest.hexdigest()[:16]
         self.saved_renames = None
 
@@ -96,6 +283,10 @@ class Case:
     @property
     def isolated(self):
         return any(c.ext == ".trigger" for c in self.components)
+
+    @property
+    def meta_signature(self):
+        return tuple(sorted(self.metadata.items()))
 
     @property
     def renames(self):
@@ -191,6 +382,33 @@ def rewrite(src, mapping):
     return TOKEN_RE.sub(sub, src)
 
 
+# Custom and platform suffixes that legitimately contain "__", optionally namespace-prefixed.
+SUFFIXED_RE = re.compile(
+    r"(?:[A-Za-z][A-Za-z0-9_]*?__)?[A-Za-z][A-Za-z0-9_]*?__"
+    r"(?:c|r|s|x|b|e|k|mdt|mdt__r|pc|pr|ps|ka|kav|kb|hd|h|share|history|feed|changeevent|viewstat|votestat|"
+    r"datacategoryselection|latitude__s|longitude__s|xo|dll|dlm|chn)", re.I)
+NAMESPACED_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*__[A-Za-z][A-Za-z0-9_]*")
+NAMESPACE_CONTEXT_RE = re.compile(r"\$?(?:System\.)?(?:Label|CustomPermission)\s*\.\s*$", re.I)
+
+
+def invalid_identifiers(src):
+    """Identifiers Apex rejects: a trailing underscore, or "__" outside custom suffixes."""
+    bad = []
+    for m in TOKEN_RE.finditer(src):
+        tok = m.group(0)
+        if "_" not in tok or not (tok[0].isalpha() or tok[0] == "_"):
+            continue
+        if tok.endswith("_"):
+            bad.append(tok)
+        elif "__" in tok:
+            if SUFFIXED_RE.fullmatch(tok) and all("__" not in part for part in tok.split("__")):
+                continue
+            if NAMESPACED_RE.fullmatch(tok) and NAMESPACE_CONTEXT_RE.search(src[max(0, m.start() - 40):m.start()]):
+                continue
+            bad.append(tok)
+    return list(dict.fromkeys(bad))
+
+
 def assign_names(cases, existing=()):
     """Shorten invalid or over-long names and avoid names already in the org.
 
@@ -222,20 +440,26 @@ def batches(cases, size):
             out.append([case])
             continue
         names = {c.name.lower() for c in case.components}
-        for batch, used in open_batches:
-            if len(batch) < size and not (names & used):
+        # Metadata can affect any case in the deploy, so only identical sets share one.
+        sig = case.meta_signature
+        for batch, used, other in open_batches:
+            if len(batch) < size and not (names & used) and sig == other:
                 batch.append(case)
                 used |= names
                 break
         else:
             out.append([case])
-            open_batches.append((out[-1], set(names)))
+            open_batches.append((out[-1], set(names), sig))
     return out
 
 
 def package_files(cases, version):
     files, members = {}, {}
     for case in cases:
+        files.update(case.metadata)
+        for kind, name in sorted(case.members):
+            if name not in members.setdefault(kind, []):
+                members[kind].append(name)
         for c in case.components:
             path = f"{c.folder}/{c.name}{c.ext}"
             files[path] = c.source
@@ -243,7 +467,7 @@ def package_files(cases, version):
                 f'<?xml version="1.0" encoding="UTF-8"?>\n<{c.kind} xmlns="{MDAPI}">\n'
                 f"    <apiVersion>{version}</apiVersion>\n    <status>Active</status>\n</{c.kind}>\n")
             members.setdefault(c.kind, []).append(c.name)
-    types = "".join("    <types>\n" + "".join(f"        <members>{m}</members>\n" for m in sorted(ms))
+    types = "".join("    <types>\n" + "".join(f"        <members>{escape(m)}</members>\n" for m in sorted(ms))
                     + f"        <name>{k}</name>\n    </types>\n" for k, ms in sorted(members.items()))
     files["package.xml"] = (f'<?xml version="1.0" encoding="UTF-8"?>\n<Package xmlns="{MDAPI}">\n'
                             f"{types}    <version>{version}</version>\n</Package>\n")
@@ -262,8 +486,8 @@ def write_package(dest, files):
     for path, text in files.items():
         full = os.path.join(dest, path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
-        with open(full, "w", encoding="utf-8") as f:
-            f.write(text)
+        with open(full, "wb") as f:
+            f.write(text if isinstance(text, bytes) else text.encode())
 
 
 # ---------------------------------------------------------------- transports
@@ -515,6 +739,10 @@ class Runner:
                     case = owner.get(f["name"].lower())
                     if case:
                         failed.setdefault(case.key, (case, []))[1].append(f["message"])
+                if not failed and len(cases) == 1 and cases[0].metadata:
+                    self.unexplained = 0
+                    self.record(cases[0], result("compile-error", r["compile"][0]["message"]))
+                    return
                 if not failed:
                     return self._split(cases, r["compile"][0]["message"])
                 self.unexplained = 0
@@ -633,12 +861,16 @@ def print_summary(report, out=None):
             print(f"{label + ':':<36}{report['summary'][v]:>6}", file=out)
 
 
-def run_local(directory, timeout):
+def run_local(directory, timeout, only=None):
     with tempfile.TemporaryDirectory(prefix="org-check-local-") as tmp:
         path = os.path.join(tmp, "local.json")
         cmd = [os.path.join(ROOT, "scripts", "probe.sh"), directory, "--report", path]
         if timeout:
             cmd += ["--timeout", str(timeout)]
+        if only is not None:
+            cmd += ["--only", os.path.join(tmp, "only.txt")]
+            with open(cmd[-1], "w", encoding="utf-8") as f:
+                f.write("".join(k + "\n" for k in only))
         p = subprocess.run(cmd, capture_output=True, text=True)
         if p.returncode != 0 or not os.path.exists(path):
             raise OrgError(f"local probe run failed:\n{(p.stderr or p.stdout).strip()}")
@@ -691,6 +923,13 @@ def parse_args(argv):
 
 def dry_run(cases, a):
     runnable = [c for c in cases if not c.skip_reason()]
+    invalid = []
+    for c in runnable:
+        for comp in c.components:
+            invalid += [f"{c.key}: {comp.original}: {tok}" for tok in invalid_identifiers(comp.source)]
+    if invalid:
+        raise OrgError("invalid Apex identifiers (trailing '_' or '__' outside custom suffixes):\n  "
+                       + "\n  ".join(invalid))
     groups = batches(runnable, a.batch_size)
     os.makedirs(a.out, exist_ok=True)
     for e in os.listdir(a.out):  # only remove output this tool wrote
@@ -754,8 +993,10 @@ def main(argv=None, env=None):
         if a.local_report:
             local = local_results(load(a.local_report))
         elif any(c.key not in local for c in cases):
-            log("running local probes...")
-            local = local_results(run_local(os.path.abspath(a.dir), a.timeout))
+            changed = [c.key for c in cases if c.key not in local] if local else None
+            log(f"running local probes for {len(changed)} changed case(s)..." if changed else "running local probes...")
+            fresh = local_results(run_local(os.path.abspath(a.dir), a.timeout, changed))
+            local.update({k: v for k, v in fresh.items() if k not in local})
 
         report = lambda: build_report(a.dir, a.api_version, target, cases, local, org)
         save(a.report, report())

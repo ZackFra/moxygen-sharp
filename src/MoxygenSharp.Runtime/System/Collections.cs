@@ -36,13 +36,16 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         return result;
     }
 
-    public void add(T item) => Add(item);
-    public void add(int index, T item) => Insert(index, item);
+    public void add(T item) { item = ApexBoxing.UnboxItem(item); Store(item); Add(item); Sync(); }
+    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); Insert(index, item); Sync(); }
     public void addAll(IEnumerable<T> items)
     {
         if (items != null)
         {
+            views?.CheckAll(items);
+            items = ApexBoxing.UnboxItems(items);
             AddRange(items);
+            Sync();
         }
     }
 
@@ -53,16 +56,19 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     public T set(int index, T item)
     {
         var previous = this[index];
-        this[index] = item;
+        this[index] = ApexBoxing.UnboxItem(item);
         return previous;
     }
 
     public int size() => Count;
     public bool isEmpty() => Count == 0;
-    public void clear() => Clear();
+    public void clear() { Clear(); Sync(); }
     public bool contains(T item) => indexOf(item) >= 0;
+    internal bool OpaqueSearch;
+
     public int indexOf(T item)
     {
+        if (OpaqueSearch) return -1;
         if (typeof(T).IsValueType || typeof(T) == typeof(string)) return IndexOf(item);
         for (var i = 0; i < Count; i++)
         {
@@ -75,16 +81,18 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     {
         var previous = this[index];
         RemoveAt(index);
+        Sync();
         return previous;
     }
 
-    public bool remove(T item) => Remove(item);
-    public List<T> clone() => new(this);
+    public bool remove(T item) { var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
+    public List<T> clone() => SameShape(new(this));
     public string toString() => "[" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "]";
     public Iterator<T> iterator() => new(this);
     public T[] asArray() => ToArray();
     public bool equals(object other)
     {
+        if (other is not List<T>) return other is IApexCollection && ((IApexCollection)this).ApexEquals(other);
         if (other is not List<T> list || list.Count != Count) return false;
         for (var i = 0; i < Count; i++)
         {
@@ -105,6 +113,8 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     }
     public SObjectType getSObjectType()
     {
+        if (views is { Strict: true } && typeof(SObject).IsAssignableFrom(views.Root.ElementType) && views.Root.ElementType != typeof(SObject))
+            return SchemaCatalog.GetType(views.Root.ElementType.Name);
         if (Count > 0 && this[0] is SObject row)
         {
             return row.getSObjectType();
@@ -163,7 +173,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     public Set(IEnumerable<T> items) : base(items ?? Array.Empty<T>(), ApexValues.ComparerFor<T>(null)) { }
     public Set(List<T> items) : base(items ?? Enumerable.Empty<T>(), ApexValues.ComparerFor<T>(null)) { }
 
-    public bool add(T item) => Add(item);
+    public bool add(T item) => Add(ApexBoxing.UnboxItem(item));
     public bool addAll(IEnumerable<T> items)
     {
         var changed = false;
@@ -174,7 +184,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
 
         foreach (var item in items)
         {
-            changed |= Add(item);
+            changed |= Add(ApexBoxing.UnboxItem(item));
         }
 
         return changed;
@@ -182,9 +192,9 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
 
     public bool addAll(List<T> items) => addAll((IEnumerable<T>)items);
     public bool addAll(Set<T> items) => addAll((IEnumerable<T>)items);
-    public bool contains(T item) => Contains(item);
-    public bool containsAll(IEnumerable<T> items) => items != null && items.All(Contains);
-    public bool remove(T item) => Remove(item);
+    public bool contains(T item) => Contains(ApexBoxing.UnboxItem(item));
+    public bool containsAll(IEnumerable<T> items) => items != null && items.All(item => Contains(ApexBoxing.UnboxItem(item)));
+    public bool remove(T item) => Remove(ApexBoxing.UnboxItem(item));
     public int size() => Count;
     public bool isEmpty() => Count == 0;
     public void clear() => Clear();
@@ -197,7 +207,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
         if (items == null) return false;
         foreach (var item in items)
         {
-            changed |= Remove(item);
+            changed |= Remove(ApexBoxing.UnboxItem(item));
         }
 
         return changed;
@@ -207,6 +217,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     public bool retainAll(IEnumerable<T> items)
     {
         if (items == null) return false;
+        items = ApexBoxing.UnboxItems(items);
         var keep = items as global::System.Collections.Generic.ISet<T> ?? new global::System.Collections.Generic.HashSet<T>(items, Comparer);
         var remove = this.Where(item => !keep.Contains(item)).ToList();
         foreach (var item in remove) Remove(item);
@@ -216,6 +227,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     public bool retainAll(Set<T> items) => retainAll((IEnumerable<T>)items);
     public bool equals(object other)
     {
+        if (other is not Set<T>) return other is IApexCollection && ((IApexCollection)this).ApexEquals(other);
         if (other is not Set<T> set || set.Count != Count) return false;
         return this.All(set.Contains);
     }
@@ -229,9 +241,9 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
 
 public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 {
-    public Map() : base(CreateComparer()) { }
-    public Map(IDictionary<TKey, TValue> items) : base(items ?? new Dictionary<TKey, TValue>(), CreateComparer()) { }
-    public Map(Map<TKey, TValue> items) : base(items ?? new Map<TKey, TValue>(), CreateComparer()) { }
+    public Map() : base(CreateComparer()) {}
+    public Map(IDictionary<TKey, TValue> items) : base(items ?? new Dictionary<TKey, TValue>(), CreateComparer()) { AdoptNullKey(items); }
+    public Map(Map<TKey, TValue> items) : base(items ?? new Map<TKey, TValue>(), CreateComparer()) { AdoptNullKey(items); }
     public Map(IEqualityComparer<TKey> comparer) : base(comparer) { }
     public Map(global::System.Collections.IEnumerable records) : this()
     {
@@ -263,6 +275,8 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
     public TValue put(TKey key, TValue value)
     {
+        key = ApexBoxing.UnboxItem(key);
+        value = ApexBoxing.UnboxItem(value);
         TryGetValue(key, out var previous);
         this[key] = value;
         return previous;
@@ -275,10 +289,14 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
             return;
         }
 
-        foreach (var pair in other)
+        foreach (var pair in other.Entries())
         {
-            this[pair.Key] = pair.Value;
+            var value = ApexBoxing.UnboxItem(pair.Value);
+            Store(value);
+            RawPut(ApexBoxing.UnboxItem(pair.Key), value);
         }
+
+        Sync();
     }
 
     public void putAll<T>(List<T> records) where T : SObject
@@ -289,27 +307,29 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
         }
     }
 
-    public TValue get(TKey key) => TryGetValue(key, out var value) ? value : default;
-    public bool containsKey(TKey key) => ContainsKey(key);
-    public bool containsValue(TValue value) => Values.Contains(value);
+    public TValue get(TKey key) => TryGetValue(ApexBoxing.UnboxItem(key), out var value) ? value : default;
+    public bool containsKey(TKey key) => ContainsKey(ApexBoxing.UnboxItem(key));
+    public bool containsValue(TValue value) => typeof(TValue) == typeof(object) ? AllValues.Any(item => ApexValues.Same(item, value)) : AllValues.Contains(value);
     public TValue remove(TKey key)
     {
+        key = ApexBoxing.UnboxItem(key);
         TryGetValue(key, out var previous);
         Remove(key);
+        Sync();
         return previous;
     }
 
-    public Set<TKey> keySet() => new(Keys);
-    public List<TValue> values() => new(Values);
+    public Set<TKey> keySet() => new(AllKeys);
+    public List<TValue> values() => views is { Strict: true } && views.Root.ElementType != typeof(TValue) ? ApexCovariance.Values<TValue>(views.Root) : new(AllValues);
     public int size() => Count;
     public bool isEmpty() => Count == 0;
-    public void clear() => Clear();
-    public Map<TKey, TValue> clone() => new(this);
-    public string toString() => "{" + string.Join(", ", this.OrderBy(pair => Convert.ToString(pair.Key), StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value)) + "}";
+    public void clear() { Clear(); Sync(); }
+    public Map<TKey, TValue> clone() => SameShape(new(this));
+    public string toString() => "{" + string.Join(", ", Entries().OrderBy(pair => Convert.ToString(pair.Key), StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value)) + "}";
     public bool equals(object other)
     {
         if (other is not Map<TKey, TValue> map || map.Count != Count) return false;
-        foreach (var pair in this)
+        foreach (var pair in Entries())
         {
             if (!map.TryGetValue(pair.Key, out var value) || !ApexValues.Same(pair.Value, value))
             {
@@ -322,7 +342,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public int hashCode()
     {
         var hash = 0;
-        foreach (var pair in this)
+        foreach (var pair in Entries())
         {
             hash = unchecked(hash + (ApexHash.Of(pair.Key) ^ ApexHash.Of(pair.Value)));
         }
@@ -336,6 +356,7 @@ internal static class ApexHash
     public static int Of(object value)
     {
         if (value == null) return 0;
+        value = ApexBoxing.Unbox(value);
         if (value is string text) return Apex.ApexSharp.Extensions.StringExtensions.hashCode(text);
         if (value is int i) return i;
         if (value is long l) return unchecked((int)(l ^ (l >> 32)));
@@ -343,18 +364,20 @@ internal static class ApexHash
     }
 }
 
-public class Iterator<T>
+public partial class Iterator<T>
 {
     private readonly IEnumerator<T> enumerator;
     private bool started;
     private bool hasCurrent;
+
+    protected Iterator() : this(null) { }
 
     public Iterator(IEnumerable<T> source)
     {
         enumerator = (source ?? Array.Empty<T>()).GetEnumerator();
     }
 
-    public bool hasNext()
+    public virtual bool hasNext()
     {
         if (!started)
         {
@@ -365,7 +388,7 @@ public class Iterator<T>
         return hasCurrent;
     }
 
-    public T next()
+    public virtual T next()
     {
         if (!hasNext())
         {

@@ -53,3 +53,6 @@ public sealed class GlobalAttribute : Attribute { }
 
 [AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
 public sealed class VirtualAttribute : Attribute { }
+
+[AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
+public sealed class TransientAttribute : Attribute { }

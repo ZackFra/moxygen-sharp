@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Compatibility probe: scripts/probe.sh [dir] [--report out.json] [--timeout seconds] [--strict]
+# Compatibility probe: scripts/probe.sh [dir] [--report out.json] [--timeout seconds] [--only keys.txt] [--strict]
+# --only runs just the cases listed in the file, one <area>/<Case> per line.
 # Prints a summary by area followed by every failing case. Not part of CI.
 # Layout: <dir>/<area>/<Case>.cls is one case; <dir>/<area>/<Case>/*.cls is one multi-file case.
 # A top-level subdirectory holding non-test classes, triggers or a classes/ folder is one case.

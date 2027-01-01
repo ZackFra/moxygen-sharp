@@ -7,10 +7,10 @@ internal static class StdlibSupport
 {
     private static readonly string[] BuiltinEnums =
     {
-        "RoundingMode", "AccessType", "Quiddity", "JSONToken", "TriggerOperation", "LoggingLevel", "XmlTag", "DisplayType", "SoapType"
+        "RoundingMode", "AccessType", "Quiddity", "JSONToken", "TriggerOperation", "LoggingLevel", "XmlTag", "DisplayType", "SoapType", "ParentJobResult"
     };
 
-    private static readonly Regex Qualifier = new(@"(?<![\w\.])System\.(Comparable|Comparator|TimeZone|Location|Address|Crypto|EncodingUtil|Blob|Assert|JSON|Math|Pattern|Matcher|Limits|UserInfo|Iterable|Iterator|LoggingLevel|AccessType|TriggerOperation|List|Set|Map|Date|Datetime|Time|Type|Test)\b");
+    private static readonly Regex Qualifier = new(@"(?<![\w\.])System\.(Comparable|Comparator|TimeZone|Location|Address|Crypto|EncodingUtil|Blob|Assert|JSON|Math|Pattern|Matcher|Limits|UserInfo|Iterable|Iterator|LoggingLevel|AccessType|TriggerOperation|List|Set|Map|Date|Datetime|Time|Type|Test|Finalizer|FinalizerContext|ParentJobResult|Callable|OrgLimits|OrgLimit|EventBus|AsyncInfo)\b");
     private static readonly Regex ArrayType = new(@"(?<![\w\.\]\)])(?<type>[A-Za-z_][\w\.]*)\[\]");
     private static readonly Regex SizedArray = new(@"\bnew\s+(?<type>[A-Za-z_][\w\.]*)\[(?!\])");
     private static readonly Regex ClassHeader = new(@"\bclass\s+(?<name>\w+)\s*(?::\s*(?<bases>[^{]+))?\{");

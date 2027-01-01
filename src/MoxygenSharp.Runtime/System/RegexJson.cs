@@ -831,6 +831,7 @@ public static class JSON
         }
         catch (global::System.Exception ex)
         {
+            if (ex is JsonException && JsonEndOfInput.Describe(json) is { } truncated) throw new JSONException(truncated, ex);
             throw new JSONException(ex.Message, ex);
         }
     }
@@ -841,9 +842,28 @@ public static class JSON
 
     private static object Deserialize(string json, Type apexType, bool strict)
     {
-        var untyped = deserializeUntyped(json);
+        if (json == null) throw new NullPointerException("Argument cannot be null.");
+        object untyped;
+        try { untyped = deserializeUntyped(json); }
+        catch (JSONException e) when (e.InnerException is JsonException && apexType?.clr() is { IsGenericType: true } t &&
+            (t.GetGenericTypeDefinition() == typeof(List<>) || t.GetGenericTypeDefinition() == typeof(Set<>)) &&
+            !string.IsNullOrWhiteSpace(json) && json.TrimStart()[0] != '[')
+        {
+            throw new JSONException("Malformed JSON: Expected '[' at the beginning of List/Set", e);
+        }
         if (apexType == null) return untyped;
         var target = apexType.clr();
+        if (target != null && target.IsGenericType && untyped != null)
+        {
+            var generic = target.GetGenericTypeDefinition();
+            if (generic == typeof(List<>) || generic == typeof(Set<>) || generic == typeof(Map<,>)) return ConvertValue(untyped, target, strict);
+        }
+
+        if (target == typeof(SObject) && untyped is Map<string, object> record && string.Equals(apexType.getName(), "SObject", StringComparison.OrdinalIgnoreCase))
+        {
+            return ConvertValue(record, target, strict);
+        }
+
         if (target != null && target != typeof(object) && (untyped is not Map<string, object> || (target.IsGenericType && target.GetGenericTypeDefinition() == typeof(Map<,>))))
         {
             return ConvertValue(untyped, target, strict);
@@ -894,7 +914,8 @@ public static class JSON
             for (var type = instance.GetType(); type != null && type != typeof(object); type = type.BaseType)
             {
                 var prop = type.GetProperty(key, flags)
-                    ?? type.GetProperty(char.ToUpperInvariant(key[0]) + key.Substring(1), flags);
+                    ?? type.GetProperty(char.ToUpperInvariant(key[0]) + key.Substring(1), flags)
+                    ?? type.GetProperty(key + "_kw", flags);
                 if (prop != null)
                 {
                     known = true;
@@ -904,7 +925,7 @@ public static class JSON
                     }
                 }
 
-                var field = type.GetField(key, flags);
+                var field = type.GetField(key, flags) ?? type.GetField(key + "_kw", flags);
                 if (field != null)
                 {
                     known = true;
@@ -930,6 +951,8 @@ public static class JSON
     {
         if (value == null) return null;
         if (target == null || target == typeof(object)) return value;
+        var wrapped = ApexBoxing.Underlying(target);
+        if (wrapped != null) return ApexBoxing.Wrap(ConvertValue(value, wrapped, strict), target);
         var underlying = Nullable.GetUnderlyingType(target) ?? target;
         if (underlying.IsInstanceOfType(value) && underlying != typeof(string)) return value;
         if (underlying == typeof(bool)) return Convert.ToBoolean(value, CultureInfo.InvariantCulture);
@@ -962,6 +985,7 @@ public static class JSON
         if (underlying.IsGenericType && underlying.GetGenericTypeDefinition() == typeof(List<>))
         {
             var itemType = underlying.GetGenericArguments()[0];
+            if (value is not global::System.Collections.IList) throw new JSONException("Malformed JSON: Expected '[' at the beginning of List/Set");
             var list = (global::System.Collections.IList)Activator.CreateInstance(underlying);
             if (value is IEnumerable enumerable and not string)
             {
@@ -982,6 +1006,7 @@ public static class JSON
         if (underlying.IsGenericType && underlying.GetGenericTypeDefinition() == typeof(Set<>))
         {
             var itemType = underlying.GetGenericArguments()[0];
+            if (value is not global::System.Collections.IList) throw new JSONException("Malformed JSON: Expected '[' at the beginning of List/Set");
             var set = Activator.CreateInstance(underlying);
             var add = underlying.GetMethod("add");
             if (value is IEnumerable enumerable and not string)
@@ -996,6 +1021,7 @@ public static class JSON
         {
             var keyType = underlying.GetGenericArguments()[0];
             var valueType = underlying.GetGenericArguments()[1];
+            if (value is not Map<string, object>) throw new JSONException("Malformed JSON: Expected '{' at the beginning of Map");
             var map = Activator.CreateInstance(underlying);
             var put = underlying.GetMethod("put");
             if (value is Map<string, object> source && put != null)
@@ -1011,8 +1037,15 @@ public static class JSON
 
         if (value is Map<string, object> nested && underlying.IsClass && underlying != typeof(string))
         {
+            var sobjectName = underlying.Name;
+            if (underlying == typeof(SObject))
+            {
+                sobjectName = nested.get("attributes") is Map<string, object> attributes ? attributes.get("type") as string : null;
+                if (string.IsNullOrEmpty(sobjectName)) throw new JSONException("Nested object for polymorphic foreign key must have an attributes field before any other fields.");
+            }
+
             var child = typeof(SObject).IsAssignableFrom(underlying)
-                ? SchemaCatalog.NewSObject(underlying.Name)
+                ? SchemaCatalog.NewSObject(sobjectName)
                 : CreateInstance(underlying);
             if (child is SObject sobj)
             {
@@ -1146,6 +1179,7 @@ public static class JSON
         switch (value)
         {
             case null: return null;
+            case ApexValue wrapped: return wrapped.Raw;
             case SObject sobj:
                 var dict = new Dictionary<string, object>();
                 foreach (var pair in sobj.getPopulatedFieldsAsMap())
@@ -1229,10 +1263,10 @@ public static class JSON
                 foreach (var field in type.GetFields(flags))
                 {
                     if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
-                    if (IsTransient(field) || dict.ContainsKey(field.Name)) continue;
+                    if (IsTransient(field) || dict.ContainsKey(JsonName(field.Name))) continue;
                     var plain = ToPlain(field.GetValue(value), visiting, suppressApexObjectNulls);
                     if (suppressApexObjectNulls && plain == null) continue;
-                    dict[field.Name] = plain;
+                    dict[JsonName(field.Name)] = plain;
                 }
 
                 foreach (var prop in type.GetProperties(flags))
@@ -1240,13 +1274,13 @@ public static class JSON
                     if (!prop.CanRead || prop.GetIndexParameters().Length > 0) continue;
                     if (prop.GetMethod == null || prop.GetMethod.IsStatic) continue;
                     if (prop.Name.Contains('<', StringComparison.Ordinal)) continue;
-                    if (IsTransient(prop) || dict.ContainsKey(prop.Name)) continue;
+                    if (IsTransient(prop) || dict.ContainsKey(JsonName(prop.Name))) continue;
                     object propValue;
                     try { propValue = prop.GetValue(value); }
                     catch (Exception) { continue; }
                     var plain = ToPlain(propValue, visiting, suppressApexObjectNulls);
                     if (suppressApexObjectNulls && plain == null) continue;
-                    dict[prop.Name] = plain;
+                    dict[JsonName(prop.Name)] = plain;
                 }
             }
 
@@ -1257,6 +1291,9 @@ public static class JSON
             if (!value.GetType().IsValueType) visiting.Remove(value);
         }
     }
+
+    // Members named after C# keywords carry a _kw suffix in generated code.
+    private static string JsonName(string name) => name.Length > 3 && name.EndsWith("_kw", StringComparison.Ordinal) ? name[..^3] : name;
 
     private static bool IsTransient(MemberInfo member) =>
         member.GetCustomAttributes(true).Any(attribute =>
@@ -1397,6 +1434,7 @@ public class JSONGenerator
     public void writeNumber(decimal value) => WriteRaw(value.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
     public void writeNumber(object value)
     {
+        value = ApexBoxing.Unbox(value);
         if (value == null)
         {
             writeNull();
@@ -1516,6 +1554,7 @@ public class JSONGenerator
 
     private void WriteGenerated(object value)
     {
+        value = ApexBoxing.Unbox(value);
         switch (value)
         {
             case null:

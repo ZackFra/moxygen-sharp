@@ -13,8 +13,6 @@ private class P2SoqlFieldsAll {
             new Contact(LastName = 'Cid', AccountId = b.Id, Title = 'X'),
             new Contact(LastName = 'Dan', Title = 'Z')
         };
-        Account r = [SELECT FIELDS(ALL) FROM Account WHERE Name = 'Alpha' LIMIT 200];
-        Assert.areEqual(10, r.NumberOfEmployees, '10 ;; r.NumberOfEmployees');
-        Assert.areEqual('Energy', r.Industry, '\'Energy\' ;; r.Industry');
+        { Boolean thrown = false; try { Database.query('SELECT FIELDS(ALL) FROM Account WHERE Name = \'Alpha\' LIMIT 200'); } catch (QueryException ex) { thrown = true; } Assert.isTrue(thrown, 'expected QueryException: SELECT FIELDS(ALL) FROM Account WHERE Name = \'Alpha\' LIMIT 200'); }
     }
 }

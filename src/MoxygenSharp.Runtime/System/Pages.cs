@@ -142,14 +142,14 @@ public static class ApexPages
             var updates = new List<SObject>(changed.Where(row => row.Id != null));
             if (changed.Count > 0)
             {
-                var savepoint = inserts.Count > 0 && updates.Count > 0 ? Database.setSavepoint() : null;
+                var savepoint = inserts.Count > 0 && updates.Count > 0 ? Database.InternalSavepoint() : null;
                 var saved = (inserts.Count == 0 || ControllerDml.Try(() => Database.insert(inserts, true), inserts))
                     && (updates.Count == 0 || ControllerDml.Try(() => Database.update(updates, true), updates));
                 if (!saved)
                 {
                     if (savepoint != null)
                     {
-                        Database.rollback(savepoint);
+                        Database.InternalRollback(savepoint);
                         foreach (var row in inserts) row.Id = null;
                     }
 

@@ -9,7 +9,7 @@ internal static class DataCompatSupport
     private const RegexOptions I = RegexOptions.IgnoreCase | RegexOptions.Compiled;
     private static readonly Regex MergeStatement = new(@"(?<=^|[;{}):]|\belse|\bdo)\s*(?<kw>merge)\s+(?=[A-Za-z_(])", I);
     private static readonly Regex InlineQuery = new(@"(?<![\w\.])Soql\.(?:query<(?<type>[\w\.]+)>|(?<agg>queryAggregate))\(@""", RegexOptions.Compiled);
-    private static readonly Regex DynamicQuery = new(@"(?<![\w\.])(?:System\.)?Database\s*\.\s*(?<fn>query|countQuery|getQueryLocator)\s*\(", I);
+    private static readonly Regex DynamicQuery = new(@"(?<![\w\.])(?:System\.)?(?:Database\s*\.\s*(?<fn>query|countQuery|getQueryLocator)|Search\s*\.\s*(?<fn>query|find))\s*\(", I);
     private static readonly Regex GlobalDescribe = new(@"(?<![\w\.])Schema\s*\.\s*getGlobalDescribe\s*\(", I);
     private static readonly Regex DescribeToken = new(@"(?<![\w\.])SObjectType\s*\.\s*(?<obj>[A-Za-z_]\w*)\b(?!\s*\()", RegexOptions.Compiled);
     private static readonly Regex DescribeField = new(@"\G\s*\.\s*fields\s*\.\s*(?<field>[A-Za-z_]\w*)\b(?!\s*\()", I);
@@ -220,7 +220,9 @@ internal static class DataCompatSupport
             if (close < 0) continue;
             var args = SourceScanner.SplitArgs(code.Substring(open + 1, close - open - 1), true);
             if (args.Count is < 1 or > 2 || args[0].Length == 0) continue;
-            var fn = m.Groups["fn"].Value.ToLowerInvariant() switch
+            var fn = m.Value.Contains("Search", StringComparison.OrdinalIgnoreCase) && !m.Value.Contains("Database", StringComparison.OrdinalIgnoreCase)
+                ? (m.Groups["fn"].Value.Equals("find", StringComparison.OrdinalIgnoreCase) ? "dynamicFind" : "dynamicSearch")
+                : m.Groups["fn"].Value.ToLowerInvariant() switch
             {
                 "query" => "dynamicQuery",
                 "countquery" => "dynamicCount",

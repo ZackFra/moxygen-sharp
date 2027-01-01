@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -669,10 +669,14 @@ namespace ApexSharp.ApexParser.Parser
                 Modifiers = modifiers.ToList(),
             };
 
-        // example: SomeValue
+        // example: SomeValue. Apex accepts many keywords, such as FORMAT, as enum members.
         protected internal virtual Parser<EnumMemberDeclarationSyntax> EnumMember =>
-            from heading in MemberDeclarationHeading
-            from identifier in RawIdentifier.Commented(this)
+            from comments in CommentParser.AnyComment.Token().Many()
+            from annotations in Annotation.Many()
+            let heading = new MemberDeclarationSyntax { LeadingComments = comments.ToList(), Annotations = annotations.ToList() }
+            from identifier in (from word in Parse.Identifier(Parse.Letter, Parse.LetterOrDigit.Or(Parse.Char('_')))
+                                where !string.Equals(word, ApexKeywords.Enum, StringComparison.OrdinalIgnoreCase)
+                                select word).Commented(this)
             select new EnumMemberDeclarationSyntax(heading)
             {
                 Identifier = identifier.Value,

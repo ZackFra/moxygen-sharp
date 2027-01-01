@@ -156,13 +156,13 @@ public static class ApprovalRuntime
         Seed();
         // Load the current user before any snapshot is taken.
         FindUser(UserInfo.getUserId());
-        var batch = allOrNone ? Database.setSavepoint() : null;
+        var batch = allOrNone ? Database.InternalSavepoint() : null;
         var results = new List<Approval.ProcessResult>();
         var exception = new DmlException();
         string first = null;
         for (var i = 0; i < requests.Count; i++)
         {
-            var savepoint = Database.setSavepoint();
+            var savepoint = Database.InternalSavepoint();
             try
             {
                 results.add(requests[i] is Approval.ProcessSubmitRequest submit
@@ -171,7 +171,7 @@ public static class ApprovalRuntime
             }
             catch (Failure failure)
             {
-                Database.rollback(savepoint);
+                Database.InternalRollback(savepoint);
                 var error = failure.Error;
                 if (allOrNone)
                 {
@@ -186,10 +186,10 @@ public static class ApprovalRuntime
             }
             catch
             {
-                Database.rollback(savepoint);
+                Database.InternalRollback(savepoint);
                 if (batch != null)
                 {
-                    Database.rollback(batch);
+                    Database.InternalRollback(batch);
                 }
 
                 throw;
@@ -198,7 +198,7 @@ public static class ApprovalRuntime
 
         if (first != null)
         {
-            Database.rollback(batch);
+            Database.InternalRollback(batch);
             exception.setMessage(first);
             throw exception;
         }

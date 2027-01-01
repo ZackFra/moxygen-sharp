@@ -26,7 +26,7 @@ public partial class List<T> : IApexCollection
     {
         var copy = new List<T> { Capacity = Count };
         foreach (var item in this) copy.Add(ApexValues.CloneRecord(item, preserveId, preserveReadonlyTimestamps, preserveAutonumber));
-        return copy;
+        return SameShape(copy);
     }
 
     public void sort()
@@ -45,13 +45,14 @@ public partial class List<T> : IApexCollection
             return;
         }
 
-        if (sample is Date || sample is Datetime || sample is Time || sample is ID)
+        if (sample is SObject || sample is ApexValue || sample is Date || sample is Datetime || sample is Time || sample is ID)
         {
             StableSort((a, b) => ApexValues.Compare(a, b));
             return;
         }
 
         Sort();
+        RawSync();
     }
 
     public void sort(Comparator<T> comparator)
@@ -59,10 +60,12 @@ public partial class List<T> : IApexCollection
         if (comparator == null)
         {
             Sort();
+            RawSync();
             return;
         }
 
         Sort((left, right) => comparator.compare(left, right));
+        RawSync();
     }
 
     internal void StableSort(Comparison<T> comparison)
@@ -70,7 +73,8 @@ public partial class List<T> : IApexCollection
         var sorted = ToArray();
         var buffer = new T[sorted.Length];
         MergeSort(sorted, buffer, 0, sorted.Length, comparison);
-        for (var i = 0; i < sorted.Length; i++) this[i] = sorted[i];
+        for (var i = 0; i < sorted.Length; i++) RawSet(i, sorted[i]);
+        RawSync();
     }
 
     private static void MergeSort(T[] items, T[] buffer, int start, int end, Comparison<T> comparison)
@@ -122,7 +126,7 @@ public partial class Map<TKey, TValue> : IApexCollection
     public Map<TKey, TValue> deepClone()
     {
         var copy = new Map<TKey, TValue>(Comparer);
-        foreach (var pair in this) copy[pair.Key] = ApexValues.CloneRecord(pair.Value, true, false, false);
+        foreach (var pair in Entries()) copy[pair.Key] = ApexValues.CloneRecord(pair.Value, true, false, false);
         return copy;
     }
 
@@ -132,7 +136,7 @@ public partial class Map<TKey, TValue> : IApexCollection
         if (other is Map<TKey, TValue> map)
         {
             if (map.Count != Count) return false;
-            foreach (var pair in this)
+            foreach (var pair in Entries())
             {
                 if (!map.TryGetValue(pair.Key, out var value) || !ApexValues.Same(pair.Value, value)) return false;
             }
@@ -141,11 +145,13 @@ public partial class Map<TKey, TValue> : IApexCollection
         }
 
         if (other is not IApexCollection || other is not IDictionary dict || dict.Count != Count) return false;
-        foreach (var pair in this)
+        foreach (var pair in Entries())
         {
             try
             {
-                if (!dict.Contains(pair.Key) || !ApexValues.Same(pair.Value, dict[pair.Key])) return false;
+                if (pair.Key is null) { if (other is not INullKeyMap { HasNullKey: true } o || !ApexValues.Same(pair.Value, o.NullKeyValue)) return false; continue; }
+                var key = ApexBoxing.Coerce(pair.Key, other.GetType().GetGenericArguments()[0]);
+                if (!dict.Contains(key) || !ApexValues.Same(pair.Value, dict[key])) return false;
             }
             catch (ArgumentException)
             {
@@ -177,8 +183,8 @@ public static class ApexValues
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase;
         var eq = type.GetMethod("equals", flags, null, new[] { typeof(object) }, null);
         var hash = type.GetMethod("hashCode", flags, null, global::System.Type.EmptyTypes, null);
-        if (eq == null || eq.ReturnType != typeof(bool) || eq.DeclaringType == typeof(object)) return null;
-        if (hash != null && hash.ReturnType != typeof(int)) hash = null;
+        if (eq == null || ApexBoxing.Clr(eq.ReturnType) != typeof(bool) || eq.DeclaringType == typeof(object)) return null;
+        if (hash != null && ApexBoxing.Clr(hash.ReturnType) != typeof(int)) hash = null;
         return new CustomEquality { Equals = eq, Hash = hash };
     }
 
@@ -186,7 +192,7 @@ public static class ApexValues
     {
         try
         {
-            return method.Invoke(target, args);
+            return ApexBoxing.Unbox(method.Invoke(target, args));
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -199,6 +205,7 @@ public static class ApexValues
     {
         var type = typeof(T);
         if (type.IsValueType || type == typeof(string) || type == typeof(ID)) return fallback;
+        if (type == typeof(object)) return new ObjectComparer<T>();
         if (typeof(IApexCollection).IsAssignableFrom(type) || Custom(type) != null || type.IsInterface || (type.IsClass && !type.IsSealed && type != typeof(object) && type.Assembly != typeof(ApexValues).Assembly && type.Assembly != typeof(object).Assembly))
         {
             return new ValueComparer<T>();
@@ -213,33 +220,48 @@ public static class ApexValues
         public int GetHashCode(T obj) => Hash(obj);
     }
 
+    // Keys of type object match whether they arrive wrapped or plain.
+    private sealed class ObjectComparer<T> : IEqualityComparer<T>
+    {
+        public bool Equals(T x, T y) => global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
+        public int GetHashCode(T obj) => ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
+    }
+
     public static bool Same(object left, object right)
     {
         if (ReferenceEquals(left, right)) return true;
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (left == null || right == null) return false;
         if (left is IApexCollection collection) return collection.ApexEquals(right);
+        if (left is SObject record) return record.SameRecord(right as SObject);
         if (left is string || left.GetType().IsValueType) return left.Equals(right);
         var custom = Custom(left.GetType());
-        return custom != null ? (bool)Call(custom.Equals, left, right) : left.Equals(right);
+        return custom != null ? Call(custom.Equals, left, right) is true : left.Equals(right);
     }
 
     public static int Hash(object value)
     {
         if (value == null) return 0;
+        value = ApexBoxing.Unbox(value);
         if (value is IApexCollection collection) return collection.ApexHashCode();
+        if (value is SObject record) return StringComparer.OrdinalIgnoreCase.GetHashCode(record.ApiName ?? "");
         if (value is string || value.GetType().IsValueType) return value.GetHashCode();
         var custom = Custom(value.GetType());
         if (custom == null) return value.GetHashCode();
-        return custom.Hash == null ? 0 : (int)Call(custom.Hash, value);
+        return custom.Hash == null ? 0 : Call(custom.Hash, value) as int? ?? 0;
     }
 
     internal static int Compare(object left, object right)
     {
         if (left == null) return right == null ? 0 : -1;
         if (right == null) return 1;
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         return (left, right) switch
         {
             (Comparable c, _) => c.compareTo(right),
+            (SObject a, SObject b) => SObject.CompareRecords(a, b),
             (Date a, Date b) => a.CompareTo(b),
             (Datetime a, Datetime b) => a.CompareTo(b),
             (Time a, Time b) => a == b ? 0 : a < b ? -1 : 1,

@@ -5,7 +5,7 @@ namespace MoxygenSharp.Transpiler;
 
 // Routes member access to custom fields on standard objects through the
 // generated MoxygenFields() accessors.
-internal sealed class StandardFieldRewriter
+internal sealed partial class StandardFieldRewriter
 {
     private const string Access = "MoxygenFields().";
     private const string TypePattern = @"[A-Za-z_][\w\.]*(?:<[\w\.<>,\s\?]+>)?\??";
@@ -116,9 +116,12 @@ internal sealed class StandardFieldRewriter
         return new string(chars);
     }
 
+    private Dictionary<string, string> current;
+
     private string RewriteFile(string code)
     {
         var masked = SourceScanner.Mask(code, true);
+        current = classes.GetValueOrDefault(ClassPattern.Match(masked).Groups[1].Value);
         var scope = new List<(int Index, string Name, string Type)>();
         foreach (Match match in Declaration.Matches(masked))
         {
@@ -417,7 +420,7 @@ internal sealed class StandardFieldRewriter
             i = next;
             if (name == "this") type = "this";
             else if (name == "Soql" && !call) type = "Soql";
-            else if (call) type = Lookup(name + "()", scope, at);
+            else if (call) type = current != null && current.TryGetValue(name + "()", out var local) ? Normalize(local) : Lookup(name + "()", scope, at);
             else type = Lookup(name, scope, at) ?? (classes.ContainsKey(name) ? name : null);
         }
 

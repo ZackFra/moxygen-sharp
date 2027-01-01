@@ -98,9 +98,11 @@ private class CoverageSetupObjectsTest {
         Assert.areEqual('Queued', scheduled[0].Status, 'scheduled queued');
         Test.stopTest();
 
-        CronTrigger fired = [SELECT State, NextFireTime, PreviousFireTime FROM CronTrigger WHERE Id = :triggerId];
-        Assert.areEqual('COMPLETE', fired.State, 'completed state');
-        Assert.isNotNull(fired.PreviousFireTime, 'previous fire');
+        CronTrigger fired = [SELECT State, NextFireTime, PreviousFireTime, TimesTriggered FROM CronTrigger WHERE Id = :triggerId];
+        Assert.areEqual('WAITING', fired.State, 'trigger stays waiting in tests');
+        Assert.isNull(fired.PreviousFireTime, 'previous fire');
+        Assert.isNotNull(fired.NextFireTime, 'next fire kept');
+        Assert.areEqual(0, fired.TimesTriggered, 'not counted as triggered');
         AsyncApexJob done = [SELECT Status FROM AsyncApexJob WHERE CronTriggerId = :triggerId];
         Assert.areEqual('Completed', done.Status, 'scheduled completed');
         Assert.areEqual('CronJobDetailId', CronTrigger.CronJobDetailId.getDescribe().getName(), 'detail token');

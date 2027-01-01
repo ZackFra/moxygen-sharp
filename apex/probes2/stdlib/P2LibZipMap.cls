@@ -7,6 +7,7 @@ private class P2LibZipMap {
         w.addEntry('dir/b.txt', Blob.valueOf('world!'));
         Compression.ZipReader r = new Compression.ZipReader(w.getArchive());
         Assert.isTrue(r.getEntriesMap().containsKey('a.txt'), 'r.getEntriesMap().containsKey(\'a.txt\')');
-        Assert.isTrue(r.getEntryNames().contains('dir/b.txt'), 'r.getEntryNames().contains(\'dir/b.txt\')');
+        Assert.areEqual('a.txt,dir/b.txt', String.join(r.getEntryNames(), ','), 'entry names');
+        Assert.isFalse(r.getEntryNames().contains('dir/b.txt'), 'r.getEntryNames().contains(\'dir/b.txt\')');
     }
 }

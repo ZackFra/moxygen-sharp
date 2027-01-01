@@ -19,6 +19,8 @@ public static partial class DataCompatRuntime
 
     public static object Extremum(object current, object value, bool max)
     {
+        current = ApexBoxing.Unbox(current);
+        value = ApexBoxing.Unbox(value);
         if (current == null) return value;
         var order = current is Date d && value is Date e ? d.CompareTo(e)
             : current is Datetime t && value is Datetime u ? t.CompareTo(u)
@@ -31,15 +33,16 @@ public static partial class DataCompatRuntime
     public static void Reset()
     {
         cascaded = new();
+        emptied = new();
         RelationshipDml.Reset();
         IncludeDeleted = false;
     }
 
-    public static object Snapshot() => (new Dictionary<ID, List<ID>>(cascaded), RelationshipDml.Snapshot());
+    public static object Snapshot() => (new Dictionary<ID, List<ID>>(cascaded), (object)new EmptiedState(new HashSet<ID>(emptied), RelationshipDml.Snapshot()));
 
     public static void Restore(object snapshot)
     {
-        if (snapshot is (Dictionary<ID, List<ID>> saved, object lookups)) { cascaded = new Dictionary<ID, List<ID>>(saved); RelationshipDml.Restore(lookups); }
+        if (snapshot is (Dictionary<ID, List<ID>> saved, EmptiedState state)) { emptied = new HashSet<ID>(state.Emptied); var lookups = state.Lookups; cascaded = new Dictionary<ID, List<ID>>(saved); RelationshipDml.Restore(lookups); }
     }
 
     // ---------- Required standard fields ----------
@@ -111,7 +114,7 @@ public static partial class DataCompatRuntime
 
     // ---------- Compound names and audit fields ----------
 
-    private static readonly HashSet<string> PersonObjects = new(StringComparer.OrdinalIgnoreCase) { "Contact", "Lead", "User" };
+    private static readonly HashSet<string> PersonObjects = new(StringComparer.OrdinalIgnoreCase) { "Contact", "Lead", "User", "Individual" };
 
     internal static List<T> AfterSave<T>(List<SObject> records, List<T> results, bool updating) where T : Database.SaveResult
     {
@@ -120,6 +123,7 @@ public static partial class DataCompatRuntime
         {
             var record = records[i];
             if (record == null || results[i] == null || !results[i].isSuccess()) continue;
+            CorpusApiRuntime.AfterSave(record, results[i].getId());
             var person = PersonObjects.Contains(record.ApiName);
             if (!person && !updating) continue;
             var stored = Stored(record.Id ?? results[i].getId());
@@ -261,7 +265,7 @@ public static partial class DataCompatRuntime
 
     private static List<Database.UndeleteResult> UndeleteCascade(List<SObject> records, bool allOrNone)
     {
-        var results = LocalDatabase.UndeleteHandler(records, allOrNone);
+        var results = UndeleteFromBin(records, allOrNone);
         if (SetDeletedHandler == null || results == null) return results;
         foreach (var result in results)
         {

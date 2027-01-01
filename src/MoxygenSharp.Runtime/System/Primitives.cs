@@ -6,7 +6,7 @@ public static class Integer
     {
         try
         {
-            return Convert.ToInt32(value);
+            return Convert.ToInt32(ApexBoxing.Unbox(value));
         }
         catch (global::System.Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
         {
@@ -29,24 +29,25 @@ public static class Integer
 
 public static class Long
 {
-    public static long valueOf(object value) => Convert.ToInt64(value);
+    public static long valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToInt64(ApexBoxing.Unbox(value)), "long", value);
 }
 
 public static class Double
 {
-    public static double valueOf(object value) => Convert.ToDouble(value);
-    public static double valueOf(string value) => double.Parse(value);
+    public static double valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToDouble(ApexBoxing.Unbox(value)), "double", value);
+    public static double valueOf(string value) => DecimalMath.ParseNumber(() => double.Parse(value), "double", value);
 }
 
 public static class Decimal
 {
-    public static decimal valueOf(object value) => Convert.ToDecimal(value);
+    public static decimal valueOf(object value) => DecimalMath.Parse(ApexBoxing.Unbox(value));
 }
 
 public static class Boolean
 {
     public static bool valueOf(object value)
     {
+        value = ApexBoxing.Unbox(value);
         if (value is bool b) return b;
         return bool.Parse(Convert.ToString(value));
     }
@@ -57,43 +58,23 @@ public static partial class String
     public static string valueOf(object value) => Convert.ToString(value);
     public static string valueOfGmt(Datetime value) => value?.format();
     public static string valueOf(Date value) => value?.format();
-    public static string format(string pattern, List<string> args)
-    {
-        if (args == null) return pattern;
-        var result = pattern;
-        for (var i = 0; i < args.size(); i++)
-        {
-            result = result.Replace("{" + i + "}", args.get(i));
-        }
-
-        return result;
-    }
+    public static string format(string pattern, List<string> args) => MessageFormat.Format(pattern, args);
 
     public static bool isBlank(string value) => string.IsNullOrWhiteSpace(value);
     public static bool isNotBlank(string value) => !isBlank(value);
     public static bool isEmpty(string value) => string.IsNullOrEmpty(value);
     public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
     public static string escapeSingleQuotes(string value) => value?.Replace("'", "\\'");
-    public static string format(string pattern, List<object> args)
-    {
-        if (args == null) return pattern;
-        var result = pattern;
-        for (var i = 0; i < args.size(); i++)
-        {
-            result = result.Replace("{" + i + "}", Convert.ToString(args.get(i)));
-        }
-
-        return result;
-    }
+    public static string format(string pattern, List<object> args) => MessageFormat.Format(pattern, args);
 }
 
 public static class StringExtensions
 {
     public static string rightPad(this string value, int length) => (value ?? string.Empty).PadRight(length);
-    public static string rightPad(this string value, int length, string pad) => (value ?? string.Empty).PadRight(length, string.IsNullOrEmpty(pad) ? ' ' : pad[0]);
+    public static string rightPad(this string value, int length, string pad) => MessageFormat.RightPad(value ?? string.Empty, length, pad);
 }
 
-public static class Math
+public static partial class Math
 {
     public static int abs(int value) => global::System.Math.Abs(value);
     public static double abs(double value) => global::System.Math.Abs(value);
@@ -114,8 +95,8 @@ public static class Math
     public static double floor(decimal value) => global::System.Math.Floor((double)value);
     public static double ceil(double value) => global::System.Math.Ceiling(value);
     public static double ceil(decimal value) => global::System.Math.Ceiling((double)value);
-    public static double round(double value) => global::System.Math.Round(value);
-    public static int round(decimal value) => (int)global::System.Math.Round(value, MidpointRounding.AwayFromZero);
+    public static double round(double value) => DecimalMath.Round(value);
+    public static int round(decimal value) => (int)DecimalMath.Round(value);
     public static double random() => global::System.Random.Shared.NextDouble();
     public static double sqrt(double value) => global::System.Math.Sqrt(value);
     public static double pow(double value, double exponent) => global::System.Math.Pow(value, exponent);
@@ -139,7 +120,7 @@ public static class Math
     public static long min(long a, long b) => global::System.Math.Min(a, b);
 }
 
-public static class UserInfo
+public static partial class UserInfo
 {
     public static ID getUserId() => SecurityRuntime.UserId;
     public static string getUserName() => SecurityRuntime.UserText("Username", "local@moxygen.sharp");
@@ -154,9 +135,9 @@ public static class UserInfo
     public static string getUserEmail() => SecurityRuntime.UserText("Email", "local@moxygen.sharp");
     public static string getLanguage() => SecurityRuntime.UserText("LanguageLocaleKey", "en_US", "en_US");
     public static string getDefaultCurrency() => "USD";
-    public static string getSessionId() => "local-session";
+    public static string getSessionId() => SecurityRuntime.IsAutomatedProcess ? null : "local-session";
     public static bool isMultiCurrencyOrganization() => false;
-    public static string getUserType() => "Standard";
+    public static string getUserType() => SecurityRuntime.IsAutomatedProcess ? "AutomatedProcess" : "Standard";
     public static ID getUserRoleId() => SecurityRuntime.RoleId;
     public static bool isCurrentUserLicensed(string namespacePrefix) => true;
     public static string getUiTheme() => "Theme4d";
@@ -227,7 +208,7 @@ public static class CustomPermissionRuntime
                 var permissionSetId = ReadId(assignment, "PermissionSetId");
                 if (assigneeId != null && permissionSetId != null && assigneeId == currentUserId)
                 {
-                    assignedPermissionSets.Add(permissionSetId.to15());
+                    { assignedPermissionSets.Add(permissionSetId.to15()); CorpusApiRuntime.ExpandPermissionGroup(permissionSetId, assignedPermissionSets); }
                 }
             }
 
@@ -272,13 +253,13 @@ public static class CustomPermissionRuntime
     }
 }
 
-public static class Test
+public static partial class Test
 {
     public static bool Running { get; set; } = true;
     public static HttpCalloutMock CalloutMock { get; set; }
     public static bool isRunningTest() => Running;
-    public static void startTest() { Limits.reset(); }
-    public static void stopTest() { AsyncRuntime.Drain(); }
+    public static void startTest() { Limits.StartTest(); }
+    public static void stopTest() { Limits.StopTest(); }
     public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page;
     public static void setCurrentPageReference(PageReference page) => setCurrentPage(page);
     public static void setCreatedDate(ID recordId, Datetime createdDate)
@@ -316,7 +297,7 @@ public static class Test
     public static void assignCustomPermission(string name) => CustomPermissionRuntime.Assign(name);
 }
 
-public class Type
+public partial class Type
 {
     private readonly global::System.Type clrType;
     private readonly string name;
@@ -335,7 +316,13 @@ public class Type
         if (string.IsNullOrWhiteSpace(name)) return null;
         var simple = name.Contains('.') ? name.Substring(name.LastIndexOf('.') + 1) : name;
 
-        if (TypeIndex().TryGetValue(simple, out var match))
+        var index = TypeIndex();
+        if (name.LastIndexOf('.') is > 0 and var dot && index.TryGetValue(name.Substring(name.LastIndexOf('.', dot - 1) + 1), out var nested))
+        {
+            return new Type(nested, nested.Name);
+        }
+
+        if (index.TryGetValue(simple, out var match))
         {
             return new Type(match, match.Name);
         }
@@ -373,6 +360,11 @@ public class Type
                 foreach (var match in types)
                 {
                     var typeName = match.Name;
+                    if (match.IsNested && match.Namespace is { } outer && !outer.StartsWith("System", StringComparison.Ordinal) && !outer.StartsWith("MS.", StringComparison.Ordinal))
+                    {
+                        index.TryAdd(match.DeclaringType.Name + "." + typeName, match);
+                    }
+
                     if (records.Contains(typeName))
                     {
                         continue;
@@ -408,15 +400,15 @@ public class Type
             return SchemaCatalog.NewSObject(name);
         }
 
-        return Activator.CreateInstance(clrType);
+        return Construct();
     }
 
     public string getName() => name;
     public global::System.Type clr() => clrType;
-    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, type.Name);
+    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, LiteralName(ApexBoxing.Clr(type)));
     public override bool Equals(object obj)
     {
-        if (obj is Type other) return clrType == other.clrType || string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
+        if (obj is Type other) return clrType == other.clrType || (clrType != null && other.clrType != null && ApexBoxing.Clr(clrType) == ApexBoxing.Clr(other.clrType)) || string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
         if (obj is global::System.Type clr) return clrType == clr;
         return false;
     }
@@ -427,18 +419,11 @@ public class Type
     public static bool operator !=(Type left, global::System.Type right) => left?.clrType != right;
 }
 
-public class System
+public partial class System
 {
     public enum AccessLevel { USER_MODE, SYSTEM_MODE }
 
-    public static ID schedule(string jobName, string cron, Schedulable job)
-    {
-        var triggerId = AsyncRuntime.BeginScheduled(job?.GetType().Name, jobName, cron);
-        var jobId = AsyncRuntime.TrackedJobs.Last().Id;
-        Limits.recordQueueable();
-        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Scheduled, () => job.execute(new JobContext(jobId, triggerId))));
-        return triggerId;
-    }
+    public static ID schedule(string jobName, string cron, Schedulable job) => AsyncCompat.Schedule(jobName, cron, job);
 
     public static void abortJob(ID jobId) => AsyncRuntime.Abort(jobId);
     public static void abortJob(string jobId) => abortJob(jobId == null ? null : ID.valueOf(jobId));
@@ -448,8 +433,8 @@ public class System
     {
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, job?.GetType().Name, "execute");
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => job.execute(new JobContext(jobId))));
-        return jobId;
+        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => CorpusApiRuntime.RunQueueable(job, jobId)));
+        return jobId.AsShort();
     }
 
     public static bool isBatch() => AsyncRuntime.IsBatch;
@@ -458,12 +443,14 @@ public class System
     public static bool isScheduled() => AsyncRuntime.IsScheduled;
 
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow) => scheduleBatch(batch, jobName, minutesFromNow, 200);
-    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => Database.executeBatch(batch, scope);
+    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(batch, jobName, minutesFromNow, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    public static int hashCode(object value) => value == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value.GetHashCode();
+    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value.GetHashCode();
     public static bool equals(object left, object right)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (left is string leftText && right is string rightText)
         {
             return string.Equals(leftText, rightText, StringComparison.Ordinal);
@@ -488,7 +475,7 @@ public class System
     public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
 }
 
-public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST }
+public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST, NONE, INTERNAL }
 
 
 public static partial class Assert

@@ -33,75 +33,6 @@ public enum AccessType
     CREATABLE, READABLE, UPDATABLE, UPSERTABLE
 }
 
-public class UUID
-{
-    private readonly string value;
-    private UUID(string value) { this.value = value; }
-    public static UUID randomUUID() => new(Guid.NewGuid().ToString());
-    public static UUID fromString(string value) => new(value);
-    public override string ToString() => value;
-    public string toString() => value;
-}
-
-public class Url
-{
-    private readonly Uri uri;
-    public Url(string spec) { uri = new Uri(spec ?? "https://localhost", UriKind.RelativeOrAbsolute); }
-    public Url(string protocol, string host, string file) { uri = new Uri(protocol + "://" + host + file); }
-    public Url(string protocol, string host, int port, string file) { uri = new Uri(protocol + "://" + host + ":" + port + file); }
-    public static Url getOrgDomainUrl() => new("https://moxygen-sharp.local");
-    public static Url getSalesforceBaseUrl() => getOrgDomainUrl();
-    public string getHost() => uri.IsAbsoluteUri ? uri.Host : string.Empty;
-    public string getPath() => uri.IsAbsoluteUri ? uri.AbsolutePath : uri.OriginalString;
-    public string getProtocol() => uri.IsAbsoluteUri ? uri.Scheme : string.Empty;
-    public string getFile() => getPath();
-    public int getPort() => uri.IsAbsoluteUri ? uri.Port : -1;
-    public string toExternalForm() => uri.IsAbsoluteUri ? uri.AbsoluteUri : uri.OriginalString;
-    public override string ToString() => toExternalForm();
-}
-
-public static class EventBus
-{
-    public static Database.SaveResult publish(SObject eventRecord) => publish(new List<SObject> { eventRecord }).get(0);
-    public static List<Database.SaveResult> publish(List<SObject> eventRecords) => Database.insert(eventRecords ?? new List<SObject>());
-}
-
-public class Request
-{
-    private static readonly Request Current = new();
-    public static Request getCurrent() => Current;
-    public string getRequestId() => "local-request";
-    public Quiddity getQuiddity() => Quiddity.SYNCHRONOUS;
-}
-
-public enum Quiddity
-{
-    SYNCHRONOUS, FUTURE, QUEUEABLE, BATCH_APEX, SCHEDULED, RUNTEST_SYNC, RUNTEST_ASYNC
-}
-
-public static class Cache
-{
-    public static OrgPartition Org { get; } = new();
-    public static SessionPartition Session { get; } = new();
-
-    public class OrgPartition
-    {
-        private readonly Map<string, object> values = new();
-        public void put(string key, object value) => values.put(key, value);
-        public object get(string key) => values.get(key);
-        public bool contains(string key) => values.containsKey(key);
-        public bool remove(string key) => values.remove(key) != null || values.containsKey(key) == false;
-    }
-
-    public class SessionPartition
-    {
-        private readonly Map<string, object> values = new();
-        public void put(string key, object value) => values.put(key, value);
-        public object get(string key) => values.get(key);
-        public bool contains(string key) => values.containsKey(key);
-    }
-}
-
 public static class CustomMetadataStore
 {
     private static readonly List<SObject> Rows = new();
@@ -122,11 +53,20 @@ public static class CustomMetadataStore
         }
 
         var copies = new List<SObject>();
+        var links = new List<(SObject Row, string Field, string Target, string Name)>();
         foreach (var row in Rows)
         {
             var copy = SchemaCatalog.NewSObject(row.ApiName);
             foreach (var field in row.getPopulatedFieldsAsMap())
             {
+                // Metadata relationships name their target in the source files.
+                if (field.Value is string name && field.Key.EndsWith("__c", StringComparison.OrdinalIgnoreCase) &&
+                    SoqlCompat.Field(row.ApiName, field.Key) is { } describe && describe.getType() == DisplayType.REFERENCE && describe.getReferenceTo().Count > 0)
+                {
+                    links.Add((copy, field.Key, describe.getReferenceTo()[0].ToString(), name));
+                    continue;
+                }
+
                 copy.put(field.Key, field.Value);
             }
 
@@ -134,23 +74,30 @@ public static class CustomMetadataStore
         }
 
         LocalDatabase.InsertHandler(copies, true);
+        foreach (var (row, field, target, name) in links)
+        {
+            var id = SoqlCompat.Same(target, "EntityDefinition")
+                ? CorpusApiRuntime.EntityId(name)
+                : copies.FirstOrDefault(c => SoqlCompat.Same(c.ApiName, target) && SoqlCompat.Same(c.get("DeveloperName") as string, name))?.Id;
+            if (id == null || row.Id == null) continue;
+            LocalDatabase.GetById(row.Id)?.put(field, id);
+        }
     }
 
     public static void ClearRegistrations() => Rows.Clear();
 }
 
-public static class StaticDataLoader
+public static partial class StaticDataLoader
 {
     public static List<SObject> Load(SObjectType type, string resourceName)
     {
         var rows = new List<SObject>();
-        var path = FindCsv(resourceName);
-        if (type == null || path == null)
+        if (type == null)
         {
             return rows;
         }
 
-        var lines = File.ReadAllLines(path).Where(line => !string.IsNullOrWhiteSpace(line)).ToList();
+        var lines = Lines(resourceName).Where(line => !string.IsNullOrWhiteSpace(line)).ToList();
         if (lines.Count < 2)
         {
             return rows;
@@ -163,7 +110,7 @@ public static class StaticDataLoader
             var record = type.newSObject();
             for (var column = 0; column < headers.Count && column < values.Count; column++)
             {
-                record.put(headers[column], values[column]);
+                Put(record, type, headers[column], values[column]);
             }
 
             rows.add(record);
@@ -281,7 +228,7 @@ public static class Site
     public static bool isLoginEnabled() => false;
 }
 
-public class RestRequest
+public partial class RestRequest
 {
     public string requestURI { get; set; }
     public string httpMethod { get; set; }
@@ -290,7 +237,7 @@ public class RestRequest
     public Map<string, string> headers { get; } = new();
 }
 
-public class RestResponse
+public partial class RestResponse
 {
     public int statusCode { get; set; }
     public Blob responseBody { get; set; }
@@ -303,7 +250,7 @@ public static class RestContext
     public static RestResponse response { get; set; }
 }
 
-public static class Network
+public static partial class Network
 {
     public static ID getNetworkId() => null;
 }

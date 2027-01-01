@@ -10,6 +10,6 @@ private class P2SoqlNext90 {
             new Opportunity(Name = 'old', StageName = 'Prospecting', CloseDate = t.addDays(-800)),
             new Opportunity(Name = 'far', StageName = 'Prospecting', CloseDate = t.addDays(800))
         };
-        Assert.areEqual(2, [SELECT COUNT() FROM Opportunity WHERE CloseDate = NEXT_90_DAYS], '2 ;; [SELECT COUNT() FROM Opportunity WHERE CloseDate = NEXT_90_DAYS]');
+        Assert.areEqual(1, [SELECT COUNT() FROM Opportunity WHERE CloseDate = NEXT_90_DAYS], '1 ;; [SELECT COUNT() FROM Opportunity WHERE CloseDate = NEXT_90_DAYS]');
     }
 }

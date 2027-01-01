@@ -20,7 +20,7 @@ public class SObjectAccessDecision
     public Set<int> getModifiedIndexes() => modified;
 }
 
-public static class Security
+public static partial class Security
 {
     public static SObjectAccessDecision stripInaccessible(AccessType accessType, List<SObject> records) => stripInaccessible(accessType, records, true);
 
@@ -97,7 +97,21 @@ public static class Security
             foreach (var pair in record.getPopulatedFieldsAsMap())
             {
                 if (Keeps(target, pair.Key, op)) copy.put(pair.Key, pair.Value);
-                else Remove(target, SecurityRuntime.FieldOf(target, pair.Key)?.getName() ?? pair.Key);
+                else
+                {
+                    Remove(target, SecurityRuntime.FieldOf(target, pair.Key)?.getName() ?? pair.Key);
+                    if (op == AccessOp.Read) copy.MarkStripped(pair.Key);
+                }
+            }
+
+            if (op == AccessOp.Read && record.QueriedFields != null)
+            {
+                foreach (var name in record.QueriedFields)
+                {
+                    if (record.isSet(name) || SecurityRuntime.FieldOf(target, name) is not { } field || Keeps(target, name, op)) continue;
+                    Remove(target, field.getName());
+                    copy.MarkStripped(field.getName());
+                }
             }
 
             foreach (var pair in record.GetParents())
@@ -120,7 +134,7 @@ public static class Security
             {
                 if (pair.Value == null) continue;
                 var first = pair.Value.FirstOrDefault(c => c != null);
-                if (first != null && !Allows(first)) { Remove(target, pair.Key); continue; }
+                if (first != null && !Allows(first)) { Remove(target, pair.Key); if (op == AccessOp.Read) copy.MarkStripped(pair.Key); continue; }
                 copy.putSObjects(pair.Key, new List<SObject>(pair.Value.Select(c => c == null ? null : Strip(c))));
             }
 

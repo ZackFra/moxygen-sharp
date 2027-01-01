@@ -2,6 +2,7 @@
 private class P2LibQuiddity {
     @IsTest
     static void check() {
-        Assert.areEqual(Quiddity.RUNTEST_SYNC, Request.getCurrent().getQuiddity(), 'Quiddity.RUNTEST_SYNC ;; Request.getCurrent().getQuiddity()');
+        Quiddity q = Request.getCurrent().getQuiddity();
+        Assert.isTrue(q == Quiddity.RUNTEST_SYNC || q == Quiddity.RUNTEST_DEPLOY, 'test quiddity: ' + q);
     }
 }

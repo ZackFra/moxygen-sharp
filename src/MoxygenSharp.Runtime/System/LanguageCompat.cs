@@ -41,6 +41,7 @@ public static class ApexExceptions
 
     public static bool Matches<T>(Clr.Exception error) where T : Exception
     {
+        if (error is FinalException) return false;
         if (error is Exception) return error is T;
         if (error is Clr.OutOfMemoryException or Clr.StackOverflowException or Clr.Threading.ThreadAbortException) return false;
         var ns = error.GetType().Namespace ?? "";
@@ -64,7 +65,8 @@ public static class ApexExceptions
             Clr.IndexOutOfRangeException or Clr.ArgumentOutOfRangeException => new ListException(message),
             Clr.DivideByZeroException => new MathException("Divide by 0"),
             Clr.OverflowException => new MathException(message),
-            Clr.InvalidCastException => new TypeException(message),
+            Clr.InvalidCastException => new TypeException(ApexText.CastMessage(global::System.Text.RegularExpressions.Regex.Replace(message, @"Apex\.System\.Apex(Integer|Long|Decimal|Double|Boolean)\b", "$1"))),
+            Clr.InvalidOperationException when message == "Nullable object must have a value." => new NullPointerException(NullMessage),
             Clr.NullReferenceException => new NullPointerException(NullMessage),
             _ => new Exception(message)
         };
@@ -87,6 +89,10 @@ public static class ApexExceptions
     {
         if (type.Assembly == typeof(Exception).Assembly)
         {
+            if (type == typeof(Cache.OrgCacheException)) return "cache.Org.OrgCacheException";
+            if (type == typeof(Cache.SessionCacheException)) return "cache.Session.SessionCacheException";
+            if (type.DeclaringType == typeof(Cache)) return "cache." + type.Name;
+            if (type.DeclaringType == typeof(Compression)) return "compression." + type.Name;
             var ns = type.Namespace == "Apex.System" || string.IsNullOrEmpty(type.Namespace) ? "System" : type.Namespace;
             return ns + "." + QualifiedName(type);
         }
@@ -97,7 +103,7 @@ public static class ApexExceptions
     private static List<StackFrame> UserFrames(Clr.Exception error)
     {
         var frames = new List<StackFrame>();
-        foreach (var frame in new StackTrace(error, true).GetFrames())
+        foreach (var frame in (error.StackTrace == null ? ExceptionOrigin.Of(error) ?? new StackTrace(error, true) : new StackTrace(error, true)).GetFrames())
         {
             var type = frame.GetMethod()?.DeclaringType;
             if (type == null) continue;
@@ -117,9 +123,9 @@ public static class ApexExceptions
 
     internal static string StackTrace(Clr.Exception error)
     {
-        if (error.StackTrace == null) return "()";
+        if (error.StackTrace == null && ExceptionOrigin.Of(error) == null) return "()";
         var frames = UserFrames(error);
-        if (frames.Count == 0) return error.StackTrace;
+        if (frames.Count == 0) return error.StackTrace ?? "()";
         return string.Join("\n", frames.Select(frame =>
         {
             var method = frame.GetMethod();
@@ -127,16 +133,16 @@ public static class ApexExceptions
             while (type.Name.StartsWith("<", StringComparison.Ordinal) && type.DeclaringType != null) type = type.DeclaringType;
             var name = method.Name == ".ctor" ? "<init>" : method.Name == ".cctor" ? "<clinit>" : method.Name;
             var lambda = Clr.Text.RegularExpressions.Regex.Match(name, "^<([^>]+)>");
-            if (lambda.Success) name = lambda.Groups[1].Value;
-            return "Class." + QualifiedName(type) + "." + name + ": line " + Clr.Math.Max(1, frame.GetFileLineNumber()) + ", column " + Clr.Math.Max(1, frame.GetFileColumnNumber());
+            if (lambda.Success && method.Name != ".ctor" && method.Name != ".cctor") name = lambda.Groups[1].Value;
+            return "Class." + QualifiedName(type) + "." + name + ": line " + ExceptionOrigin.Line(frame) + ", column " + ExceptionOrigin.Column(frame);
         }));
     }
 
     internal static int LineNumber(Clr.Exception error)
     {
-        if (error.StackTrace == null) return 0;
+        if (error.StackTrace == null && ExceptionOrigin.Of(error) == null) return 0;
         var frame = UserFrames(error).FirstOrDefault();
-        return Clr.Math.Max(1, frame?.GetFileLineNumber() ?? 0);
+        return frame == null ? 1 : ExceptionOrigin.Line(frame);
     }
 }
 
@@ -148,8 +154,11 @@ public static class ApexReference
     // === compares references for objects and exact values for primitives.
     public static bool Same(object left, object right)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (ReferenceEquals(left, right)) return true;
         if (left == null || right == null) return false;
+        if (ApexCovariance.SameCollection(left, right)) return true;
         if (left is string || right is string || left is ID || right is ID)
         {
             return (left is string or ID) && (right is string or ID) && string.Equals(left.ToString(), right.ToString(), StringComparison.Ordinal);
@@ -173,7 +182,7 @@ public static class ApexBatch
         if (scope == null) return null;
         if (scope is List<TTo> same) return same;
         var result = new List<TTo>();
-        foreach (var row in scope) result.add((TTo)(object)row);
+        foreach (var row in scope) result.add((TTo)ApexBoxing.Coerce(row, typeof(TTo)));
         return result;
     }
 }
@@ -219,7 +228,18 @@ public static class ApexEnumMethods
         return Convert.ToInt32(value);
     }
 
+    public static string name<T>(this T? value) where T : struct, Enum => value is { } v ? name(v) : throw new NullPointerException(ApexExceptions.NullMessage);
+    public static int ordinal<T>(this T? value) where T : struct, Enum => value is { } v ? ordinal(v) : throw new NullPointerException(ApexExceptions.NullMessage);
+
+    public static int compareTo<T>(this T? value, T? other) where T : struct, Enum => ordinal(value) - ordinal(other);
+    public static bool equals<T>(this T? value, object other) where T : struct, Enum => Required(value).Equals(other);
+    public static int hashCode<T>(this T? value) where T : struct, Enum => Required(value).GetHashCode();
+    public static string ToString<T>(this T? value) where T : struct, Enum => Required(value).ToString();
+
+    internal static T Required<T>(T? value) where T : struct, Enum => value ?? throw new NullPointerException(ApexExceptions.NullMessage);
+
     public static List<T> Values<T>() where T : struct, Enum => new(Info<T>.Members.Select(m => m.Value));
+    public static List<T?> NullableValues<T>() where T : struct, Enum => new(Info<T>.Members.Select(m => (T?)m.Value));
 
     public static T ValueOf<T>(string text) where T : struct, Enum
     {

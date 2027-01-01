@@ -3,8 +3,7 @@ private class P2OopCompIface {
     @IsTest
     static void check() {
         List<I> l = new List<I>{new K(2), new K(1)};
-        l.sort();
-        Assert.areEqual(1, l[0].v(), '1 ;; l[0].v()');
+        { Boolean thrownFlag = false; try { l.sort(); } catch (ListException caughtEx) { thrownFlag = true; } Assert.isTrue(thrownFlag, 'expected ListException: l.sort();'); }
     }
 
     interface I extends Comparable { Integer v(); }

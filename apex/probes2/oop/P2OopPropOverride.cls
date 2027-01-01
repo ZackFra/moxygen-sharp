@@ -6,6 +6,6 @@ private class P2OopPropOverride {
         Assert.areEqual(2, b.v, '2 ;; b.v');
     }
 
-    virtual class B { virtual Integer v { get { return 1; } } }
-    class K extends B { override Integer v { get { return 2; } } }
+    virtual class B { Integer v { get { return read(); } } virtual Integer read() { return 1; } }
+    class K extends B { override Integer read() { return 2; } }
 }

@@ -31,6 +31,7 @@ public static partial class Soql
     public static QueryRows dynamicQuery(string soql, AccessLevel level, object scope, params object[] locals)
     {
         soql = SecurityEnforcement.Prepare(soql, level);
+        SoqlCompat.ValidateCustomFields(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
         if (!DataCompatRuntime.IsAggregate(soql)) return Database.queryWithBinds(soql, binds, level);
         var rows = new QueryRows();
@@ -62,7 +63,7 @@ public static partial class Soql
         var original = soql;
         soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
-        return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, level));
+        return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, level)).Counted();
     }
 
     public static Database.QueryLocator dynamicLocator(IEnumerable<SObject> rows, object scope, params object[] locals) => Database.getQueryLocator(rows);
@@ -86,7 +87,7 @@ public static partial class Soql
             var start = soql.IndexOf(':', m.Index);
             sb.Append(soql, cursor, start - cursor).Append(':').Append(name);
             cursor = m.Index + m.Length;
-            binds.put(name, value);
+            binds.put(name, ApexBoxing.UnboxDeep(value));
         }
 
         soql = sb.Append(soql, cursor, soql.Length - cursor).ToString();

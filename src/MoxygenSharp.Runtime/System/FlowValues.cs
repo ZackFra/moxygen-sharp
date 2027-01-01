@@ -8,27 +8,27 @@ namespace Apex.System;
 // Value conversion, comparison and condition logic shared by the flow engine.
 internal static class FlowValues
 {
-    internal static bool IsNumber(object value) => value is decimal or int or long or double or float or short;
+    internal static bool IsNumber(object value) => ApexBoxing.Unbox(value) is decimal or int or long or double or float or short;
 
-    internal static decimal Number(object value) => value switch
+    internal static decimal Number(object value) => ApexBoxing.Unbox(value) switch
     {
         null => 0m,
         string { Length: 0 } => 0m,
         bool flag => flag ? 1m : 0m,
-        _ => Convert.ToDecimal(value, CultureInfo.InvariantCulture)
+        _ => Convert.ToDecimal(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture)
     };
 
-    internal static string Text(object value) => value switch
+    internal static string Text(object value) => ApexBoxing.Unbox(value) switch
     {
         null => null,
         string text => text,
         bool flag => flag ? "true" : "false",
         decimal number => number.ToString("0.############################", CultureInfo.InvariantCulture),
         IList list => "[" + string.Join(",", list.Cast<object>().Select(Text)) + "]",
-        _ => Convert.ToString(value, CultureInfo.InvariantCulture)
+        _ => Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture)
     };
 
-    internal static bool Bool(object value) => value switch
+    internal static bool Bool(object value) => ApexBoxing.Unbox(value) switch
     {
         null => false,
         bool flag => flag,
@@ -49,7 +49,7 @@ internal static class FlowValues
         _ => DisplayType.STRING
     };
 
-    internal static DisplayType Infer(object value) => value switch
+    internal static DisplayType Infer(object value) => ApexBoxing.Unbox(value) switch
     {
         bool => DisplayType.BOOLEAN,
         Date => DisplayType.DATE,
@@ -67,6 +67,7 @@ internal static class FlowValues
 
     internal static object Coerce(object value, DisplayType type)
     {
+        value = ApexBoxing.Unbox(value);
         if (value == null)
         {
             return null;
@@ -103,11 +104,11 @@ internal static class FlowValues
         }
     }
 
-    internal static object Copy(object value) => value switch
+    internal static object Copy(object value) => ApexBoxing.Unbox(value) switch
     {
         SObject record => Clone(record),
         IList list => new List<object>(list.Cast<object>().Select(Copy)),
-        _ => value
+        _ => ApexBoxing.Unbox(value)
     };
 
     internal static SObject Clone(SObject record) => record == null ? null : (SObject)record.clone(true, true, true, false);
@@ -178,6 +179,8 @@ internal static class FlowValues
 
     internal static bool Same(object left, object right, bool ignoreCase)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (Blank(left) || Blank(right))
         {
             if (left is bool || right is bool)
@@ -214,6 +217,8 @@ internal static class FlowValues
 
     internal static int Compare(object left, object right, bool ignoreCase)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (IsNumber(left) && IsNumber(right))
         {
             return Number(left).CompareTo(Number(right));
@@ -232,6 +237,8 @@ internal static class FlowValues
 
     internal static bool Test(string op, object left, object right, bool ignoreCase)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         var comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         switch (op)
         {
@@ -332,6 +339,8 @@ internal static class FlowValues
 
     internal static object ToClr(object value, ClrType type)
     {
+        value = ApexBoxing.Unbox(value);
+        if (ApexBoxing.Underlying(type) is { } raw) return ApexBoxing.Wrap(ToClr(value, raw), type);
         var target = Nullable.GetUnderlyingType(type) ?? type;
         if (value == null)
         {
@@ -370,12 +379,12 @@ internal static class FlowValues
         throw new TypeException("Invalid conversion from runtime type " + value.GetType().Name + " to " + target.Name);
     }
 
-    internal static object FromClr(object value) => value switch
+    internal static object FromClr(object value) => ApexBoxing.Unbox(value) switch
     {
         null => null,
         IList list => new List<object>(list.Cast<object>().Select(FromClr)),
         SObject record => Clone(record),
-        _ => IsNumber(value) ? Number(value) : value
+        _ => IsNumber(value) ? Number(value) : ApexBoxing.Unbox(value)
     };
 
     internal const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase;

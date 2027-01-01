@@ -5,7 +5,7 @@ namespace MoxygenSharp.Transpiler;
 
 // Resolves Apex names before parsing: namespace qualifiers, annotations, letter case,
 // test visibility and inner types that share a name with a member.
-internal static class NameResolutionSupport
+internal static partial class NameResolutionSupport
 {
     private static readonly StringComparer IC = StringComparer.OrdinalIgnoreCase;
     private const RegexOptions I = RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant;
@@ -35,6 +35,7 @@ internal static class NameResolutionSupport
     {
         public string Name, Emit, Type;
         public bool Static, Runtime;
+        public List<string> Overloads;
         public readonly HashSet<string> Exact = new(StringComparer.Ordinal);
         public string For(string use) => Runtime && Exact.Contains(use) ? use : Emit ?? Name;
     }
@@ -455,7 +456,13 @@ internal static class NameResolutionSupport
                 if (mem.Name != null && !mem.IsCtor)
                 {
                     var isStatic = mem.Has("static");
-                    owner.Sym.Add(mem.IsMethod, mem.Name, mem.Type, isStatic);
+                    var added = owner.Sym.Add(mem.IsMethod, mem.Name, mem.Type, isStatic);
+                    if (mem.IsMethod)
+                    {
+                        var ps = SourceScanner.SplitArgs(m.Substring(mem.Paren + 1, mem.ParenEnd - mem.Paren - 1), false);
+                        var pm = ps.Count == 1 ? Regex.Match(ps[0], @"^(?:final\s+)?([\w.<>,\s]+?)\s+\w+$", RegexOptions.IgnoreCase) : Match.Empty;
+                        if (pm.Success) (added.Overloads ??= new List<string>()).Add(pm.Groups[1].Value);
+                    }
                     foreach (var x in mem.Extra) owner.Sym.Add(false, x.Name, mem.Type, isStatic);
                 }
 
@@ -721,7 +728,7 @@ internal static class NameResolutionSupport
         public int From, To, InitEnd = -1;
     }
 
-    private sealed class Resolver
+    private sealed partial class Resolver
     {
         private readonly string src, m;
         private readonly World w;
@@ -767,6 +774,7 @@ internal static class NameResolutionSupport
                     else h++;
                 }
 
+                QualifyHeaderTypes(d);
                 foreach (var mem in d.Members) Member(d, mem);
             }
 
@@ -936,6 +944,7 @@ internal static class NameResolutionSupport
             else
             {
                 cur = w.Lookup(T(i), scope);
+                if (cur == null && BareSchemaType(T(i)) is { } bare) { Put(i, "Schema." + bare.Name); cur = bare; }
                 var outer = T(i + 1) == "." && Id(i + 2) ? Unhidden(cur, T(i + 2), false) : null;
                 if (outer != null) { cur = outer; hidden = true; }
             }
@@ -971,6 +980,22 @@ internal static class NameResolutionSupport
         }
 
         private bool Hidden(TypeSym builtin, TypeSym scope) => !builtin.User && !Primitives.Contains(builtin.Name) && w.Lookup(builtin.Name, scope) is { User: true };
+
+        // A variable spelled like the built-in type would capture the bare name in C#.
+        private bool HiddenByVariable(TypeSym builtin, int i)
+        {
+            if (builtin.User || builtin.Outer != null || Primitives.Contains(builtin.Name) || T(i + 3) != "." || Is(i + 4, "class")) return false;
+            var local = FindLocal(builtin.Name, i);
+            if (local != null) return local.Name == builtin.Name && Of(local.Type).Type != builtin;
+            var field = w.Member(self, builtin.Name, false, out var owner);
+            for (var o = self?.Outer; field == null && o != null; o = o.Outer)
+            {
+                field = w.Member(o, builtin.Name, false, out owner);
+                if (field is { Static: false }) field = null;
+            }
+
+            return field != null && field.For(builtin.Name) == builtin.Name && Result(owner, field, default, false).Type != builtin;
+        }
 
         // A user type that hides a built-in one but lacks the nested type being named.
         private TypeSym Unhidden(TypeSym cur, string member, bool call)
@@ -1092,6 +1117,8 @@ internal static class NameResolutionSupport
                 if (Dot(i - 1)) { i = Access(i); continue; }
                 i = Simple(i, to);
             }
+
+            RewriteComparisons(from, to);
         }
 
         private void Query(int from, int to)
@@ -1169,7 +1196,7 @@ internal static class NameResolutionSupport
                 {
                     var after = T(e + 2);
                     var inParens = T(i - 1) == "(" && !Is(i - 2, "catch") && !Is(i - 2, "for");
-                    if (after is "=" or ";" or ":" or "," && !inParens && !(after == ":" && T(i - 1) != "(" && !Is(i - 1, "final")))
+                    if ((after is "=" or ";" or ":" or "," || after == ")" && Is(i - 2, "catch")) && !inParens && !(after == ":" && T(i - 1) != "(" && !Is(i - 1, "final")))
                     {
                         TypeRef(i, self, out var type);
                         var end = BlockEnd(e + 1, to);
@@ -1222,7 +1249,10 @@ internal static class NameResolutionSupport
                 var sym = w.Member(self, s, true, out var owner);
                 // Inner classes can call static methods of the enclosing class.
                 for (var o = self.Outer; sym == null && o != null; o = o.Outer) sym = w.Member(o, s, true, out owner);
-                if (sym != null) { Put(i, sym.For(s)); vals[i + 1] = Result(owner, sym, default, true); }
+                if (sym != null && FindLocal(s, i) is { } shadow && shadow.Name == sym.For(s) && !Keywords.Contains(s))
+                    Put(i, (sym.Static || inStatic ? owner.Path : "this") + "." + sym.For(s));
+                else if (sym != null) Put(i, sym.For(s));
+                if (sym != null) { vals[i + 1] = Result(owner, sym, default, true); PickIterableOverload(i + 1, owner, s); }
                 else if (w.IsOpen(self) && w.AnyMethod.TryGetValue(s, out var any)) Put(i, any.For(s));
                 return i + 2;
             }
@@ -1232,6 +1262,12 @@ internal static class NameResolutionSupport
             if (local != null && i < local.InitEnd)
             {
                 var outerField = w.Member(self, s, false, out var holder);
+                for (var o = self.Outer; outerField == null && o != null; o = o.Outer)
+                {
+                    var inherited = w.Member(o, s, false, out holder);
+                    if (inherited is { Static: true }) outerField = inherited;
+                }
+
                 if (outerField != null && (outerField.Static || !inStatic))
                 {
                     Put(i, (outerField.Static ? holder.Path : "this") + "." + outerField.For(s));
@@ -1267,7 +1303,20 @@ internal static class NameResolutionSupport
             var member = T(i + 2);
             var call = T(i + 3) == "(";
             var exact = use == type.Name && use != variable;
-            if (varType == type) return exact;
+            if (varType == type)
+            {
+                if (!exact || type.User) return exact;
+                // An instance method such as getDescribe() can only be meant for the variable.
+                if (call && type.Name == "SObjectType" && w.Member(type, member, true) is { Static: false }) return false;
+                // A field token is never assigned to an Id field or passed where an Id is expected.
+                if (!call && type.IsSObject && Eq(member, "Id") && T(i + 3) is "," or ")" or ";")
+                {
+                    if (T(i - 1) == "=" && namedArgs.Contains(i - 2) && T(i - 2).EndsWith("Id", StringComparison.OrdinalIgnoreCase)) return false;
+                    if (T(i - 1) == "(" && Is(i - 2, "calculatePermissionSetGroup")) return false;
+                }
+
+                return true;
+            }
             var onVar = varType == null ? null : w.Member(varType, member, call);
             if (onVar != null && !onVar.Static) return false;
             var onType = w.Member(type, member, call);
@@ -1279,6 +1328,10 @@ internal static class NameResolutionSupport
 
         private readonly HashSet<int> namedArgs = new();
 
+        // QueueSobject.SobjectType and similar fields differ only by case from the static SObjectType.
+        private static string InstanceName(TypeSym type, Sym f, string use) =>
+            type.IsSObject && Eq(f.Name, "SObjectType") && f.Exact.Contains("SobjectType") ? "SobjectType" : f.For(use);
+
         private void NamedArgs(int open, TypeSym type)
         {
             var close = t[open].Match;
@@ -1288,7 +1341,7 @@ internal static class NameResolutionSupport
                 {
                     namedArgs.Add(k);
                     var f = w.Member(type, T(k), false);
-                    if (f != null) Put(k, Eq(f.Name, "Id") ? "Id" : f.For(T(k)));
+                    if (f != null) Put(k, Eq(f.Name, "Id") ? "Id" : InstanceName(type, f, T(k)));
                 }
 
                 if (t[k].Match > k) k = t[k].Match;
@@ -1378,7 +1431,7 @@ internal static class NameResolutionSupport
                 if (Qualifier(i, self, out var q, out var keep))
                 {
                     if (!keep) Put(t[i].At, t[i + 2].At, "");
-                    if (!keep && Hidden(q, self)) return UseHidden(i + 2, q);
+                    if (!keep && (Hidden(q, self) || HiddenByVariable(q, i))) return UseHidden(i + 2, q);
                     return UseType(i + 2, q);
                 }
 
@@ -1397,7 +1450,7 @@ internal static class NameResolutionSupport
                 if (Qualifier(i, self, out var q, out var keep))
                 {
                     if (!keep) Put(t[i].At, t[i + 2].At, "");
-                    if (!keep && Hidden(q, self)) return UseHidden(i + 2, q);
+                    if (!keep && (Hidden(q, self) || HiddenByVariable(q, i))) return UseHidden(i + 2, q);
                     return UseType(i + 2, q);
                 }
 
@@ -1464,6 +1517,7 @@ internal static class NameResolutionSupport
                     return i + 3;
                 }
 
+                if (RowCause(i, type) is var rc and > 0) return rc;
                 if (!Eq(f, "class"))
                 {
                     if (!(StandardTokens.Contains(type.Name) || TokenRx.IsMatch(type.Name)))
@@ -1560,8 +1614,9 @@ internal static class NameResolutionSupport
                 var sym = w.Member(type, s, call, out var owner);
                 if (sym != null)
                 {
-                    Put(i, sym.For(s));
+                    Put(i, call || recv.IsType ? sym.For(s) : InstanceName(type, sym, s));
                     vals[slot] = Result(owner, sym, recv, call);
+                    if (call) PickIterableOverload(i + 1, owner, s);
                     return after;
                 }
 

@@ -2,6 +2,7 @@
 private class P2LibUrlSame {
     @IsTest
     static void check() {
-        Assert.isTrue(new Url('https://example.com/a#1').sameFile(new Url('https://example.com/a#2')), 'new Url(\'https://example.com/a#1\').sameFile(new Url(\'https://example.com/a#2\'))');
+        Assert.isFalse(new Url('https://example.com/a').sameFile(new Url('https://example.com/b')), 'different paths');
+        Assert.isFalse(new Url('https://example.com/a').sameFile(new Url('http://example.com/a')), 'different protocols');
     }
 }

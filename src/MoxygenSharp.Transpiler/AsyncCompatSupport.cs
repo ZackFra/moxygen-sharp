@@ -1,0 +1,95 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace MoxygenSharp.Transpiler;
+
+internal static class AsyncCompatSupport
+{
+    private static readonly Regex Qualifier = new(@"(?<![\w\.])System\s*\.\s*(AsyncOptions|QueueableDuplicateSignature|DuplicateMessageException)\b");
+    private static readonly Regex Header = new(@"\bclass\s+(?<name>\w+)\s*:\s*(?<bases>[^{]+?)(?=\s*\{)");
+    private static readonly Regex IteratorBase = new(@"^(?:global::)?(?:Apex\.System\.)?Iterator<");
+    private static readonly Regex Member = new(@"(?m)(?<=^|[;{}\s])public\s+(?<type>[\w<>\[\],\.\? ]+?)\s+(?<name>hasNext|next)\s*\(\s*\)");
+
+    public static string Preprocess(string apex, string ns)
+    {
+        if (ns == "Moxygen" || apex == null || !Qualifier.IsMatch(apex)) return apex;
+        var edits = Qualifier.Matches(SourceScanner.Mask(apex, false)).Select(m => (m.Index, m.Length, m.Groups[1].Value)).ToList();
+        return SourceScanner.Apply(apex, edits);
+    }
+
+    // Iterator<T> is a class in the runtime, so implementers derive from it and override its members.
+    public static void Apply(string dir, string ns)
+    {
+        if (ns == "Moxygen") return;
+        var sources = Directory.GetFiles(dir, "*.cs").ToDictionary(f => f, File.ReadAllText);
+        if (!sources.Values.Any(s => s.Contains("Iterator<"))) return;
+        var classes = sources.Values.SelectMany(s => Regex.Matches(s, @"\bclass\s+(\w+)").Select(m => m.Groups[1].Value)).ToHashSet();
+        foreach (var (file, code) in sources)
+        {
+            if (!code.Contains("Iterator<")) continue;
+            var masked = SourceScanner.Mask(code, true);
+            var edits = new List<(int, int, string)>();
+            foreach (Match header in Header.Matches(masked))
+            {
+                var group = header.Groups["bases"];
+                var bases = SourceScanner.SplitArgs(group.Value, true);
+                var iterator = bases.FirstOrDefault(b => IteratorBase.IsMatch(b));
+                if (iterator == null) continue;
+                var open = masked.IndexOf('{', header.Index + header.Length);
+                var close = SourceScanner.FindClose(masked, open);
+                if (close < 0) continue;
+                bases.Remove(iterator);
+                var derived = bases.Count > 0 && classes.Contains(bases[0]);
+                if (derived)
+                {
+                    var name = header.Groups["name"].Value;
+                    edits.Add((open + 1, 0, $" public static implicit operator {iterator}({name} source) => source == null ? null : new CustomIterator<{iterator.Substring(iterator.IndexOf('<') + 1)}(source.hasNext, source.next); "));
+                }
+                else
+                {
+                    bases.Insert(0, iterator);
+                    var depth = 0;
+                    var at = open;
+                    foreach (Match m in Member.Matches(masked.Substring(0, close), open))
+                    {
+                        for (; at < m.Index; at++) depth += masked[at] == '{' ? 1 : masked[at] == '}' ? -1 : 0;
+                        var type = m.Groups["type"].Value;
+                        if (depth != 1 || Regex.IsMatch(type, @"\b(override|static|abstract)\b")) continue;
+                        type = Regex.Replace(type, @"\b(virtual|new)\s+", "");
+                        edits.Add((m.Index, m.Length, $"public override {type} {m.Groups["name"].Value}()"));
+                    }
+                }
+
+                edits.Add((group.Index, group.Length, string.Join(", ", bases)));
+            }
+
+            if (edits.Count > 0) File.WriteAllText(file, SourceScanner.Apply(code, edits));
+        }
+    }
+
+    // Embeds static resources so Test.loadData finds them wherever the assembly runs.
+    public static string EmitResources(IEnumerable<string> roots, IEnumerable<string> sources)
+    {
+        if (!sources.Any(s => s.Contains("loadData", StringComparison.OrdinalIgnoreCase))) return null;
+        var calls = new StringBuilder();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in roots.Where(Directory.Exists))
+        {
+            foreach (var folder in Directory.EnumerateDirectories(root, "staticresources", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
+            {
+                foreach (var file in Directory.GetFiles(folder).OrderBy(f => f, StringComparer.Ordinal))
+                {
+                    var ext = Path.GetExtension(file).ToLowerInvariant();
+                    var name = Path.GetFileNameWithoutExtension(file);
+                    if (ext is not (".csv" or ".resource" or ".txt" or "") || new FileInfo(file).Length > 5_000_000 || !seen.Add(name)) continue;
+                    var data = Convert.ToBase64String(Encoding.UTF8.GetBytes(File.ReadAllText(file)));
+                    calls.AppendLine($"        StaticDataLoader.Register(\"{name}\", global::System.Text.Encoding.UTF8.GetString(global::System.Convert.FromBase64String(\"{data}\")));");
+                }
+            }
+        }
+
+        return calls.Length == 0 ? null :
+            "using System.Runtime.CompilerServices;\nusing Apex.System;\n\ninternal static class MoxygenStaticResourceRegistration\n{\n" +
+            "    [ModuleInitializer]\n    internal static void Register()\n    {\n" + calls + "    }\n}\n";
+    }
+}

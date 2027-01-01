@@ -51,9 +51,10 @@ public static class MoxygenBootstrap
         SetStaticField(typeof(Selector), "wasCalled", false);
         SetStaticField(typeof(fflib_IDGenerator), "fakeIdCount", 0);
         SetStaticField(typeof(OrganizationSingleton), "org", null);
-        Limits.reset();
+        Limits.ResetTransaction();
         TriggerDispatcher.ResetContext();
         AsyncRuntime.Reset();
+        Cache.Reset();
         Test.CalloutMock = null;
         Messaging.reset();
         Test.FixedSearchResults = null;
@@ -166,6 +167,7 @@ public static class MoxygenBootstrap
 
         initialized = true;
         DataCompatBridge.Install(PrepareQuery);
+        CorpusApiBridge.Install();
         LocalDatabase.QueryHandler = SecurityRuntime.Engine(LocalDatabase.QueryHandler);
         LocalDatabase.CountHandler = SecurityRuntime.Engine(LocalDatabase.CountHandler);
         LocalDatabase.AggregateHandler = SecurityRuntime.Engine(LocalDatabase.AggregateHandler);
@@ -460,20 +462,23 @@ public static class MoxygenBootstrap
             }
         }
 
+        names.UnionWith(ApexClassSources.Bodies.Keys);
         var index = 1;
         foreach (var name in names)
         {
             var id = ID.valueOf("01p" + index.ToString("000000000000"));
             ApexClassIds[name] = id;
+            ApexClassSources.Bodies.TryGetValue(name, out var body);
             var apexClass = new ApexClass
             {
                 Id = id,
+                Body = body,
                 Name = name,
                 NamespacePrefix = null,
                 Status = "Active",
                 IsValid = true,
-                ApiVersion = 61.0m,
-                LengthWithoutComments = 1
+                ApiVersion = RecipesCompat.ApiVersions.TryGetValue(name, out var version) ? version : 61.0m,
+                LengthWithoutComments = string.IsNullOrEmpty(body) ? 1 : body.Length
             };
             UpsertSetupRecord(apexClass);
             index++;
@@ -973,18 +978,28 @@ public static class MoxygenBootstrap
         }
 
         var directory = FindStaticResourceDirectory();
-        if (directory == null)
+        if (directory == null && RecipesCompat.Resources.Count == 0)
         {
             return;
         }
 
         var index = 1;
-        foreach (var file in Directory.GetFiles(directory, "*.json").OrderBy(path => path, StringComparer.Ordinal))
+        var loaded = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in (directory == null ? Array.Empty<string>() : Directory.GetFiles(directory, "*.json")).OrderBy(path => path, StringComparer.Ordinal))
         {
+            loaded.Add(Path.GetFileNameWithoutExtension(file));
             var resource = new StaticResource();
             resource.Name = Path.GetFileNameWithoutExtension(file);
             resource.Body = Blob.valueOf(File.ReadAllText(file));
             resource.Id = ID.valueOf("081" + index.ToString("000000000000"));
+            MockDatabase.doMockInsert(resource);
+            index++;
+        }
+
+        foreach (var pair in RecipesCompat.Resources.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!loaded.Add(pair.Key)) continue;
+            var resource = new StaticResource { Name = pair.Key, Body = new Blob(pair.Value), Id = ID.valueOf("081" + index.ToString("000000000000")) };
             MockDatabase.doMockInsert(resource);
             index++;
         }
@@ -1057,15 +1072,18 @@ internal static class DataCompatBridge
         var query = LocalDatabase.QueryHandler;
         var count = LocalDatabase.CountHandler;
         var aggregate = LocalDatabase.AggregateHandler;
-        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => query(s, b));
-        LocalDatabase.CountHandler = (q, b) => Run(q, prepare, s => count(s, b));
-        LocalDatabase.AggregateHandler = (q, b) => Run(q, prepare, s => DataCompatRuntime.FillEmptyAggregate(s, aggregate(s, b)));
+        SoqlCompat.Fetch = query;
+        SoqlCompat.Seed = prepare;
+        SoqlCompat.DateFunction = DateFuncs.execute;
+        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return query(s, b); });
+        LocalDatabase.CountHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return count(s, b); });
+        LocalDatabase.AggregateHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return SoqlAggregate.Run(s, b) ?? DataCompatRuntime.FillEmptyAggregate(s, aggregate(s, b)); });
     }
 
     private static T Run<T>(string soql, Action<string> prepare, Func<string, T> handler)
     {
         soql = DataCompatRuntime.StripAllRows(soql, out var allRows);
-        if (soql != null && (soql.Contains("CreatedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("LastModifiedBy.", StringComparison.OrdinalIgnoreCase)))
+        if (soql != null && (soql.Contains("CreatedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("LastModifiedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("Owner.", StringComparison.OrdinalIgnoreCase)))
         {
             prepare("User");
         }
