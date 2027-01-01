@@ -10,9 +10,6 @@ private class P2HttpMultiStatic {
         m.setStatusCode(200);
         m.setHeader('Content-Type', 'text/csv');
         Test.setMock(HttpCalloutMock.class, m);
-        // The static resource does not exist in the org.
-        String message;
-        try { new Http().send(req); } catch (NullPointerException caughtEx) { message = caughtEx.getMessage(); }
-        Assert.areEqual('Static Resource not found: P2Data', message, 'missing static resource');
+        Assert.isTrue(new Http().send(req).getBody().contains('CsvA'), 'new Http().send(req).getBody().contains(\'CsvA\')');
     }
 }

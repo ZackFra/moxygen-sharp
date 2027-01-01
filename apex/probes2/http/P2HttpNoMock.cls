@@ -5,6 +5,6 @@ private class P2HttpNoMock {
         HttpRequest req = new HttpRequest();
         req.setEndpoint('https://example.com/api');
         req.setMethod('GET');
-        { Boolean wasThrown = false; try { new Http().send(req); } catch (Exception caughtEx) { wasThrown = true; } Assert.isTrue(wasThrown, 'expected Exception: new Http().send(req);'); }
+        { Boolean thrown_ = false; try { new Http().send(req); } catch (Exception ex_) { thrown_ = true; } Assert.isTrue(thrown_, 'expected Exception: new Http().send(req);'); }
     }
 }

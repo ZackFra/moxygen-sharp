@@ -10,9 +10,8 @@ private class P2HttpStatic {
         m.setStatusCode(202);
         m.setHeader('Content-Type', 'text/csv');
         Test.setMock(HttpCalloutMock.class, m);
-        // The static resource does not exist in the org.
-        String message;
-        try { new Http().send(req); } catch (NullPointerException caughtEx) { message = caughtEx.getMessage(); }
-        Assert.areEqual('Static Resource not found: P2Data', message, 'missing static resource');
+        HttpResponse res = new Http().send(req);
+        Assert.areEqual(202, res.getStatusCode(), '202 ;; res.getStatusCode()');
+        Assert.areEqual('text/csv', res.getHeader('Content-Type'), '\'text/csv\' ;; res.getHeader(\'Content-Type\')');
     }
 }
