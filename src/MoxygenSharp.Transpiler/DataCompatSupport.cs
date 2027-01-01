@@ -240,12 +240,41 @@ internal static class DataCompatSupport
                 }
             }
 
-            edits.Add((m.Index, m.Length - 1, "Soql." + fn));
+            var target = fn == "dynamicQuery" ? SingleTarget(masked, m.Index, close) : null;
+            var wrap = target == null ? "" : target == "AggregateResult" ? "Soql.aggregateOne(" : $"Soql.single<{target}>(";
+            edits.Add((m.Index, m.Length - 1, wrap + "Soql." + fn));
             edits.Add((close, 0, extra.ToString()));
+            if (target != null) edits.Add((close + 1, 0, ")"));
         }
 
         return Apply(code, edits);
     }
+
+    // Reassignment and return of a dynamic query as a single record.
+    private static string SingleTarget(string masked, int at, int close)
+    {
+        var after = SourceScanner.NextNonSpace(masked, close + 1);
+        if (after >= masked.Length || masked[after] != ';') return null;
+        var start = masked.LastIndexOfAny(new[] { ';', '{', '}' }, Math.Max(at - 1, 0)) + 1;
+        var prefix = masked.Substring(start, at - start);
+        string type = null;
+        if (Regex.IsMatch(prefix, @"^\s*return\s*$")) type = EnclosingReturnType(masked, at);
+        else
+        {
+            var assign = Regex.Match(prefix, @"^\s*(?:this\.)?(?<name>@?\w+)\s*=\s*$");
+            if (assign.Success)
+            {
+                var decls = Regex.Matches(masked, @"(?<![\w\.<>])(?<type>[A-Z]\w*)\s+" + Regex.Escape(assign.Groups["name"].Value) + @"\s*[=;,)]");
+                type = (decls.LastOrDefault(d => d.Index < at) ?? decls.FirstOrDefault())?.Groups["type"].Value;
+            }
+        }
+
+        if (type == null || type is "ID" or "Object" or "Type" || !Regex.IsMatch(type, @"^[A-Z]\w*$")) return null;
+        return type is "SObject" or "AggregateResult" || type.EndsWith("__c") || type.EndsWith("__mdt") || StandardObjects.Contains(type) ? type : null;
+    }
+
+    private static readonly HashSet<string> StandardObjects = new(typeof(ApexTranspiler)
+        .GetField("StandardTypeNames", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null) as IEnumerable<string> ?? Array.Empty<string>());
 
     private static List<int> EnclosingBraces(string masked, int at)
     {
