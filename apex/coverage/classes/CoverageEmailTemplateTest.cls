@@ -108,23 +108,33 @@ private class CoverageEmailTemplateTest {
 
     @IsTest
     static void massEmailCapturesTemplateSend() {
-        Account account = new Account(Name = 'Mass Desk');
-        insert account;
-        Contact first = new Contact(FirstName = 'Katherine', LastName = 'Johnson', AccountId = account.Id);
-        Contact second = new Contact(FirstName = 'Dorothy', LastName = 'Vaughan', AccountId = account.Id);
+        Opportunity firstDeal = new Opportunity(
+            Name = 'Mass Deal One',
+            StageName = 'Prospecting',
+            CloseDate = Date.today()
+        );
+        Opportunity secondDeal = new Opportunity(
+            Name = 'Mass Deal Two',
+            StageName = 'Prospecting',
+            CloseDate = Date.today()
+        );
+        insert new List<Opportunity>{ firstDeal, secondDeal };
+        Contact first = new Contact(FirstName = 'Katherine', LastName = 'Johnson');
+        Contact second = new Contact(FirstName = 'Dorothy', LastName = 'Vaughan');
         insert new List<Contact>{ first, second };
-        account = [SELECT Id, Name FROM Account WHERE Id = :account.Id];
+        firstDeal = [SELECT Id, Name FROM Opportunity WHERE Id = :firstDeal.Id];
+        secondDeal = [SELECT Id, Name FROM Opportunity WHERE Id = :secondDeal.Id];
         EmailTemplate template = insertTemplate(
             'Coverage Mass',
             'Coverage_Mass',
             'Mass {!Contact.FirstName}',
-            'Hello {!Contact.FirstName} at {!Account.Name}'
+            'Hello {!Contact.FirstName} at {!Opportunity.Name}'
         );
 
         Messaging.MassEmailMessage mail = new Messaging.MassEmailMessage();
         mail.setTemplateId(template.Id);
         mail.setTargetObjectIds(new Id[] { first.Id, second.Id });
-        mail.setWhatIds(new Id[] { account.Id, account.Id });
+        mail.setWhatIds(new Id[] { firstDeal.Id, secondDeal.Id });
         mail.setSaveAsActivity(false);
         mail.setDescription('Coverage mass');
 
@@ -140,12 +150,13 @@ private class CoverageEmailTemplateTest {
         Messaging.SingleEmailMessage firstCaptured = Messaging.sentEmails()[0];
         Messaging.SingleEmailMessage secondCaptured = Messaging.sentEmails()[1];
         Assert.areEqual('Mass Katherine', firstCaptured.getSubject(), 'first mass subject');
-        Assert.areEqual('Hello Katherine at ' + account.Name, firstCaptured.getPlainTextBody(), 'first mass body');
+        Assert.areEqual('Hello Katherine at ' + firstDeal.Name, firstCaptured.getPlainTextBody(), 'first mass body');
         Assert.areEqual(first.Id, firstCaptured.getTargetObjectId(), 'first mass target');
+        Assert.areEqual(firstDeal.Id, firstCaptured.getWhatId(), 'first mass what id');
         Assert.areEqual('Mass Dorothy', secondCaptured.getSubject(), 'second mass subject');
-        Assert.areEqual('Hello Dorothy at ' + account.Name, secondCaptured.getPlainTextBody(), 'second mass body');
+        Assert.areEqual('Hello Dorothy at ' + secondDeal.Name, secondCaptured.getPlainTextBody(), 'second mass body');
         Assert.areEqual(second.Id, secondCaptured.getTargetObjectId(), 'second mass target');
-        Assert.areEqual(account.Id, secondCaptured.getWhatId(), 'second mass what id');
+        Assert.areEqual(secondDeal.Id, secondCaptured.getWhatId(), 'second mass what id');
     }
 
     private static EmailTemplate insertTemplate(String name, String developerName, String subject, String body) {
