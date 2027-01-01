@@ -1655,6 +1655,11 @@ public static class ApexTranspiler
                 index--;
                 continue;
             }
+            else if (depth == 0 && ch == '>' && GenericSpan.Start(text, index) is var open and >= 0)
+            {
+                index = open - 1;
+                continue;
+            }
             else if (depth == 0 && (ch is ';' or ',' or '=' or '<' or '>' or '!' or '&' or '|' or '?' or ':'))
             {
                 break;
@@ -1703,6 +1708,11 @@ public static class ApexTranspiler
             else if (depth == 0 && ch == '?' && index + 1 < text.Length && text[index + 1] == '.')
             {
                 index++;
+                continue;
+            }
+            else if (depth == 0 && ch == '<' && GenericSpan.End(text, index) is var close and >= 0)
+            {
+                index = close + 1;
                 continue;
             }
             else if (depth == 0 && (ch is ';' or ',' or '=' or '<' or '>' or '&' or '|' or '?' or ':'))
