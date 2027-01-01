@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `c3e5951` (`Merge pull request #46`). Coverage on master after that merge was 164 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-2-3b68`. Local coverage on that branch is 170.
+Master is `4b97060` (`Merge pull request #47`). Coverage on master after that merge was 170 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-3-3b68`. Local coverage on that branch is 180.
 
 ## Landed on master
 
@@ -64,13 +64,14 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #44 | `eb58216` | CI runs on pull requests only, so a pull request shows one `test` check. |
 | #45 | `f799bc7` | Task and Event formulas evaluate `What.Name`, `Who.Name`, and `Who.Email`. Formula apply runs after the query-row governor check. Coverage on that rebased branch: 163. |
 | #46 | `c3e5951` | Recurring Holiday dates close the matching BusinessHours dates. Coverage on that rebased branch: 164. |
+| #47 | `4b97060` | Formula `$Organization`, `$Profile`, `$UserRole`, `TODAY()`, and `NOW()`. `Messaging.renderEmailTemplate` renders template bodies. Coverage on that branch: 170. |
 
 ## Still missing or partial
 
-- Formula gaps: namespaced labels, `$Api`, `$System`, `$Setup`, `$Permission`, and `TIMENOW()`. Nested polymorphic paths such as `What.Account.Name`, and type-specific fields that are not shared across lookup targets, stay blank. `$UserRole` stays blank because the current user has no role. `$Organization`, `$Profile`, `TODAY()`, and `NOW()` evaluate on `cursor/moxygen-coverage-2-3b68`. Parent-relationship formulas, `$User` / `$Label`, polymorphic `What.Name` and `Who.Email`, and roll-up summaries evaluate on master. Roll-ups still apply only one equals filter, custom parent child-relationship describes are not registered, and roll-up changes do not rewrite stored parent rows or fire workflow.
-- JSON parser gaps: `getCurrentToken` returns `NOT_AVAILABLE` when there is no current token, `VALUE_EMBEDDED_OBJECT` is unused, and typed getters do not strictly require the documented token type.
-- Email still lacks Visualforce templates and mass-email daily limits. `renderEmailTemplate` body rendering is on `cursor/moxygen-coverage-2-3b68`. Contact and Lead recipient opt-out, and `allOrNothing` throwing `EmailException`, are on master. Plain email addresses are not checked against opt-out. `SEND` ignores opt-out.
-- Holiday recurrence is on master. Holiday-to-BusinessHours affiliation is not exposed, so every holiday still applies to every non-24-hour business hours record. `NextOccurrenceDate` is not computed, and recurrence field validation is not enforced.
+- Formula gaps: namespaced labels, `$Api`, `$System`, `$Setup`, `$Permission`, and `TIMENOW()`. Nested polymorphic paths such as `What.Account.Name`, and type-specific fields that are not shared across lookup targets, stay blank. `$UserRole` stays blank because the current user has no role. `$Organization`, `$Profile`, `TODAY()`, and `NOW()` evaluate on master. Parent-relationship formulas, `$User` / `$Label`, polymorphic `What.Name` and `Who.Email`, and roll-up summaries also evaluate. Roll-ups still apply only one equals filter, custom parent child-relationship describes are not registered, and roll-up changes do not rewrite stored parent rows or fire workflow.
+- JSON parser gaps: `VALUE_EMBEDDED_OBJECT` is unused, `getText` for structural tokens may still be incomplete, and invalid JSON may surface as a raw parser error. Token-type getter checks and a null `getCurrentToken` are on `cursor/moxygen-coverage-3-3b68`.
+- Email still lacks Visualforce templates and mass-email daily limits. `renderEmailTemplate` body rendering is on master. Contact and Lead recipient opt-out, and `allOrNothing` throwing `EmailException`, are on master. Plain email addresses are not checked against opt-out. `SEND` ignores opt-out.
+- Holiday recurrence is on master. Holiday-to-BusinessHours affiliation is not exposed, so every holiday still applies to every non-24-hour business hours record. The current Salesforce Holiday object reference does not expose `NextOccurrenceDate`, so that field is not added. Recurrence field validation is not enforced.
 - Sharing, field-level security, and `WITH USER_MODE` enforcement. `WITH USER_MODE` is stripped so queries still run.
 - Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual.
 - Record types beyond the master describe stub and stored `RecordTypeId`.
@@ -80,8 +81,8 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- `cursor/moxygen-coverage-2-3b68`: formula `$Organization`, `$Profile`, `$UserRole`, `TODAY()`, and `NOW()`, plus `Messaging.renderEmailTemplate`. Local coverage: 170. Later coverage slices stay on this branch.
+- `cursor/moxygen-coverage-3-3b68`: JSONParser typed getters require the documented token, and `getCurrentToken` returns null when no token is current. Local coverage: 180. Later coverage slices stay on this branch.
 
 ## Next slice
 
-Land the formula-global and email-render branch after CI, then tighten JSON parser token checks.
+Land the JSON parser token branch after CI, then finish remaining JSONParser text behavior, formula `TIMENOW()`, and documented mass-email limits.
