@@ -19,7 +19,6 @@ public static partial class StatusCode
 {
     public const string INSUFFICIENT_ACCESS_OR_READONLY = "INSUFFICIENT_ACCESS_OR_READONLY";
     public const string INSUFFICIENT_ACCESS = "INSUFFICIENT_ACCESS";
-    public const string CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY = "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY";
 }
 
 public static partial class DataCompatRuntime
