@@ -278,6 +278,14 @@ public class Map<TKey, TValue> : Dictionary<TKey, TValue>
         }
     }
 
+    public void putAll<T>(List<T> records) where T : SObject
+    {
+        foreach (var record in records)
+        {
+            this[(TKey)(object)record.Id] = (TValue)(object)record;
+        }
+    }
+
     public TValue get(TKey key) => TryGetValue(key, out var value) ? value : default;
     public bool containsKey(TKey key) => ContainsKey(key);
     public bool containsValue(TValue value) => Values.Contains(value);

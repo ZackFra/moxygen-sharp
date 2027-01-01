@@ -499,10 +499,18 @@ public class Database
 
     public class QueryLocator
     {
+        private readonly Func<List<SObject>> source;
         public string Query { get; }
         public QueryLocator(string query) { Query = query; }
-        public List<SObject> records() => Database.query(Query);
-        public Iterator<SObject> iterator() => records().iterator();
+        public QueryLocator(string query, Func<List<SObject>> source) { Query = query; this.source = source; }
+        public string getQuery() => Query;
+        public List<SObject> records() => source == null ? Database.query(Query) : source();
+        public QueryLocatorIterator iterator() => new(records());
+    }
+
+    public class QueryLocatorIterator : Iterator<SObject>
+    {
+        public QueryLocatorIterator(IEnumerable<SObject> source) : base(source) { }
     }
 
     public class DMLOptions
@@ -709,6 +717,15 @@ public class Database
     }
 
     public static QueryLocator getQueryLocator(string query) => new(query);
+    public static QueryLocator getQueryLocator(string query, Apex.System.System.AccessLevel accessLevel) => new(query);
+    public static QueryLocator getQueryLocatorWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel) =>
+        new(query, () => queryWithBinds(query, binds, accessLevel));
+    public static QueryLocator getQueryLocator(IEnumerable<SObject> rows)
+    {
+        var captured = new List<SObject>(rows);
+        return new QueryLocator(null, () => captured);
+    }
+    public static QueryLocator getQueryLocator(IEnumerable<SObject> rows, Apex.System.System.AccessLevel accessLevel) => getQueryLocator(rows);
 
     public static ID executeBatch(object batch) => executeBatch(batch, 200);
     public static ID executeBatch(object batch, int scope)
