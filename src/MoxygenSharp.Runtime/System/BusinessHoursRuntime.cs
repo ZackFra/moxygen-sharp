@@ -391,29 +391,32 @@ internal static class BusinessHoursRuntime
     {
         foreach (var holiday in HolidayClosures())
         {
-            if (!holiday.AppliesOn(day) && !holiday.AppliesOn(day.AddDays(1)) && !holiday.AppliesOn(day.AddDays(-1)))
+            foreach (var candidate in new[] { day.AddDays(-1), day, day.AddDays(1) })
             {
-                continue;
-            }
-
-            var closed = holiday.Interval();
-            for (var i = intervals.Count - 1; i >= 0; i--)
-            {
-                var current = intervals[i];
-                if (closed.End <= current.Start || closed.Start >= current.End)
+                if (!holiday.AppliesOn(candidate))
                 {
                     continue;
                 }
 
-                intervals.RemoveAt(i);
-                if (closed.Start > current.Start)
+                var closed = holiday.IntervalOn(candidate);
+                for (var i = intervals.Count - 1; i >= 0; i--)
                 {
-                    intervals.Add(new OpenInterval(current.Start, closed.Start));
-                }
+                    var current = intervals[i];
+                    if (closed.End <= current.Start || closed.Start >= current.End)
+                    {
+                        continue;
+                    }
 
-                if (closed.End < current.End)
-                {
-                    intervals.Add(new OpenInterval(closed.End, current.End));
+                    intervals.RemoveAt(i);
+                    if (closed.Start > current.Start)
+                    {
+                        intervals.Add(new OpenInterval(current.Start, closed.Start));
+                    }
+
+                    if (closed.End < current.End)
+                    {
+                        intervals.Add(new OpenInterval(closed.End, current.End));
+                    }
                 }
             }
         }
@@ -423,7 +426,12 @@ internal static class BusinessHoursRuntime
     {
         foreach (var holiday in HolidayClosures())
         {
-            var closed = holiday.Interval();
+            if (!holiday.AppliesOn(local.Date))
+            {
+                continue;
+            }
+
+            var closed = holiday.IntervalOn(local.Date);
             if (local >= closed.Start && local < closed.End)
             {
                 return true;
@@ -449,7 +457,7 @@ internal static class BusinessHoursRuntime
         try
         {
             rows = LocalDatabase.QueryHandler?.Invoke(
-                "SELECT Id, ActivityDate, IsAllDay, StartTimeInMinutes, EndTimeInMinutes, IsRecurrence FROM Holiday",
+                "SELECT Id, ActivityDate, IsAllDay, StartTimeInMinutes, EndTimeInMinutes, IsRecurrence, RecurrenceType, RecurrenceInterval, RecurrenceDayOfMonth, RecurrenceDayOfWeekMask, RecurrenceInstance, RecurrenceMonthOfYear, RecurrenceStartDate, RecurrenceEndDateOnly FROM Holiday",
                 new Map<string, object>()) ?? new List<SObject>();
         }
         catch (Exception)
@@ -459,14 +467,6 @@ internal static class BusinessHoursRuntime
 
         foreach (var row in rows)
         {
-            // Recurrence expansion is not implemented; a recurring Holiday still
-            // closes its stored ActivityDate when that date is present.
-            var date = AsDate(row.get("ActivityDate"));
-            if (date == null)
-            {
-                continue;
-            }
-
             var startMinutes = AsInt(row.get("StartTimeInMinutes"));
             var endMinutes = AsInt(row.get("EndTimeInMinutes"));
             var allDay = row.get("IsAllDay") is bool allDayFlag
@@ -477,7 +477,11 @@ internal static class BusinessHoursRuntime
                 continue;
             }
 
-            closures.Add(new HolidayClosure(date.Value, allDay, startMinutes ?? 0, endMinutes ?? 0));
+            var closure = HolidayClosure.FromRow(row, allDay, startMinutes ?? 0, endMinutes ?? 0);
+            if (closure != null)
+            {
+                closures.Add(closure);
+            }
         }
 
         return closures;
@@ -665,29 +669,458 @@ internal static class BusinessHoursRuntime
 
     private sealed class HolidayClosure
     {
-        public HolidayClosure(global::System.DateTime date, bool allDay, int startMinutes, int endMinutes)
+        private HolidayClosure(
+            global::System.DateTime? date,
+            bool allDay,
+            int startMinutes,
+            int endMinutes,
+            RecurrenceRule recurrence)
         {
-            Date = date.Date;
+            Date = date?.Date;
             AllDay = allDay;
             StartMinutes = startMinutes;
             EndMinutes = endMinutes;
+            Recurrence = recurrence;
         }
 
-        public global::System.DateTime Date { get; }
+        public global::System.DateTime? Date { get; }
         public bool AllDay { get; }
         public int StartMinutes { get; }
         public int EndMinutes { get; }
+        public RecurrenceRule Recurrence { get; }
 
-        public bool AppliesOn(global::System.DateTime day) => day.Date == Date;
-
-        public OpenInterval Interval()
+        public static HolidayClosure FromRow(SObject row, bool allDay, int startMinutes, int endMinutes)
         {
-            if (AllDay)
+            var activityDate = AsDate(row.get("ActivityDate"));
+            if (row.get("IsRecurrence") is bool recurring && recurring)
             {
-                return new OpenInterval(Date, Date.AddDays(1));
+                var rule = RecurrenceRule.FromRow(row, activityDate);
+                if (rule != null)
+                {
+                    return new HolidayClosure(null, allDay, startMinutes, endMinutes, rule);
+                }
             }
 
-            return new OpenInterval(Date.AddMinutes(StartMinutes), Date.AddMinutes(EndMinutes));
+            if (activityDate == null)
+            {
+                return null;
+            }
+
+            return new HolidayClosure(activityDate, allDay, startMinutes, endMinutes, null);
+        }
+
+        public bool AppliesOn(global::System.DateTime day)
+        {
+            day = day.Date;
+            if (Recurrence != null)
+            {
+                return Recurrence.Matches(day);
+            }
+
+            return Date != null && day == Date.Value;
+        }
+
+        public OpenInterval IntervalOn(global::System.DateTime day)
+        {
+            day = day.Date;
+            if (AllDay)
+            {
+                return new OpenInterval(day, day.AddDays(1));
+            }
+
+            return new OpenInterval(day.AddMinutes(StartMinutes), day.AddMinutes(EndMinutes));
         }
     }
+
+    private sealed class RecurrenceRule
+    {
+        private RecurrenceRule(
+            string type,
+            int interval,
+            int? dayOfMonth,
+            int? dayOfWeekMask,
+            string instance,
+            int? monthOfYear,
+            global::System.DateTime start,
+            global::System.DateTime? end)
+        {
+            Type = type;
+            Interval = interval;
+            DayOfMonth = dayOfMonth;
+            DayOfWeekMask = dayOfWeekMask;
+            Instance = instance;
+            MonthOfYear = monthOfYear;
+            Start = start.Date;
+            End = end?.Date;
+        }
+
+        public string Type { get; }
+        public int Interval { get; }
+        public int? DayOfMonth { get; }
+        public int? DayOfWeekMask { get; }
+        public string Instance { get; }
+        public int? MonthOfYear { get; }
+        public global::System.DateTime Start { get; }
+        public global::System.DateTime? End { get; }
+
+        public static RecurrenceRule FromRow(SObject row, global::System.DateTime? activityDate)
+        {
+            var type = AsString(row.get("RecurrenceType"));
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                return null;
+            }
+
+            var start = AsDate(row.get("RecurrenceStartDate")) ?? activityDate;
+            if (start == null)
+            {
+                return null;
+            }
+
+            var interval = AsInt(row.get("RecurrenceInterval")) ?? 1;
+            if (interval < 1)
+            {
+                interval = 1;
+            }
+
+            var dayOfMonth = AsInt(row.get("RecurrenceDayOfMonth"));
+            var mask = AsInt(row.get("RecurrenceDayOfWeekMask"));
+            var instance = AsString(row.get("RecurrenceInstance"));
+            var month = MonthNumber(AsString(row.get("RecurrenceMonthOfYear")));
+            var end = AsDate(row.get("RecurrenceEndDateOnly"));
+
+            switch (type)
+            {
+                case "RecursDaily":
+                    break;
+                case "RecursEveryWeekday":
+                    mask ??= 62;
+                    break;
+                case "RecursWeekly":
+                    if (mask == null)
+                    {
+                        return null;
+                    }
+
+                    break;
+                case "RecursMonthly":
+                    if (dayOfMonth == null || dayOfMonth < 1 || dayOfMonth > 31)
+                    {
+                        return null;
+                    }
+
+                    break;
+                case "RecursMonthlyNth":
+                    if (mask == null || string.IsNullOrWhiteSpace(instance))
+                    {
+                        return null;
+                    }
+
+                    break;
+                case "RecursYearly":
+                    if (dayOfMonth == null || dayOfMonth < 1 || dayOfMonth > 31 || month == null)
+                    {
+                        return null;
+                    }
+
+                    break;
+                case "RecursYearlyNth":
+                    if (mask == null || string.IsNullOrWhiteSpace(instance) || month == null)
+                    {
+                        return null;
+                    }
+
+                    break;
+                default:
+                    return null;
+            }
+
+            return new RecurrenceRule(type, interval, dayOfMonth, mask, instance, month, start.Value, end);
+        }
+
+        public bool Matches(global::System.DateTime day)
+        {
+            day = day.Date;
+            if (day < Start)
+            {
+                return false;
+            }
+
+            if (End != null && day > End.Value)
+            {
+                return false;
+            }
+
+            switch (Type)
+            {
+                case "RecursDaily":
+                    return (day - Start).Days % Interval == 0;
+                case "RecursEveryWeekday":
+                    return MaskContains(DayOfWeekMask ?? 62, day.DayOfWeek);
+                case "RecursWeekly":
+                    return MatchesWeekly(day);
+                case "RecursMonthly":
+                    return MatchesMonthly(day);
+                case "RecursMonthlyNth":
+                    return MatchesMonthlyNth(day);
+                case "RecursYearly":
+                    return MatchesYearly(day);
+                case "RecursYearlyNth":
+                    return MatchesYearlyNth(day);
+                default:
+                    return false;
+            }
+        }
+
+        private bool MatchesWeekly(global::System.DateTime day)
+        {
+            if (!MaskContains(DayOfWeekMask ?? 0, day.DayOfWeek))
+            {
+                return false;
+            }
+
+            var first = Start;
+            while (first.DayOfWeek != day.DayOfWeek)
+            {
+                first = first.AddDays(1);
+            }
+
+            var days = (day - first).Days;
+            return days >= 0 && days % (Interval * 7) == 0;
+        }
+
+        private bool MatchesMonthly(global::System.DateTime day)
+        {
+            if (DayOfMonth == null || day.Day != DayOfMonth.Value)
+            {
+                return false;
+            }
+
+            var first = FirstMonthlyOccurrence();
+            if (first == null)
+            {
+                return false;
+            }
+
+            var months = MonthDelta(first.Value, day);
+            return months >= 0 && months % Interval == 0;
+        }
+
+        private bool MatchesMonthlyNth(global::System.DateTime day)
+        {
+            if (!MaskContains(DayOfWeekMask ?? 0, day.DayOfWeek) || !MatchesInstance(day, Instance))
+            {
+                return false;
+            }
+
+            var first = FirstMonthlyNthOccurrence(day.DayOfWeek);
+            if (first == null)
+            {
+                return false;
+            }
+
+            var months = MonthDelta(first.Value, day);
+            return months >= 0 && months % Interval == 0;
+        }
+
+        private bool MatchesYearly(global::System.DateTime day)
+        {
+            if (DayOfMonth == null || MonthOfYear == null || day.Month != MonthOfYear.Value || day.Day != DayOfMonth.Value)
+            {
+                return false;
+            }
+
+            var first = FirstYearlyOccurrence();
+            if (first == null)
+            {
+                return false;
+            }
+
+            var years = day.Year - first.Value.Year;
+            return years >= 0 && years % Interval == 0;
+        }
+
+        private bool MatchesYearlyNth(global::System.DateTime day)
+        {
+            if (MonthOfYear == null ||
+                day.Month != MonthOfYear.Value ||
+                !MaskContains(DayOfWeekMask ?? 0, day.DayOfWeek) ||
+                !MatchesInstance(day, Instance))
+            {
+                return false;
+            }
+
+            var first = FirstYearlyNthOccurrence(day.DayOfWeek);
+            if (first == null)
+            {
+                return false;
+            }
+
+            var years = day.Year - first.Value.Year;
+            return years >= 0 && years % Interval == 0;
+        }
+
+        private global::System.DateTime? FirstMonthlyOccurrence()
+        {
+            if (DayOfMonth == null)
+            {
+                return null;
+            }
+
+            var cursor = new global::System.DateTime(Start.Year, Start.Month, 1);
+            for (var i = 0; i < 48; i++)
+            {
+                if (DayOfMonth.Value <= global::System.DateTime.DaysInMonth(cursor.Year, cursor.Month))
+                {
+                    var candidate = new global::System.DateTime(cursor.Year, cursor.Month, DayOfMonth.Value);
+                    if (candidate >= Start)
+                    {
+                        return candidate;
+                    }
+                }
+
+                cursor = cursor.AddMonths(1);
+            }
+
+            return null;
+        }
+
+        private global::System.DateTime? FirstMonthlyNthOccurrence(global::System.DayOfWeek dayOfWeek)
+        {
+            var cursor = Start;
+            for (var i = 0; i < 400; i++)
+            {
+                if (cursor.DayOfWeek == dayOfWeek && MatchesInstance(cursor, Instance))
+                {
+                    return cursor;
+                }
+
+                cursor = cursor.AddDays(1);
+            }
+
+            return null;
+        }
+
+        private global::System.DateTime? FirstYearlyOccurrence()
+        {
+            if (DayOfMonth == null || MonthOfYear == null)
+            {
+                return null;
+            }
+
+            for (var year = Start.Year; year <= Start.Year + 8; year++)
+            {
+                if (DayOfMonth.Value > global::System.DateTime.DaysInMonth(year, MonthOfYear.Value))
+                {
+                    continue;
+                }
+
+                var candidate = new global::System.DateTime(year, MonthOfYear.Value, DayOfMonth.Value);
+                if (candidate >= Start)
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
+        }
+
+        private global::System.DateTime? FirstYearlyNthOccurrence(global::System.DayOfWeek dayOfWeek)
+        {
+            if (MonthOfYear == null)
+            {
+                return null;
+            }
+
+            for (var year = Start.Year; year <= Start.Year + 8; year++)
+            {
+                var days = global::System.DateTime.DaysInMonth(year, MonthOfYear.Value);
+                for (var day = 1; day <= days; day++)
+                {
+                    var candidate = new global::System.DateTime(year, MonthOfYear.Value, day);
+                    if (candidate < Start)
+                    {
+                        continue;
+                    }
+
+                    if (candidate.DayOfWeek == dayOfWeek && MatchesInstance(candidate, Instance))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private static int MonthDelta(global::System.DateTime start, global::System.DateTime day) =>
+            (day.Year - start.Year) * 12 + (day.Month - start.Month);
+
+        private static bool MaskContains(int mask, global::System.DayOfWeek dayOfWeek) =>
+            (mask & (1 << (int)dayOfWeek)) != 0;
+
+        private static bool MatchesInstance(global::System.DateTime day, string instance)
+        {
+            if (string.IsNullOrWhiteSpace(instance))
+            {
+                return false;
+            }
+
+            switch (instance)
+            {
+                case "First":
+                    return day.Day <= 7;
+                case "Second":
+                    return day.Day >= 8 && day.Day <= 14;
+                case "Third":
+                    return day.Day >= 15 && day.Day <= 21;
+                case "Fourth":
+                    return day.Day >= 22 && day.Day <= 28;
+                case "Last":
+                    return global::System.DateTime.DaysInMonth(day.Year, day.Month) - day.Day < 7;
+                default:
+                    return false;
+            }
+        }
+
+        private static int? MonthNumber(string month)
+        {
+            if (string.IsNullOrWhiteSpace(month))
+            {
+                return null;
+            }
+
+            switch (month.Trim())
+            {
+                case "January":
+                    return 1;
+                case "February":
+                    return 2;
+                case "March":
+                    return 3;
+                case "April":
+                    return 4;
+                case "May":
+                    return 5;
+                case "June":
+                    return 6;
+                case "July":
+                    return 7;
+                case "August":
+                    return 8;
+                case "September":
+                    return 9;
+                case "October":
+                    return 10;
+                case "November":
+                    return 11;
+                case "December":
+                    return 12;
+                default:
+                    return null;
+            }
+        }
+    }
+
+    private static string AsString(object value) => value as string;
 }

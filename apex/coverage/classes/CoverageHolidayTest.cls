@@ -1,7 +1,8 @@
 @IsTest
 private class CoverageHolidayTest {
-    // Recurrence expansion is not implemented. Recurring Holiday rows are
-    // queryable, and BusinessHours only honors the stored ActivityDate.
+    // Recurring Holiday rows expand from RecurrenceType and the related
+    // recurrence fields into the dates BusinessHours closes. A blank
+    // RecurrenceEndDateOnly continues until the evaluated dates end.
     // Salesforce does not expose the Holiday-to-BusinessHours junction, so
     // every Holiday suspends every non-24-hour BusinessHours record in this runtime.
     // Business hours set to 24 hours stay open on holidays.
@@ -104,7 +105,7 @@ private class CoverageHolidayTest {
     }
 
     @IsTest
-    static void recurringHolidayFieldsAreStoredWithoutExpansion() {
+    static void recurringHolidayFieldsAreStoredAndYearlyDatesClose() {
         Holiday yearly = new Holiday(
             Name = 'Yearly shutdown',
             ActivityDate = Date.newInstance(2026, 1, 7),
@@ -134,11 +135,15 @@ private class CoverageHolidayTest {
         insert weekday;
         Assert.isFalse(
             BusinessHours.isWithin(weekday.Id, Datetime.newInstanceGmt(2026, 1, 7, 10, 0, 0)),
-            'stored activity date still closes hours'
+            'stored yearly occurrence closes hours'
+        );
+        Assert.isFalse(
+            BusinessHours.isWithin(weekday.Id, Datetime.newInstanceGmt(2027, 1, 7, 10, 0, 0)),
+            'later yearly occurrence closes hours'
         );
         Assert.isTrue(
-            BusinessHours.isWithin(weekday.Id, Datetime.newInstanceGmt(2027, 1, 7, 10, 0, 0)),
-            'later yearly occurrence is not expanded'
+            BusinessHours.isWithin(weekday.Id, Datetime.newInstanceGmt(2027, 1, 8, 10, 0, 0)),
+            'non-occurrence weekday stays open'
         );
     }
 
