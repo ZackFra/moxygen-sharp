@@ -57,14 +57,17 @@ private class CoverageFormulaGlobalTest {
 
         Datetime before = Datetime.now();
         CoverageFormula__c found = [SELECT TodayDate__c, TomorrowDate__c, LowerTodayDate__c, NowStamp__c, LowerNowStamp__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        // Formula getters re-evaluate NOW() on read, so capture those values before the end of the window.
+        Datetime nowStamp = found.NowStamp__c;
+        Datetime lowerNowStamp = found.LowerNowStamp__c;
         Datetime after = Datetime.now();
 
         Assert.areEqual(Date.today(), found.TodayDate__c, 'today matches the runtime date');
         Assert.areEqual(Date.today().addDays(1), found.TomorrowDate__c, 'today plus one day');
         Assert.areEqual(Date.today(), found.LowerTodayDate__c, 'lowercase today');
         Assert.areEqual(Date.today(), record.TodayDate__c, 'in-memory today');
-        Assert.isNotNull(found.NowStamp__c, 'now is present');
-        Assert.isTrue(found.NowStamp__c >= before && found.NowStamp__c <= after, 'now matches the runtime datetime');
-        Assert.isTrue(found.LowerNowStamp__c >= before && found.LowerNowStamp__c <= after, 'lowercase now matches the runtime datetime');
+        Assert.isNotNull(nowStamp, 'now is present');
+        Assert.isTrue(nowStamp >= before && nowStamp <= after, 'now matches the runtime datetime');
+        Assert.isTrue(lowerNowStamp >= before && lowerNowStamp <= after, 'lowercase now matches the runtime datetime');
     }
 }
