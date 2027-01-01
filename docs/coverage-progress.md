@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `0388253` (`Merge pull request #40`). Coverage after that merge: 142 Apex tests in `apex/coverage`.
+Master is `a43bb02` (`Merge pull request #41`). Coverage on the rebased getter branch was 149 Apex tests in `apex/coverage`. Master coverage measured just before that merge was 142.
 
 ## Landed on master
 
