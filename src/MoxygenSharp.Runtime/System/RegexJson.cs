@@ -52,21 +52,34 @@ public class JSONParser
     private readonly List<(JSONToken Token, string Text, string Name, int Start, int End)> tokens = new();
     private int index = -1;
     private bool currentCleared;
+    private bool tokensReady;
     private JSONToken? lastClearedToken;
 
     public JSONParser(string json)
     {
         utf8 = global::System.Text.Encoding.UTF8.GetBytes(json ?? "null");
+    }
+
+    private void EnsureTokens()
+    {
+        if (tokensReady)
+        {
+            return;
+        }
+
         try
         {
             ReadTokens();
+            tokensReady = true;
         }
         catch (JSONException)
         {
+            tokens.Clear();
             throw;
         }
         catch (global::System.Exception ex)
         {
+            tokens.Clear();
             throw new JSONException(ex.Message, ex);
         }
     }
@@ -132,6 +145,7 @@ public class JSONParser
 
     public JSONToken? nextToken()
     {
+        EnsureTokens();
         index++;
         currentCleared = false;
         return index < tokens.Count ? tokens[index].Token : null;
@@ -462,7 +476,22 @@ public static class JSON
         generator.writeObject(ToPlain(value, suppressApexObjectNulls));
         return generator.getAsString();
     }
-    public static object deserializeUntyped(string json) => FromElement(JsonDocument.Parse(json).RootElement);
+    public static object deserializeUntyped(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return FromElement(document.RootElement);
+        }
+        catch (JSONException)
+        {
+            throw;
+        }
+        catch (global::System.Exception ex)
+        {
+            throw new JSONException(ex.Message, ex);
+        }
+    }
 
     public static object deserialize(string json, Type apexType) => Deserialize(json, apexType, false);
 
