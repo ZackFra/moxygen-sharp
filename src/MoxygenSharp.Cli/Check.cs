@@ -311,7 +311,7 @@ internal static class Check
     }
 
     /// <summary>Clusters for errors whose cause is clear from the surrounding syntax.</summary>
-    private static string Contextual(Diagnostic d)
+    internal static string Contextual(Diagnostic d)
     {
         if (d.Id is not ("CS0246" or "CS0103" or "CS0118" or "CS0119") || d.Location.SourceTree == null) return null;
         var node = d.Location.SourceTree.GetRoot().FindNode(d.Location.SourceSpan, getInnermostNodeForTie: true);
@@ -343,7 +343,7 @@ internal static class Check
         return local != null && local.Contains(name) && (e.Code is "CS0103" or "CS0246" || projectTypes.Contains(q[^1].Split('.')[0]) || projectTypes.Contains(q[0].Split('.')[0]));
     }
 
-    private static IReadOnlyList<TranspileResult> TranspileIndividually(string root, string work)
+    internal static IReadOnlyList<TranspileResult> TranspileIndividually(string root, string work)
     {
         var results = new List<TranspileResult>();
         var scratch = Path.Combine(work, "single");
@@ -371,7 +371,7 @@ internal static class Check
         return results;
     }
 
-    private static List<MetadataReference> References()
+    internal static List<MetadataReference> References()
     {
         var runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location);
         var packs = Path.GetFullPath(Path.Combine(runtimeDir, "..", "..", "..", "packs", "Microsoft.NETCore.App.Ref"));

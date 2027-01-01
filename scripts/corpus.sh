@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Real-world compatibility corpus: scripts/corpus.sh [--top N] [--list] [project...]
+# Real-world compatibility corpus: scripts/corpus.sh [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
 # Fetches pinned, permissively licensed Apex projects into a cache outside the repository,
 # runs `moxygen-sharp check` on each, and prints a table plus the top error clusters.
+# --run executes each project's tests with `moxygen-sharp check-run`, after dropping files
+# that do not compile and their dependents. Reports go to <cache>/run-reports.
 # Not part of CI.
 #
 # Environment:
 #   MOXYGEN_CORPUS_CACHE    cache directory (default: ${XDG_CACHE_HOME:-~/.cache}/moxygen-sharp/corpus)
 #   MOXYGEN_CORPUS_JOBS     parallel checks (default: 4)
-#   MOXYGEN_CORPUS_TIMEOUT  seconds per project (default: 600)
+#   MOXYGEN_CORPUS_TIMEOUT  seconds per project (default: 600, or 1800 with --run)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,19 +29,28 @@ projects=(
   "jamessimone/apex-rollup|091cc2cd2f3cf44914df49009c61023fa0a91d91|MIT|rollup"
 )
 
-usage() { echo "Usage: scripts/corpus.sh [--top N] [--list] [project...]" >&2; exit 2; }
+usage() { echo "Usage: scripts/corpus.sh [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
 
 top=25
 list=0
+command=check
+report_dir=reports
+extra=()
 wanted=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --top) [ $# -ge 2 ] || usage; top="$2"; shift 2 ;;
     --list) list=1; shift ;;
+    --run) command=check-run; report_dir=run-reports; shift ;;
+    --timeout) [ $# -ge 2 ] || usage; extra+=(--timeout "$2"); shift 2 ;;
+    --transpile-timeout) [ $# -ge 2 ] || usage; extra+=(--transpile-timeout "$2"); shift 2 ;;
+    --isolate) extra+=(--isolate); shift ;;
     -*) usage ;;
     *) wanted+=("$1"); shift ;;
   esac
 done
+
+if [ "$command" = check ] && [ ${#extra[@]} -gt 0 ]; then usage; fi
 
 selected=()
 for entry in "${projects[@]}"; do
@@ -71,9 +82,11 @@ cache="$(cd "$parent" && pwd -P)$rest"
 case "$cache/" in
   "$(cd "$root" && pwd -P)/"*) echo "The corpus cache must be outside the repository: $cache" >&2; exit 2 ;;
 esac
-mkdir -p "$cache/src" "$cache/reports"
+mkdir -p "$cache/src" "$cache/$report_dir"
 jobs_max="${MOXYGEN_CORPUS_JOBS:-4}"
-limit="${MOXYGEN_CORPUS_TIMEOUT:-600}"
+default_limit=600
+[ "$command" = check-run ] && default_limit=1800
+limit="${MOXYGEN_CORPUS_TIMEOUT:-$default_limit}"
 
 fetch() {
   local repo="$1" sha="$2" dest="$3" tmp
@@ -99,9 +112,9 @@ cli="$root/src/MoxygenSharp.Cli/bin/Debug/net8.0/moxygen-sharp.dll"
 
 run_check() {
   local name="$1" dir="$2"
-  local cmd=(dotnet "$cli" check "$dir" --report "$cache/reports/$name.json" --top 0)
+  local cmd=(dotnet "$cli" "$command" "$dir" --report "$cache/$report_dir/$name.json" --top 0 ${extra[@]+"${extra[@]}"})
   if command -v timeout >/dev/null 2>&1; then cmd=(timeout "$limit" "${cmd[@]}"); fi
-  "${cmd[@]}" > "$cache/reports/$name.log" 2>&1 || echo "check failed for $name (exit $?): $cache/reports/$name.log" >&2
+  "${cmd[@]}" > "$cache/$report_dir/$name.log" 2>&1 || echo "$command failed for $name (exit $?): $cache/$report_dir/$name.log" >&2
 }
 
 status=0
@@ -111,7 +124,7 @@ for entry in "${selected[@]}"; do
   IFS='|' read -r repo sha _ sub <<< "$entry"
   name="${repo#*/}"
   dest="$cache/src/$name-${sha:0:12}"
-  rm -f "$cache/reports/$name.json"
+  rm -f "$cache/$report_dir/$name.json"
   if ! fetch "$repo" "$sha" "$dest"; then
     echo "Could not fetch $repo@$sha" >&2
     status=1
@@ -128,11 +141,17 @@ wait
 
 reports=()
 for name in ${names[@]+"${names[@]}"}; do
-  if [ -f "$cache/reports/$name.json" ]; then reports+=("$cache/reports/$name.json"); else status=1; fi
+  if [ -f "$cache/$report_dir/$name.json" ]; then reports+=("$cache/$report_dir/$name.json"); else status=1; fi
 done
 [ ${#reports[@]} -gt 0 ] || { echo "No reports were produced" >&2; exit 1; }
 
-dotnet "$cli" check --summarize "${reports[@]}" --top "$top"
-echo
-echo "Reports: $cache/reports"
+if [ "$command" = check-run ]; then
+  dotnet "$cli" check-run --summarize "${reports[@]}" --top "$top" --report "$cache/run-summary.json"
+  echo
+  echo "Summary: $cache/run-summary.json"
+else
+  dotnet "$cli" check --summarize "${reports[@]}" --top "$top"
+  echo
+fi
+echo "Reports: $cache/$report_dir"
 exit "$status"

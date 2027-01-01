@@ -33,7 +33,7 @@ internal sealed class CheckSourceMap
         generatedStart = Math.Max(0, Array.FindIndex(Generated, l => Regex.IsMatch(l, @"\b(class|interface|enum)\s+\w")));
     }
 
-    private static string StripComments(string text)
+    internal static string StripComments(string text)
     {
         var chars = text.ToCharArray();
         for (var i = 0; i < chars.Length; i++)
