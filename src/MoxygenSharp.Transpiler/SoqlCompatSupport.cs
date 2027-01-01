@@ -67,8 +67,6 @@ internal static class SoqlCompatSupport
             var inner = masked.Substring(open, close - open + 1);
             // The upstream splitter reads every colon as a bind.
             query = SourceScanner.Apply(query, TimeConst.Matches(inner).Select(m => (m.Index, m.Length, m.Value.Replace(":", Marker))).ToList());
-            // Inline SOQL spells an escaped LIKE wildcard with two backslashes.
-            if (query.Contains(@"\\")) query = Regex.Replace(query, @"'(?:\\.|[^'\\])*'", lit => lit.Value.Replace(@"\\_", @"\_").Replace(@"\\%", @"\%"));
             sb.Append(query);
             i = close + 1;
             if (!start.Groups[1].Value.Equals("find", StringComparison.OrdinalIgnoreCase)) continue;

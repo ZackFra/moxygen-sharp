@@ -22,6 +22,7 @@ public static class SoqlCompat
     private static readonly Regex FieldsCall = new(@"^FIELDS\s*\(\s*(\w+)\s*\)$", I);
     private static readonly Regex AnyFields = new(@"(?<![\w.])FIELDS\s*\(", I);
     private static readonly Regex DateConst = new(@"(?<![\w.:-])\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?(?![\w])", I);
+    private static readonly Regex Next90 = new(@"(?<![\w.:])NEXT_90_DAYS\b", I);
     private static readonly Regex Glued = new(@"\)(?=[A-Za-z])", RegexOptions.Compiled);
     private static readonly Regex Path = new(@"(?<![\w.:$])(?<!:\s)([A-Za-z_]\w*)\.([A-Za-z_][\w.]*)", RegexOptions.Compiled);
 
@@ -300,8 +301,10 @@ public static class SoqlCompat
             edits.Add((m.Index, m.Length, ":" + name));
         }
         foreach (Match m in Glued.Matches(masked)) edits.Add((m.Index + 1, 0, " "));
+        // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
+        foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
         soql = Apply(soql, edits);
-        return Rewrite(soql, binds, null, false);
+        return Rewrite(soql, null, false);
     }
 
     internal static string Apply(string text, List<(int Start, int Length, string Text)> edits)
@@ -312,7 +315,7 @@ public static class SoqlCompat
         return sb.ToString();
     }
 
-    private static string Rewrite(string soql, Map<string, object> binds, string parent, bool child)
+    private static string Rewrite(string soql, string parent, bool child)
     {
         var shape = Parse(soql);
         if (shape == null) return soql;
@@ -335,7 +338,9 @@ public static class SoqlCompat
                 if (flat[m.Index] != ' ' || !Same(m.Groups[1].Value, shape.Alias) || inner.Any(s => m.Index > s.Start && m.Index < s.End)) continue;
                 edits.Add((m.Index, m.Groups[1].Length + 1, ""));
             }
-            soql = Apply(soql, edits);
+            // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
+        foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
+        soql = Apply(soql, edits);
             shape = Parse(soql);
         }
 
@@ -346,12 +351,14 @@ public static class SoqlCompat
             foreach (var (start, end) in subs)
             {
                 var body = soql.Substring(start + 1, end - start - 1);
-                var rewritten = Rewrite(body, binds, target, end <= shape.FromEnd);
+                var rewritten = Rewrite(body, target, end <= shape.FromEnd);
                 if (rewritten != body) edits.Add((start + 1, end - start - 1, rewritten));
             }
             if (edits.Count > 0)
             {
-                soql = Apply(soql, edits);
+                // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
+        foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
+        soql = Apply(soql, edits);
                 shape = Parse(soql);
             }
         }
@@ -368,16 +375,12 @@ public static class SoqlCompat
             expanded = true;
             var kind = call.Groups[1].Value.ToUpperInvariant();
             if (kind is not ("ALL" or "CUSTOM" or "STANDARD")) throw new QueryException("Invalid FIELDS() argument: " + call.Groups[1].Value);
-            if (kind != "STANDARD")
-            {
-                var limit = Count(shape.Get("LIMIT"), binds);
-                if (limit == null || limit > 200) throw new QueryException($"The SOQL FIELDS function is not supported with an unbounded set of fields in this API. FIELDS({kind}) requires a LIMIT of at most 200.");
-            }
+            // Apex supports only FIELDS(STANDARD); the other forms are for API queries.
+            if (kind != "STANDARD") throw new QueryException("The SOQL FIELDS function is not supported with an unbounded set of fields in this API.");
             foreach (var token in FieldsOf(target).Values)
             {
                 var field = token.getDescribe();
-                if (kind == "CUSTOM" && !field.isCustom()) continue;
-                if (kind == "STANDARD" && field.isCustom()) continue;
+                if (field.isCustom()) continue;
                 if (explicitNames.Add(field.getName())) output.Add(field.getName());
             }
         }

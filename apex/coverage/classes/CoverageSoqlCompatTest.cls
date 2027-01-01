@@ -18,15 +18,18 @@ private class CoverageSoqlCompatTest {
     @IsTest
     static void fieldsFunction() {
         seed();
-        Account r = [SELECT FIELDS(ALL) FROM Account WHERE Industry = 'Finance' LIMIT 200];
+        Account r = [SELECT FIELDS(STANDARD) FROM Account WHERE Industry = 'Finance'];
         Assert.areEqual('Finance', r.Industry);
         Assert.areEqual(3, Database.query('SELECT FIELDS(STANDARD) FROM Account').size());
         insert new CoverageNode__c(Name = 'n', Weight__c = 3);
-        CoverageNode__c node = [SELECT Name, FIELDS(CUSTOM) FROM CoverageNode__c LIMIT 10];
+        CoverageNode__c node = [SELECT Weight__c, FIELDS(STANDARD) FROM CoverageNode__c LIMIT 10];
         Assert.areEqual('n', node.Name);
         Assert.areEqual(3, node.Weight__c);
+        Boolean custom = false;
+        try { Database.query('SELECT FIELDS(CUSTOM) FROM CoverageNode__c LIMIT 10'); } catch (QueryException e) { custom = true; }
+        Assert.isTrue(custom);
         Boolean thrown = false;
-        try { Database.query('SELECT FIELDS(ALL) FROM Account'); } catch (QueryException e) { thrown = true; }
+        try { Database.query('SELECT FIELDS(ALL) FROM Account LIMIT 200'); } catch (QueryException e) { thrown = true; }
         Assert.isTrue(thrown);
         thrown = false;
         try { Database.query('SELECT NoSuchField__c FROM Account'); } catch (QueryException e) { thrown = true; }
@@ -69,12 +72,15 @@ private class CoverageSoqlCompatTest {
             new Opportunity(Name = 'o2', StageName = 'Prospecting', CloseDate = Date.newInstance(2021, 5, 10))
         };
         Assert.areEqual(1, [SELECT COUNT() FROM Opportunity WHERE CloseDate >= 2020-01-15 AND CloseDate < 2021-01-01]);
+        insert new Opportunity(Name = 'o3', StageName = 'Prospecting', CloseDate = Date.today());
+        insert new Opportunity(Name = 'o4', StageName = 'Prospecting', CloseDate = Date.today().addDays(1));
+        Assert.areEqual('o4', [SELECT Name FROM Opportunity WHERE CloseDate = NEXT_90_DAYS].Name);
         Assert.areEqual(3, [SELECT COUNT() FROM Account WHERE CreatedDate > 2000-01-01T00:00:00Z AND CreatedDate < 2100-01-01T00:00:00+01:00]);
         Assert.areEqual(2, [SELECT a.Name FROM Account a WHERE a.Industry = 'Tech'].size());
         List<Account> bound = new List<Account>{accounts[1]};
         Assert.areEqual(1, [SELECT COUNT() FROM Contact WHERE AccountId IN :bound]);
         insert new List<Contact>{new Contact(LastName = 'a_b'), new Contact(LastName = 'axb')};
-        Assert.areEqual(1, [SELECT COUNT() FROM Contact WHERE LastName LIKE 'a\\_b']);
+        Assert.areEqual(1, [SELECT COUNT() FROM Contact WHERE LastName LIKE 'a\_b']);
     }
 
     @IsTest

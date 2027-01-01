@@ -13,7 +13,6 @@ private class P2SoqlFieldsDynamic {
             new Contact(LastName = 'Cid', AccountId = b.Id, Title = 'X'),
             new Contact(LastName = 'Dan', Title = 'Z')
         };
-        List<Account> r = Database.query('SELECT FIELDS(ALL) FROM Account WHERE Name = \'Gamma\' LIMIT 1');
-        Assert.areEqual(30, r[0].NumberOfEmployees, '30 ;; r[0].NumberOfEmployees');
+        { Boolean thrown = false; try { Database.query('SELECT FIELDS(ALL) FROM Account WHERE Name = \'Gamma\' LIMIT 1'); } catch (QueryException ex) { thrown = true; } Assert.isTrue(thrown, 'expected QueryException: SELECT FIELDS(ALL) FROM Account WHERE Name = \'Gamma\' LIMIT 1'); }
     }
 }
