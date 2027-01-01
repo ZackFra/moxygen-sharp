@@ -342,6 +342,11 @@ public static class AsyncRuntime
                 }
 
                 var queued = Jobs.Dequeue();
+                if (IsAborted(queued.Id))
+                {
+                    continue;
+                }
+
                 Mark(queued.Id, "Processing");
                 try
                 {
@@ -403,6 +408,81 @@ public static class AsyncRuntime
             TimesTriggered = 0
         });
         return triggerId;
+    }
+
+    public static void Abort(ID jobId)
+    {
+        if (jobId == null)
+        {
+            return;
+        }
+
+        TrackedCronTrigger matchedTrigger = null;
+        foreach (var trigger in CronTriggers)
+        {
+            if (trigger.Id == jobId)
+            {
+                matchedTrigger = trigger;
+                break;
+            }
+        }
+
+        if (matchedTrigger != null)
+        {
+            matchedTrigger.State = "ABORTED";
+            matchedTrigger.NextFireTime = null;
+            AbortJob(matchedTrigger.AsyncJobId);
+            return;
+        }
+
+        foreach (var job in History)
+        {
+            if (job.Id != jobId)
+            {
+                continue;
+            }
+
+            if (string.Equals(job.JobType, "ScheduledApex", StringComparison.OrdinalIgnoreCase) && job.CronTriggerId != null)
+            {
+                throw new StringException("You can't abort scheduled apex jobs by calling system.abortjob with an AsyncApexJob ID. You must call system.abortjob with the parent CronTrigger ID.");
+            }
+
+            AbortJob(job.Id);
+            return;
+        }
+    }
+
+    private static void AbortJob(ID jobId)
+    {
+        foreach (var job in History)
+        {
+            if (job.Id != jobId)
+            {
+                continue;
+            }
+
+            job.Status = "Aborted";
+            job.CompletedDate = Datetime.now();
+            return;
+        }
+    }
+
+    private static bool IsAborted(ID jobId)
+    {
+        if (jobId == null)
+        {
+            return false;
+        }
+
+        foreach (var job in History)
+        {
+            if (job.Id == jobId)
+            {
+                return string.Equals(job.Status, "Aborted", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        return false;
     }
 
     public static ID CronTriggerIdForJob(ID jobId)

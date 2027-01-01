@@ -157,6 +157,11 @@ public class SObject
             }
         }
 
+        if (display == DisplayType.TIME)
+        {
+            return ParseTime(text) ?? value;
+        }
+
         if (display == DisplayType.DATETIME || display == DisplayType.DATE ||
             fieldName.EndsWith("Date", StringComparison.OrdinalIgnoreCase) ||
             fieldName.EndsWith("DateTime", StringComparison.OrdinalIgnoreCase))
@@ -170,6 +175,22 @@ public class SObject
         }
 
         return value;
+    }
+
+    private static Time ParseTime(string text)
+    {
+        var trimmed = text.Trim().TrimEnd('Z');
+        var parts = trimmed.Split(':', '.');
+        if (parts.Length < 2 ||
+            !int.TryParse(parts[0], out var hour) ||
+            !int.TryParse(parts[1], out var minute))
+        {
+            return null;
+        }
+
+        var second = parts.Length > 2 && int.TryParse(parts[2], out var parsedSecond) ? parsedSecond : 0;
+        var millisecond = parts.Length > 3 && int.TryParse(parts[3], out var parsedMs) ? parsedMs : 0;
+        return Time.newInstance(hour, minute, second, millisecond);
     }
 
     public object get(SObjectField field) => get(field?.getDescribe()?.getName());

@@ -385,13 +385,28 @@ public static class MoxygenBootstrap
             return;
         }
 
+        var midnight = Time.newInstance(0, 0, 0, 0);
         UpsertSetupRecord(new BusinessHours
         {
             Id = ID.valueOf("01m000000000001"),
             Name = "Default",
             IsDefault = true,
             IsActive = true,
-            TimeZoneSidKey = "America/Los_Angeles"
+            TimeZoneSidKey = "America/Los_Angeles",
+            SundayStartTime = midnight,
+            SundayEndTime = midnight,
+            MondayStartTime = midnight,
+            MondayEndTime = midnight,
+            TuesdayStartTime = midnight,
+            TuesdayEndTime = midnight,
+            WednesdayStartTime = midnight,
+            WednesdayEndTime = midnight,
+            ThursdayStartTime = midnight,
+            ThursdayEndTime = midnight,
+            FridayStartTime = midnight,
+            FridayEndTime = midnight,
+            SaturdayStartTime = midnight,
+            SaturdayEndTime = midnight
         });
         businessHoursLoaded = true;
     }

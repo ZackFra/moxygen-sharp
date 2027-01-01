@@ -308,7 +308,8 @@ public class System
         return triggerId;
     }
 
-    public static void abortJob(ID jobId) { }
+    public static void abortJob(ID jobId) => AsyncRuntime.Abort(jobId);
+    public static void abortJob(string jobId) => abortJob(jobId == null ? null : ID.valueOf(jobId));
 
     public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
     public static ID enqueueJob(Queueable job, int delayMinutes)

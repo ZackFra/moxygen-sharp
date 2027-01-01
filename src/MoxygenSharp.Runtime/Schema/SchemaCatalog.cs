@@ -853,7 +853,21 @@ public static class SchemaCatalog
         Field("BusinessHours", "Name", DisplayType.STRING, nillable: false),
         Field("BusinessHours", "IsDefault", DisplayType.BOOLEAN),
         Field("BusinessHours", "IsActive", DisplayType.BOOLEAN),
-        Field("BusinessHours", "TimeZoneSidKey", DisplayType.STRING)
+        Field("BusinessHours", "TimeZoneSidKey", DisplayType.STRING),
+        Field("BusinessHours", "SundayStartTime", DisplayType.TIME),
+        Field("BusinessHours", "SundayEndTime", DisplayType.TIME),
+        Field("BusinessHours", "MondayStartTime", DisplayType.TIME),
+        Field("BusinessHours", "MondayEndTime", DisplayType.TIME),
+        Field("BusinessHours", "TuesdayStartTime", DisplayType.TIME),
+        Field("BusinessHours", "TuesdayEndTime", DisplayType.TIME),
+        Field("BusinessHours", "WednesdayStartTime", DisplayType.TIME),
+        Field("BusinessHours", "WednesdayEndTime", DisplayType.TIME),
+        Field("BusinessHours", "ThursdayStartTime", DisplayType.TIME),
+        Field("BusinessHours", "ThursdayEndTime", DisplayType.TIME),
+        Field("BusinessHours", "FridayStartTime", DisplayType.TIME),
+        Field("BusinessHours", "FridayEndTime", DisplayType.TIME),
+        Field("BusinessHours", "SaturdayStartTime", DisplayType.TIME),
+        Field("BusinessHours", "SaturdayEndTime", DisplayType.TIME)
     }).ToArray();
 
     private static FieldDef Field(string objectName, string name, DisplayType type, string relationshipName = null, string referenceTo = null, bool nillable = true)
