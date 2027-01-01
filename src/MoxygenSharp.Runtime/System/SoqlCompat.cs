@@ -356,9 +356,7 @@ public static class SoqlCompat
             }
             if (edits.Count > 0)
             {
-                // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
-        foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
-        soql = Apply(soql, edits);
+                soql = Apply(soql, edits);
                 shape = Parse(soql);
             }
         }
