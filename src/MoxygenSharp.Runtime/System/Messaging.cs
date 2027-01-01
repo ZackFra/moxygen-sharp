@@ -24,8 +24,15 @@ public class Messaging
     // and this runtime has no org edition.
     private const int MassEmailTargetIdLimit = 250;
     private const int DailyMassEmailLimit = 5000;
+    private const int SingleEmailRecipientLimit = 150;
+    private const int SingleEmailToLimit = 100;
+    private const int SingleEmailCcLimit = 25;
+    private const int SingleEmailBccLimit = 25;
+    private const int DailySingleEmailLimit = 5000;
     private static int massEmailRecipientsUsed;
     private static global::System.DateTime? massEmailDayUtc;
+    private static int singleEmailRecipientsUsed;
+    private static global::System.DateTime? singleEmailDayUtc;
 
     public static List<SingleEmailMessage> sentEmails() => new(Sent);
 
@@ -37,6 +44,23 @@ public class Messaging
         SentMass.clear();
         massEmailRecipientsUsed = 0;
         massEmailDayUtc = null;
+        singleEmailRecipientsUsed = 0;
+        singleEmailDayUtc = null;
+        Limits.resetEmailInvocations();
+    }
+
+    public static void reserveSingleEmailCapacity(int amountReserved)
+    {
+        EnsureSingleEmailDay();
+        if (amountReserved < 0)
+        {
+            throw new IllegalArgumentException("amountReserved must be zero or greater.");
+        }
+
+        if (singleEmailRecipientsUsed + amountReserved > DailySingleEmailLimit)
+        {
+            throw new HandledException("The daily limit for the org would be exceeded by this request.");
+        }
     }
 
     public static void reserveMassEmailCapacity(int amountReserved)
@@ -128,16 +152,27 @@ public class Messaging
 
     public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
     {
+        Limits.recordEmailInvocation();
+        EnsureSingleEmailDay();
         var results = new List<SendEmailResult>();
-        var deliveries = new List<SingleEmailMessage>();
+        var deliveries = new List<(SingleEmailMessage Message, int Billable)>();
         var filterPlans = new List<OptOutFilterPlan>();
         SendEmailResult firstFailure = null;
+        var pendingBillable = 0;
         if (messages != null)
         {
             foreach (var message in messages)
             {
                 ApplyTemplateIfNeeded(message);
                 ApplyTreatBodiesAsTemplate(message);
+                var limitFailure = EvaluateSingleEmailLimits(message, pendingBillable);
+                if (limitFailure != null)
+                {
+                    results.add(limitFailure);
+                    firstFailure ??= limitFailure;
+                    continue;
+                }
+
                 var evaluation = EvaluateOptOut(message);
                 if (evaluation.Failure != null)
                 {
@@ -146,7 +181,9 @@ public class Messaging
                     continue;
                 }
 
-                deliveries.add(message);
+                var billable = CountBillableSingleRecipients(message);
+                pendingBillable += billable;
+                deliveries.add((message, billable));
                 filterPlans.add(evaluation.FilterPlan);
                 results.add(new SendEmailResult { success = true });
             }
@@ -159,10 +196,11 @@ public class Messaging
 
         for (var i = 0; i < deliveries.size(); i++)
         {
-            var message = deliveries[i];
-            ApplyFilterPlan(message, filterPlans[i]);
-            SaveActivityIfNeeded(message);
-            Sent.add(message);
+            var delivery = deliveries[i];
+            ApplyFilterPlan(delivery.Message, filterPlans[i]);
+            SaveActivityIfNeeded(delivery.Message);
+            Sent.add(delivery.Message);
+            singleEmailRecipientsUsed += delivery.Billable;
         }
 
         return results.ToArray();
@@ -188,6 +226,7 @@ public class Messaging
 
     public static SendEmailResult[] sendEmail(List<MassEmailMessage> messages, bool allOrNothing)
     {
+        Limits.recordEmailInvocation();
         EnsureMassEmailDay();
         var results = new List<SendEmailResult>();
         var deliveries = new List<(MassEmailMessage Message, int Billable)>();
@@ -913,6 +952,67 @@ public class Messaging
         massEmailDayUtc = today;
         massEmailRecipientsUsed = 0;
     }
+
+    private static void EnsureSingleEmailDay()
+    {
+        var today = global::System.DateTime.UtcNow.Date;
+        if (singleEmailDayUtc == today)
+        {
+            return;
+        }
+
+        singleEmailDayUtc = today;
+        singleEmailRecipientsUsed = 0;
+    }
+
+    private static SendEmailResult EvaluateSingleEmailLimits(SingleEmailMessage message, int pendingBillable)
+    {
+        var toCount = AddressCount(message?.getToAddresses());
+        var ccCount = AddressCount(message?.getCcAddresses());
+        var bccCount = AddressCount(message?.getBccAddresses());
+        if (toCount > SingleEmailToLimit ||
+            ccCount > SingleEmailCcLimit ||
+            bccCount > SingleEmailBccLimit ||
+            toCount + ccCount + bccCount > SingleEmailRecipientLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "Too many recipients.");
+        }
+
+        var billable = CountBillableSingleRecipients(message);
+        if (singleEmailRecipientsUsed + pendingBillable + billable > DailySingleEmailLimit)
+        {
+            return MassEmailFailure(
+                "SINGLE_EMAIL_LIMIT_EXCEEDED",
+                "The daily single email limit for the org would be exceeded by this request.");
+        }
+
+        return null;
+    }
+
+    private static int CountBillableSingleRecipients(SingleEmailMessage message)
+    {
+        if (message == null)
+        {
+            return 0;
+        }
+
+        // Every To/Cc/Bcc entry counts, including duplicates and internal-user emails.
+        var count = AddressCount(message.getToAddresses()) +
+                    AddressCount(message.getCcAddresses()) +
+                    AddressCount(message.getBccAddresses());
+
+        // An internal user's Id in setTargetObjectId is exempt. Other treated targets count.
+        if (message.getTreatTargetObjectAsRecipient() &&
+            TryParseRecipientId(message.getTargetObjectId(), out var targetId) &&
+            !IsInternalUserRecipient(targetId))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    private static int AddressCount(List<string> addresses) => addresses?.size() ?? 0;
 
     private static SendEmailResult EvaluateMassEmailLimits(MassEmailMessage message, int pendingBillable)
     {

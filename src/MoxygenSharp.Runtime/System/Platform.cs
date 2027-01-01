@@ -87,6 +87,14 @@ public static class Limits
         enforce(soslQueries, getLimitSoslQueries(), "Too many SOSL queries: " + soslQueries);
     }
 
+    public static void recordEmailInvocation()
+    {
+        emailInvocations++;
+        enforce(emailInvocations, getLimitEmailInvocations(), "Too many Email Invocations: " + emailInvocations);
+    }
+
+    public static void resetEmailInvocations() => emailInvocations = 0;
+
     private static void enforce(int used, int limit, string message)
     {
         if (used > limit)
