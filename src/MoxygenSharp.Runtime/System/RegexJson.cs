@@ -7,36 +7,345 @@ namespace Apex.System;
 
 public class Pattern
 {
+    private readonly string source;
     private readonly Regex regex;
-    private Pattern(Regex regex) { this.regex = regex; }
-    public static Pattern compile(string pattern) => new(new Regex(pattern));
-    public Matcher matcher(string input) => new(regex, input);
-    public static bool matches(string pattern, string input) => Regex.IsMatch(input ?? string.Empty, pattern);
+    private Pattern(string source)
+    {
+        this.source = source ?? string.Empty;
+        regex = new Regex(this.source);
+    }
+
+    internal Regex Regex => regex;
+    public static Pattern compile(string pattern) => new(pattern);
+    public Matcher matcher(string input) => new(this, input);
+    public static bool matches(string pattern, string input) => compile(pattern).matcher(input).matches();
+    public string pattern() => source;
+    public static string quote(string value) => Regex.Escape(value ?? string.Empty);
+
+    public List<string> split(string input) => split(input, 0);
+
+    public List<string> split(string input, int limit)
+    {
+        var text = input ?? string.Empty;
+        var parts = new List<string>();
+        var splitter = this.matcher(text);
+        var start = 0;
+        var applied = 0;
+        var maxSplits = limit > 0 ? limit - 1 : int.MaxValue;
+        while (applied < maxSplits && splitter.find())
+        {
+            var matchStart = splitter.start();
+            var matchEnd = splitter.end();
+            if (matchEnd == matchStart && matchStart == start && matchStart == 0 && parts.size() == 0 && text.Length > 0)
+            {
+                continue;
+            }
+
+            parts.add(text.Substring(start, matchStart - start));
+            start = matchEnd;
+            applied++;
+            if (matchEnd == matchStart)
+            {
+                if (start >= text.Length)
+                {
+                    break;
+                }
+
+                start++;
+                splitter.region(start, text.Length);
+            }
+        }
+
+        parts.add(text.Substring(start));
+        if (limit == 0)
+        {
+            while (parts.size() > 0 && parts.get(parts.size() - 1).Length == 0)
+            {
+                parts.remove(parts.size() - 1);
+            }
+        }
+
+        return parts;
+    }
 }
 
 public class Matcher
 {
-    private readonly Regex regex;
+    private Pattern compiledPattern;
     private string input;
     private Match match;
-    public Matcher(Regex regex, string input)
+    private bool matched;
+    private int regionFrom;
+    private int regionTo;
+    private int nextSearch;
+    private bool anchoringBounds = true;
+    private bool transparentBounds;
+
+    public Matcher(Regex regex, string input) : this(Pattern.compile(regex?.ToString()), input) { }
+
+    public Matcher(Pattern pattern, string input)
     {
-        this.regex = regex;
+        compiledPattern = pattern;
         reset(input);
+    }
+
+    public Matcher reset()
+    {
+        matched = false;
+        match = null;
+        regionFrom = 0;
+        regionTo = input?.Length ?? 0;
+        nextSearch = regionFrom;
+        return this;
     }
 
     public Matcher reset(string input)
     {
         this.input = input ?? string.Empty;
-        match = regex.Match(this.input);
+        return reset();
+    }
+
+    public bool matches()
+    {
+        var candidate = FindFrom(regionFrom);
+        var success = candidate.Success
+            && candidate.Index == regionFrom
+            && candidate.Index + candidate.Length == regionTo;
+        Remember(candidate, success);
+        return success;
+    }
+
+    public bool lookingAt()
+    {
+        var candidate = FindFrom(regionFrom);
+        var success = candidate.Success && candidate.Index == regionFrom && candidate.Index + candidate.Length <= regionTo;
+        Remember(candidate, success);
+        return success;
+    }
+
+    public bool find()
+    {
+        if (nextSearch > regionTo)
+        {
+            Remember(null, false);
+            return false;
+        }
+
+        var candidate = FindFrom(nextSearch);
+        var success = candidate.Success && candidate.Index + candidate.Length <= regionTo;
+        if (!success)
+        {
+            Remember(candidate, false);
+            nextSearch = regionTo + 1;
+            return false;
+        }
+
+        Remember(candidate, true);
+        nextSearch = candidate.Length == 0 ? candidate.Index + 1 : candidate.Index + candidate.Length;
+        return true;
+    }
+
+    public bool find(int start)
+    {
+        reset();
+        if (start < 0 || start > input.Length)
+        {
+            throw new StringException("Illegal start index: " + start);
+        }
+
+        nextSearch = start;
+        regionFrom = 0;
+        regionTo = input.Length;
+        return find();
+    }
+
+    public string group() => group(0);
+
+    public string group(int index)
+    {
+        RequireMatch();
+        if (index < 0 || index >= match.Groups.Count)
+        {
+            throw new StringException("No group " + index);
+        }
+
+        var captured = match.Groups[index];
+        return captured.Success ? captured.Value : null;
+    }
+
+    public int groupCount() => compiledPattern.Regex.GetGroupNumbers().Length - 1;
+
+    public int start() => start(0);
+
+    public int start(int index)
+    {
+        RequireMatch();
+        var captured = match.Groups[index];
+        return captured.Success ? captured.Index : -1;
+    }
+
+    public int end() => end(0);
+
+    public int end(int index)
+    {
+        RequireMatch();
+        var captured = match.Groups[index];
+        return captured.Success ? captured.Index + captured.Length : -1;
+    }
+
+    public string replaceAll(string replacement) => Replace(replacement, false);
+
+    public string replaceFirst(string replacement) => Replace(replacement, true);
+
+    public static string quoteReplacement(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return value;
+        }
+
+        return value.Replace("\\", "\\\\").Replace("$", "\\$");
+    }
+
+    public Matcher region(int start, int end)
+    {
+        if (start < 0 || end > input.Length || start > end)
+        {
+            throw new StringException("Illegal region");
+        }
+
+        reset();
+        regionFrom = start;
+        regionTo = end;
+        nextSearch = start;
         return this;
     }
 
-    public bool matches() => match.Success && match.Value == input;
-    public bool find() => match.Success;
-    public string group() => match.Value;
-    public string group(int index) => match.Groups[index].Value;
-    public int groupCount() => match.Groups.Count - 1;
+    public int regionStart() => regionFrom;
+    public int regionEnd() => regionTo;
+    public Pattern pattern() => compiledPattern;
+    public bool hasAnchoringBounds() => anchoringBounds;
+    public bool hasTransparentBounds() => transparentBounds;
+
+    public Matcher useAnchoringBounds(bool anchoring)
+    {
+        anchoringBounds = anchoring;
+        return this;
+    }
+
+    public Matcher useTransparentBounds(bool transparent)
+    {
+        transparentBounds = transparent;
+        return this;
+    }
+
+    public Matcher usePattern(Pattern next)
+    {
+        compiledPattern = next;
+        matched = false;
+        match = null;
+        return this;
+    }
+
+    private Match FindFrom(int start)
+    {
+        if (start < 0 || start > input.Length)
+        {
+            return Match.Empty;
+        }
+
+        return compiledPattern.Regex.Match(input, start);
+    }
+
+    private void Remember(Match candidate, bool success)
+    {
+        match = candidate;
+        matched = success;
+    }
+
+    private void RequireMatch()
+    {
+        if (!matched || match == null)
+        {
+            throw new StringException("No match available");
+        }
+    }
+
+    private string Replace(string replacement, bool firstOnly)
+    {
+        reset();
+        var text = replacement ?? string.Empty;
+        var builder = new global::System.Text.StringBuilder();
+        var cursor = 0;
+        while (find())
+        {
+            builder.Append(input, cursor, start() - cursor);
+            builder.Append(ExpandReplacement(text));
+            cursor = end();
+            if (firstOnly)
+            {
+                break;
+            }
+
+            if (end() == start())
+            {
+                if (cursor >= input.Length)
+                {
+                    break;
+                }
+
+                builder.Append(input[cursor]);
+                cursor++;
+                nextSearch = cursor;
+            }
+        }
+
+        builder.Append(input, cursor, input.Length - cursor);
+        reset();
+        return builder.ToString();
+    }
+
+    private string ExpandReplacement(string replacement)
+    {
+        var builder = new global::System.Text.StringBuilder();
+        for (var i = 0; i < replacement.Length; i++)
+        {
+            var ch = replacement[i];
+            if (ch == '\\' && i + 1 < replacement.Length)
+            {
+                builder.Append(replacement[++i]);
+                continue;
+            }
+
+            if (ch == '$' && i + 1 < replacement.Length && char.IsDigit(replacement[i + 1]))
+            {
+                var index = 0;
+                var digits = i + 1;
+                while (digits < replacement.Length && char.IsDigit(replacement[digits]))
+                {
+                    var next = index * 10 + (replacement[digits] - '0');
+                    if (next > groupCount())
+                    {
+                        break;
+                    }
+
+                    index = next;
+                    digits++;
+                }
+
+                if (digits > i + 1)
+                {
+                    builder.Append(group(index) ?? string.Empty);
+                    i = digits - 1;
+                    continue;
+                }
+            }
+
+            builder.Append(ch);
+        }
+
+        return builder.ToString();
+    }
 }
 
 public enum JSONToken

@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `189e4fa` (`Merge pull request #50`). Coverage on master after that merge is 275 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-6-3b68`. Local coverage on that branch is 275.
+Master is `189e4fa` (`Merge pull request #50`). Coverage on master after that merge is 275 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-6-3b68`. Local coverage on the matcher slice branch is 280.
 
 ## Landed on master
 
@@ -84,7 +84,8 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- `cursor/moxygen-coverage-6-3b68`: the local Apex test runner caches a compiled test assembly when Apex sources and runtime assemblies are unchanged. A repeated `moxygen-sharp test` run skips transpile and rebuild, and still runs from the caller working directory so metadata discovery keeps working. Local coverage: 275. Moxygen: 720. Later coverage slices stay on this branch. Dependent picklist describe is in progress on `cursor/moxygen-dependent-picklists-3b68`.
+- `cursor/moxygen-coverage-6-3b68`: the local Apex test runner caches a compiled test assembly when Apex sources and runtime assemblies are unchanged. A repeated `moxygen-sharp test` run skips transpile and rebuild, and still runs from the caller working directory so metadata discovery keeps working. Local coverage: 275. Moxygen: 720. Later coverage slices stay on this branch.
+- `cursor/moxygen-matcher-3b68`: `Pattern.matches` and `Matcher.matches` require the entire region. `Matcher.find` advances to the next match. Capturing groups, `lookingAt`, `start`, `end`, `replaceFirst`, `replaceAll`, `quoteReplacement`, `Pattern.quote`, `Pattern.split`, and `region` follow the Apex Matcher contract used by these tests. An unmatched optional group returns null. Coverage NUnit and CLI: 280. Moxygen: 720. Dependent picklist describe is in progress on `cursor/moxygen-dependent-picklists-3b68`.
 
 ## Next slice
 
