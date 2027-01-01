@@ -175,7 +175,7 @@ public static class FormulaRuntime
             return null;
         }
 
-        var formula = describe.getCalculatedFormula();
+        var formula = NormalizeFormula(describe.getCalculatedFormula(), objectName);
         var compiled = SformulaHost.TryCompile(formula, BuildInputTypes(objectName), describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.getScale()), out var fields);
         return new FormulaDefinition
         {
@@ -348,6 +348,131 @@ public static class FormulaRuntime
 
         return Convert.ToString(raw, CultureInfo.InvariantCulture);
     }
+
+    private static string NormalizeFormula(string formula, string objectName)
+    {
+        if (string.IsNullOrEmpty(formula))
+        {
+            return formula;
+        }
+
+        var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var map = SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap();
+        if (map != null)
+        {
+            foreach (var name in map.keySet())
+            {
+                var describe = map.get(name)?.getDescribe();
+                if (describe?.getName() != null)
+                {
+                    fields[describe.getName()] = describe.getName();
+                }
+            }
+        }
+
+        var output = new global::System.Text.StringBuilder(formula.Length);
+        var index = 0;
+        while (index < formula.Length)
+        {
+            var current = formula[index];
+            if (current == '"' || current == '\'')
+            {
+                output.Append(current);
+                index++;
+                while (index < formula.Length)
+                {
+                    output.Append(formula[index]);
+                    if (formula[index] == '\\' && index + 1 < formula.Length)
+                    {
+                        index++;
+                        output.Append(formula[index]);
+                        index++;
+                        continue;
+                    }
+
+                    if (formula[index] == current)
+                    {
+                        index++;
+                        break;
+                    }
+
+                    index++;
+                }
+
+                continue;
+            }
+
+            if (current == '/' && index + 1 < formula.Length && formula[index + 1] == '*')
+            {
+                output.Append(current);
+                index++;
+                while (index < formula.Length)
+                {
+                    output.Append(formula[index]);
+                    if (formula[index] == '*' && index + 1 < formula.Length && formula[index + 1] == '/')
+                    {
+                        index++;
+                        output.Append(formula[index]);
+                        index++;
+                        break;
+                    }
+
+                    index++;
+                }
+
+                continue;
+            }
+
+            if (IsFormulaIdentifierStart(current))
+            {
+                var start = index;
+                index++;
+                while (index < formula.Length && IsFormulaIdentifierPart(formula[index]))
+                {
+                    index++;
+                }
+
+                var identifier = formula.Substring(start, index - start);
+                var lookahead = index;
+                while (lookahead < formula.Length && char.IsWhiteSpace(formula[lookahead]))
+                {
+                    lookahead++;
+                }
+
+                if (lookahead < formula.Length && formula[lookahead] == '(')
+                {
+                    output.Append(identifier.ToUpperInvariant());
+                }
+                else if (string.Equals(identifier, "TRUE", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(identifier, "FALSE", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(identifier, "NULL", StringComparison.OrdinalIgnoreCase))
+                {
+                    output.Append(identifier.ToUpperInvariant());
+                }
+                else if (fields.TryGetValue(identifier, out var canonical))
+                {
+                    output.Append(canonical);
+                }
+                else
+                {
+                    output.Append(identifier);
+                }
+
+                continue;
+            }
+
+            output.Append(current);
+            index++;
+        }
+
+        return output.ToString();
+    }
+
+    private static bool IsFormulaIdentifierStart(char value) =>
+        char.IsLetter(value) || value == '_' || value == '$';
+
+    private static bool IsFormulaIdentifierPart(char value) =>
+        char.IsLetterOrDigit(value) || value == '_' || value == '$';
 
     private static string ReturnType(DisplayType type) => type switch
     {

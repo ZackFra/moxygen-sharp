@@ -29,4 +29,4 @@ The runtime hosts that bundle with [Jint](https://github.com/sebastienros/jint) 
 - Treats a formula that sformula cannot parse or evaluate as unsupported. Unsupported formulas stay null unless a stored value is already present.
 - Leaves relationship formulas unsupported unless the related values are already on the record context.
 
-sformula is case-sensitive. Function names must be uppercase and field names must match the API name. `$User`, `$Label`, and other global variables are not provided.
+sformula is case-sensitive. The adapter rewrites function names to uppercase and field names to the object's API names before evaluation, so Salesforce formulas that differ only by case still evaluate. `$User`, `$Label`, and other global variables are not provided.
