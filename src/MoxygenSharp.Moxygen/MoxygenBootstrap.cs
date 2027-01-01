@@ -49,6 +49,7 @@ public static class MoxygenBootstrap
         Test.CalloutMock = null;
         Messaging.reset();
         Test.FixedSearchResults = null;
+        CustomPermissionRuntime.Reset();
         metadataSeeded = false;
         Initialize();
     }
