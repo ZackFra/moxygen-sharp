@@ -203,6 +203,12 @@ public static class Test
             CalloutMock = callout;
         }
     }
+
+    public static void testInstall(InstallHandler handler, Version version) => testInstall(handler, version, false);
+    public static void testInstall(InstallHandler handler, Version version, bool isPush)
+    {
+        handler?.onInstall(new LocalInstallContext(version, version != null, isPush));
+    }
 }
 
 public class Type

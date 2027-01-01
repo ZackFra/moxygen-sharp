@@ -94,24 +94,44 @@ public class Database
         return count;
     }
 
-    public static SaveResult insert(SObject record) => insert(record, true);
+    public static SaveResult insert(SObject record) => insert(record, AllOrNone(record, true));
     public static SaveResult insert(SObject record, bool allOrNone) => insert(new List<SObject> { record }, allOrNone).get(0);
+    public static SaveResult insert(SObject record, DMLOptions options)
+    {
+        ApplyOptions(record, options);
+        return insert(record, options?.OptAllOrNone ?? AllOrNone(record, true));
+    }
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
         return TriggerDispatcher.Insert(records, allOrNone, LocalDatabase.InsertHandler);
     }
+    public static List<SaveResult> insert(List<SObject> records, DMLOptions options)
+    {
+        ApplyOptions(records, options);
+        return insert(records, options?.OptAllOrNone ?? true);
+    }
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => insert(records, allOrNone);
     public static SaveResult insert(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => insert(record, allOrNone);
 
-    public static SaveResult update(SObject record) => update(record, true);
+    public static SaveResult update(SObject record) => update(record, AllOrNone(record, true));
     public static SaveResult update(SObject record, bool allOrNone) => update(new List<SObject> { record }, allOrNone).get(0);
+    public static SaveResult update(SObject record, DMLOptions options)
+    {
+        ApplyOptions(record, options);
+        return update(record, options?.OptAllOrNone ?? AllOrNone(record, true));
+    }
     public static List<SaveResult> update(List<SObject> records) => update(records, true);
     public static List<SaveResult> update(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
         return TriggerDispatcher.Update(records, allOrNone, LocalDatabase.UpdateHandler);
+    }
+    public static List<SaveResult> update(List<SObject> records, DMLOptions options)
+    {
+        ApplyOptions(records, options);
+        return update(records, options?.OptAllOrNone ?? true);
     }
     public static List<SaveResult> update(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(records, allOrNone);
     public static SaveResult update(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(record, allOrNone);
@@ -276,6 +296,76 @@ public class Database
         public QueryLocator(string query) { Query = query; }
         public List<SObject> records() => Database.query(Query);
         public Iterator<SObject> iterator() => records().iterator();
+    }
+
+    public class DMLOptions
+    {
+        public bool AllowFieldTruncation { get; set; }
+        public string LocaleOptions { get; set; }
+        public bool OptAllOrNone { get; set; } = true;
+        public AssignmentRuleHeader assignmentRuleHeader { get; set; }
+        public DuplicateRuleHeader duplicateRuleHeader { get; set; }
+        public EmailHeader emailHeader { get; set; }
+
+        public DMLOptions()
+        {
+            assignmentRuleHeader = new AssignmentRuleHeader();
+            duplicateRuleHeader = new DuplicateRuleHeader();
+            emailHeader = new EmailHeader();
+        }
+
+        public bool allowFieldTruncation { get => AllowFieldTruncation; set => AllowFieldTruncation = value; }
+        public string localeOptions { get => LocaleOptions; set => LocaleOptions = value; }
+        public bool optAllOrNone { get => OptAllOrNone; set => OptAllOrNone = value; }
+
+        public bool getAllowFieldTruncation() => AllowFieldTruncation;
+        public void setAllowFieldTruncation(bool value) => AllowFieldTruncation = value;
+        public string getLocaleOptions() => LocaleOptions;
+        public void setLocaleOptions(string value) => LocaleOptions = value;
+        public bool getOptAllOrNone() => OptAllOrNone;
+        public void setOptAllOrNone(bool value) => OptAllOrNone = value;
+    }
+
+    public class AssignmentRuleHeader
+    {
+        public ID assignmentRuleId { get; set; }
+        public bool useDefaultRule { get; set; }
+    }
+
+    public class DuplicateRuleHeader
+    {
+        public bool allowSave { get; set; }
+        public bool runAsCurrentUser { get; set; }
+    }
+
+    public class EmailHeader
+    {
+        public bool triggerAutoResponseEmail { get; set; }
+        public bool triggerOtherEmail { get; set; }
+        public bool triggerUserEmail { get; set; }
+    }
+
+    private static bool AllOrNone(SObject record, bool fallback) => record?.getOptions()?.OptAllOrNone ?? fallback;
+
+    private static void ApplyOptions(SObject record, DMLOptions options)
+    {
+        if (record != null && options != null)
+        {
+            record.setOptions(options);
+        }
+    }
+
+    private static void ApplyOptions(List<SObject> records, DMLOptions options)
+    {
+        if (records == null || options == null)
+        {
+            return;
+        }
+
+        foreach (var record in records)
+        {
+            ApplyOptions(record, options);
+        }
     }
 
     public static List<DeleteResult> emptyRecycleBin(List<ID> ids)

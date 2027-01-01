@@ -4,19 +4,72 @@ using System.Security.Cryptography;
 
 namespace Apex.System;
 
+public static class NamedCredentials
+{
+    public static string Resolve(string endpoint)
+    {
+        if (string.IsNullOrEmpty(endpoint) || !endpoint.StartsWith("callout:", StringComparison.OrdinalIgnoreCase))
+        {
+            return endpoint;
+        }
+
+        var rest = endpoint.Substring("callout:".Length);
+        if (string.IsNullOrEmpty(rest))
+        {
+            return endpoint;
+        }
+
+        var slash = rest.IndexOf('/');
+        var query = rest.IndexOf('?');
+        int split;
+        if (slash >= 0 && (query < 0 || slash < query))
+        {
+            split = slash;
+        }
+        else if (query >= 0)
+        {
+            split = query;
+        }
+        else
+        {
+            split = rest.Length;
+        }
+
+        var name = rest.Substring(0, split);
+        if (string.IsNullOrEmpty(name))
+        {
+            return endpoint;
+        }
+
+        var suffix = rest.Substring(split);
+        var usable = "https://" + name + ".named-credential.local";
+        if (suffix.Length == 0)
+        {
+            return usable;
+        }
+
+        return suffix[0] == '?' ? usable + "/" + suffix : usable + suffix;
+    }
+}
+
 public class HttpRequest
 {
     private readonly Map<string, string> headers = new();
+    private string endpointValue;
     public string method { get; set; } = "GET";
-    public string endpoint { get; set; }
+    public string endpoint
+    {
+        get => NamedCredentials.Resolve(endpointValue);
+        set => endpointValue = value;
+    }
     public string body { get; set; }
     public int timeout { get; set; } = 10000;
     public bool compressed { get; set; }
 
     public void setMethod(string value) => method = value;
     public string getMethod() => method;
-    public void setEndpoint(string value) => endpoint = value;
-    public string getEndpoint() => endpoint;
+    public void setEndpoint(string value) => endpointValue = value;
+    public string getEndpoint() => NamedCredentials.Resolve(endpointValue);
     public void setBody(string value) => body = value;
     public string getBody() => body;
     public void setBodyAsBlob(Blob value) => body = value?.toString();
@@ -79,6 +132,11 @@ public class Http
         if (mock == null)
         {
             throw new CalloutException("Methods defined as TestMethod do not support Web service callouts");
+        }
+
+        if (request != null)
+        {
+            request.setEndpoint(NamedCredentials.Resolve(request.getEndpoint()));
         }
 
         Limits.recordCallout();

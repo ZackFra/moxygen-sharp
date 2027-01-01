@@ -79,6 +79,10 @@ public class SObject
     public string Description { get => get("Description") as string; set => put("Description", value); }
 
     private readonly List<string> errors = new();
+    private Database.DMLOptions dmlOptions;
+
+    public void setOptions(Database.DMLOptions options) => dmlOptions = options;
+    public Database.DMLOptions getOptions() => dmlOptions;
 
     public void addError(string message) => errors.add(message ?? "Trigger rejected the record");
     public void addError(Exception error) => addError(error?.getMessage());
