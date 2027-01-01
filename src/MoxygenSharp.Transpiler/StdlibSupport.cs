@@ -95,23 +95,14 @@ internal static class StdlibSupport
 
     private static bool KeepArray(string type) => type.StartsWith("Messaging.", StringComparison.Ordinal) || type.StartsWith("global", StringComparison.Ordinal) || type == "byte";
 
-    // Apex arrays are lists. Initializer literals passed straight to a call stay arrays for runtime APIs that take them.
+    // Apex arrays are lists. List<T> converts implicitly for runtime APIs that still take arrays.
     private static string RewriteArrays(string code)
     {
         if (!code.Contains('[')) return code;
-        var source = SourceScanner.Mask(code, true);
         code = Rewrite(code, ArrayType, m =>
         {
             var type = m.Groups["type"].Value;
-            if (KeepArray(type)) return m.Value;
-            var before = SourceScanner.PrevNonSpace(source, m.Index - 1);
-            if (before >= 3 && source.Substring(before - 2, 3) == "new")
-            {
-                var prior = SourceScanner.PrevNonSpace(source, before - 3);
-                if (prior >= 0 && source[prior] is '(' or ',') return m.Value;
-            }
-
-            return "List<" + type + ">";
+            return KeepArray(type) ? m.Value : "List<" + type + ">";
         });
 
         var masked = SourceScanner.Mask(code, true);
