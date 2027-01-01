@@ -13,7 +13,7 @@ private class CoverageFormulaTest {
         Assert.areEqual('Desk', record.CopyLabel__c, 'in-memory field reference');
         Assert.areEqual(50, record.Total__c, 'in-memory product');
 
-        CoverageFormula__c found = [SELECT Id, Name, CopyLabel__c, Display__c, Total__c, Plus__c, Diff__c, Ratio__c, Band__c, ActiveLabel__c, Complex__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        CoverageFormula__c found = [SELECT Id, Name, CopyLabel__c, Display__c, Total__c, Plus__c, Diff__c, Ratio__c, Band__c, ActiveLabel__c, Complex__c, LowerText__c FROM CoverageFormula__c WHERE Id = :record.Id];
         Assert.areEqual('Desk', found.CopyLabel__c, 'copied label');
         Assert.areEqual('Desk / Widget', found.Display__c, 'concatenated text');
         Assert.areEqual(50, found.Total__c, 'quantity times price');
@@ -23,6 +23,7 @@ private class CoverageFormulaTest {
         Assert.areEqual('Few', found.Band__c, 'if quantity band');
         Assert.areEqual('Yes', found.ActiveLabel__c, 'if checkbox');
         Assert.areEqual('4', found.Complex__c, 'TEXT of quantity');
+        Assert.areEqual('4', found.LowerText__c, 'lowercase function and field names');
         Assert.areEqual('Desk', found.get('CopyLabel__c'), 'dynamic field read');
         Assert.isTrue(CoverageFormula__c.SObjectType.getDescribe().fields.getMap().get('Total__c').getDescribe().isCalculated(), 'formula describe');
     }
