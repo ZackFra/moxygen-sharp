@@ -83,7 +83,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- `cursor/moxygen-coverage-5-3b68`: invalid JSON deserialize throws `JSONException`, documented single-email limits including 4,000-byte address fields, Holiday recurrence validation and `NextOccurrenceDate`, local nested polymorphic formula paths, hierarchy custom setting `getInstance` merge, current-user role `CEO`, formula `$Api`, `$System`, and `$Permission`, calculated Task and Event `AccountId` with `Account.Name` formulas, original JSON number token text, default-namespace labels such as `$Label.c.CoverageGreeting`, roll-up filters combined with AND, mass email `whatIds` plus recipient-type rules, list custom settings keyed by `Name`, and custom child relationships for parent subqueries. `$Setup` reads hierarchy custom settings only. Later coverage slices stay on this branch.
+- `cursor/moxygen-coverage-5-3b68`: invalid JSON deserialize throws `JSONException`, documented single-email limits including 4,000-byte address fields, Holiday recurrence validation and `NextOccurrenceDate`, local nested polymorphic formula paths, hierarchy custom setting `getInstance` merge, current-user role `CEO`, formula `$Api`, `$System`, and `$Permission`, calculated Task and Event `AccountId` with `Account.Name` formulas, original JSON number token text, default-namespace labels such as `$Label.c.CoverageGreeting`, roll-up filters combined with AND, mass email `whatIds` plus recipient-type rules, list custom settings keyed by `Name`, and custom child relationships for parent subqueries. `$Setup` reads hierarchy custom settings only. Local coverage: 249. Later coverage slices stay on this branch.
 
 ## Next slice
 
