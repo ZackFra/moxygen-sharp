@@ -47,48 +47,52 @@ public enum JSONToken
 
 public class JSONParser
 {
-    private readonly List<(JSONToken Token, string Text)> tokens = new();
+    private readonly byte[] utf8;
+    private readonly List<(JSONToken Token, string Text, int Start, int End)> tokens = new();
     private int index = -1;
 
     public JSONParser(string json)
     {
-        var reader = new Utf8JsonReader(global::System.Text.Encoding.UTF8.GetBytes(json ?? "null"));
+        utf8 = global::System.Text.Encoding.UTF8.GetBytes(json ?? "null");
+        var reader = new Utf8JsonReader(utf8);
         string pendingName = null;
         while (reader.Read())
         {
+            var start = (int)reader.TokenStartIndex;
+            var end = (int)reader.BytesConsumed;
             switch (reader.TokenType)
             {
                 case JsonTokenType.StartObject:
-                    tokens.Add((JSONToken.START_OBJECT, null));
+                    tokens.Add((JSONToken.START_OBJECT, null, start, end));
                     break;
                 case JsonTokenType.EndObject:
-                    tokens.Add((JSONToken.END_OBJECT, null));
+                    tokens.Add((JSONToken.END_OBJECT, null, start, end));
                     break;
                 case JsonTokenType.StartArray:
-                    tokens.Add((JSONToken.START_ARRAY, null));
+                    tokens.Add((JSONToken.START_ARRAY, null, start, end));
                     break;
                 case JsonTokenType.EndArray:
-                    tokens.Add((JSONToken.END_ARRAY, null));
+                    tokens.Add((JSONToken.END_ARRAY, null, start, end));
                     break;
                 case JsonTokenType.PropertyName:
                     pendingName = reader.GetString();
-                    tokens.Add((JSONToken.FIELD_NAME, pendingName));
+                    tokens.Add((JSONToken.FIELD_NAME, pendingName, start, end));
                     break;
                 case JsonTokenType.String:
-                    tokens.Add((JSONToken.VALUE_STRING, reader.GetString()));
+                    tokens.Add((JSONToken.VALUE_STRING, reader.GetString(), start, end));
                     break;
                 case JsonTokenType.Number:
                     var raw = reader.GetDecimal().ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-                    tokens.Add((raw.Contains('.') ? JSONToken.VALUE_NUMBER_FLOAT : JSONToken.VALUE_NUMBER_INT, raw));
+                    tokens.Add((raw.Contains('.') ? JSONToken.VALUE_NUMBER_FLOAT : JSONToken.VALUE_NUMBER_INT, raw, start, end));
                     break;
                 case JsonTokenType.True:
-                    tokens.Add((JSONToken.VALUE_TRUE, "true"));
+                    tokens.Add((JSONToken.VALUE_TRUE, "true", start, end));
                     break;
                 case JsonTokenType.False:
-                    tokens.Add((JSONToken.VALUE_FALSE, "false"));
+                    tokens.Add((JSONToken.VALUE_FALSE, "false", start, end));
                     break;
                 case JsonTokenType.Null:
-                    tokens.Add((JSONToken.VALUE_NULL, null));
+                    tokens.Add((JSONToken.VALUE_NULL, null, start, end));
                     break;
             }
         }
@@ -117,6 +121,82 @@ public class JSONParser
     public bool getBooleanValue() => bool.Parse(getText() ?? "false");
     public void clearCurrentToken() { }
     public bool hasCurrentToken() => getCurrentToken() != JSONToken.NOT_AVAILABLE;
+
+    public object readValueAs(Type apexType) => ReadCurrentValue(apexType, false);
+
+    public object readValueAsStrict(Type apexType) => ReadCurrentValue(apexType, true);
+
+    private object ReadCurrentValue(Type apexType, bool strict)
+    {
+        var endIndex = PrepareCurrentValue();
+        var json = CurrentValueJson(index, endIndex);
+        var result = strict ? JSON.deserializeStrict(json, apexType) : JSON.deserialize(json, apexType);
+        index = endIndex;
+        return result;
+    }
+
+    private int PrepareCurrentValue()
+    {
+        if (index < 0 || index >= tokens.Count)
+        {
+            if (nextToken() == null)
+            {
+                throw new JSONException("No JSON value available to read");
+            }
+        }
+
+        if (tokens[index].Token == JSONToken.FIELD_NAME)
+        {
+            if (nextToken() == null)
+            {
+                throw new JSONException("No JSON value available to read");
+            }
+        }
+
+        var token = tokens[index].Token;
+        if (token is JSONToken.END_OBJECT or JSONToken.END_ARRAY)
+        {
+            throw new JSONException("Current JSON token is not a value");
+        }
+
+        return FindValueEnd(index);
+    }
+
+    private int FindValueEnd(int start)
+    {
+        var token = tokens[start].Token;
+        if (token is not (JSONToken.START_OBJECT or JSONToken.START_ARRAY))
+        {
+            return start;
+        }
+
+        var depth = 0;
+        for (var i = start; i < tokens.Count; i++)
+        {
+            var current = tokens[i].Token;
+            if (current is JSONToken.START_OBJECT or JSONToken.START_ARRAY)
+            {
+                depth++;
+            }
+            else if (current is JSONToken.END_OBJECT or JSONToken.END_ARRAY)
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i;
+                }
+            }
+        }
+
+        throw new JSONException("Unterminated JSON value");
+    }
+
+    private string CurrentValueJson(int start, int end)
+    {
+        var startByte = tokens[start].Start;
+        var endByte = tokens[end].End;
+        return global::System.Text.Encoding.UTF8.GetString(utf8, startByte, endByte - startByte);
+    }
 }
 
 public static class JSON
