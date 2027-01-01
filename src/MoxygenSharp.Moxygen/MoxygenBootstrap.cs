@@ -22,6 +22,7 @@ public static class MoxygenBootstrap
     private static bool apexPagesLoaded;
     private static bool userLicenseLoaded;
     private static bool businessHoursLoaded;
+    private static bool recordTypesLoaded;
     private static readonly System.Collections.Generic.Dictionary<string, ID> ApexClassIds = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Reset()
@@ -37,6 +38,7 @@ public static class MoxygenBootstrap
         apexPagesLoaded = false;
         userLicenseLoaded = false;
         businessHoursLoaded = false;
+        recordTypesLoaded = false;
         ApexClassIds.Clear();
         ClearStaticCollection(typeof(DataStore), "mockRecords");
         ClearStaticCollection(typeof(DataStore), "deletedRecords");
@@ -269,6 +271,11 @@ public static class MoxygenBootstrap
         if (query != null && query.Contains("BusinessHours", StringComparison.OrdinalIgnoreCase))
         {
             SeedBusinessHours();
+        }
+
+        if (query != null && IsRecordTypeQuery(query))
+        {
+            SeedRecordTypes();
         }
     }
 
@@ -653,6 +660,27 @@ public static class MoxygenBootstrap
             SaturdayEndTime = midnight
         });
         businessHoursLoaded = true;
+    }
+
+    private static bool IsRecordTypeQuery(string query) =>
+        System.Text.RegularExpressions.Regex.IsMatch(
+            query,
+            @"(?<![A-Za-z0-9_])RecordType(?![A-Za-z0-9_])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static void SeedRecordTypes()
+    {
+        if (recordTypesLoaded)
+        {
+            return;
+        }
+
+        foreach (var info in RecordTypeCatalog.AllQueryRows())
+        {
+            UpsertSetupRecord(RecordTypeCatalog.ToRecord(info));
+        }
+
+        recordTypesLoaded = true;
     }
 
     private static void UpsertSetupRecord(SObject record)

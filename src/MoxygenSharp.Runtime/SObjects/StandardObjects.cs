@@ -330,6 +330,15 @@ public class RecordType : SObject
     public new string Name { get => get("Name") as string; set => put("Name", value); }
     public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
     public string SobjectType { get => get("SobjectType") as string; set => put("SobjectType", value); }
+    public bool? IsActive { get => AsBool(get("IsActive")); set => put("IsActive", value); }
+    public new string Description { get => get("Description") as string; set => put("Description", value); }
+    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+
+    private static bool? AsBool(object value)
+    {
+        if (value is bool flag) return flag;
+        return value == null ? null : Convert.ToBoolean(value);
+    }
 }
 public class Profile : SObject
 {
