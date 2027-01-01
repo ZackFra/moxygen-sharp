@@ -35,10 +35,10 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
-        apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(apexCode, ns));
+        apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(ClassStructureSupport.Preprocess(apexCode, ns), ns));
         return DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
-        var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
+        var generated = ClassStructureSupport.Generate(apexCode, ns);
         return FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))); });
     }
 
@@ -55,6 +55,7 @@ public static class ApexTranspiler
         var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
         var apexSources = classFiles.Concat(triggerFiles).Select(File.ReadAllText).ToList();
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
+        ClassStructureSupport.Begin(apexSources, ns);
         RegisterCanonicalTypes(StandardTypeNames);
         RegisterCanonicalTypes(classFiles.Select(Path.GetFileNameWithoutExtension));
         RegisterCanonicalTypes(customObjects.Select(item => item.Name));
@@ -131,6 +132,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         LanguageCompatSupport.Postprocess(results, csharpDir, ns);
+        ClassStructureSupport.Postprocess(results, csharpDir, ns);
         return results;
     }
 
@@ -1534,6 +1536,7 @@ public static class ApexTranspiler
 
     private static string RewriteApexEquality(string code)
     {
+        if (ClassStructureSupport.Active) return ClassStructureSupport.RewriteEquality(code);
         var output = new StringBuilder();
         var index = 0;
         while (index < code.Length)
