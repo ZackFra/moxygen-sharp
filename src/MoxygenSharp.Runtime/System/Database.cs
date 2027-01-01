@@ -184,6 +184,48 @@ public class Database
     public class DeleteResult : SaveResult { }
     public class UndeleteResult : SaveResult { }
 
+    public class MergeResult
+    {
+        public bool success { get; set; } = true;
+        public bool isSuccess() => success;
+        public ID getId() => mergedId;
+        public ID mergedId { get; set; }
+        public List<ID> getUpdatedRelatedIds() => new();
+    }
+
+    public static MergeResult merge(SObject master, SObject duplicate) => merge(master, new List<SObject> { duplicate }, true).get(0);
+    public static MergeResult merge(SObject master, ID duplicateId) => merge(master, LocalDatabase.GetById(duplicateId));
+    public static List<MergeResult> merge(SObject master, List<SObject> duplicates, bool allOrNone)
+    {
+        var results = new List<MergeResult>();
+        if (master == null || duplicates == null)
+        {
+            return results;
+        }
+
+        foreach (var duplicate in duplicates)
+        {
+            if (duplicate == null) continue;
+            foreach (var field in duplicate.getPopulatedFieldsAsMap())
+            {
+                if (master.get(field.Key) == null)
+                {
+                    master.put(field.Key, field.Value);
+                }
+            }
+
+            Database.update(master);
+            if (duplicate.Id != null)
+            {
+                Database.delete(duplicate);
+            }
+
+            results.add(new MergeResult { mergedId = master.Id, success = true });
+        }
+
+        return results;
+    }
+
     public static Savepoint setSavepoint() => LocalDatabase.SetSavepointHandler?.Invoke() ?? new Savepoint();
     public static void rollback(Savepoint savepoint)
     {

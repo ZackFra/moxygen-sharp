@@ -12,6 +12,12 @@ public static class Sosl
 
     public static Apex.System.List<Apex.System.List<SObject>> find(string sosl, params object[] parameters)
     {
+        Limits.recordSosl();
+        if (Test.FixedSearchResults != null)
+        {
+            return FixedResults(sosl);
+        }
+
         var term = ResolveTerm(sosl, parameters);
         var scope = InClause.Match(sosl ?? string.Empty).Groups[1].Value.ToUpperInvariant();
         if (string.IsNullOrEmpty(scope))
@@ -45,6 +51,38 @@ public static class Sosl
                 if (Matches(row, term, scope))
                 {
                     matched.add(row);
+                }
+            }
+
+            results.add(matched);
+        }
+
+        return results;
+    }
+
+    private static Apex.System.List<Apex.System.List<SObject>> FixedResults(string sosl)
+    {
+        var results = new Apex.System.List<Apex.System.List<SObject>>();
+        var returning = Returning.Match(sosl ?? string.Empty);
+        if (!returning.Success)
+        {
+            return results;
+        }
+
+        foreach (var clause in SplitReturning(returning.Groups[1].Value))
+        {
+            var parsed = ObjectClause.Match(clause.Trim());
+            var matched = new Apex.System.List<SObject>();
+            if (parsed.Success)
+            {
+                var objectName = parsed.Groups[1].Value;
+                foreach (var id in Test.FixedSearchResults)
+                {
+                    var row = LocalDatabase.GetById(id);
+                    if (row != null && string.Equals(row.ApiName, objectName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        matched.add(row);
+                    }
                 }
             }
 

@@ -1,5 +1,10 @@
 @IsTest
 private class CoverageDeskTest {
+    @TestSetup
+    static void setupDesk() {
+        insert new Account(Name = 'SetupDesk');
+    }
+
     @IsTest
     static void triggerDefaultsAndFollowsInsert() {
         Account created = CoverageDesk.createAccount(null);
@@ -174,5 +179,47 @@ private class CoverageDeskTest {
         Assert.areEqual('America/Los_Angeles', UserInfo.getTimeZone().getID(), 'timezone');
         Assert.isTrue(Limits.getLimitQueries() > 0, 'query limit');
         Assert.isTrue(Limits.getLimitCpuTime() > 0, 'cpu limit');
+    }
+
+    @IsTest
+    static void setupDataIsVisible() {
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name = 'SetupDesk Triggered'].size(), 'test setup');
+    }
+
+    @IsTest
+    static void decimalJsonLabelsAndMetadata() {
+        Assert.areEqual(1.24, CoverageDesk.scaled(1.235), 'half up scale');
+        Assert.areEqual('Ada', CoverageDesk.parsedName('{"name":"Ada"}'), 'json parser');
+        Assert.areEqual('Hello coverage', CoverageDesk.greeting(), 'custom label');
+        Assert.areEqual('On', CoverageDesk.metadataFlag(), 'custom metadata');
+        Assert.areEqual('00042', '42'.leftPad(5, '0'), 'left pad');
+        Assert.areEqual('&lt;x&gt;', '<x>'.escapeHtml4(), 'html escape');
+        Assert.areEqual('/apex/local', ApexPages.currentPage().getUrl(), 'current page');
+        Assert.isTrue(Limits.getLimitAsyncCalls() > 0, 'async limit');
+        Assert.areEqual('moxygen-sharp.local', Url.getOrgDomainUrl().getHost(), 'org domain');
+    }
+
+    @IsTest
+    static void platformEventAndCrypto() {
+        CoverageDesk.publish('Event coverage');
+        Assert.areEqual(1, [SELECT Id FROM Task WHERE Subject = 'Event coverage'].size(), 'event trigger');
+        Blob key = Crypto.generateAesKey(128);
+        Blob packed = Crypto.encryptWithManagedIV('AES128', key, Blob.valueOf('secret'));
+        Assert.areEqual('secret', Crypto.decryptWithManagedIV('AES128', key, packed).toString(), 'managed iv');
+        Assert.isNotNull(UUID.randomUUID().toString(), 'uuid');
+    }
+
+    @IsTest
+    static void loadDataAndFixedSearch() {
+        Test.loadData(Account.SObjectType, 'CoverageAccounts');
+        Account loaded = [SELECT Id, Industry FROM Account WHERE Name = 'Loaded Triggered'];
+        Assert.areEqual('Tech', loaded.Industry, 'loaded industry');
+        Test.setFixedSearchResults(new List<Id>{ loaded.Id });
+        List<List<SObject>> found = [FIND 'ignored' IN ALL FIELDS RETURNING Account(Id)];
+        Assert.areEqual(1, found[0].size(), 'fixed search');
+        Account master = CoverageDesk.createAccount('Master');
+        Account duplicate = CoverageDesk.createAccount('Duplicate');
+        Database.merge(master, duplicate);
+        Assert.areEqual(0, [SELECT Id FROM Account WHERE Id = :duplicate.Id].size(), 'merged duplicate');
     }
 }

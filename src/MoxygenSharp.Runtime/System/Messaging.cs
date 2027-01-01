@@ -8,6 +8,15 @@ public class Messaging
 
     public static void reset() => Sent.clear();
 
+    public static SingleEmailMessage renderStoredEmailTemplate(ID templateId, ID whoId, ID whatId)
+    {
+        var rendered = new SingleEmailMessage();
+        rendered.setSubject("Template");
+        rendered.setHtmlBody(string.Empty);
+        rendered.setPlainTextBody(string.Empty);
+        return rendered;
+    }
+
     public static SendEmailResult[] sendEmail(SingleEmailMessage[] messages) => sendEmail(messages, true);
 
     public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages) => sendEmail(messages, true);

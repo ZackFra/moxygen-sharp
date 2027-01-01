@@ -115,7 +115,8 @@ public static class ApexTranspiler
 
         FixGeneratedDirectory(csharpDir);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
-        WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects) : null);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects, roots) : null);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));
 
         return results;
     }
@@ -946,6 +947,7 @@ public static class ApexTranspiler
             var chunk = original.Substring(i, nextString - i);
             chunk = chunk.Replace("=>", ",");
             chunk = Regex.Replace(chunk, @"\bSystem\.(AccessLevel|debug|now|today|assert|assertEquals|assertNotEquals|runAs)\b", "Apex.System.System.$1");
+            chunk = Regex.Replace(chunk, @"\bSystem\.(Label|UUID|Url|RoundingMode|JSONParser|JSONToken|Request|Quiddity)\b", "$1");
             chunk = chunk.Replace("System.Assert.", "Assert.");
             chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref)\b", "@$1");
             chunk = ApexSObjectRegex.Replace(chunk, "SObject");

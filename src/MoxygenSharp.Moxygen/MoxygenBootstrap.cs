@@ -13,6 +13,7 @@ public static class MoxygenBootstrap
     private static bool initialized;
     private static bool staticResourcesLoaded;
     private static bool organizationLoaded;
+    private static bool metadataSeeded;
 
     public static void Reset()
     {
@@ -33,6 +34,8 @@ public static class MoxygenBootstrap
         AsyncRuntime.Reset();
         Test.CalloutMock = null;
         Messaging.reset();
+        Test.FixedSearchResults = null;
+        metadataSeeded = false;
         Initialize();
     }
 
@@ -80,6 +83,11 @@ public static class MoxygenBootstrap
         };
 
         initialized = true;
+        if (!metadataSeeded)
+        {
+            CustomMetadataStore.Seed();
+            metadataSeeded = true;
+        }
     }
 
     private static Savepoint CaptureSavepoint()

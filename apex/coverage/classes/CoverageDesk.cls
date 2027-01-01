@@ -25,4 +25,31 @@ public class CoverageDesk {
     public static String digest(String value) {
         return EncodingUtil.convertToHex(Crypto.generateDigest('SHA-256', Blob.valueOf(value)));
     }
+
+    public static Decimal scaled(Decimal amount) {
+        return amount.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    public static String greeting() {
+        return Label.CoverageGreeting;
+    }
+
+    public static String metadataFlag() {
+        return CoverageMeta__mdt.getInstance('Default').Flag__c;
+    }
+
+    public static void publish(String message) {
+        EventBus.publish(new CoverageEvent__e(Message__c = message));
+    }
+
+    public static String parsedName(String payload) {
+        JSONParser parser = JSON.createParser(payload);
+        while (parser.nextToken() != null) {
+            if (parser.getCurrentToken() == JSONToken.FIELD_NAME && parser.getText() == 'name') {
+                parser.nextToken();
+                return parser.getText();
+            }
+        }
+        return null;
+    }
 }

@@ -99,6 +99,38 @@ public static class Crypto
         };
         return Blob.valueOf(hash);
     }
+
+    public static int getRandomInteger() => RandomNumberGenerator.GetInt32(int.MinValue, int.MaxValue);
+    public static long getRandomLong() => BitConverter.ToInt64(RandomNumberGenerator.GetBytes(8));
+
+    public static Blob generateAesKey(int size)
+    {
+        var key = new byte[size / 8];
+        RandomNumberGenerator.Fill(key);
+        return Blob.valueOf(key);
+    }
+
+    public static Blob encryptWithManagedIV(string algorithm, Blob key, Blob data)
+    {
+        using var aes = Aes.Create();
+        aes.Key = key?.bytes() ?? Array.Empty<byte>();
+        aes.GenerateIV();
+        var cipher = aes.EncryptCbc(data?.bytes() ?? Array.Empty<byte>(), aes.IV);
+        var packed = new byte[aes.IV.Length + cipher.Length];
+        Buffer.BlockCopy(aes.IV, 0, packed, 0, aes.IV.Length);
+        Buffer.BlockCopy(cipher, 0, packed, aes.IV.Length, cipher.Length);
+        return Blob.valueOf(packed);
+    }
+
+    public static Blob decryptWithManagedIV(string algorithm, Blob key, Blob data)
+    {
+        var packed = data?.bytes() ?? Array.Empty<byte>();
+        using var aes = Aes.Create();
+        aes.Key = key?.bytes() ?? Array.Empty<byte>();
+        var iv = packed.Take(16).ToArray();
+        var cipher = packed.Skip(16).ToArray();
+        return Blob.valueOf(aes.DecryptCbc(cipher, iv));
+    }
 }
 
 public interface Queueable

@@ -156,6 +156,10 @@ public static class Test
     {
         LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate);
     }
+    public static List<ID> FixedSearchResults { get; set; }
+    public static void setFixedSearchResults(List<ID> ids) => FixedSearchResults = ids;
+    public static void setFixedSearchResults(ID[] ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids);
+    public static List<SObject> loadData(SObjectType type, string resourceName) => StaticDataLoader.Load(type, resourceName);
     public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
     public static void setMock(global::System.Type interfaceType, object mock)
     {

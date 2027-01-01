@@ -24,11 +24,20 @@ public static class Limits
     public static int getLimitFutureCalls() => 50;
     public static int getQueueableJobs() => queueableJobs;
     public static int getLimitQueueableJobs() => 50;
+    public static int getAsyncCalls() => asyncCalls;
+    public static int getLimitAsyncCalls() => 50;
+    public static int getSoslQueries() => soslQueries;
+    public static int getLimitSoslQueries() => 20;
+    public static int getEmailInvocations() => emailInvocations;
+    public static int getLimitEmailInvocations() => 10;
 
     private static int dmlRows;
     private static int callouts;
     private static int futureCalls;
     private static int queueableJobs;
+    private static int asyncCalls;
+    private static int soslQueries;
+    private static int emailInvocations;
 
     public static void recordQuery(int rows)
     {
@@ -56,7 +65,12 @@ public static class Limits
         callouts = 0;
         futureCalls = 0;
         queueableJobs = 0;
+        asyncCalls = 0;
+        soslQueries = 0;
+        emailInvocations = 0;
     }
+
+    public static void recordSosl() => soslQueries++;
 }
 
 public class Savepoint
@@ -120,4 +134,6 @@ public static class ApexPages
 {
     public static void addMessage(object message) { }
     public static bool hasMessages() => false;
+    public static PageReference currentPage() => CurrentPage ??= new PageReference("/apex/local");
+    public static PageReference CurrentPage { get; set; }
 }

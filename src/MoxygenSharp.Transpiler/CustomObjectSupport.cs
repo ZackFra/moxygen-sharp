@@ -26,9 +26,11 @@ public static class CustomObjectSupport
         new(@"\b(?:List|Set|Map)\s*<[^>]*\b([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"\bFROM\s+([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"\btrigger\s+\w+\s+on\s+([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-        new(@"\b([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\s+(?!ABOVE\b|BELOW\b|AT\b|ABOVE_OR_BELOW\b)[A-Za-z_][\w]*\s*(?:[=;,)\[]|$)", RegexOptions.IgnoreCase | RegexOptions.Compiled)
+        new(@"\b([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\s*\.", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"\b([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\s+(?!ABOVE\b|BELOW\b|AT\b|ABOVE_OR_BELOW\b)[A-Za-z_][\w]*\s*(?:[=;,)\(\[]|$)", RegexOptions.IgnoreCase | RegexOptions.Compiled)
     };
-    private static readonly Regex FieldAccess = new(@"\.([A-Za-z][A-Za-z0-9_]*__c)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FieldAccess = new(@"(?:\.|(?<![\w]))([A-Za-z][A-Za-z0-9_]*__c)\s*=", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex DottedField = new(@"\.([A-Za-z][A-Za-z0-9_]*__c)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static List<CustomObject> Discover(IEnumerable<string> roots, IEnumerable<string> apexSources)
     {
@@ -57,6 +59,18 @@ public static class CustomObjectSupport
             }
         }
 
+        foreach (var row in MetadataSupport.ReadCustomMetadata(roots))
+        {
+            var custom = Get(objects, row.TypeName);
+            foreach (var field in row.Fields.Keys)
+            {
+                if (custom.Fields.All(existing => !string.Equals(existing.Name, field, StringComparison.OrdinalIgnoreCase)))
+                {
+                    custom.Fields.Add(new CustomField { Name = field, Type = "Text" });
+                }
+            }
+        }
+
         foreach (var source in apexSources)
         {
             var text = source ?? string.Empty;
@@ -78,7 +92,7 @@ public static class CustomObjectSupport
                 continue;
             }
 
-            foreach (Match match in FieldAccess.Matches(text))
+            foreach (Match match in FieldAccess.Matches(text).Cast<Match>().Concat(DottedField.Matches(text).Cast<Match>()))
             {
                 var fieldName = match.Groups[1].Value;
                 foreach (var custom in mentioned)
@@ -94,8 +108,11 @@ public static class CustomObjectSupport
         return objects.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    public static string Emit(IReadOnlyList<CustomObject> objects)
+    public static string Emit(IReadOnlyList<CustomObject> objects) => Emit(objects, Array.Empty<string>());
+
+    public static string Emit(IReadOnlyList<CustomObject> objects, IEnumerable<string> roots)
     {
+        var metadataRows = MetadataSupport.ReadCustomMetadata(roots);
         var builder = new StringBuilder();
         builder.AppendLine("using System;");
         builder.AppendLine("using System.Runtime.CompilerServices;");
@@ -118,20 +135,44 @@ public static class CustomObjectSupport
             prefix++;
         }
 
+        foreach (var row in metadataRows)
+        {
+            builder.AppendLine("        {");
+            builder.AppendLine("            var seeded = new " + row.TypeName + "();");
+            foreach (var field in row.Fields)
+            {
+                builder.AppendLine("            seeded.put(\"" + field.Key + "\", " + Literal(field.Value) + ");");
+            }
+
+            builder.AppendLine("            CustomMetadataStore.Register(seeded);");
+            builder.AppendLine("        }");
+        }
+
         builder.AppendLine("    }");
         builder.AppendLine("}");
         builder.AppendLine();
 
         foreach (var custom in objects)
         {
+            var metadata = custom.Name.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase);
             builder.AppendLine("public class " + custom.Name + " : SObject");
             builder.AppendLine("{");
             builder.AppendLine("    public " + custom.Name + "() : base(\"" + custom.Name + "\") { }");
             builder.AppendLine("    public static SObjectType SObjectType => SchemaCatalog.GetType(\"" + custom.Name + "\");");
-            builder.AppendLine("    public static " + custom.Name + " getInstance() => getOrgDefaults();");
-            builder.AppendLine("    public static " + custom.Name + " getOrgDefaults() => First(null);");
-            builder.AppendLine("    public static " + custom.Name + " getValues(string owner) => First(owner);");
-            builder.AppendLine("    public static " + custom.Name + " getInstance(string owner) => First(owner);");
+            if (metadata)
+            {
+                builder.AppendLine("    public string DeveloperName { get => get(\"DeveloperName\") as string; set => put(\"DeveloperName\", value); }");
+                builder.AppendLine("    public string MasterLabel { get => get(\"MasterLabel\") as string; set => put(\"MasterLabel\", value); }");
+                builder.AppendLine("    public string Label { get => get(\"Label\") as string; set => put(\"Label\", value); }");
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string developerName) => First(developerName);");
+            }
+            else
+            {
+                builder.AppendLine("    public static " + custom.Name + " getInstance() => getOrgDefaults();");
+                builder.AppendLine("    public static " + custom.Name + " getOrgDefaults() => First(null);");
+                builder.AppendLine("    public static " + custom.Name + " getValues(string owner) => First(owner);");
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string owner) => First(owner);");
+            }
             builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
             builder.AppendLine("    {");
             builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
@@ -146,7 +187,7 @@ public static class CustomObjectSupport
             builder.AppendLine("    private static " + custom.Name + " First(string name)");
             builder.AppendLine("    {");
             builder.AppendLine("        var query = \"SELECT Id, Name\" + FieldList() + \" FROM " + custom.Name + "\";");
-            builder.AppendLine("        if (!string.IsNullOrEmpty(name)) query += \" WHERE Name = '\" + name.Replace(\"'\", \"\\\\'\") + \"'\";");
+            builder.AppendLine("        if (!string.IsNullOrEmpty(name)) query += \" WHERE " + (metadata ? "DeveloperName" : "Name") + " = '\" + name.Replace(\"'\", \"\\\\'\") + \"'\";");
             builder.AppendLine("        query += \" LIMIT 1\";");
             builder.AppendLine("        var rows = Database.query(query);");
             builder.AppendLine("        if (rows.size() == 0) return new " + custom.Name + "();");
@@ -167,6 +208,16 @@ public static class CustomObjectSupport
             builder.AppendLine("    }");
             foreach (var field in custom.Fields)
             {
+                if (string.Equals(field.Name, custom.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (metadata && (string.Equals(field.Name, "DeveloperName", StringComparison.OrdinalIgnoreCase) || string.Equals(field.Name, "MasterLabel", StringComparison.OrdinalIgnoreCase) || string.Equals(field.Name, "Label", StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
                 var clr = ClrType(field.Type);
                 builder.AppendLine("    public " + clr + " " + field.Name + " { get => " + Getter(field) + "; set => put(\"" + field.Name + "\", value); }");
                 if (!string.IsNullOrWhiteSpace(field.RelationshipName) && field.RelationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase))
@@ -245,4 +296,12 @@ public static class CustomObjectSupport
     }
 
     private static string Quote(string value) => value == null ? "null" : "\"" + value + "\"";
+
+    private static string Literal(string value)
+    {
+        if (value == null) return "null";
+        if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(value, "false", StringComparison.OrdinalIgnoreCase)) return value.ToLowerInvariant();
+        if (decimal.TryParse(value, global::System.Globalization.NumberStyles.Number, global::System.Globalization.CultureInfo.InvariantCulture, out _)) return value;
+        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+    }
 }

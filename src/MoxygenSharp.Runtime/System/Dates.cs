@@ -107,6 +107,13 @@ public sealed class Datetime : IComparable<Datetime>
     public int monthGmt() => value.Month;
     public int dayGmt() => value.Day;
     public int hourGmt() => value.Hour;
+    public int minuteGmt() => value.Minute;
+    public int secondGmt() => value.Second;
+    public int millisecond() => value.Millisecond;
+    public int millisecondGmt() => value.Millisecond;
+    public Time time() => timeGmt();
+    public Time timeGmt() => Time.newInstance(value.Hour, value.Minute, value.Second, value.Millisecond);
+    public string formatLong() => format();
     public Datetime addDays(int days) => new(value.AddDays(days));
     public Datetime addHours(int hours) => new(value.AddHours(hours));
     public Datetime addMinutes(int minutes) => new(value.AddMinutes(minutes));
