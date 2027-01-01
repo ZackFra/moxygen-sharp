@@ -11,7 +11,9 @@ public enum DisplayType
 
 public enum SoapType
 {
-    STRING, BOOLEAN, INTEGER, DOUBLE, DATE, DATETIME, TIME, ID, ANYTYPE
+    STRING, String = STRING, BOOLEAN, Boolean = BOOLEAN, INTEGER, Integer = INTEGER, DOUBLE, Double = DOUBLE,
+    DATE, Date = DATE, DATETIME, DateTime = DATETIME, Datetime = DATETIME, TIME, Time = TIME, ID, Id = ID, ANYTYPE,
+    LONG, Long = LONG, BASE64BINARY, ADDRESS, LOCATION
 }
 
 public class Schema
@@ -145,13 +147,15 @@ public class DescribeSObjectResult
     private readonly List<ChildRelationship> children;
 
     public string getName() => name;
-    public string getLabel() => name;
+    public string getLabel() => ObjectMetadata.For(name)?.Label ?? name;
+    public bool isCustomSetting() => !string.IsNullOrWhiteSpace(SchemaCatalog.GetCustomSettingsType(name));
+    public string getPluralLabel() => getLabelPlural();
     public string getKeyPrefix() => keyPrefix;
     public bool isCustom() => custom;
     public bool isDeletable() => true;
     public bool isUpdateable() => true;
     public bool isSearchable() => true;
-    public string getLabelPlural() => name + "s";
+    public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? name + "s";
     public string getLocalName() => name;
     public bool isAccessible() => true;
     public bool isCreateable() => true;
@@ -230,7 +234,7 @@ public class FieldMapView
     public Map<string, SObjectField> getMap() => map;
 }
 
-public class DescribeFieldResult
+public partial class DescribeFieldResult
 {
     private readonly FieldDef field;
     private readonly SObjectType objectType;
@@ -242,11 +246,7 @@ public class DescribeFieldResult
     }
 
     public string getName() => field.Name;
-    public string getLabel() => field.Name;
     public DisplayType getType() => field.Type;
-    public bool isNillable() => field.Nillable;
-    public bool isCreateable() => field.Createable && !isCalculated() && !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
-    public bool isUpdateable() => field.Updateable && isCreateable();
     public bool isMasterDetail() => field.MasterDetail;
     public bool isAccessible() => true;
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
@@ -267,11 +267,7 @@ public class DescribeFieldResult
     internal string MetadataReferenceTo() => field.ReferenceTo;
     public SObjectType getSObjectType() => objectType;
     public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
-    public bool isFilterable() => true;
-    public bool isSortable() => true;
-    public int getLength() => field.Type == DisplayType.STRING ? 255 : 0;
     public int getScale() => field.Scale;
-    public int getPrecision() => 18;
     public bool isCalculated() => !string.IsNullOrWhiteSpace(field.Formula) || IsRollup();
     public bool IsRollup() => !string.IsNullOrWhiteSpace(field.SummaryOperation);
     public string getCalculatedFormula() => field.Formula;
@@ -283,12 +279,7 @@ public class DescribeFieldResult
     public string getSummaryFilterValue() => field.SummaryFilterValue;
     public string getSummaryFilters() => field.SummaryFilters;
     public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
-    public bool isAutoNumber() => false;
     public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);
-    public bool isUnique() => string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
-    public bool isExternalID() => false;
-    public bool isIdLookup() => isUnique();
-    public SoapType getSoapType() => SoapType.STRING;
     public bool isDependentPicklist() => !string.IsNullOrWhiteSpace(field.ControllingField);
     public SObjectField getController()
     {
