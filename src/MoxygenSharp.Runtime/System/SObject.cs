@@ -226,6 +226,7 @@ public partial class SObject
 
     public object put(string fieldName, object value)
     {
+        value = ApexBoxing.Unbox(value);
         fields.TryGetValue(fieldName, out var previous);
         if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName))
         {

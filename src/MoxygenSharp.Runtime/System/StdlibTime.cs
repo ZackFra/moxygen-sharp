@@ -197,7 +197,7 @@ internal static class SimpleDateFormat
 public sealed partial class Datetime
 {
     public static Datetime newInstance(int year, int month, int day) => newInstanceGmt(year, month, day);
-    public static Datetime valueOf(object value) => value switch
+    public static Datetime valueOf(object value) => ApexBoxing.Unbox(value) switch
     {
         null => null,
         Datetime dt => dt,

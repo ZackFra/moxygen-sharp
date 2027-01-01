@@ -19,6 +19,8 @@ public static class DataCompatRuntime
 
     public static object Extremum(object current, object value, bool max)
     {
+        current = ApexBoxing.Unbox(current);
+        value = ApexBoxing.Unbox(value);
         if (current == null) return value;
         var order = current is Date d && value is Date e ? d.CompareTo(e)
             : current is Datetime t && value is Datetime u ? t.CompareTo(u)

@@ -61,7 +61,7 @@ public class Database
     public static QueryRows queryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
-        var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
+        var rows = LocalDatabase.QueryHandler(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? new List<SObject>();
         Limits.recordQuery(rows.size());
         ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
@@ -74,7 +74,7 @@ public class Database
     public static List<AggregateResult> aggregateQueryWithBinds(string query, Map<string, object> binds)
     {
         if (LocalDatabase.AggregateHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
-        var rows = LocalDatabase.AggregateHandler(query, binds ?? new Map<string, object>()) ?? new List<AggregateResult>();
+        var rows = LocalDatabase.AggregateHandler(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? new List<AggregateResult>();
         Limits.recordQuery(rows.size());
         return rows;
     }
@@ -92,7 +92,7 @@ public class Database
     public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel) => countQuery(query);
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
-        var count = LocalDatabase.CountHandler?.Invoke(query, binds ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
+        var count = LocalDatabase.CountHandler?.Invoke(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
             Limits.recordQuery(count);

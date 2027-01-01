@@ -930,6 +930,8 @@ public static class JSON
     {
         if (value == null) return null;
         if (target == null || target == typeof(object)) return value;
+        var wrapped = ApexBoxing.Underlying(target);
+        if (wrapped != null) return ApexBoxing.Wrap(ConvertValue(value, wrapped, strict), target);
         var underlying = Nullable.GetUnderlyingType(target) ?? target;
         if (underlying.IsInstanceOfType(value) && underlying != typeof(string)) return value;
         if (underlying == typeof(bool)) return Convert.ToBoolean(value, CultureInfo.InvariantCulture);
@@ -1146,6 +1148,7 @@ public static class JSON
         switch (value)
         {
             case null: return null;
+            case ApexValue wrapped: return wrapped.Raw;
             case SObject sobj:
                 var dict = new Dictionary<string, object>();
                 foreach (var pair in sobj.getPopulatedFieldsAsMap())
@@ -1397,6 +1400,7 @@ public class JSONGenerator
     public void writeNumber(decimal value) => WriteRaw(value.ToString(global::System.Globalization.CultureInfo.InvariantCulture));
     public void writeNumber(object value)
     {
+        value = ApexBoxing.Unbox(value);
         if (value == null)
         {
             writeNull();
@@ -1516,6 +1520,7 @@ public class JSONGenerator
 
     private void WriteGenerated(object value)
     {
+        value = ApexBoxing.Unbox(value);
         switch (value)
         {
             case null:

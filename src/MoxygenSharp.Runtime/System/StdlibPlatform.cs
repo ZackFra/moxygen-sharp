@@ -23,10 +23,12 @@ public static partial class Assert
     {
         if (expected is null) throw new NullPointerException("Argument cannot be null.");
         if (instance == null) return false;
+        instance = ApexBoxing.Unbox(instance);
         var clr = expected.clr();
         if (instance is SObject record && clr == typeof(SObject)) return string.Equals(expected.getName(), "SObject", StringComparison.OrdinalIgnoreCase) || string.Equals(expected.getName(), record.ApiName, StringComparison.OrdinalIgnoreCase);
         if (clr == null) return string.Equals(expected.getName(), instance.GetType().Name, StringComparison.OrdinalIgnoreCase);
-        clr = Nullable.GetUnderlyingType(clr) ?? clr;
+        clr = ApexBoxing.Clr(Nullable.GetUnderlyingType(clr) ?? clr);
+        if (clr.IsGenericType && ApexBoxing.Clr(instance.GetType()) is var actual && clr.IsAssignableFrom(actual)) return true;
         if (clr.IsInstanceOfType(instance)) return true;
         if (clr == typeof(decimal)) return instance is int or long or double;
         if (clr == typeof(double)) return instance is int or long or decimal;
@@ -319,7 +321,7 @@ public class Address : Location
         accuracyValue = read("GeocodeAccuracy")?.ToString();
     }
 
-    private static double? Number(object value) => value == null ? null : Convert.ToDouble(value, global::System.Globalization.CultureInfo.InvariantCulture);
+    private static double? Number(object value) => value == null ? null : Convert.ToDouble(ApexBoxing.Unbox(value), global::System.Globalization.CultureInfo.InvariantCulture);
 
     private static readonly string[] Parts = { "Street", "City", "State", "PostalCode", "Country", "StateCode", "CountryCode", "Latitude", "Longitude", "GeocodeAccuracy" };
 

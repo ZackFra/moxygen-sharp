@@ -6,7 +6,7 @@ public static class Integer
     {
         try
         {
-            return Convert.ToInt32(value);
+            return Convert.ToInt32(ApexBoxing.Unbox(value));
         }
         catch (global::System.Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
         {
@@ -29,24 +29,25 @@ public static class Integer
 
 public static class Long
 {
-    public static long valueOf(object value) => Convert.ToInt64(value);
+    public static long valueOf(object value) => Convert.ToInt64(ApexBoxing.Unbox(value));
 }
 
 public static class Double
 {
-    public static double valueOf(object value) => Convert.ToDouble(value);
+    public static double valueOf(object value) => Convert.ToDouble(ApexBoxing.Unbox(value));
     public static double valueOf(string value) => double.Parse(value);
 }
 
 public static class Decimal
 {
-    public static decimal valueOf(object value) => Convert.ToDecimal(value);
+    public static decimal valueOf(object value) => Convert.ToDecimal(ApexBoxing.Unbox(value));
 }
 
 public static class Boolean
 {
     public static bool valueOf(object value)
     {
+        value = ApexBoxing.Unbox(value);
         if (value is bool b) return b;
         return bool.Parse(Convert.ToString(value));
     }
@@ -412,10 +413,10 @@ public class Type
 
     public string getName() => name;
     public global::System.Type clr() => clrType;
-    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, type.Name);
+    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, ApexBoxing.Clr(type).Name);
     public override bool Equals(object obj)
     {
-        if (obj is Type other) return clrType == other.clrType || string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
+        if (obj is Type other) return clrType == other.clrType || (clrType != null && other.clrType != null && ApexBoxing.Clr(clrType) == ApexBoxing.Clr(other.clrType)) || string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
         if (obj is global::System.Type clr) return clrType == clr;
         return false;
     }
@@ -460,9 +461,11 @@ public class System
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => Database.executeBatch(batch, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    public static int hashCode(object value) => value == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value.GetHashCode();
+    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value.GetHashCode();
     public static bool equals(object left, object right)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (left is string leftText && right is string rightText)
         {
             return string.Equals(leftText, rightText, StringComparison.Ordinal);

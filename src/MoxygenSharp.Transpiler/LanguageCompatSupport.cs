@@ -652,6 +652,7 @@ internal static class LanguageCompatSupport
             var m = SourceScanner.Mask(code, true);
             foreach (var d in Scan(m, false))
             {
+                if (Simple(md.GetString(t.Name)) is "ApexValue" or "ApexBoxing" or "ApexMath" or "ApexValueExtensions" or "ApexInteger" or "ApexLong" or "ApexDecimal" or "ApexDouble" or "ApexBoolean") continue;
                 var info = new TypeInfo { Name = d.Name, Qualified = d.Qualified, Kind = d.Kind, User = user };
                 var colon = d.Header.IndexOf(':');
                 if (colon >= 0)
@@ -750,6 +751,7 @@ internal static class LanguageCompatSupport
                 var t = md.GetTypeDefinition(h);
                 var vis = t.Attributes & TypeAttributes.VisibilityMask;
                 if (vis is not (TypeAttributes.Public or TypeAttributes.NestedPublic)) continue;
+                if (Simple(md.GetString(t.Name)) is "ApexValue" or "ApexBoxing" or "ApexMath" or "ApexValueExtensions" or "ApexInteger" or "ApexLong" or "ApexDecimal" or "ApexDouble" or "ApexBoolean") continue;
                 var info = new TypeInfo { Name = Simple(md.GetString(t.Name)), Qualified = Qualify(t), Kind = "class" };
                 if (t.BaseType.Kind == HandleKind.TypeDefinition && !t.BaseType.IsNil)
                 {

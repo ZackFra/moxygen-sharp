@@ -85,12 +85,13 @@ public static class ClassStubs
 
     public static Type Describe(ClrType type)
     {
-        var clr = Nullable.GetUnderlyingType(type) ?? type;
+        var clr = ApexBoxing.Underlying(type) ?? Nullable.GetUnderlyingType(type) ?? type;
         return new Type(clr, ApexName(clr));
     }
 
     private static string ApexName(ClrType type)
     {
+        type = ApexBoxing.Underlying(type) ?? type;
         if (type == typeof(void)) return "void";
         if (type == typeof(int)) return "Integer";
         if (type == typeof(long)) return "Long";
@@ -117,6 +118,10 @@ public static class ClassStubs
         var type = underlying ?? target;
         if (value == null) return type.IsValueType && underlying == null ? Activator.CreateInstance(type) : null;
         if (type.IsInstanceOfType(value)) return value;
+        value = ApexBoxing.Unbox(value);
+        if (type.IsInstanceOfType(value)) return value;
+        var wrapped = ApexBoxing.Underlying(type);
+        if (wrapped != null) return ApexBoxing.Wrap(Convert(value, wrapped), type);
 
         var source = value.GetType();
         if (IsNumber(source) && IsNumber(type))

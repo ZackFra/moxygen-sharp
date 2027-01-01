@@ -86,7 +86,7 @@ public static partial class Soql
             var start = soql.IndexOf(':', m.Index);
             sb.Append(soql, cursor, start - cursor).Append(':').Append(name);
             cursor = m.Index + m.Length;
-            binds.put(name, value);
+            binds.put(name, ApexBoxing.UnboxDeep(value));
         }
 
         soql = sb.Append(soql, cursor, soql.Length - cursor).ToString();

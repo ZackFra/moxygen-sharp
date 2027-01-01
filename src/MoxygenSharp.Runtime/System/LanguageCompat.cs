@@ -64,7 +64,8 @@ public static class ApexExceptions
             Clr.IndexOutOfRangeException or Clr.ArgumentOutOfRangeException => new ListException(message),
             Clr.DivideByZeroException => new MathException("Divide by 0"),
             Clr.OverflowException => new MathException(message),
-            Clr.InvalidCastException => new TypeException(message),
+            Clr.InvalidCastException => new TypeException(global::System.Text.RegularExpressions.Regex.Replace(message, @"Apex\.System\.Apex(Integer|Long|Decimal|Double|Boolean)\b", "$1")),
+            Clr.InvalidOperationException when message == "Nullable object must have a value." => new NullPointerException(NullMessage),
             Clr.NullReferenceException => new NullPointerException(NullMessage),
             _ => new Exception(message)
         };
@@ -148,6 +149,8 @@ public static class ApexReference
     // === compares references for objects and exact values for primitives.
     public static bool Same(object left, object right)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (ReferenceEquals(left, right)) return true;
         if (left == null || right == null) return false;
         if (left is string || right is string || left is ID || right is ID)
@@ -173,7 +176,7 @@ public static class ApexBatch
         if (scope == null) return null;
         if (scope is List<TTo> same) return same;
         var result = new List<TTo>();
-        foreach (var row in scope) result.add((TTo)(object)row);
+        foreach (var row in scope) result.add((TTo)ApexBoxing.Coerce(row, typeof(TTo)));
         return result;
     }
 }

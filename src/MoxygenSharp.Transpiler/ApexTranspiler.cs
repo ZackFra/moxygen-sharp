@@ -119,6 +119,7 @@ public static class ApexTranspiler
         FixGeneratedDirectory(csharpDir);
         RewriteGeneratedDoubleLiterals(csharpDir);
         StdlibSupport.Apply(csharpDir, ns);
+        results = results.DistinctBy(result => result.OutputPath).ToList();
         ClassStubSupport.Instrument(results);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenStandardFields.cs"), CustomObjectSupport.EmitStandardFields(customObjects, results));
@@ -131,6 +132,8 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         LanguageCompatSupport.Postprocess(results, csharpDir, ns);
+        NullablePrimitiveSupport.Apply(results, ns);
+        KeywordMemberSupport.Apply(results, ns);
         return results;
     }
 

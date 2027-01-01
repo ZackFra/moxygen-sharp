@@ -5,6 +5,8 @@ namespace Apex.System;
 
 public static partial class String
 {
+    public static string fromCharArray(IEnumerable<ApexInteger> charArray) => fromCharArray(charArray?.Select(ApexInteger.V));
+
     public static string fromCharArray(IEnumerable<int> charArray)
     {
         if (charArray == null) throw new NullPointerException("Argument cannot be null.");
@@ -37,9 +39,9 @@ public static partial class String
 
     public static bool isNotEmpty(string value) => !string.IsNullOrEmpty(value);
     public static string join<T>(IEnumerable<T> values, string separator) =>
-        string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => v == null ? "" : Convert.ToString(v, CultureInfo.InvariantCulture)));
-    public static string valueOfGmt(object value) => value is Datetime dt ? dt.format() : value == null ? null : Convert.ToString(value, CultureInfo.InvariantCulture);
-    public static string format<T>(string pattern, List<T> args) => format(pattern, args == null ? null : new List<object>(args.Cast<object>()));
+        string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => v == null ? "" : Convert.ToString(ApexBoxing.Unbox(v), CultureInfo.InvariantCulture)));
+    public static string valueOfGmt(object value) => value is Datetime dt ? dt.format() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
+    public static string format<T>(string pattern, List<T> args) => format(pattern, args == null ? null : new List<object>(args.Cast<object>().Select(ApexBoxing.Unbox)));
 }
 
 public static class StdlibStringExtensions
@@ -200,7 +202,7 @@ public static class StdlibStringExtensions
         {
             var key = m.Groups[1].Value;
             if (!args.containsKey(key)) throw new StringException("No value provided for key: " + key);
-            return Convert.ToString(args.get(key), CultureInfo.InvariantCulture);
+            return Convert.ToString(ApexBoxing.Unbox(args.get(key)), CultureInfo.InvariantCulture);
         });
     }
 }
@@ -233,6 +235,8 @@ public static class ApexStdlib
 {
     public static bool Eq(object left, object right)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (left != null && right != null && !ReferenceEquals(left, right) && left is not string && !left.GetType().IsValueType &&
             (left is IApexCollection || left.GetType().Assembly != typeof(ApexStdlib).Assembly))
         {
@@ -244,7 +248,7 @@ public static class ApexStdlib
 
     public static bool Neq(object left, object right) => !Eq(left, right);
 
-    public static bool BooleanValueOf(object value) => value is bool b ? b : value != null && string.Equals(Convert.ToString(value, CultureInfo.InvariantCulture), "true", StringComparison.OrdinalIgnoreCase);
+    public static bool BooleanValueOf(object value) => (value = ApexBoxing.Unbox(value)) is bool b ? b : value != null && string.Equals(Convert.ToString(value, CultureInfo.InvariantCulture), "true", StringComparison.OrdinalIgnoreCase);
 
     public static List<string> apexSplit(this string value, string pattern) => apexSplit(value, pattern, 0);
     public static List<string> apexSplit(this string value, string pattern, int limit)
@@ -259,7 +263,7 @@ public static class ApexStdlib
 
     public static void apexSort<T>(this List<T> list)
     {
-        if (typeof(T) == typeof(string) || typeof(T) == typeof(object)) list.StableSort((a, b) => ApexValues.Compare(a, b));
+        if (typeof(T) == typeof(string) || typeof(T) == typeof(object) || ApexBoxing.Underlying(typeof(T)) != null) list.StableSort((a, b) => ApexValues.Compare(a, b));
         else list.sort();
     }
 
@@ -281,7 +285,21 @@ public static class ApexStdlib
     {
         if (target == null) throw new NullPointerException("Attempt to de-reference a null object");
         var flags = global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.Public | global::System.Reflection.BindingFlags.NonPublic | global::System.Reflection.BindingFlags.InvokeMethod | global::System.Reflection.BindingFlags.OptionalParamBinding;
-        try { return target.GetType().InvokeMember(name, flags, null, target, args); }
+        try
+        {
+            if (target is ApexValue) target = ApexBoxing.Unbox(target);
+            if (args != null && args.Any(a => a is ApexValue))
+            {
+                var method = target.GetType().GetMethods(flags).FirstOrDefault(m => m.Name == name && m.GetParameters().Length == args.Length);
+                if (method != null)
+                {
+                    var parameters = method.GetParameters();
+                    args = args.Select((a, i) => ApexBoxing.Coerce(a, parameters[i].ParameterType)).ToArray();
+                }
+            }
+
+            return target.GetType().InvokeMember(name, flags, null, target, args);
+        }
         catch (global::System.Reflection.TargetInvocationException ex) when (ex.InnerException != null)
         {
             global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerException).Throw();

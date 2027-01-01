@@ -45,7 +45,7 @@ public partial class List<T> : IApexCollection
             return;
         }
 
-        if (sample is Date || sample is Datetime || sample is Time || sample is ID)
+        if (sample is ApexValue || sample is Date || sample is Datetime || sample is Time || sample is ID)
         {
             StableSort((a, b) => ApexValues.Compare(a, b));
             return;
@@ -145,7 +145,8 @@ public partial class Map<TKey, TValue> : IApexCollection
         {
             try
             {
-                if (!dict.Contains(pair.Key) || !ApexValues.Same(pair.Value, dict[pair.Key])) return false;
+                var key = ApexBoxing.Coerce(pair.Key, other.GetType().GetGenericArguments()[0]);
+                if (!dict.Contains(key) || !ApexValues.Same(pair.Value, dict[key])) return false;
             }
             catch (ArgumentException)
             {
@@ -177,8 +178,8 @@ public static class ApexValues
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase;
         var eq = type.GetMethod("equals", flags, null, new[] { typeof(object) }, null);
         var hash = type.GetMethod("hashCode", flags, null, global::System.Type.EmptyTypes, null);
-        if (eq == null || eq.ReturnType != typeof(bool) || eq.DeclaringType == typeof(object)) return null;
-        if (hash != null && hash.ReturnType != typeof(int)) hash = null;
+        if (eq == null || ApexBoxing.Clr(eq.ReturnType) != typeof(bool) || eq.DeclaringType == typeof(object)) return null;
+        if (hash != null && ApexBoxing.Clr(hash.ReturnType) != typeof(int)) hash = null;
         return new CustomEquality { Equals = eq, Hash = hash };
     }
 
@@ -186,7 +187,7 @@ public static class ApexValues
     {
         try
         {
-            return method.Invoke(target, args);
+            return ApexBoxing.Unbox(method.Invoke(target, args));
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -199,6 +200,7 @@ public static class ApexValues
     {
         var type = typeof(T);
         if (type.IsValueType || type == typeof(string) || type == typeof(ID)) return fallback;
+        if (type == typeof(object)) return new ObjectComparer<T>();
         if (typeof(IApexCollection).IsAssignableFrom(type) || Custom(type) != null || type.IsInterface || (type.IsClass && !type.IsSealed && type != typeof(object) && type.Assembly != typeof(ApexValues).Assembly && type.Assembly != typeof(object).Assembly))
         {
             return new ValueComparer<T>();
@@ -213,30 +215,42 @@ public static class ApexValues
         public int GetHashCode(T obj) => Hash(obj);
     }
 
+    // Keys of type object match whether they arrive wrapped or plain.
+    private sealed class ObjectComparer<T> : IEqualityComparer<T>
+    {
+        public bool Equals(T x, T y) => global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
+        public int GetHashCode(T obj) => ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
+    }
+
     public static bool Same(object left, object right)
     {
         if (ReferenceEquals(left, right)) return true;
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (left == null || right == null) return false;
         if (left is IApexCollection collection) return collection.ApexEquals(right);
         if (left is string || left.GetType().IsValueType) return left.Equals(right);
         var custom = Custom(left.GetType());
-        return custom != null ? (bool)Call(custom.Equals, left, right) : left.Equals(right);
+        return custom != null ? Call(custom.Equals, left, right) is true : left.Equals(right);
     }
 
     public static int Hash(object value)
     {
         if (value == null) return 0;
+        value = ApexBoxing.Unbox(value);
         if (value is IApexCollection collection) return collection.ApexHashCode();
         if (value is string || value.GetType().IsValueType) return value.GetHashCode();
         var custom = Custom(value.GetType());
         if (custom == null) return value.GetHashCode();
-        return custom.Hash == null ? 0 : (int)Call(custom.Hash, value);
+        return custom.Hash == null ? 0 : Call(custom.Hash, value) as int? ?? 0;
     }
 
     internal static int Compare(object left, object right)
     {
         if (left == null) return right == null ? 0 : -1;
         if (right == null) return 1;
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         return (left, right) switch
         {
             (Comparable c, _) => c.compareTo(right),
