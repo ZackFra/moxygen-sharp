@@ -408,7 +408,8 @@ public static class FormulaRuntime
                 return;
             }
 
-            if (!TryRelationshipOnAny(currentTargets, part, out var relationshipName, out var nextTargets))
+            if (!TryRelationshipOnAny(currentTargets, part, out var relationshipName, out var nextTargets)
+                && !TryTypeQualifier(currentTargets, part, out relationshipName, out nextTargets))
             {
                 return;
             }
@@ -562,11 +563,18 @@ public static class FormulaRuntime
         {
             var relationshipName = CanonicalRelationshipName(currentRecord?.ApiName, parts[index]) ?? parts[index];
             var related = LoadRelated(currentRecord, relationshipName);
+            if (related == null && TryBindTypeQualifier(currentRecord, parts[index], out var typeName))
+            {
+                relationshipName = typeName;
+                related = currentRecord;
+            }
+
             if (related == null)
             {
-                if (!currentContext.ContainsKey(relationshipName))
+                var missingName = CanonicalTypeName(parts[index]) ?? relationshipName;
+                if (!currentContext.ContainsKey(missingName))
                 {
-                    currentContext[relationshipName] = null;
+                    currentContext[missingName] = null;
                 }
 
                 return;
@@ -859,6 +867,13 @@ public static class FormulaRuntime
                     output.Append(relationshipName);
                     pathTargets = nextTargets;
                     pathObject = nextTargets[0];
+                    afterDot = false;
+                }
+                else if (nextIsDot && TryTypeQualifier(afterDot ? pathTargets : new[] { objectName }, identifier, out var typeName, out var typeTargets))
+                {
+                    output.Append(typeName);
+                    pathTargets = typeTargets;
+                    pathObject = typeName;
                     afterDot = false;
                 }
                 else if (TryFieldNameOnAny(afterDot ? pathTargets : new[] { pathObject }, identifier, out var canonicalField))
@@ -1884,6 +1899,54 @@ public static class FormulaRuntime
 
     private static string CanonicalRelationshipName(string objectName, string identifier) =>
         TryRelationship(objectName, identifier, out var relationshipName, out _) ? relationshipName : identifier;
+
+    // Polymorphic formula paths can name a lookup target after the relationship,
+    // for example What.Account.Name or Who.Contact.Email.
+    private static bool TryTypeQualifier(string[] objectNames, string identifier, out string canonicalName, out string[] targetObjects)
+    {
+        canonicalName = null;
+        targetObjects = Array.Empty<string>();
+        if (string.IsNullOrWhiteSpace(identifier) || objectNames == null || objectNames.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var objectName in objectNames)
+        {
+            if (!string.Equals(objectName, identifier, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            canonicalName = CanonicalTypeName(objectName) ?? objectName;
+            targetObjects = new[] { canonicalName };
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryBindTypeQualifier(SObject record, string identifier, out string canonicalName)
+    {
+        canonicalName = null;
+        if (record == null || string.IsNullOrWhiteSpace(identifier) || !string.Equals(record.ApiName, identifier, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        canonicalName = CanonicalTypeName(record.ApiName) ?? record.ApiName;
+        return true;
+    }
+
+    private static string CanonicalTypeName(string identifier)
+    {
+        if (string.IsNullOrWhiteSpace(identifier) || !SchemaCatalog.Contains(identifier))
+        {
+            return null;
+        }
+
+        return SchemaCatalog.GetType(identifier)?.getDescribe()?.getName();
+    }
 
     // Custom lookup values can be stored as strings after SOQL. Resolve those
     // ids here so formula reads can load the parent without changing SObject.
