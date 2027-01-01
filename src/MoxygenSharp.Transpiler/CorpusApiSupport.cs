@@ -11,10 +11,17 @@ internal static class CorpusApiSupport
 
     public static string GeneratedSchemaSource()
     {
-        using var stream = typeof(CorpusApiSupport).Assembly.GetManifestResourceStream("GeneratedSchema.source");
-        if (stream == null) return "";
-        using var reader = new StreamReader(stream);
-        return "\n" + reader.ReadToEnd().Replace("AddGenerated(\"", "RegisterStandard(\"");
+        var assembly = typeof(CorpusApiSupport).Assembly;
+        var source = "";
+        foreach (var file in new[] { "SecuritySchema", "GeneratedSchema" })
+        {
+            var name = assembly.GetManifestResourceNames().FirstOrDefault(n => n.StartsWith("RtSrc.") && n.Replace('\\', '/') == "RtSrc.Schema/" + file);
+            if (name == null) continue;
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(name));
+            source += "\n" + reader.ReadToEnd().Replace("AddGenerated(\"", "RegisterStandard(\"");
+        }
+
+        return source;
     }
 
     public static string EventMembers(string name) =>

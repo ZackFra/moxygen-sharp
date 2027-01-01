@@ -335,7 +335,13 @@ public partial class Type
         if (string.IsNullOrWhiteSpace(name)) return null;
         var simple = name.Contains('.') ? name.Substring(name.LastIndexOf('.') + 1) : name;
 
-        if (TypeIndex().TryGetValue(simple, out var match))
+        var index = TypeIndex();
+        if (name.LastIndexOf('.') is > 0 and var dot && index.TryGetValue(name.Substring(name.LastIndexOf('.', dot - 1) + 1), out var nested))
+        {
+            return new Type(nested, nested.Name);
+        }
+
+        if (index.TryGetValue(simple, out var match))
         {
             return new Type(match, match.Name);
         }
@@ -373,6 +379,11 @@ public partial class Type
                 foreach (var match in types)
                 {
                     var typeName = match.Name;
+                    if (match.IsNested && match.Namespace is { } outer && !outer.StartsWith("System", StringComparison.Ordinal) && !outer.StartsWith("MS.", StringComparison.Ordinal))
+                    {
+                        index.TryAdd(match.DeclaringType.Name + "." + typeName, match);
+                    }
+
                     if (records.Contains(typeName))
                     {
                         continue;

@@ -46,45 +46,6 @@ public partial class Database
         return results;
     }
 
-    // ---------- Access level overloads ----------
-
-    public static SaveResult insert(SObject record, AccessLevel level) => insert(record);
-    public static List<SaveResult> insert(List<SObject> records, AccessLevel level) => insert(records);
-    public static SaveResult insert(SObject record, DMLOptions options, AccessLevel level) => insert(record, options);
-    public static List<SaveResult> insert(List<SObject> records, DMLOptions options, AccessLevel level) => insert(records, options);
-    public static SaveResult update(SObject record, AccessLevel level) => update(record);
-    public static List<SaveResult> update(List<SObject> records, AccessLevel level) => update(records);
-    public static SaveResult update(SObject record, DMLOptions options, AccessLevel level) => update(record, options);
-    public static List<SaveResult> update(List<SObject> records, DMLOptions options, AccessLevel level) => update(records, options);
-    public static UpsertResult upsert(SObject record, AccessLevel level) => upsert(record);
-    public static List<UpsertResult> upsert(List<SObject> records, AccessLevel level) => upsert(records);
-
-    public static DeleteResult delete(SObject record, AccessLevel level) => delete(record);
-    public static List<DeleteResult> delete(List<SObject> records, AccessLevel level) => delete(records);
-    public static DeleteResult delete(SObject record, bool allOrNone, AccessLevel level) => delete(record, allOrNone);
-    public static List<DeleteResult> delete(List<SObject> records, bool allOrNone, AccessLevel level) => delete(records, allOrNone);
-    public static DeleteResult delete(ID id, AccessLevel level) => delete(id);
-    public static DeleteResult delete(ID id, bool allOrNone, AccessLevel level) => delete(id, allOrNone);
-    public static List<DeleteResult> delete(List<ID> ids) => delete(ids, true);
-    public static List<DeleteResult> delete(List<ID> ids, AccessLevel level) => delete(ids, true);
-    public static List<DeleteResult> delete(List<ID> ids, bool allOrNone, AccessLevel level) => delete(ids, allOrNone);
-
-    public static UndeleteResult undelete(SObject record) => undelete(record, true);
-    public static UndeleteResult undelete(SObject record, AccessLevel level) => undelete(record, true);
-    public static List<UndeleteResult> undelete(List<SObject> records, AccessLevel level) => undelete(records, true);
-    public static UndeleteResult undelete(ID id) => undelete(id, true);
-    public static UndeleteResult undelete(ID id, AccessLevel level) => undelete(id, true);
-    public static UndeleteResult undelete(ID id, bool allOrNone, AccessLevel level) => undelete(id, allOrNone);
-    public static List<UndeleteResult> undelete(List<ID> ids) => undelete(ids, true);
-    public static List<UndeleteResult> undelete(List<ID> ids, AccessLevel level) => undelete(ids, true);
-    public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone, AccessLevel level) => undelete(ids, allOrNone);
-
-    public static MergeResult merge(SObject master, SObject duplicate, AccessLevel level) => merge(master, duplicate);
-    public static MergeResult merge(SObject master, ID duplicate, AccessLevel level) => merge(master, duplicate);
-    public static List<MergeResult> merge(SObject master, List<SObject> duplicates, AccessLevel level) => merge(master, duplicates);
-    public static List<MergeResult> merge(SObject master, List<SObject> duplicates, bool allOrNone, AccessLevel level) => merge(master, duplicates, allOrNone);
-    public static List<MergeResult> merge(SObject master, List<ID> duplicates, bool allOrNone, AccessLevel level) => merge(master, duplicates, allOrNone);
-
     public static void releaseSavepoint(Savepoint savepoint)
     {
         if (savepoint == null) throw new NullPointerException("Argument cannot be null.");
@@ -93,23 +54,43 @@ public partial class Database
 
     public static SaveResult insertImmediate(SObject record) => insert(record);
     public static List<SaveResult> insertImmediate(List<SObject> records) => insert(records);
-    public static SaveResult insertImmediate(SObject record, AccessLevel level) => insert(record);
-    public static List<SaveResult> insertImmediate(List<SObject> records, AccessLevel level) => insert(records);
+    public static SaveResult insertImmediate(SObject record, AccessLevel level) => insert(record, level);
+    public static List<SaveResult> insertImmediate(List<SObject> records, AccessLevel level) => insert(records, level);
     public static SaveResult updateImmediate(SObject record) => update(record);
     public static List<SaveResult> updateImmediate(List<SObject> records) => update(records);
-    public static SaveResult updateImmediate(SObject record, AccessLevel level) => update(record);
-    public static List<SaveResult> updateImmediate(List<SObject> records, AccessLevel level) => update(records);
+    public static SaveResult updateImmediate(SObject record, AccessLevel level) => update(record, level);
+    public static List<SaveResult> updateImmediate(List<SObject> records, AccessLevel level) => update(records, level);
     public static DeleteResult deleteImmediate(SObject record) => delete(record);
     public static List<DeleteResult> deleteImmediate(List<SObject> records) => delete(records);
-    public static DeleteResult deleteImmediate(SObject record, AccessLevel level) => delete(record);
-    public static List<DeleteResult> deleteImmediate(List<SObject> records, AccessLevel level) => delete(records);
+    public static DeleteResult deleteImmediate(SObject record, AccessLevel level) => delete(record, level);
+    public static List<DeleteResult> deleteImmediate(List<SObject> records, AccessLevel level) => delete(records, level);
 
     // ---------- Lead conversion ----------
 
     public static LeadConvertResult convertLead(LeadConvert request, bool allOrNone) => convertLead(new List<LeadConvert> { request }, allOrNone).get(0);
     public static List<LeadConvertResult> convertLead(List<LeadConvert> requests) => convertLead(requests, true);
-    public static LeadConvertResult convertLead(LeadConvert request, AccessLevel level) => convertLead(request);
-    public static List<LeadConvertResult> convertLead(List<LeadConvert> requests, bool allOrNone, AccessLevel level) => convertLead(requests, allOrNone);
+    public static LeadConvertResult convertLead(LeadConvert request, AccessLevel level) => convertLead(new List<LeadConvert> { request }, true, level).get(0);
+    public static List<LeadConvertResult> convertLead(List<LeadConvert> requests, bool allOrNone, AccessLevel level)
+    {
+        if (level == AccessLevel.USER_MODE && requests != null && SecurityRuntime.Current() is { } grant)
+        {
+            foreach (var request in requests)
+            {
+                if (request == null) continue;
+                Require(grant, "Lead", AccessOp.Edit);
+                Require(grant, "Account", request.getAccountId() == null ? AccessOp.Create : AccessOp.Edit);
+                Require(grant, "Contact", request.getContactId() == null ? AccessOp.Create : AccessOp.Edit);
+                if (!request.isDoNotCreateOpportunity()) Require(grant, "Opportunity", request.getOpportunityId() == null ? AccessOp.Create : AccessOp.Edit);
+            }
+        }
+
+        return convertLead(requests, allOrNone);
+    }
+
+    private static void Require(SecurityRuntime.Grant grant, string target, AccessOp op)
+    {
+        if (!SecurityRuntime.Can(grant, target, op)) throw new SecurityException($"Access to entity '{target}' denied");
+    }
 
     public partial class LeadConvert
     {

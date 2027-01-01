@@ -1100,19 +1100,13 @@ public partial class GroupMember
 public partial class PermissionSet
 {
     public ID LicenseId { get => GeneratedFieldAccess.Ref(get("LicenseId")); set => put("LicenseId", value); }
-    public ID ProfileId { get => GeneratedFieldAccess.Ref(get("ProfileId")); set => put("ProfileId", value); }
-    public bool? IsOwnedByProfile { get => GeneratedFieldAccess.Flag(get("IsOwnedByProfile")); set => put("IsOwnedByProfile", value); }
-    public bool? IsCustom { get => GeneratedFieldAccess.Flag(get("IsCustom")); set => put("IsCustom", value); }
     public string NamespacePrefix { get => GeneratedFieldAccess.Text(get("NamespacePrefix")); set => put("NamespacePrefix", value); }
     public bool? HasActivationRequired { get => GeneratedFieldAccess.Flag(get("HasActivationRequired")); set => put("HasActivationRequired", value); }
     public ID PermissionSetGroupId { get => GeneratedFieldAccess.Ref(get("PermissionSetGroupId")); set => put("PermissionSetGroupId", value); }
     public Apex.SObjects.UserLicense License { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserLicense>(this, "License"); set => putSObject("License", value); }
-    public Apex.SObjects.Profile Profile { get => GeneratedFieldAccess.Parent<Apex.SObjects.Profile>(this, "Profile"); set => putSObject("Profile", value); }
     public Apex.SObjects.PermissionSetGroup PermissionSetGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSetGroup>(this, "PermissionSetGroup"); set => putSObject("PermissionSetGroup", value); }
     public Apex.System.List<Apex.SObjects.PermissionSetAssignment> Assignments => StandardCustomFieldAccess.Children<Apex.SObjects.PermissionSetAssignment>(this, "Assignments");
     public Apex.System.List<Apex.SObjects.SetupEntityAccess> SetupEntityAccessItems => StandardCustomFieldAccess.Children<Apex.SObjects.SetupEntityAccess>(this, "SetupEntityAccessItems");
-    public Apex.System.List<Apex.SObjects.FieldPermissions> FieldPerms => StandardCustomFieldAccess.Children<Apex.SObjects.FieldPermissions>(this, "FieldPerms");
-    public Apex.System.List<Apex.SObjects.ObjectPermissions> ObjectPerms => StandardCustomFieldAccess.Children<Apex.SObjects.ObjectPermissions>(this, "ObjectPerms");
     public Apex.System.List<Apex.SObjects.PermissionSetGroupComponent> PermissionSetGroupComponents => StandardCustomFieldAccess.Children<Apex.SObjects.PermissionSetGroupComponent>(this, "PermissionSetGroupComponents");
 }
 
@@ -1122,8 +1116,6 @@ public partial class PermissionSetAssignment
     public bool? IsActive { get => GeneratedFieldAccess.Flag(get("IsActive")); set => put("IsActive", value); }
     public ID PermissionSetGroupId { get => GeneratedFieldAccess.Ref(get("PermissionSetGroupId")); set => put("PermissionSetGroupId", value); }
     public bool? IsRevoked { get => GeneratedFieldAccess.Flag(get("IsRevoked")); set => put("IsRevoked", value); }
-    public Apex.SObjects.User Assignee { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Assignee"); set => putSObject("Assignee", value); }
-    public Apex.SObjects.PermissionSet PermissionSet { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSet>(this, "PermissionSet"); set => putSObject("PermissionSet", value); }
     public Apex.SObjects.PermissionSetGroup PermissionSetGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSetGroup>(this, "PermissionSetGroup"); set => putSObject("PermissionSetGroup", value); }
 }
 
@@ -2267,36 +2259,6 @@ public partial class ApexEmailNotification : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID UserId { get => GeneratedFieldAccess.Ref(get("UserId")); set => put("UserId", value); }
     public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
-}
-
-public partial class ObjectPermissions : SObject
-{
-    public ObjectPermissions() : base("ObjectPermissions") { }
-    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ObjectPermissions");
-    public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public ID ParentId { get => GeneratedFieldAccess.Ref(get("ParentId")); set => put("ParentId", value); }
-    public bool? PermissionsCreate { get => GeneratedFieldAccess.Flag(get("PermissionsCreate")); set => put("PermissionsCreate", value); }
-    public bool? PermissionsDelete { get => GeneratedFieldAccess.Flag(get("PermissionsDelete")); set => put("PermissionsDelete", value); }
-    public bool? PermissionsEdit { get => GeneratedFieldAccess.Flag(get("PermissionsEdit")); set => put("PermissionsEdit", value); }
-    public bool? PermissionsModifyAllRecords { get => GeneratedFieldAccess.Flag(get("PermissionsModifyAllRecords")); set => put("PermissionsModifyAllRecords", value); }
-    public bool? PermissionsRead { get => GeneratedFieldAccess.Flag(get("PermissionsRead")); set => put("PermissionsRead", value); }
-    public bool? PermissionsViewAllFields { get => GeneratedFieldAccess.Flag(get("PermissionsViewAllFields")); set => put("PermissionsViewAllFields", value); }
-    public bool? PermissionsViewAllRecords { get => GeneratedFieldAccess.Flag(get("PermissionsViewAllRecords")); set => put("PermissionsViewAllRecords", value); }
-    public string SobjectType { get => GeneratedFieldAccess.Text(get("SobjectType")); set => put("SobjectType", value); }
-    public Apex.SObjects.PermissionSet Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSet>(this, "Parent"); set => putSObject("Parent", value); }
-}
-
-public partial class FieldPermissions : SObject
-{
-    public FieldPermissions() : base("FieldPermissions") { }
-    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("FieldPermissions");
-    public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public string Field { get => GeneratedFieldAccess.Text(get("Field")); set => put("Field", value); }
-    public ID ParentId { get => GeneratedFieldAccess.Ref(get("ParentId")); set => put("ParentId", value); }
-    public bool? PermissionsEdit { get => GeneratedFieldAccess.Flag(get("PermissionsEdit")); set => put("PermissionsEdit", value); }
-    public bool? PermissionsRead { get => GeneratedFieldAccess.Flag(get("PermissionsRead")); set => put("PermissionsRead", value); }
-    public string SobjectType { get => GeneratedFieldAccess.Text(get("SobjectType")); set => put("SobjectType", value); }
-    public Apex.SObjects.PermissionSet Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSet>(this, "Parent"); set => putSObject("Parent", value); }
 }
 
 public partial class PermissionSetGroup : SObject

@@ -172,7 +172,7 @@ public static class CorpusApiRuntime
     private static int seeded;
     private static readonly HashSet<string> SeededFields = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, ID> Entities = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly HashSet<string> Access = new();
+    private static readonly Dictionary<string, ID> Access = new();
 
     internal static int QueueDepth, QueueDelay;
     internal static int? MaxQueueDepth;
@@ -340,12 +340,18 @@ public static class CorpusApiRuntime
 
     internal static void ExpandPermissionGroup(ID permissionSet, HashSet<string> assigned)
     {
+        foreach (var member in GroupMembers(permissionSet)) assigned.Add(member.to15());
+    }
+
+    // Permission sets bundled by the group that an aggregate permission set represents.
+    internal static IEnumerable<ID> GroupMembers(ID permissionSet)
+    {
         var group = DataCompatRuntime.AsId(Stored(permissionSet)?.GetStoredField("PermissionSetGroupId"));
-        if (group == null) return;
+        if (group == null) yield break;
         foreach (var component in All("PermissionSetGroupComponent"))
         {
             if (DataCompatRuntime.AsId(component.GetStoredField("PermissionSetGroupId")) == group && DataCompatRuntime.AsId(component.GetStoredField("PermissionSetId")) is { } member)
-                assigned.Add(member.to15());
+                yield return member;
         }
     }
 
@@ -423,11 +429,23 @@ public static class CorpusApiRuntime
                 if (users.Length == 0) users = new[] { UserInfo.getUserId() };
                 foreach (var user in users)
                 {
+                    var grant = SecurityRuntime.ForUser(user);
                     foreach (var id in ids.Where(i => !users.Contains(i)))
                     {
-                        if (Stored(id) == null || !Access.Add(user.to15() + id.to15())) continue;
-                        Store("UserRecordAccess", ("UserId", user), ("RecordId", id.ToString()), ("HasReadAccess", true), ("HasEditAccess", true),
-                            ("HasDeleteAccess", true), ("HasTransferAccess", true), ("HasAllAccess", true), ("MaxAccessLevel", "All"));
+                        if (Stored(id) is not { } record) continue;
+                        var crud = SecurityRuntime.ObjectAccess(grant, record.ApiName);
+                        var read = crud.HasFlag(Crud.Read);
+                        var edit = crud.HasFlag(Crud.Edit);
+                        var delete = crud.HasFlag(Crud.Delete);
+                        var all = grant == null || crud.HasFlag(Crud.ModifyAll);
+                        var level = all ? "All" : delete ? "Delete" : edit ? "Edit" : read ? "Read" : "None";
+                        var values = new (string, object)[] { ("UserId", user), ("RecordId", id.ToString()), ("HasReadAccess", read), ("HasEditAccess", edit),
+                            ("HasDeleteAccess", delete), ("HasTransferAccess", all), ("HasAllAccess", all), ("MaxAccessLevel", level) };
+                        if (Access.TryGetValue(user.to15() + id.to15(), out var row) && Stored(row) is { } existing)
+                        {
+                            foreach (var (field, value) in values) existing.put(field, value);
+                        }
+                        else Access[user.to15() + id.to15()] = Store("UserRecordAccess", values).Id;
                     }
                 }
                 break;

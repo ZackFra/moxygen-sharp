@@ -354,6 +354,14 @@ public static class SecurityRuntime
         return grant.Full ? null : grant;
     }
 
+    internal static Grant ForUser(ID user)
+    {
+        var previous = current;
+        current = user == DefaultUserId ? null : Stored(user);
+        try { return Current(); }
+        finally { current = previous; }
+    }
+
     private static Grant Compute()
     {
         var grant = new Grant();
@@ -371,7 +379,11 @@ public static class SecurityRuntime
 
         foreach (var row in All("PermissionSetAssignment"))
         {
-            if (DataCompatRuntime.AsId(row.get("AssigneeId")) == current.Id && DataCompatRuntime.AsId(row.get("PermissionSetId")) is { } id) sets.Add(id);
+            if (DataCompatRuntime.AsId(row.get("AssigneeId")) == current.Id && DataCompatRuntime.AsId(row.get("PermissionSetId")) is { } id)
+            {
+                sets.Add(id);
+                sets.UnionWith(CorpusApiRuntime.GroupMembers(id));
+            }
         }
 
         var standard = false;
@@ -496,7 +508,7 @@ public static class SecurityRuntime
         "OpportunityLineItem.UnitPrice", "OpportunityLineItem.TotalPrice", "OrderItem.PricebookEntryId", "OrderItem.UnitPrice",
         "QuoteLineItem.PricebookEntryId", "QuoteLineItem.UnitPrice", "CampaignMember.LeadId", "CampaignMember.ContactId",
         "PricebookEntry.IsActive", "PricebookEntry.UseStandardPrice", "Product2.IsActive", "Pricebook2.IsActive", "Pricebook2.IsStandard",
-        "Lead.IsConverted"
+        "Lead.IsConverted", "Event.ActivityDateTime", "Event.StartDateTime", "Event.EndDateTime", "Event.DurationInMinutes", "Event.IsAllDayEvent"
     };
 
     internal static readonly HashSet<string> AuditFields = new(StringComparer.OrdinalIgnoreCase)

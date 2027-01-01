@@ -1,10 +1,5 @@
 namespace Apex.System;
 
-public partial class QueryException
-{
-    public Map<string, Set<string>> getInaccessibleFields() => new();
-}
-
 public class AuraHandledException : Exception
 {
     public AuraHandledException() { }

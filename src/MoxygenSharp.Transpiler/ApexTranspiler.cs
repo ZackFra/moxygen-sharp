@@ -599,7 +599,7 @@ public static class ApexTranspiler
         "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder",
         "ApexClass", "ApexTrigger", "ApexPage", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours", "Holiday",
         "ProcessDefinition", "ProcessNode", "ProcessInstance", "ProcessInstanceStep", "ProcessInstanceWorkitem", "ProcessInstanceHistory", "ObjectPermissions", "FieldPermissions"
-    };
+    });
 
     private static string MakeTopLevelTypesPublic(string code)
     {

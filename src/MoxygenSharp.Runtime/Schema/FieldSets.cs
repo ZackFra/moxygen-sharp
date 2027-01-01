@@ -108,8 +108,6 @@ public partial class DescribeSObjectResult
 
     public FieldSetMapView fieldSets => new(name);
     public FieldSetMapView FieldSets => fieldSets;
-    public bool isUndeletable() => !name.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && !name.EndsWith("__e", StringComparison.OrdinalIgnoreCase);
-    public bool isMergeable() => name is "Account" or "Contact" or "Lead" or "Case" or "Individual" or "PersonAccount";
     public bool isFeedEnabled() => false;
     public bool isDeprecatedAndHidden() => false;
     public bool isMruEnabled() => false;

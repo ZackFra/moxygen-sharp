@@ -728,14 +728,9 @@ public static partial class SchemaCatalog
             Field("AccountTeamMember", "Title", DisplayType.STRING));
         ExtendGenerated("PermissionSet",
             Field("PermissionSet", "LicenseId", DisplayType.REFERENCE, "License", "UserLicense"),
-            Field("PermissionSet", "ProfileId", DisplayType.REFERENCE, "Profile", "Profile"),
-            Field("PermissionSet", "IsOwnedByProfile", DisplayType.BOOLEAN),
-            Field("PermissionSet", "IsCustom", DisplayType.BOOLEAN),
-            Field("PermissionSet", "Description", DisplayType.TEXTAREA),
             Field("PermissionSet", "NamespacePrefix", DisplayType.STRING),
             Field("PermissionSet", "HasActivationRequired", DisplayType.BOOLEAN),
-            Field("PermissionSet", "PermissionSetGroupId", DisplayType.REFERENCE, "PermissionSetGroup", "PermissionSetGroup"),
-            Field("PermissionSet", "Type", DisplayType.PICKLIST));
+            Field("PermissionSet", "PermissionSetGroupId", DisplayType.REFERENCE, "PermissionSetGroup", "PermissionSetGroup"));
         ExtendGenerated("PermissionSetAssignment",
             Field("PermissionSetAssignment", "ExpirationDate", DisplayType.DATETIME),
             Field("PermissionSetAssignment", "IsActive", DisplayType.BOOLEAN),
@@ -1562,22 +1557,6 @@ public static partial class SchemaCatalog
         AddGenerated("ApexEmailNotification", "06j", false, () => new Apex.SObjects.ApexEmailNotification(),
             Field("ApexEmailNotification", "Email", DisplayType.EMAIL),
             Field("ApexEmailNotification", "UserId", DisplayType.REFERENCE, "User", "User"));
-        AddGenerated("ObjectPermissions", "110", false, () => new Apex.SObjects.ObjectPermissions(),
-            Field("ObjectPermissions", "ParentId", DisplayType.REFERENCE, "Parent", "PermissionSet"),
-            Field("ObjectPermissions", "PermissionsCreate", DisplayType.BOOLEAN),
-            Field("ObjectPermissions", "PermissionsDelete", DisplayType.BOOLEAN),
-            Field("ObjectPermissions", "PermissionsEdit", DisplayType.BOOLEAN),
-            Field("ObjectPermissions", "PermissionsModifyAllRecords", DisplayType.BOOLEAN),
-            Field("ObjectPermissions", "PermissionsRead", DisplayType.BOOLEAN),
-            Field("ObjectPermissions", "PermissionsViewAllFields", DisplayType.BOOLEAN),
-            Field("ObjectPermissions", "PermissionsViewAllRecords", DisplayType.BOOLEAN),
-            Field("ObjectPermissions", "SobjectType", DisplayType.PICKLIST));
-        AddGenerated("FieldPermissions", "01k", false, () => new Apex.SObjects.FieldPermissions(),
-            Field("FieldPermissions", "Field", DisplayType.PICKLIST),
-            Field("FieldPermissions", "ParentId", DisplayType.REFERENCE, "Parent", "PermissionSet"),
-            Field("FieldPermissions", "PermissionsEdit", DisplayType.BOOLEAN),
-            Field("FieldPermissions", "PermissionsRead", DisplayType.BOOLEAN),
-            Field("FieldPermissions", "SobjectType", DisplayType.PICKLIST));
         AddGenerated("PermissionSetGroup", "0PG", false, () => new Apex.SObjects.PermissionSetGroup(),
             Field("PermissionSetGroup", "DeveloperName", DisplayType.STRING),
             Field("PermissionSetGroup", "Language", DisplayType.PICKLIST),
@@ -2512,8 +2491,6 @@ public static partial class SchemaCatalog
         LinkGenerated("Order", "RelatedOrders", "Order", "RelatedOrderId");
         LinkGenerated("Order", "Shares", "OrderShare", "OrderId");
         LinkGenerated("OrderItem", "ChildOrderItems", "OrderItem", "OriginalOrderItemId");
-        LinkGenerated("PermissionSet", "FieldPerms", "FieldPermissions", "ParentId");
-        LinkGenerated("PermissionSet", "ObjectPerms", "ObjectPermissions", "ParentId");
         LinkGenerated("PermissionSet", "PermissionSetGroupComponents", "PermissionSetGroupComponent", "PermissionSetId");
         LinkGenerated("PermissionSetGroup", "Assignments", "PermissionSetAssignment", "PermissionSetGroupId");
         LinkGenerated("PermissionSetGroup", "PermissionSetGroupComponents", "PermissionSetGroupComponent", "PermissionSetGroupId");

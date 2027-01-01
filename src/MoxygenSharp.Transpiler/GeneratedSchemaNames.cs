@@ -24,8 +24,6 @@ internal static class GeneratedSchemaNames
         "FlowDefinitionView",
         "FlowVersionView",
         "ApexEmailNotification",
-        "ObjectPermissions",
-        "FieldPermissions",
         "PermissionSetGroup",
         "PermissionSetGroupComponent",
         "ContentDistribution",

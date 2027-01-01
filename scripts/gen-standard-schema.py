@@ -16,7 +16,7 @@ RT = os.path.join(ROOT, 'src', 'MoxygenSharp.Runtime')
 NEW = """ContactPointAddress ContactPointEmail ContactPointPhone ContactPointConsent ContactPointTypeConsent
 Individual PartyConsent DataUsePurpose DataUseLegalBasis EngagementChannelType AuthorizationForm
 AuthorizationFormConsent ContactRequest AccountBrand AuthSession LoginHistory FlowDefinitionView FlowVersionView
-ApexEmailNotification ObjectPermissions FieldPermissions PermissionSetGroup PermissionSetGroupComponent
+ApexEmailNotification PermissionSetGroup PermissionSetGroupComponent
 ContentDistribution ContentWorkspace ContentWorkspaceMember CurrencyType DatedConversionRate AppMenuItem
 PlatformCachePartition PlatformCachePartitionType EmailMessageRelation ListEmail QueueSobject
 OrgWideEmailAddress UserPreference EntitySubscription SetupAuditTrail ApexLog ApexTestQueueItem
@@ -42,7 +42,8 @@ for h, p in HISTORY.items():
     MANUAL[h] = ('017', f'{p}Id:REFERENCE>{p} Field:PICKLIST DataType:PICKLIST OldValue:ANYTYPE NewValue:ANYTYPE')
 CHANGE_EVENTS = 'Account Contact Opportunity Lead Case Campaign ContactPointAddress ContactPointEmail ContactPointPhone Individual'.split()
 
-SKIP_EXISTING = {'AggregateResult', 'Name', 'BusinessHours', 'Holiday', 'Partner', 'SetupEntityAccess', 'CustomPermission'}
+# ObjectPermissions and FieldPermissions are owned by SecuritySchema.cs.
+SKIP_EXISTING = {'ObjectPermissions', 'FieldPermissions', 'AggregateResult', 'Name', 'BusinessHours', 'Holiday', 'Partner', 'SetupEntityAccess', 'CustomPermission'}
 COMMON = ['Id', 'OwnerId', 'RecordTypeId', 'CreatedDate', 'CreatedById', 'LastModifiedDate', 'LastModifiedById', 'SystemModstamp', 'IsDeleted']
 AUDIT = ['Id', 'IsDeleted', 'CreatedDate', 'CreatedById', 'LastModifiedDate', 'LastModifiedById', 'SystemModstamp']
 BASE_STRINGS = {'Name', 'FirstName', 'LastName', 'Type', 'Subject', 'Status', 'Email', 'Phone', 'Channel', 'Description'}
@@ -79,7 +80,7 @@ TYPES = {k: 'INTEGER' for k in INTEGERS}
 TYPES.update({k: 'DATETIME' for k in ['LastReferencedDate', 'LastViewedDate', 'LastStageChangeDate']})
 TYPES.update({k: 'TEXTAREA' for k in ['Description', 'HtmlBody', 'TextBody', 'Headers', 'SpecialTerms', 'Comments', 'AboutMe', 'Body', 'RequestDescription', 'StackTrace']})
 TYPES.update({'TotalOpportunityQuantity': 'DOUBLE', 'ContentData': 'BASE64', 'Email': 'EMAIL', 'ValidatedFromAddress': 'PICKLIST',
-              'FlowDefinitionView.ApiVersion': 'INTEGER', 'AppMenuItem.ApplicationId': 'ID', 'PermissionSet.Type': 'PICKLIST',
+              'FlowDefinitionView.ApiVersion': 'INTEGER', 'AppMenuItem.ApplicationId': 'ID',
               'CampaignMember.Type': 'STRING', 'EmailMessage.Status': 'PICKLIST'})
 LISTS = {'ToIds', 'CcIds', 'BccIds', 'AttachmentIds', 'ContentDocumentIds', 'TaskWhoIds', 'EventWhoIds',
          'AcceptedEventInviteeIds', 'DeclinedEventInviteeIds', 'UndecidedEventInviteeIds'}
@@ -93,8 +94,8 @@ ALIASES = {'Contact.Birthdate': ['BirthDate'], 'Event.ActivityDateTime': ['Activ
            'Account.Tradestyle': ['TradeStyle'], 'EmailMessage.ToIds': ['toIds'], 'Organization.IsSandbox': ['isSandbox'],
            'Organization.IsReadOnly': ['isReadOnly'], 'Organization.InstanceName': ['instanceName'],
            'Organization.NamespacePrefix': ['namespacePrefix'], 'PermissionSetGroup.Status': ['status'],
-           'QueueSobject.SobjectType': ['SObjectType'], 'ObjectPermissions.SobjectType': ['SObjectType'],
-           'FieldPermissions.SobjectType': ['SObjectType']}
+           'QueueSobject.SobjectType': ['SObjectType']
+}
 
 
 def existing_schema():
@@ -109,6 +110,12 @@ def existing_schema():
             fields[o][f] = ['STRING', None]
         for f, t, r in re.findall(r'Field\((?:"\w+"|objectName), "(\w+)", DisplayType\.(\w+)(?:, "\w+", "([\w,]+)")?', body):
             fields[o][f] = [t, r or None]
+    security = open(os.path.join(RT, 'Schema', 'SecuritySchema.cs')).read()
+    for o, p in re.findall(r'RegisterStandard\("(\w+)", "(\w+)"', security):
+        objs[o] = p
+        fields[o] = {}
+    for o, f, t, r in re.findall(r'Field\("(\w+)", "(\w+)", DisplayType\.(\w+)(?:, "\w+", "([\w,]+)")?', security):
+        fields[o][f] = [t, r or None]
     return objs, appr, fields
 
 
@@ -177,7 +184,7 @@ def extract(doc_repo, prefix_repo):
                 continue
             if allow is not None and f not in allow:
                 continue
-            if f in DENY_ON.get(o, ()) or (DENY.match(f) and not (f.startswith('Permissions') and o in ('ObjectPermissions', 'FieldPermissions')) and not (o == 'Profile' and f == 'UserLicenseId')):
+            if f in DENY_ON.get(o, ()) or (DENY.match(f) and not (o == 'Profile' and f == 'UserLicenseId')):
                 continue
             if f.endswith('Address') and f[:-7] + 'Street' in props:
                 continue
@@ -233,8 +240,6 @@ def extract(doc_repo, prefix_repo):
             children.append([o[:-5], 'Shares', o, o[:-5] + 'Id'])
     children += [['EntityDefinition', 'Fields', 'FieldDefinition', 'EntityDefinitionId'],
                  ['PermissionSetGroup', 'PermissionSetGroupComponents', 'PermissionSetGroupComponent', 'PermissionSetGroupId'],
-                 ['PermissionSet', 'ObjectPerms', 'ObjectPermissions', 'ParentId'],
-                 ['PermissionSet', 'FieldPerms', 'FieldPermissions', 'ParentId'],
                  ['Group', 'QueueSobjects', 'QueueSobject', 'QueueId'],
                  ['EmailMessage', 'EmailMessageRelations', 'EmailMessageRelation', 'EmailMessageId']]
     uniq = {}
@@ -254,11 +259,11 @@ def extract(doc_repo, prefix_repo):
 
 
 def existing_members():
-    src = open(os.path.join(RT, 'SObjects', 'StandardObjects.cs')).read()
+    src = ''.join(open(os.path.join(RT, 'SObjects', n)).read() for n in ('StandardObjects.cs', 'SecurityObjects.cs'))
     out = {}
-    parts = re.split(r'public (?:partial )?class (\w+) : SObject', src)
+    parts = re.split(r'public (?:partial )?class (\w+)(?: : SObject)?', src)
     for i in range(1, len(parts), 2):
-        out[parts[i]] = set(re.findall(r'(?:public|private)\s+(?:new\s+|static\s+)*[\w\.<>\?]+\s+(\w+)\s*(?:\{|=>|\(|;|=)', parts[i + 1]))
+        out.setdefault(parts[i], set()).update(re.findall(r'(?:public|private)\s+(?:new\s+|static\s+)*[\w\.<>\?]+\s+(\w+)\s*(?:\{|=>|\(|;|=)', parts[i + 1]))
     return out
 
 
