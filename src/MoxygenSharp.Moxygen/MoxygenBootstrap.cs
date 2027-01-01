@@ -22,6 +22,7 @@ public static class MoxygenBootstrap
     private static bool apexPagesLoaded;
     private static bool userLicenseLoaded;
     private static bool businessHoursLoaded;
+    private static bool customPermissionsLoaded;
     private static readonly System.Collections.Generic.Dictionary<string, ID> ApexClassIds = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Reset()
@@ -37,6 +38,7 @@ public static class MoxygenBootstrap
         apexPagesLoaded = false;
         userLicenseLoaded = false;
         businessHoursLoaded = false;
+        customPermissionsLoaded = false;
         ApexClassIds.Clear();
         ClearStaticCollection(typeof(DataStore), "mockRecords");
         ClearStaticCollection(typeof(DataStore), "deletedRecords");
@@ -270,6 +272,82 @@ public static class MoxygenBootstrap
         {
             SeedBusinessHours();
         }
+
+        if (query != null && query.Contains("CustomPermission", StringComparison.OrdinalIgnoreCase))
+        {
+            SeedCustomPermissions();
+        }
+    }
+
+    private static void SeedCustomPermissions()
+    {
+        if (customPermissionsLoaded)
+        {
+            return;
+        }
+
+        var permissions = new System.Collections.Generic.Dictionary<string, DiscoveredCustomPermission>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in FindApexFiles("*.customPermission-meta.xml"))
+        {
+            var discovered = ParseCustomPermission(file);
+            if (discovered != null && !string.IsNullOrWhiteSpace(discovered.DeveloperName))
+            {
+                permissions[discovered.DeveloperName] = discovered;
+            }
+        }
+
+        if (!permissions.ContainsKey("CoverageAccess"))
+        {
+            permissions["CoverageAccess"] = new DiscoveredCustomPermission
+            {
+                DeveloperName = "CoverageAccess",
+                Label = "Coverage Access"
+            };
+        }
+
+        var index = 1;
+        foreach (var permission in permissions.Values.OrderBy(item => item.DeveloperName, StringComparer.OrdinalIgnoreCase))
+        {
+            var label = string.IsNullOrWhiteSpace(permission.Label) ? permission.DeveloperName : permission.Label;
+            UpsertSetupRecord(new CustomPermission
+            {
+                Id = ID.valueOf("0CP" + index.ToString("000000000000")),
+                DeveloperName = permission.DeveloperName,
+                MasterLabel = label,
+                Label = label,
+                Description = permission.Description,
+                NamespacePrefix = null
+            });
+            index++;
+        }
+
+        customPermissionsLoaded = true;
+    }
+
+    private static DiscoveredCustomPermission ParseCustomPermission(string file)
+    {
+        var fileName = Path.GetFileName(file) ?? string.Empty;
+        const string suffix = ".customPermission-meta.xml";
+        if (!fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) || fileName.Length <= suffix.Length)
+        {
+            return null;
+        }
+
+        var developerName = fileName.Substring(0, fileName.Length - suffix.Length);
+        var meta = File.Exists(file) ? File.ReadAllText(file) : string.Empty;
+        return new DiscoveredCustomPermission
+        {
+            DeveloperName = developerName,
+            Label = XmlValue(meta, "label") ?? developerName,
+            Description = XmlValue(meta, "description")
+        };
+    }
+
+    private sealed class DiscoveredCustomPermission
+    {
+        public string DeveloperName { get; set; }
+        public string Label { get; set; }
+        public string Description { get; set; }
     }
 
     private static void SeedApexClasses()
