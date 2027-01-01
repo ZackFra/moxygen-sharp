@@ -55,6 +55,40 @@ public static class RecordTypeCatalog
         }
     }
 
+    public static bool HasCustomTypes(string objectName)
+    {
+        if (string.IsNullOrWhiteSpace(objectName))
+        {
+            return false;
+        }
+
+        lock (Gate)
+        {
+            return Custom.TryGetValue(objectName, out var list) && list.Count > 0;
+        }
+    }
+
+    // Salesforce exposes RecordTypeId only after at least one custom record type
+    // exists. Insert defaulting then uses the available default mapping.
+    public static ID InsertDefaultId(string objectName)
+    {
+        if (!HasCustomTypes(objectName))
+        {
+            return null;
+        }
+
+        foreach (var def in InfosFor(objectName))
+        {
+            var info = new RecordTypeInfo(def);
+            if (info.isDefaultRecordTypeMapping() && info.isAvailable())
+            {
+                return info.getRecordTypeId();
+            }
+        }
+
+        return null;
+    }
+
     public static IReadOnlyList<RecordTypeDef> InfosFor(string objectName)
     {
         var rows = new List<RecordTypeDef> { MasterFor(objectName) };

@@ -3,6 +3,8 @@ trigger AccountCoverageTrigger on Account (before insert, after insert, before u
         for (Account record : Trigger.new) {
             if (record.Name == 'Reject') {
                 record.addError('Name is rejected');
+            } else if (record.Name == 'Need Default Record Type' && record.RecordTypeId == null) {
+                record.addError('Default RecordTypeId must be assigned before insert');
             } else if (String.isBlank(record.Name)) {
                 record.Name = 'Unnamed';
             } else if (!record.Name.endsWith(' Triggered')) {

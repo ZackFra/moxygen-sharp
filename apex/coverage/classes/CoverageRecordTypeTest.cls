@@ -115,4 +115,68 @@ private class CoverageRecordTypeTest {
         Assert.areEqual(invoiceType.Id, storedInvoice.RecordTypeId, 'invoice stores record type id');
         Assert.areEqual('IsActive', RecordType.IsActive.getDescribe().getName(), 'record type active token');
     }
+
+    @IsTest
+    static void insertAccountWithoutRecordTypeIdGetsDefaultMapping() {
+        Id defaultId = defaultAvailableMapping(Account.SObjectType.getDescribe());
+        Assert.areEqual('012000000000000AAA', String.valueOf(defaultId), 'account default stays master');
+
+        Account account = new Account(Name = 'Need Default Record Type');
+        insert account;
+        Account stored = [SELECT RecordTypeId FROM Account WHERE Id = :account.Id];
+        Assert.areEqual(defaultId, stored.RecordTypeId, 'account insert uses default mapping');
+        Assert.areEqual(defaultId, account.RecordTypeId, 'inserted account keeps default mapping');
+    }
+
+    @IsTest
+    static void insertInvoiceWithoutRecordTypeIdGetsDefaultMapping() {
+        Id defaultId = defaultAvailableMapping(Invoice__c.SObjectType.getDescribe());
+        Schema.RecordTypeInfo master = Invoice__c.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName().get('Master');
+        Assert.areEqual(master.getRecordTypeId(), defaultId, 'invoice default mapping is master');
+        Assert.isTrue(master.isDefaultRecordTypeMapping(), 'invoice master is the default mapping');
+        Assert.isTrue(master.isAvailable(), 'invoice master is available');
+
+        Invoice__c invoice = new Invoice__c(Name = 'Default Invoice');
+        insert invoice;
+        Invoice__c stored = [SELECT RecordTypeId FROM Invoice__c WHERE Id = :invoice.Id];
+        Assert.areEqual(defaultId, stored.RecordTypeId, 'invoice insert uses default mapping');
+    }
+
+    @IsTest
+    static void insertKeepsExplicitRecordTypeId() {
+        Id businessId = Account.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName().get('Business').getRecordTypeId();
+        Id invoiceTypeId = Invoice__c.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName().get('StandardInvoice').getRecordTypeId();
+
+        Account account = new Account(Name = 'Explicit Business', RecordTypeId = businessId);
+        insert account;
+        Account storedAccount = [SELECT RecordTypeId FROM Account WHERE Id = :account.Id];
+        Assert.areEqual(businessId, storedAccount.RecordTypeId, 'explicit business record type is stored');
+
+        Invoice__c invoice = new Invoice__c(Name = 'Explicit Standard', RecordTypeId = invoiceTypeId);
+        insert invoice;
+        Invoice__c storedInvoice = [SELECT RecordTypeId FROM Invoice__c WHERE Id = :invoice.Id];
+        Assert.areEqual(invoiceTypeId, storedInvoice.RecordTypeId, 'explicit invoice record type is stored');
+
+        storedAccount.Name = 'Explicit Business Updated';
+        update storedAccount;
+        Account updated = [SELECT RecordTypeId FROM Account WHERE Id = :storedAccount.Id];
+        Assert.areEqual(businessId, updated.RecordTypeId, 'update keeps explicit record type');
+    }
+
+    @IsTest
+    static void objectWithoutCustomRecordTypesLeavesRecordTypeIdNull() {
+        Contact contact = new Contact(LastName = 'No Record Types');
+        insert contact;
+        Contact stored = [SELECT RecordTypeId FROM Contact WHERE Id = :contact.Id];
+        Assert.areEqual(null, stored.RecordTypeId, 'contact without custom record types stays null');
+    }
+
+    private static Id defaultAvailableMapping(Schema.DescribeSObjectResult describe) {
+        for (Schema.RecordTypeInfo info : describe.getRecordTypeInfos()) {
+            if (info.isDefaultRecordTypeMapping() && info.isAvailable()) {
+                return info.getRecordTypeId();
+            }
+        }
+        return null;
+    }
 }
