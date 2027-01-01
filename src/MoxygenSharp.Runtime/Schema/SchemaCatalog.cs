@@ -349,7 +349,11 @@ public static class SchemaCatalog
         Field("Lead", "Phone", DisplayType.PHONE),
         Field("Lead", "IsConverted", DisplayType.BOOLEAN),
         Field("Lead", "ConvertedAccountId", DisplayType.REFERENCE, "ConvertedAccount", "Account"),
-        Field("Lead", "ConvertedContactId", DisplayType.REFERENCE, "ConvertedContact", "Contact")
+        Field("Lead", "ConvertedContactId", DisplayType.REFERENCE, "ConvertedContact", "Contact"),
+        Field("Lead", "ConvertedOpportunityId", DisplayType.REFERENCE, "ConvertedOpportunity", "Opportunity"),
+        Field("Lead", "ConvertedDate", DisplayType.DATE),
+        Field("Lead", "LastActivityDate", DisplayType.DATE),
+        Field("Lead", "Name", DisplayType.STRING)
     }).ToArray();
 
     private static FieldDef[] CaseFields() => CommonFields("Case").Where(field => field.Name != "OwnerId").Concat(new[]

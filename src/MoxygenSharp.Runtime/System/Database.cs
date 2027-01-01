@@ -352,6 +352,8 @@ public class Database
                 opportunityId = opportunity.Id;
             }
 
+            MarkLeadConverted(lead, request, account.Id, contact.Id, opportunityId);
+
             results.add(new LeadConvertResult
             {
                 leadId = request?.getLeadId(),
@@ -363,6 +365,50 @@ public class Database
         }
 
         return results;
+    }
+
+    private static void MarkLeadConverted(SObject lead, LeadConvert request, ID accountId, ID contactId, ID opportunityId)
+    {
+        if (lead?.Id == null)
+        {
+            return;
+        }
+
+        var fields = lead.getSObjectType()?.getDescribe()?.fields?.getMap();
+        var patch = SchemaCatalog.NewSObject("Lead");
+        patch.Id = lead.Id;
+        var wrote = false;
+
+        void SetIfPresent(string fieldName, object value)
+        {
+            if (fields?.get(fieldName) == null)
+            {
+                return;
+            }
+
+            patch.put(fieldName, value);
+            wrote = true;
+        }
+
+        var convertedStatus = request?.getConvertedStatus();
+        if (!string.IsNullOrWhiteSpace(convertedStatus))
+        {
+            SetIfPresent("Status", convertedStatus);
+        }
+
+        SetIfPresent("IsConverted", true);
+        SetIfPresent("ConvertedAccountId", accountId);
+        SetIfPresent("ConvertedContactId", contactId);
+        if (opportunityId != null)
+        {
+            SetIfPresent("ConvertedOpportunityId", opportunityId);
+        }
+
+        SetIfPresent("ConvertedDate", Date.today());
+        if (wrote)
+        {
+            update(patch);
+        }
     }
 
     public static QueryLocator getQueryLocator(string query) => new(query);
