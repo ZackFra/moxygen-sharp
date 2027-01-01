@@ -148,19 +148,38 @@ public class Database
     public static SaveResult update(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(record, allOrNone);
 
     public static UpsertResult upsert(SObject record) => upsert(new List<SObject> { record }, true).get(0);
-    public static UpsertResult upsert(SObject record, string externalIdField)
+    public static UpsertResult upsert(SObject record, string externalIdField) => upsert(new List<SObject> { record }, externalIdField, true).get(0);
+    public static List<UpsertResult> upsert(List<SObject> records, string externalIdField, bool allOrNone)
     {
-        if (record != null && record.Id == null && !string.IsNullOrWhiteSpace(externalIdField) && record.get(externalIdField) != null)
+        if (records != null && !string.IsNullOrWhiteSpace(externalIdField))
         {
-            var value = Convert.ToString(record.get(externalIdField))?.Replace("'", "\\'");
-            var existing = query("SELECT Id FROM " + record.ApiName + " WHERE " + externalIdField + " = '" + value + "' LIMIT 1");
-            if (existing.size() > 0)
+            var field = externalIdField.Substring(externalIdField.LastIndexOf('.') + 1);
+            if (!string.Equals(field, "Id", StringComparison.OrdinalIgnoreCase))
             {
-                record.Id = existing.get(0).Id;
+                foreach (var record in records)
+                {
+                    ResolveExternalId(record, field);
+                }
             }
         }
 
-        return upsert(record);
+        return upsert(records, allOrNone);
+    }
+
+    // Matching an external id is part of the DML call and uses no SOQL limit.
+    private static void ResolveExternalId(SObject record, string field)
+    {
+        if (record == null || record.Id != null || record.get(field) == null || LocalDatabase.QueryHandler == null)
+        {
+            return;
+        }
+
+        var value = Convert.ToString(record.get(field), global::System.Globalization.CultureInfo.InvariantCulture)?.Replace("'", "\\'");
+        var existing = LocalDatabase.QueryHandler("SELECT Id FROM " + record.ApiName + " WHERE " + field + " = '" + value + "' LIMIT 1", new Map<string, object>());
+        if (existing != null && existing.size() > 0)
+        {
+            record.Id = existing.get(0).Id;
+        }
     }
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
@@ -182,20 +201,17 @@ public class Database
         return TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities);
     }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
-    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(record, field?.getDescribe()?.getName());
-    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone)
-    {
-        var results = new List<UpsertResult>();
-        foreach (var record in records ?? new List<SObject>())
-        {
-            results.add(upsert(record, field, allOrNone));
-        }
-
-        return results;
-    }
-    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(record, allOrNone);
+    public static UpsertResult upsert(SObject record, SObjectField field) => upsert(record, field, true);
+    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(new List<SObject> { record }, field, allOrNone).get(0);
+    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field) => upsert(records, field, true);
+    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone) =>
+        upsert(records ?? new List<SObject>(), field?.getDescribe()?.getName(), allOrNone);
+    public static UpsertResult upsert(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(record, allOrNone);
+    public static UpsertResult upsert(SObject record, SObjectField field, Apex.System.System.AccessLevel accessLevel) => upsert(record, field, true);
+    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, Apex.System.System.AccessLevel accessLevel) => upsert(records, field, true);
+    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(record, field, allOrNone);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
-    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
+    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, field, allOrNone);
 
     public static DeleteResult delete(SObject record) => delete(record, true);
     public static DeleteResult delete(SObject record, bool allOrNone) => delete(new List<SObject> { record }, allOrNone).get(0);
@@ -774,7 +790,25 @@ public class Database
 
     private static List<UpsertResult> UpsertActivities(List<SObject> records, bool allOrNone)
     {
+        var existed = new bool[records?.size() ?? 0];
+        for (var i = 0; i < existed.Length; i++)
+        {
+            existed[i] = records.get(i)?.Id != null;
+        }
+
         var results = LocalDatabase.UpsertHandler(records, allOrNone);
+        if (results != null && results.size() == existed.Length)
+        {
+            for (var i = 0; i < existed.Length; i++)
+            {
+                var result = results.get(i);
+                if (result != null)
+                {
+                    result.created = !existed[i] && result.isSuccess();
+                }
+            }
+        }
+
         ActivityAccountRuntime.Apply(records);
         return results;
     }

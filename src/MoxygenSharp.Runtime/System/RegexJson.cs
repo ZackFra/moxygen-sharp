@@ -8,14 +8,44 @@ namespace Apex.System;
 public class Pattern
 {
     private readonly string source;
+    private static readonly global::System.Collections.Concurrent.ConcurrentDictionary<string, Regex> Compiled = new();
     private readonly Regex regex;
+    private Regex whole;
+    private Regex prefix;
+
     private Pattern(string source)
     {
         this.source = source ?? string.Empty;
-        regex = new Regex(this.source);
+        regex = Build(this.source);
     }
 
     internal Regex Regex => regex;
+
+    // Wrapping lets the engine backtrack into later alternatives, so a|ab matches "ab".
+    internal Regex Whole => whole ??= Wrap(@"\G(?:" + source + @")\z");
+    internal Regex Prefix => prefix ??= Wrap(@"\G(?:" + source + ")");
+
+    private static Regex Build(string text)
+    {
+        if (Compiled.Count > 2000)
+        {
+            Compiled.Clear();
+        }
+
+        return Compiled.GetOrAdd(text, key => new Regex(key));
+    }
+
+    private Regex Wrap(string text)
+    {
+        try
+        {
+            return Build(text);
+        }
+        catch (ArgumentException)
+        {
+            return regex;
+        }
+    }
     public static Pattern compile(string pattern) => new(pattern);
     public Matcher matcher(string input) => new(this, input);
     public static bool matches(string pattern, string input) => compile(pattern).matcher(input).matches();
@@ -36,7 +66,7 @@ public class Pattern
         {
             var matchStart = splitter.start();
             var matchEnd = splitter.end();
-            if (matchEnd == matchStart && matchStart == start && matchStart == 0 && parts.size() == 0 && text.Length > 0)
+            if (matchEnd == 0 && matchStart == 0)
             {
                 continue;
             }
@@ -44,16 +74,12 @@ public class Pattern
             parts.add(text.Substring(start, matchStart - start));
             start = matchEnd;
             applied++;
-            if (matchEnd == matchStart)
-            {
-                if (start >= text.Length)
-                {
-                    break;
-                }
+        }
 
-                start++;
-                splitter.region(start, text.Length);
-            }
+        if (applied == 0)
+        {
+            parts.add(text);
+            return parts;
         }
 
         parts.add(text.Substring(start));
@@ -78,6 +104,8 @@ public class Matcher
     private int regionFrom;
     private int regionTo;
     private int nextSearch;
+    private int offset;
+    private string window;
     private bool anchoringBounds = true;
     private bool transparentBounds;
 
@@ -96,6 +124,8 @@ public class Matcher
         regionFrom = 0;
         regionTo = input?.Length ?? 0;
         nextSearch = regionFrom;
+        offset = 0;
+        window = null;
         return this;
     }
 
@@ -107,18 +137,18 @@ public class Matcher
 
     public bool matches()
     {
-        var candidate = FindFrom(regionFrom);
+        var candidate = FindFrom(compiledPattern.Whole, regionFrom);
         var success = candidate.Success
-            && candidate.Index == regionFrom
-            && candidate.Index + candidate.Length == regionTo;
+            && candidate.Index + offset == regionFrom
+            && candidate.Index + offset + candidate.Length == regionTo;
         Remember(candidate, success);
         return success;
     }
 
     public bool lookingAt()
     {
-        var candidate = FindFrom(regionFrom);
-        var success = candidate.Success && candidate.Index == regionFrom && candidate.Index + candidate.Length <= regionTo;
+        var candidate = FindFrom(compiledPattern.Prefix, regionFrom);
+        var success = candidate.Success && candidate.Index + offset == regionFrom && candidate.Index + offset + candidate.Length <= regionTo;
         Remember(candidate, success);
         return success;
     }
@@ -131,8 +161,8 @@ public class Matcher
             return false;
         }
 
-        var candidate = FindFrom(nextSearch);
-        var success = candidate.Success && candidate.Index + candidate.Length <= regionTo;
+        var candidate = FindFrom(compiledPattern.Regex, nextSearch);
+        var success = candidate.Success && candidate.Index + offset + candidate.Length <= regionTo;
         if (!success)
         {
             Remember(candidate, false);
@@ -141,7 +171,6 @@ public class Matcher
         }
 
         Remember(candidate, true);
-        nextSearch = candidate.Length == 0 ? candidate.Index + 1 : candidate.Index + candidate.Length;
         return true;
     }
 
@@ -181,7 +210,7 @@ public class Matcher
     {
         RequireMatch();
         var captured = match.Groups[index];
-        return captured.Success ? captured.Index : -1;
+        return captured.Success ? captured.Index + offset : -1;
     }
 
     public int end() => end(0);
@@ -190,7 +219,7 @@ public class Matcher
     {
         RequireMatch();
         var captured = match.Groups[index];
-        return captured.Success ? captured.Index + captured.Length : -1;
+        return captured.Success ? captured.Index + offset + captured.Length : -1;
     }
 
     public string replaceAll(string replacement) => Replace(replacement, false);
@@ -247,20 +276,33 @@ public class Matcher
         return this;
     }
 
-    private Match FindFrom(int start)
+    // Opaque bounds hide the text outside the region from the engine.
+    private Match FindFrom(Regex regex, int start)
     {
         if (start < 0 || start > input.Length)
         {
             return Match.Empty;
         }
 
-        return compiledPattern.Regex.Match(input, start);
+        if (transparentBounds || (regionFrom == 0 && regionTo == input.Length))
+        {
+            offset = 0;
+            return regex.Match(input, start);
+        }
+
+        window ??= input.Substring(regionFrom, regionTo - regionFrom);
+        offset = regionFrom;
+        return regex.Match(window, start - regionFrom);
     }
 
     private void Remember(Match candidate, bool success)
     {
         match = candidate;
         matched = success;
+        if (success)
+        {
+            nextSearch = candidate.Index + offset + (candidate.Length == 0 ? 1 : candidate.Length);
+        }
     }
 
     private void RequireMatch()
@@ -285,18 +327,6 @@ public class Matcher
             if (firstOnly)
             {
                 break;
-            }
-
-            if (end() == start())
-            {
-                if (cursor >= input.Length)
-                {
-                    break;
-                }
-
-                builder.Append(input[cursor]);
-                cursor++;
-                nextSearch = cursor;
             }
         }
 

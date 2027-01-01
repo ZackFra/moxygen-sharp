@@ -53,12 +53,7 @@ public static class Soql
     public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(record, externalIdField);
     public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));
     public static void upsert<T>(Apex.System.List<T> records, string externalIdField) where T : SObject
-    {
-        foreach (var record in records ?? new Apex.System.List<T>())
-        {
-            Database.upsert(record, externalIdField);
-        }
-    }
+        => Database.upsert(ToSObjects(records), externalIdField, true);
 
     public static QueryList<T> Query<T>(string soql, params object[] parameters) where T : SObject => query<T>(soql, parameters);
     public static void Insert<T>(T record) where T : SObject => insert(record);

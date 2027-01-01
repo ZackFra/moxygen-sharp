@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `189e4fa` (`Merge pull request #50`). Coverage on master after that merge is 275 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-6-3b68`. Local coverage on that branch is 327.
+Master is `189e4fa` (`Merge pull request #50`). Coverage on master after that merge is 275 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-6-3b68`. Local coverage on that branch is 332.
 
 ## Landed on master
 
@@ -86,7 +86,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- `cursor/moxygen-coverage-6-3b68`: the local Apex test runner caches a compiled test assembly when Apex sources and runtime assemblies are unchanged. Dependent picklists load `controllingField` and `valueSettings`, and describe, JSON `validFor`, and ConnectApi dependency maps are covered. Formula fields evaluate `ISPICKVAL`, `TEXT`, `CASE`, `INCLUDES`, `CASESAFEID`, `BEGINS`, and `CONTAINS`. `Pattern.matches` and `Matcher.matches` require the entire region, and `Matcher.find` advances across matches. `Approval.isLocked`, `Approval.lock`, and `Approval.unlock` record lock state. `Type.forName` uses an index of loaded types, and formulas reuse compiled forms and results for identical inputs. Validation rules, DOM and streaming XML, and Visualforce controller APIs are implemented. `scripts/t.sh [filter] [suite]` runs tests quietly. Local coverage NUnit and CLI: 327. Moxygen: 720. Later coverage slices stay on this branch.
+- `cursor/moxygen-coverage-6-3b68`: the local Apex test runner caches a compiled test assembly when Apex sources and runtime assemblies are unchanged. Dependent picklists load `controllingField` and `valueSettings`, and describe, JSON `validFor`, and ConnectApi dependency maps are covered. Formula fields evaluate `ISPICKVAL`, `TEXT`, `CASE`, `INCLUDES`, `CASESAFEID`, `BEGINS`, and `CONTAINS`. `Pattern.matches` and `Matcher.matches` require the entire region, and `Matcher.find` advances across matches. `Approval.isLocked`, `Approval.lock`, and `Approval.unlock` record lock state. `Type.forName` uses an index of loaded types, and formulas reuse compiled forms and results for identical inputs. Validation rules, DOM and streaming XML, and Visualforce controller APIs are implemented. `scripts/t.sh [filter] [suite]` runs tests quietly. `Database.upsert` with an external id field honors `allOrNone`, runs a list as one statement, and reports `isCreated` correctly. `Pattern.matches` backtracks across alternatives, regions bound the search, and zero-width splits keep every character. Local coverage NUnit and CLI: 332. Moxygen: 720. Later coverage slices stay on this branch.
 
 ## Next slice
 
