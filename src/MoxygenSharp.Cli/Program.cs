@@ -123,7 +123,7 @@ static int Run(string apexDir, string entry, string[] args)
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
             <OutputType>Exe</OutputType>
-            <TargetFramework>net8.0</TargetFramework>
+            <TargetFramework>net8.0</TargetFramework><WarningLevel>0</WarningLevel>
             <ImplicitUsings>disable</ImplicitUsings>
             <Nullable>disable</Nullable>
           </PropertyGroup>
@@ -307,7 +307,7 @@ static void WriteUserApexProject(string work, string runtimeDll, string moxygenD
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
             <OutputType>Exe</OutputType>
-            <TargetFramework>net8.0</TargetFramework>
+            <TargetFramework>net8.0</TargetFramework><WarningLevel>0</WarningLevel>
             <ImplicitUsings>disable</ImplicitUsings>
             <Nullable>disable</Nullable>
           </PropertyGroup>
