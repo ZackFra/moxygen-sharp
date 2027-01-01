@@ -1157,6 +1157,17 @@ internal static class ClassStructureSupport
             foreach (Match c in Regex.Matches(text, @"\bclass (\w+) : SObject\b")) model.SObjects.Add(c.Groups[1].Value);
             foreach (Match c in Regex.Matches(text, @"^public (?:(?:static|sealed|abstract|partial) )*(class|enum|struct) (\w+)", RegexOptions.Multiline))
                 model.Types.TryAdd(c.Groups[2].Value, new TypeDecl { Name = c.Groups[2].Value, Kind = c.Groups[1].Value, Runtime = true, Header = "" });
+            string top = null;
+            foreach (Match c in Regex.Matches(text, @"^(?<ind>[ \t]*)public (?:(?:static|sealed|abstract|partial|readonly) )*(?<k>class|enum|struct|interface) (?<n>\w+)", RegexOptions.Multiline))
+            {
+                if (c.Groups["ind"].Length == 0) top = c.Groups["n"].Value;
+                else if (top != null && c.Groups["k"].Value != "interface")
+                {
+                    var nested = top + "." + c.Groups["n"].Value;
+                    model.Types.TryAdd(nested, new TypeDecl { Name = nested, Kind = c.Groups["k"].Value, Runtime = true, Header = "" });
+                }
+            }
+
             foreach (Match c in Regex.Matches(text, @"^(?<ind>[ \t]*)public interface (?<n>\w+)\s*\{(?<b>[^{}]*)\}", RegexOptions.Multiline))
             {
                 var name = c.Groups["n"].Value;
@@ -1324,6 +1335,7 @@ internal static class ClassStructureSupport
             foreach (Match c in Regex.Matches(File.ReadAllText(custom), @"class (\w+) : SObject")) w.SObjects.Add(c.Groups[1].Value);
 
         QualifyBases(w);
+        UnshadowRuntimeTypes(w);
         FixExceptions(w);
         FixOverrides(w);
         foreach (var f in files) f.Flush();
@@ -1378,6 +1390,24 @@ internal static class ClassStructureSupport
             var from = t.NameAt + t.Name.Length;
             foreach (Match x in Regex.Matches(t.Header.Substring(from - t.Start), @"(?<![\w.:])[A-Za-z_]\w*"))
                 if (t.Nested.Any(n => n.Name == x.Value)) t.File.Edits.Add((from + x.Index, 0, t.Qualified + "."));
+        }
+    }
+
+    // `Database.SaveResult` inside a class with its own inner `Database` still means the runtime type.
+    private static void UnshadowRuntimeTypes(World w)
+    {
+        foreach (var root in w.All.Where(t => t.Outer == null))
+        {
+            var shadows = root.Nested.Where(n => Runtime.Value.Types.ContainsKey(n.Name)).ToDictionary(n => n.Name);
+            if (shadows.Count == 0) continue;
+            var m = root.File.Mask;
+            foreach (Match x in Regex.Matches(m.Substring(root.Open, root.Close - root.Open), @"(?<![\w.:])(?<o>\w+)\.(?<i>\w+)"))
+            {
+                if (!shadows.TryGetValue(x.Groups["o"].Value, out var n)) continue;
+                var inner = x.Groups["i"].Value;
+                if (n.Nested.Any(k => k.Name == inner) || n.Members.Any(k => k.Name == inner)) continue;
+                if (Runtime.Value.Types.ContainsKey(x.Value)) root.File.Edits.Add((root.Open + x.Index, 0, Rt));
+            }
         }
     }
 
