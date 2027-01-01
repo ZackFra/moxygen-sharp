@@ -100,6 +100,7 @@ public static class MoxygenBootstrap
         LocalDatabase.GetByIdHandler = id => DataStore.getById(id);
         LocalDatabase.SetSavepointHandler = CaptureSavepoint;
         LocalDatabase.RollbackHandler = RestoreSavepoint;
+        LocalDatabase.SeedStandardPricebookHandler = SeedStandardPricebook;
         LocalDatabase.SetCreatedDateHandler = (id, created) =>
         {
             var record = DataStore.getById(id);
@@ -112,6 +113,24 @@ public static class MoxygenBootstrap
             CustomMetadataStore.Seed();
             metadataSeeded = true;
         }
+    }
+
+    private static void SeedStandardPricebook()
+    {
+        var id = ID.valueOf("01s000000000001");
+        var records = DataStore.getAllBySot(Pricebook2.SObjectType);
+        if (records != null && records.containsKey(id))
+        {
+            return;
+        }
+
+        DataStore.put(new Pricebook2
+        {
+            Id = id,
+            Name = "Standard Price Book",
+            IsActive = true,
+            IsStandard = true
+        });
     }
 
     private static Savepoint CaptureSavepoint()

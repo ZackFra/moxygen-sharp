@@ -28,6 +28,10 @@ public static class SchemaCatalog
         RegisterStandard("OpportunityLineItem", "00k", OpportunityLineItemFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("ContentDocumentLink", "06A", ContentDocumentLinkFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Order", "801", OrderFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("OrderItem", "802", OrderItemFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("CaseComment", "00a", CaseCommentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Note", "002", NoteFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("FeedItem", "0D5", FeedItemFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Asset", "02i", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Contract", "800", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("RecordType", "012", RecordTypeFields(), Array.Empty<ChildRelationshipDef>());
@@ -98,6 +102,10 @@ public static class SchemaCatalog
             "OpportunityLineItem" => new OpportunityLineItem(),
             "ContentDocumentLink" => new ContentDocumentLink(),
             "Order" => new Order(),
+            "OrderItem" => new OrderItem(),
+            "CaseComment" => new CaseComment(),
+            "Note" => new Note(),
+            "FeedItem" => new FeedItem(),
             "Asset" => new Asset(),
             "Contract" => new Contract(),
             "RecordType" => new RecordType(),
@@ -398,7 +406,37 @@ public static class SchemaCatalog
         Field("Order", "Name", DisplayType.STRING),
         Field("Order", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
         Field("Order", "Status", DisplayType.PICKLIST),
-        Field("Order", "EffectiveDate", DisplayType.DATE)
+        Field("Order", "EffectiveDate", DisplayType.DATE),
+        Field("Order", "Pricebook2Id", DisplayType.REFERENCE, "Pricebook2", "Pricebook2")
+    }).ToArray();
+
+    private static FieldDef[] OrderItemFields() => CommonFields("OrderItem").Concat(new[]
+    {
+        Field("OrderItem", "OrderId", DisplayType.REFERENCE, "Order", "Order"),
+        Field("OrderItem", "PricebookEntryId", DisplayType.REFERENCE, "PricebookEntry", "PricebookEntry"),
+        Field("OrderItem", "Product2Id", DisplayType.REFERENCE, "Product2", "Product2"),
+        Field("OrderItem", "Quantity", DisplayType.DOUBLE),
+        Field("OrderItem", "UnitPrice", DisplayType.CURRENCY)
+    }).ToArray();
+
+    private static FieldDef[] CaseCommentFields() => CommonFields("CaseComment").Concat(new[]
+    {
+        Field("CaseComment", "ParentId", DisplayType.REFERENCE, "Parent", "Case"),
+        Field("CaseComment", "CommentBody", DisplayType.TEXTAREA)
+    }).ToArray();
+
+    private static FieldDef[] NoteFields() => CommonFields("Note").Concat(new[]
+    {
+        Field("Note", "Title", DisplayType.STRING),
+        Field("Note", "Body", DisplayType.TEXTAREA),
+        Field("Note", "ParentId", DisplayType.REFERENCE, "Parent", "Account")
+    }).ToArray();
+
+    private static FieldDef[] FeedItemFields() => CommonFields("FeedItem").Concat(new[]
+    {
+        Field("FeedItem", "ParentId", DisplayType.REFERENCE, "Parent", "Account"),
+        Field("FeedItem", "Body", DisplayType.TEXTAREA),
+        Field("FeedItem", "Type", DisplayType.PICKLIST)
     }).ToArray();
 
     private static FieldDef[] RecordTypeFields() => CommonFields("RecordType").Concat(new[]

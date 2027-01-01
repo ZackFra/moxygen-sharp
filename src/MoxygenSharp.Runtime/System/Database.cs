@@ -14,6 +14,7 @@ public static class LocalDatabase
     public static Func<Savepoint> SetSavepointHandler { get; set; }
     public static Action<Savepoint> RollbackHandler { get; set; }
     public static Action<ID, Datetime> SetCreatedDateHandler { get; set; }
+    public static Action SeedStandardPricebookHandler { get; set; }
 
     public static SObject GetById(ID id) => GetByIdHandler?.Invoke(id);
 }

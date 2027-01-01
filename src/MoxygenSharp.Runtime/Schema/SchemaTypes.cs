@@ -146,8 +146,19 @@ public class DescribeSObjectResult
     public bool isQueryable() => true;
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
-    public Map<string, RecordTypeInfo> getRecordTypeInfosByDeveloperName() => new();
-    public Map<string, RecordTypeInfo> getRecordTypeInfosByName() => new();
+    public Map<string, RecordTypeInfo> getRecordTypeInfosByDeveloperName()
+    {
+        var map = new Map<string, RecordTypeInfo>();
+        map.put("Master", new RecordTypeInfo());
+        return map;
+    }
+
+    public Map<string, RecordTypeInfo> getRecordTypeInfosByName()
+    {
+        var map = new Map<string, RecordTypeInfo>();
+        map.put("Master", new RecordTypeInfo());
+        return map;
+    }
 }
 
 public class FieldMapView

@@ -39,11 +39,17 @@ PR #4 merged as `9ce3378` (`Merge pull request #4 from ZackFra/cursor/moxygen-ag
 - Sharing, field-level security, and `WITH USER_MODE` enforcement (`WITH USER_MODE` is stripped so queries still run)
 - Governor-limit enforcement; CPU and heap stay at 0
 - Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual
-- Record types beyond storing `RecordTypeId`
+- Record types beyond the Master describe stub and stored `RecordTypeId`
 - Real approval processes, flows beyond a no-op interview, and ConnectApi
 - Lead conversion does not mark `IsConverted` because Moxygen rejects unknown Lead fields on update
-- Standard price book seeding for `Test.getStandardPricebookId`
 - Named credentials, `InstallHandler`, and Visualforce beyond page references and DOM parsing
+
+## In progress on `cursor/moxygen-pricebook-seed-3b68`
+
+- `Test.getStandardPricebookId` creates the standard price book on first use, so Moxygen tests that count every stored record stay unchanged.
+- Master record type describe maps.
+- `Order`, `OrderItem`, `CaseComment`, `Note`, and `FeedItem`.
+- Coverage suite: 27 Apex tests.
 
 ## Next slice
 

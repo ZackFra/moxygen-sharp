@@ -206,7 +206,54 @@ public class ContentDocumentLink : SObject
     public string ShareType { get => get("ShareType") as string; set => put("ShareType", value); }
     public string Visibility { get => get("Visibility") as string; set => put("Visibility", value); }
 }
-public class Order : SObject { public Order() : base("Order") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Order"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Order : SObject
+{
+    public Order() : base("Order") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Order");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
+    public string Status { get => get("Status") as string; set => put("Status", value); }
+    public Date EffectiveDate { get => get("EffectiveDate") as Date; set => put("EffectiveDate", value); }
+    public ID Pricebook2Id { get => get("Pricebook2Id") as ID; set => put("Pricebook2Id", value); }
+}
+public class OrderItem : SObject
+{
+    public OrderItem() : base("OrderItem") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("OrderItem");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID OrderId { get => get("OrderId") as ID; set => put("OrderId", value); }
+    public ID PricebookEntryId { get => get("PricebookEntryId") as ID; set => put("PricebookEntryId", value); }
+    public ID Product2Id { get => get("Product2Id") as ID; set => put("Product2Id", value); }
+    public decimal? Quantity { get => get("Quantity") == null ? null : Convert.ToDecimal(get("Quantity")); set => put("Quantity", value); }
+    public decimal? UnitPrice { get => get("UnitPrice") == null ? null : Convert.ToDecimal(get("UnitPrice")); set => put("UnitPrice", value); }
+}
+public class CaseComment : SObject
+{
+    public CaseComment() : base("CaseComment") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CaseComment");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
+    public string CommentBody { get => get("CommentBody") as string; set => put("CommentBody", value); }
+}
+public class Note : SObject
+{
+    public Note() : base("Note") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Note");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string Title { get => get("Title") as string; set => put("Title", value); }
+    public string Body { get => get("Body") as string; set => put("Body", value); }
+    public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
+}
+public class FeedItem : SObject
+{
+    public FeedItem() : base("FeedItem") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("FeedItem");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
+    public string Body { get => get("Body") as string; set => put("Body", value); }
+    public string Type { get => get("Type") as string; set => put("Type", value); }
+}
 public class Asset : SObject { public Asset() : base("Asset") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Asset"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public class Contract : SObject { public Contract() : base("Contract") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Contract"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public class RecordType : SObject { public RecordType() : base("RecordType") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("RecordType"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
