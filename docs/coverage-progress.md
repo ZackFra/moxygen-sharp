@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `7a899fe` (`Merge pull request #37`). Coverage after that merge: 123 Apex tests in `apex/coverage`.
+Master is `a43bb02` (`Merge pull request #41`). Coverage on the rebased getter branch was 149 Apex tests in `apex/coverage`. Master coverage measured just before that merge was 142.
 
 ## Landed on master
 
@@ -55,12 +55,16 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #35 | `e6d3d48` | Formula fields evaluate `$User` and `$Label` through the sformula adapter. |
 | #36 | `6182b8f` | Send-time email merge fields, opt-out checks, save-as-activity tasks, and custom headers. |
 | #37 | `7a899fe` | Queryable Holiday records suspend weekday BusinessHours. 24-hour business hours stay open on holidays. Combined master coverage: 123. |
+| #38 | `3f35295` | `JSONParser.readValueAs` and `readValueAsStrict`. |
+| #39 | `45a31a2` | In-memory `COUNT`, `SUM`, `MIN`, and `MAX` roll-up summary fields. |
+| #40 | `0388253` | Coverage progress log updated through the JSON strict, formula global, send-time email, and Holiday merges. Master coverage measured after this merge: 142. |
+| #41 | `a43bb02` | `JSONParser` typed getters, `nextValue`, `skipChildren`, and `clearCurrentToken`. Coverage on that rebased branch: 149. |
 
 ## Still missing or partial
 
-- Formula gaps: roll-up summaries, polymorphic lookups, `TODAY` using the host clock, and other globals such as `$Organization` and namespaced labels. Parent-relationship formulas and `$User` / `$Label` now evaluate.
-- `JSONParser.readValueAs` is in PR #38. Remaining parser gaps include `nextValue`, `skipChildren`, and the typed getters.
-- Email still lacks Visualforce templates, `renderEmailTemplate`, mass-email limits, and opt-out checks for To/Cc/Bcc id recipients. `allOrNothing` still returns results instead of throwing `EmailException`.
+- Formula gaps: polymorphic lookups, `TODAY` using the host clock, and other globals such as `$Organization` and namespaced labels. Parent-relationship formulas, `$User` / `$Label`, and roll-up summaries now evaluate. Roll-ups still apply only one equals filter, custom parent child-relationship describes are not registered, and roll-up changes do not rewrite stored parent rows or fire workflow.
+- JSON parser gaps: `getCurrentToken` returns `NOT_AVAILABLE` when there is no current token, `VALUE_EMBEDDED_OBJECT` is unused, and typed getters do not strictly require the documented token type.
+- Email still lacks Visualforce templates, `renderEmailTemplate`, and mass-email daily limits. Opt-out checks for Contact and Lead ids, and `allOrNothing` throwing `EmailException`, are in PR #42.
 - Holiday recurrence is stored and not expanded. Holiday-to-BusinessHours affiliation is not exposed, so every holiday applies to every non-24-hour business hours record.
 - Sharing, field-level security, and `WITH USER_MODE` enforcement. `WITH USER_MODE` is stripped so queries still run.
 - Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual.
@@ -71,9 +75,9 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- PR #38: `JSONParser.readValueAs` and `readValueAsStrict`. Rebased onto master. Local coverage: 139.
-- PR #39: COUNT, SUM, MIN, and MAX roll-up summary fields. Rebased onto master. Local coverage: 126.
+- PR #42: email `allOrNothing` and Contact/Lead recipient opt-out. Rebased onto master. Local coverage: 159.
+- Polymorphic formula lookups for `What.Name` and `Who.Email` are being finished on `cursor/moxygen-formula-poly-3b68`.
 
 ## Next slice
 
-Land the JSON parser and roll-up pull requests after CI, then polymorphic formula lookups.
+Land the email opt-out pull request after CI, then polymorphic formula lookups.
