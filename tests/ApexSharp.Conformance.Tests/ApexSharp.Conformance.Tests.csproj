@@ -11,7 +11,7 @@
     <Compile Include="ConformanceTestHost.cs" />
   </ItemGroup>
   <Target Name="TranspileApexSharpConformance" BeforeTargets="CoreCompile">
-    <Exec Command="dotnet exec &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/MoxygenSharp.Transpiler/bin/$(Configuration)/net8.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/apexsharp/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; UserApex --tests" />
+    <Exec Command="bash &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../scripts/transpile-if-changed.sh'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/MoxygenSharp.Transpiler/bin/$(Configuration)/net8.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/apexsharp/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; UserApex --tests" />
     <ItemGroup>
       <Compile Include="generated\*.cs" />
     </ItemGroup>

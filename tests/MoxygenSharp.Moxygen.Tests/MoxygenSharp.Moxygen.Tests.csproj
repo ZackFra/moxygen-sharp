@@ -11,7 +11,7 @@
     <Compile Include="MoxygenTestHost.cs" />
   </ItemGroup>
   <Target Name="TranspileMoxygenTests" BeforeTargets="CoreCompile">
-    <Exec Command="dotnet exec &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/MoxygenSharp.Transpiler/bin/$(Configuration)/net8.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/moxygen/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; Moxygen --tests" />
+    <Exec Command="bash &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../scripts/transpile-if-changed.sh'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/MoxygenSharp.Transpiler/bin/$(Configuration)/net8.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/moxygen/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; Moxygen --tests" />
     <ItemGroup>
       <Compile Include="generated\*Test.cs" />
     </ItemGroup>
