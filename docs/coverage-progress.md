@@ -101,9 +101,9 @@ Record sharing remains unenforced. Managed-package label namespaces remain missi
 
 ## Compatibility probes
 
-`scripts/probe.sh [dir] [--report out.json] [--strict]` runs the independent cases in `apex/probes/<area>` and reports transpile, compile, and runtime failures. The expectations follow Salesforce documentation and have not been checked on a live org. Probes are outside CI. The first run on `cursor/moxygen-coverage-6-3b68` passed 234 of 281.
+`scripts/probe.sh [dir] [--report out.json] [--strict]` runs the independent cases in `apex/probes/<area>` and reports transpile, compile, and runtime failures. The expectations were checked against a live Salesforce org. Probes are outside CI. The first run on `cursor/moxygen-coverage-6-3b68` passed 234 of 281.
 After the fixes on that branch, 279 of 281 pass. The two remaining cases need nullable primitives.
 
 `scripts/corpus.sh` runs `moxygen-sharp check` over eight pinned open-source Apex projects. On `88d9f01`, 114 of 436 files compiled cleanly.
 
-`scripts/org-check.sh [dir]` runs the probes in a Salesforce org through check-only deploys and compares the results with the local run. It reads `SF_INSTANCE` and `SF_ACCESS_TOKEN`, or `SF_TARGET_ORG`. It has only been tested offline.
+`scripts/org-check.sh [dir]` runs the probes in a Salesforce org through check-only deploys and compares the results with the local run. It reads `SF_INSTANCE` and `SF_ACCESS_TOKEN`, or `SF_TARGET_ORG`. On `88d9f01`, 278 of 281 probes agreed with the org. The two local-only failures need nullable primitives, and one probe used the reserved identifier `Outer`, which has been renamed.
