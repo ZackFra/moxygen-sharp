@@ -35,8 +35,9 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
+        apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
         var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
-        return PostProcess(generated);
+        return LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)));
     }
 
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)

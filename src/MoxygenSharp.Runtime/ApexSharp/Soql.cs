@@ -3,7 +3,7 @@ using Apex.System;
 
 namespace Apex.ApexSharp;
 
-public static class Soql
+public static partial class Soql
 {
     private static readonly Regex BindRegex = new(@":\s*([A-Za-z_][\w\.]*)", RegexOptions.Compiled);
 
@@ -90,7 +90,7 @@ public static class Soql
             return binds;
         }
 
-        var names = BindRegex.Matches(soql);
+        var names = BindRegex.Matches(MaskLiterals(soql));
         var rewritten = soql;
         for (var i = names.Count - 1; i >= 0; i--)
         {
