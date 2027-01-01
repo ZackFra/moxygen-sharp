@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `a43bb02` (`Merge pull request #41`). Coverage on the rebased getter branch was 149 Apex tests in `apex/coverage`. Master coverage measured just before that merge was 142.
+Master is `f799bc7` (`Merge pull request #45`). Coverage on the rebased holiday-recurrence branch was 164 Apex tests in `apex/coverage`. That branch is `cursor/moxygen-coverage-3b68` and is not on master yet.
 
 ## Landed on master
 
@@ -59,13 +59,17 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #39 | `45a31a2` | In-memory `COUNT`, `SUM`, `MIN`, and `MAX` roll-up summary fields. |
 | #40 | `0388253` | Coverage progress log updated through the JSON strict, formula global, send-time email, and Holiday merges. Master coverage measured after this merge: 142. |
 | #41 | `a43bb02` | `JSONParser` typed getters, `nextValue`, `skipChildren`, and `clearCurrentToken`. Coverage on that rebased branch: 149. |
+| #42 | `12497d1` | Email `allOrNothing` throws `EmailException`. Contact and Lead recipient ids honor Email Opt Out. Coverage on that rebased branch: 159. |
+| #43 | `b363ac4` | Coverage progress log updated through the JSON getter merge. Master coverage measured before that merge: 142. Coverage on the rebased getter branch: 149. |
+| #44 | `eb58216` | CI runs on pull requests only, so a pull request shows one `test` check. |
+| #45 | `f799bc7` | Task and Event formulas evaluate `What.Name`, `Who.Name`, and `Who.Email`. Formula apply runs after the query-row governor check. Coverage on that rebased branch: 163. |
 
 ## Still missing or partial
 
-- Formula gaps: polymorphic lookups, `TODAY` using the host clock, and other globals such as `$Organization` and namespaced labels. Parent-relationship formulas, `$User` / `$Label`, and roll-up summaries now evaluate. Roll-ups still apply only one equals filter, custom parent child-relationship describes are not registered, and roll-up changes do not rewrite stored parent rows or fire workflow.
+- Formula gaps: `TODAY` using the host clock, and other globals such as `$Organization`, `$Profile`, `$UserRole`, and namespaced labels. Nested polymorphic paths such as `What.Account.Name`, and type-specific fields that are not shared across lookup targets, stay blank. Parent-relationship formulas, `$User` / `$Label`, polymorphic `What.Name` and `Who.Email`, and roll-up summaries now evaluate. Roll-ups still apply only one equals filter, custom parent child-relationship describes are not registered, and roll-up changes do not rewrite stored parent rows or fire workflow.
 - JSON parser gaps: `getCurrentToken` returns `NOT_AVAILABLE` when there is no current token, `VALUE_EMBEDDED_OBJECT` is unused, and typed getters do not strictly require the documented token type.
-- Email still lacks Visualforce templates, `renderEmailTemplate`, and mass-email daily limits. Opt-out checks for Contact and Lead ids, and `allOrNothing` throwing `EmailException`, are in PR #42.
-- Holiday recurrence is stored and not expanded. Holiday-to-BusinessHours affiliation is not exposed, so every holiday applies to every non-24-hour business hours record.
+- Email still lacks Visualforce templates, `renderEmailTemplate`, and mass-email daily limits. Contact and Lead recipient opt-out, and `allOrNothing` throwing `EmailException`, are on master. Plain email addresses are not checked against opt-out. `SEND` ignores opt-out.
+- Holiday recurrence expansion is on `cursor/moxygen-coverage-3b68` and is not on master yet. Holiday-to-BusinessHours affiliation is not exposed, so every holiday still applies to every non-24-hour business hours record. `NextOccurrenceDate` is not computed, and recurrence field validation is not enforced.
 - Sharing, field-level security, and `WITH USER_MODE` enforcement. `WITH USER_MODE` is stripped so queries still run.
 - Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual.
 - Record types beyond the master describe stub and stored `RecordTypeId`.
@@ -75,9 +79,8 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- PR #42: email `allOrNothing` and Contact/Lead recipient opt-out. Rebased onto master. Local coverage: 159.
-- Polymorphic formula lookups for `What.Name` and `Who.Email` are being finished on `cursor/moxygen-formula-poly-3b68`.
+- PR #46 on `cursor/moxygen-coverage-3b68`: recurring Holiday dates close the matching BusinessHours dates. Rebased onto master `f799bc7`. Local coverage: 164. Later coverage slices stay on this branch.
 
 ## Next slice
 
-Land the email opt-out pull request after CI, then polymorphic formula lookups.
+Land the holiday-recurrence branch after CI, then add remaining formula globals and `Messaging.renderEmailTemplate` on the same branch.
