@@ -26,7 +26,7 @@ dotnet test tests/ApexSharp.Conformance.Tests/ApexSharp.Conformance.Tests.csproj
 dotnet test tests/MoxygenSharp.Coverage.Tests/MoxygenSharp.Coverage.Tests.csproj
 ```
 
-GitHub Actions runs those tests, the sample Apex commands, and the local Apex test runner on every push and pull request.
+GitHub Actions runs those tests, the sample Apex commands, and the local Apex test runner on pull requests. `scripts/check.sh coverage` runs the coverage NUnit, coverage CLI, and Moxygen suites. `scripts/check.sh full` runs the full local suite.
 
 The Moxygen project transpiles `apex/moxygen/classes` before compiling. `tests/MoxygenSharp.Moxygen.Tests` transpiles the Moxygen test classes and runs them with NUnit. `apex/apexsharp/classes` holds 100 Apex tests, and the classes they call, that check ApexSharp behavior against the in-memory database.
 
