@@ -83,6 +83,23 @@ public class Lead : SObject
     public new string Status { get => get("Status") as string; set => put("Status", value); }
     public new string Email { get => get("Email") as string; set => put("Email", value); }
     public new string Phone { get => get("Phone") as string; set => put("Phone", value); }
+    public bool? IsConverted
+    {
+        get
+        {
+            var value = get("IsConverted");
+            if (value is bool flag) return flag;
+            return value == null ? null : Convert.ToBoolean(value);
+        }
+        set => put("IsConverted", value);
+    }
+    public ID ConvertedAccountId { get => AsLeadId(get("ConvertedAccountId")); set => put("ConvertedAccountId", value); }
+    public ID ConvertedContactId { get => AsLeadId(get("ConvertedContactId")); set => put("ConvertedContactId", value); }
+    public ID ConvertedOpportunityId { get => AsLeadId(get("ConvertedOpportunityId")); set => put("ConvertedOpportunityId", value); }
+    public Date ConvertedDate { get => get("ConvertedDate") as Date; set => put("ConvertedDate", value); }
+    public Date LastActivityDate { get => get("LastActivityDate") as Date; set => put("LastActivityDate", value); }
+
+    private static ID AsLeadId(object value) => value as ID ?? (value is string text ? ID.valueOf(text) : null);
 }
 
 public class Case : SObject
