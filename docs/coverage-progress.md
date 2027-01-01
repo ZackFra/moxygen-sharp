@@ -84,6 +84,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 ## In progress
 
 - `cursor/moxygen-coverage-5-3b68`: invalid JSON deserialize throws `JSONException`, documented single-email limits including 4,000-byte address fields, Holiday recurrence validation and `NextOccurrenceDate`, local nested polymorphic formula paths, hierarchy custom setting `getInstance` merge, current-user role `CEO`, formula `$Api`, `$System`, and `$Permission`, calculated Task and Event `AccountId` with `Account.Name` formulas, original JSON number token text, default-namespace labels such as `$Label.c.CoverageGreeting`, roll-up filters combined with AND, mass email `whatIds` plus recipient-type rules, list custom settings keyed by `Name`, custom child relationships for parent subqueries, record type metadata with describe maps and lazy RecordType query rows, and custom permission assignment through `SetupEntityAccess`. `$Setup` reads hierarchy custom settings only. Local coverage: 254. Moxygen: 720. Later coverage slices stay on this branch.
+- `cursor/moxygen-std-children-3b68`: Salesforce-documented standard child relationships beyond Account are registered for parent objects and lookup fields that already exist in the schema catalog. Account still describes Contacts, Opportunities, Cases, Tasks, and Events. Shared Activities relationships such as `TaskRelations` and `EventRelations` stay unregistered. Folder `Documents` stays unregistered because Salesforce leaves that relationship name blank. Local coverage: 259. Moxygen: 720.
 
 ## Next slice
 
