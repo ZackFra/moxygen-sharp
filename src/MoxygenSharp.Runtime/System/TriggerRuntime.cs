@@ -23,6 +23,8 @@ public static class TriggerDispatcher
     public static bool IsRegisteredTrigger(string name) =>
         !string.IsNullOrWhiteSpace(name) && Registrations.Any(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
 
+    public static IReadOnlyList<TriggerRegistration> RegisteredTriggers => Registrations;
+
     public static TriggerFrame Current => Frames.Count == 0 ? null : Frames.Peek();
 
     public static void ClearRegistrations() => Registrations.Clear();

@@ -79,6 +79,8 @@ public static class SchemaCatalog
         RegisterStandard("AggregateResult", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Name", "000", PolymorphicNameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("ApexClass", "01p", ApexClassFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ApexTrigger", "01q", ApexTriggerFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ApexPage", "066", ApexPageFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("AsyncApexJob", "707", AsyncApexJobFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("CronJobDetail", "08a", CronJobDetailFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("CronTrigger", "08e", CronTriggerFields(), Array.Empty<ChildRelationshipDef>());
@@ -190,6 +192,8 @@ public static class SchemaCatalog
             "ContentDocument" => new ContentDocument(),
             "QuickText" => new QuickText(),
             "ApexClass" => new ApexClass(),
+            "ApexTrigger" => new ApexTrigger(),
+            "ApexPage" => new ApexPage(),
             "AsyncApexJob" => new AsyncApexJob(),
             "CronJobDetail" => new CronJobDetail(),
             "CronTrigger" => new CronTrigger(),
@@ -803,6 +807,29 @@ public static class SchemaCatalog
         Field("ApexClass", "IsValid", DisplayType.BOOLEAN),
         Field("ApexClass", "ApiVersion", DisplayType.DOUBLE),
         Field("ApexClass", "LengthWithoutComments", DisplayType.INTEGER)
+    }).ToArray();
+
+    private static FieldDef[] ApexTriggerFields() => SetupFields("ApexTrigger").Concat(new[]
+    {
+        Field("ApexTrigger", "Name", DisplayType.STRING, nillable: false),
+        Field("ApexTrigger", "NamespacePrefix", DisplayType.STRING),
+        Field("ApexTrigger", "TableEnumOrId", DisplayType.PICKLIST),
+        Field("ApexTrigger", "Status", DisplayType.PICKLIST),
+        Field("ApexTrigger", "IsValid", DisplayType.BOOLEAN),
+        Field("ApexTrigger", "ApiVersion", DisplayType.DOUBLE),
+        Field("ApexTrigger", "Body", DisplayType.TEXTAREA),
+        Field("ApexTrigger", "LengthWithoutComments", DisplayType.INTEGER)
+    }).ToArray();
+
+    private static FieldDef[] ApexPageFields() => SetupFields("ApexPage").Concat(new[]
+    {
+        Field("ApexPage", "Name", DisplayType.STRING, nillable: false),
+        Field("ApexPage", "MasterLabel", DisplayType.STRING),
+        Field("ApexPage", "NamespacePrefix", DisplayType.STRING),
+        Field("ApexPage", "ControllerType", DisplayType.PICKLIST),
+        Field("ApexPage", "ControllerKey", DisplayType.STRING),
+        Field("ApexPage", "ApiVersion", DisplayType.DOUBLE),
+        Field("ApexPage", "Markup", DisplayType.TEXTAREA)
     }).ToArray();
 
     private static FieldDef[] AsyncApexJobFields() => SetupFields("AsyncApexJob").Concat(new[]
