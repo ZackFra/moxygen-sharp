@@ -15,7 +15,9 @@ public static partial class ApexBoxing
     internal static T V<T>(T? x) where T : struct => x ?? throw Npe();
     internal static string Text(ApexValue x) => x is null ? "null" : x.ToString();
 
-    public static object Box(object o) => Unbox(o);
+    // Keeps the static type of values that are not wrappers, so a loose guess stays harmless.
+    public static T Box<T>(T o) => UnboxItem(o);
+    public static object Plain(object o) => Unbox(o);
     public static T Switch<T>(T o) => o;
 
     public static object Unbox(object o) => o is ApexValue value ? value.Raw : o;

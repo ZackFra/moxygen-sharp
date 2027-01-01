@@ -209,10 +209,20 @@ internal static class NullablePrimitiveSupport
             spans.Add((start, end));
         }
 
+        // The same name often has another type in this file; boxing there would not compile.
+        var typed = new HashSet<string>();
+        foreach (Match m in Regex.Matches(masked, @"(?<![\w@])([A-Za-z_][\w\.]*(?:<[\w\.<>,\? ]+>)?\??)\s+(@?[A-Za-z_]\w*)\s*(?=[=;,)]|\bin\b)"))
+        {
+            var type = m.Groups[1].Value;
+            if (type is "object" or "return" or "else" or "in" or "is" or "as" or "new" or "case" || Modifiers.Contains(type)) continue;
+            typed.Add(m.Groups[2].Value);
+        }
+
         foreach (Match m in Regex.Matches(masked, @"(?<![\w])(@?\w+)\s*=(?![=>])"))
         {
             var name = m.Groups[1].Value;
             if (!context.ObjectNames.Contains(name)) continue;
+            if (typed.Contains(name) && WordBefore(masked, m.Index) != "object") continue;
             var before = WordBefore(masked, m.Index);
             if (before != null && before != "object" && !Modifiers.Contains(before) && before != "else") continue;
             if (before != null && Modifiers.Contains(before)) continue;
@@ -327,7 +337,7 @@ internal static class NullablePrimitiveSupport
             spans.Add((start, start + m.Groups[1].Length + m.Groups[2].Length));
         }
 
-        code = Wrap(code, spans, "ApexBoxing.Box(");
+        code = Wrap(code, spans, "ApexBoxing.Plain(");
         return Edit(code, s => Regex.Matches(s, @"(?<![\w\.])(?:System\.)?Math(?=\.\w+\s*\()")
             .Select(m => (m.Index, m.Length, "ApexMath")).ToList());
     }

@@ -652,7 +652,6 @@ internal static class LanguageCompatSupport
             var m = SourceScanner.Mask(code, true);
             foreach (var d in Scan(m, false))
             {
-                if (Simple(md.GetString(t.Name)) is "ApexValue" or "ApexBoxing" or "ApexMath" or "ApexValueExtensions" or "ApexInteger" or "ApexLong" or "ApexDecimal" or "ApexDouble" or "ApexBoolean") continue;
                 var info = new TypeInfo { Name = d.Name, Qualified = d.Qualified, Kind = d.Kind, User = user };
                 var colon = d.Header.IndexOf(':');
                 if (colon >= 0)

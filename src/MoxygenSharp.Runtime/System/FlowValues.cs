@@ -15,7 +15,7 @@ internal static class FlowValues
         null => 0m,
         string { Length: 0 } => 0m,
         bool flag => flag ? 1m : 0m,
-        _ => Convert.ToDecimal(value, CultureInfo.InvariantCulture)
+        _ => Convert.ToDecimal(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture)
     };
 
     internal static string Text(object value) => ApexBoxing.Unbox(value) switch
@@ -25,7 +25,7 @@ internal static class FlowValues
         bool flag => flag ? "true" : "false",
         decimal number => number.ToString("0.############################", CultureInfo.InvariantCulture),
         IList list => "[" + string.Join(",", list.Cast<object>().Select(Text)) + "]",
-        _ => Convert.ToString(value, CultureInfo.InvariantCulture)
+        _ => Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture)
     };
 
     internal static bool Bool(object value) => ApexBoxing.Unbox(value) switch
@@ -108,7 +108,7 @@ internal static class FlowValues
     {
         SObject record => Clone(record),
         IList list => new List<object>(list.Cast<object>().Select(Copy)),
-        _ => value
+        _ => ApexBoxing.Unbox(value)
     };
 
     internal static SObject Clone(SObject record) => record == null ? null : (SObject)record.clone(true, true, true, false);
@@ -384,7 +384,7 @@ internal static class FlowValues
         null => null,
         IList list => new List<object>(list.Cast<object>().Select(FromClr)),
         SObject record => Clone(record),
-        _ => IsNumber(value) ? Number(value) : value
+        _ => IsNumber(value) ? Number(value) : ApexBoxing.Unbox(value)
     };
 
     internal const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.IgnoreCase;

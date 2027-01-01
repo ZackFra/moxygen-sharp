@@ -38,6 +38,21 @@ public static partial class String
     }
 
     public static bool isNotEmpty(string value) => !string.IsNullOrEmpty(value);
+    public static string join(List<ApexInteger> values, string separator) => join<ApexInteger>(values, separator);
+    public static string join(Set<ApexInteger> values, string separator) => join<ApexInteger>(values, separator);
+    public static string format(string pattern, List<ApexInteger> args) => format<ApexInteger>(pattern, args);
+    public static string join(List<ApexLong> values, string separator) => join<ApexLong>(values, separator);
+    public static string join(Set<ApexLong> values, string separator) => join<ApexLong>(values, separator);
+    public static string format(string pattern, List<ApexLong> args) => format<ApexLong>(pattern, args);
+    public static string join(List<ApexDecimal> values, string separator) => join<ApexDecimal>(values, separator);
+    public static string join(Set<ApexDecimal> values, string separator) => join<ApexDecimal>(values, separator);
+    public static string format(string pattern, List<ApexDecimal> args) => format<ApexDecimal>(pattern, args);
+    public static string join(List<ApexDouble> values, string separator) => join<ApexDouble>(values, separator);
+    public static string join(Set<ApexDouble> values, string separator) => join<ApexDouble>(values, separator);
+    public static string format(string pattern, List<ApexDouble> args) => format<ApexDouble>(pattern, args);
+    public static string join(List<ApexBoolean> values, string separator) => join<ApexBoolean>(values, separator);
+    public static string join(Set<ApexBoolean> values, string separator) => join<ApexBoolean>(values, separator);
+    public static string format(string pattern, List<ApexBoolean> args) => format<ApexBoolean>(pattern, args);
     public static string join<T>(IEnumerable<T> values, string separator) =>
         string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => v == null ? "" : Convert.ToString(ApexBoxing.Unbox(v), CultureInfo.InvariantCulture)));
     public static string valueOfGmt(object value) => value is Datetime dt ? dt.format() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
