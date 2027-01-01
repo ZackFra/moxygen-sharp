@@ -2,8 +2,8 @@
 private class ProbeClsInstanceInit {
     @IsTest
     static void check() {
-        Assert.areEqual(5, new Thing().v);
+        Assert.areEqual(5, new Thing().v, 'areEqual(5, new Thing().v)');
     }
 
-    class Thing { Integer v; { v = 5; } }
+    class Thing { public Integer v; { v = 5; } }
 }

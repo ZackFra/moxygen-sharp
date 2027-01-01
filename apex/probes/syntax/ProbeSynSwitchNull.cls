@@ -8,6 +8,6 @@ private class ProbeSynSwitchNull {
             when null { r = 'null'; }
             when else { r = 'other'; }
         }
-        Assert.areEqual('null', r);
+        Assert.areEqual('null', r, 'areEqual(\'null\', r)');
     }
 }

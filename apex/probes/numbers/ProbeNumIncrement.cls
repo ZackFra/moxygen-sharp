@@ -7,6 +7,6 @@ private class ProbeNumIncrement {
         i += 2;
         i *= 2;
         i -= 1;
-        Assert.areEqual(15, i);
+        Assert.areEqual(15, i, 'areEqual(15, i)');
     }
 }

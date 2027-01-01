@@ -3,7 +3,7 @@ private class ProbeClsPrivateSet {
     @IsTest
     static void check() {
         Box b = new Box();
-        Assert.areEqual(9, b.size);
+        Assert.areEqual(9, b.size, 'areEqual(9, b.size)');
     }
 
     class Box {

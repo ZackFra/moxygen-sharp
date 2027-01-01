@@ -5,6 +5,6 @@ private class ProbeDmlDelete {
         Account a = new Account(Name = 'A');
         insert a;
         delete a;
-        Assert.areEqual(0, [SELECT COUNT() FROM Account]);
+        Assert.areEqual(0, [SELECT COUNT() FROM Account], 'areEqual(0, [SELECT COUNT() FROM Account])');
     }
 }

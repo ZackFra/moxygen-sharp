@@ -162,7 +162,6 @@ internal static class Probe
 
     private static bool IsMultiFileCase(string dir)
     {
-        if (Path.GetFileName(dir).Equals("classes", StringComparison.OrdinalIgnoreCase)) return true;
         if (Directory.Exists(Path.Combine(dir, "classes"))) return true;
         foreach (var file in Directory.GetFiles(dir))
         {
@@ -464,7 +463,7 @@ internal static class Probe
                     catch (Exception ex)
                     {
                         var inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
-                        error = $"{method.Name}: {inner.GetType().Name}: {Flatten(inner.Message)}";
+                        error = $"{method.Name}: {inner.GetType().Name}: {Flatten(Describe(inner))}";
                         break;
                     }
                 }
@@ -491,6 +490,12 @@ internal static class Probe
     private static void Save(string path, List<Case> cases) => File.WriteAllText(path, JsonSerializer.Serialize(cases));
 
     private static List<Case> Load(string path) => JsonSerializer.Deserialize<List<Case>>(File.ReadAllText(path));
+
+    private static string Describe(Exception ex)
+    {
+        var text = string.IsNullOrWhiteSpace(ex.Message) ? "(empty message)" : ex.Message;
+        return ex.InnerException == null ? text : $"{text} ({ex.InnerException.GetType().Name}: {ex.InnerException.Message})";
+    }
 
     // Assertion messages often span several lines, so keep them on one line.
     private static string Flatten(string text)

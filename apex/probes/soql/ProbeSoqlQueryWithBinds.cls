@@ -9,6 +9,6 @@ private class ProbeSoqlQueryWithBinds {
         };
 
         List<Account> r = Database.queryWithBinds('SELECT Id FROM Account WHERE Name = :n', new Map<String, Object>{'n' => 'Alpha'}, AccessLevel.SYSTEM_MODE);
-        Assert.areEqual(1, r.size());
+        Assert.areEqual(1, r.size(), 'areEqual(1, r.size())');
     }
 }

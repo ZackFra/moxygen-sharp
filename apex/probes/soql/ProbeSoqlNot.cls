@@ -8,7 +8,7 @@ private class ProbeSoqlNot {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        Assert.areEqual(2, [SELECT Id FROM Account WHERE NOT Name = 'Alpha'].size());
-        Assert.areEqual(2, [SELECT Id FROM Account WHERE Name != 'Alpha'].size());
+        Assert.areEqual(2, [SELECT Id FROM Account WHERE NOT Name = 'Alpha'].size(), 'areEqual(2, [SELECT Id FROM Account WHERE NOT Name = \'Alpha\'].size())');
+        Assert.areEqual(2, [SELECT Id FROM Account WHERE Name != 'Alpha'].size(), 'areEqual(2, [SELECT Id FROM Account WHERE Name != \'Alpha\'].size())');
     }
 }

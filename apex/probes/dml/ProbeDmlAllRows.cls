@@ -6,6 +6,6 @@ private class ProbeDmlAllRows {
         insert a;
         delete a;
         Account r = [SELECT IsDeleted FROM Account WHERE Id = :a.Id ALL ROWS];
-        Assert.isTrue(r.IsDeleted);
+        Assert.isTrue(r.IsDeleted, 'isTrue(r.IsDeleted)');
     }
 }

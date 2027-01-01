@@ -4,6 +4,6 @@ private class ProbeSynSafeNav {
     static void check() {
         Account a = null;
         String n = a?.Name;
-        Assert.isNull(n);
+        Assert.isNull(n, 'isNull(n)');
     }
 }

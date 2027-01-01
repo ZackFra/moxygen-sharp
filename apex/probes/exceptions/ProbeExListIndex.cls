@@ -5,6 +5,6 @@ private class ProbeExListIndex {
         List<Integer> l = new List<Integer>();
         Boolean hit = false;
         try { l.get(0); } catch (ListException e) { hit = true; }
-        Assert.isTrue(hit);
+        Assert.isTrue(hit, 'isTrue(hit)');
     }
 }

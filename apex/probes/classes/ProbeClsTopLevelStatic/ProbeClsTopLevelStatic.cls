@@ -4,6 +4,6 @@ private class ProbeClsTopLevelStatic {
     static void check() {
         ProbeCounter.bump();
         ProbeCounter.bump();
-        Assert.areEqual(2, ProbeCounter.count);
+        Assert.areEqual(2, ProbeCounter.count, 'areEqual(2, ProbeCounter.count)');
     }
 }

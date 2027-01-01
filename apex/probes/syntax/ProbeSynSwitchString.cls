@@ -8,6 +8,6 @@ private class ProbeSynSwitchString {
             when 'a' { r = 'A'; }
             when else { r = 'other'; }
         }
-        Assert.areEqual('other', r);
+        Assert.areEqual('other', r, 'areEqual(\'other\', r)');
     }
 }

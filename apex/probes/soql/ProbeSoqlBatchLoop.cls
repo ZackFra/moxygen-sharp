@@ -10,6 +10,6 @@ private class ProbeSoqlBatchLoop {
 
         Integer total = 0;
         for (List<Account> chunk : [SELECT Id FROM Account]) { total += chunk.size(); }
-        Assert.areEqual(3, total);
+        Assert.areEqual(3, total, 'areEqual(3, total)');
     }
 }

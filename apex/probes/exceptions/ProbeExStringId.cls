@@ -4,6 +4,6 @@ private class ProbeExStringId {
     static void check() {
         Boolean hit = false;
         try { Id i = 'not-an-id'; } catch (StringException e) { hit = true; }
-        Assert.isTrue(hit);
+        Assert.isTrue(hit, 'isTrue(hit)');
     }
 }

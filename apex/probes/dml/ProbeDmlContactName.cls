@@ -4,6 +4,7 @@ private class ProbeDmlContactName {
     static void check() {
         Contact c = new Contact(FirstName = 'Ada', LastName = 'Lovelace');
         insert c;
-        Assert.areEqual('Ada Lovelace', [SELECT Name FROM Contact WHERE Id = :c.Id].Name);
+        Contact r = [SELECT Name FROM Contact WHERE Id = :c.Id];
+        Assert.areEqual('Ada Lovelace', r.Name, 'areEqual(\'Ada Lovelace\', r.Name)');
     }
 }

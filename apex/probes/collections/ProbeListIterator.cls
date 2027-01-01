@@ -5,6 +5,6 @@ private class ProbeListIterator {
         Iterator<Integer> it = new List<Integer>{1, 2}.iterator();
         Integer sum = 0;
         while (it.hasNext()) { sum += it.next(); }
-        Assert.areEqual(3, sum);
+        Assert.areEqual(3, sum, 'areEqual(3, sum)');
     }
 }

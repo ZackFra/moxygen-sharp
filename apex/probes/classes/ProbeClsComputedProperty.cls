@@ -4,7 +4,7 @@ private class ProbeClsComputedProperty {
     static void check() {
         Box b = new Box();
         b.size = 4;
-        Assert.areEqual(8, b.twice);
+        Assert.areEqual(8, b.twice, 'areEqual(8, b.twice)');
     }
 
     class Box {

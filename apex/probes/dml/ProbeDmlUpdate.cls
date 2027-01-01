@@ -6,6 +6,7 @@ private class ProbeDmlUpdate {
         insert a;
         a.Name = 'B';
         update a;
-        Assert.areEqual('B', [SELECT Name FROM Account WHERE Id = :a.Id].Name);
+        Account r = [SELECT Name FROM Account WHERE Id = :a.Id];
+        Assert.areEqual('B', r.Name, 'areEqual(\'B\', r.Name)');
     }
 }

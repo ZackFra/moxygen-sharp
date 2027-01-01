@@ -4,7 +4,7 @@ private class ProbeListComparator {
     static void check() {
         List<String> l = new List<String>{'ccc', 'a', 'bb'};
         l.sort(new ByLength());
-        Assert.areEqual('a', l[0]);
+        Assert.areEqual('a', l[0], 'areEqual(\'a\', l[0])');
     }
 
     class ByLength implements Comparator<String> {

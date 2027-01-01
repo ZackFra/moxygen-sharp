@@ -9,6 +9,6 @@ private class ProbeSoqlDynamic {
         };
 
         List<Account> r = Database.query('SELECT Id FROM Account WHERE Industry = \'Energy\'');
-        Assert.areEqual(2, r.size());
+        Assert.areEqual(2, r.size(), 'areEqual(2, r.size())');
     }
 }

@@ -4,7 +4,7 @@ private class ProbeMapCustomKey {
     static void check() {
         Map<Key, String> m = new Map<Key, String>();
         m.put(new Key(1), 'one');
-        Assert.areEqual('one', m.get(new Key(1)));
+        Assert.areEqual('one', m.get(new Key(1)), 'areEqual(\'one\', m.get(new Key(1)))');
     }
 
     class Key {

@@ -5,6 +5,6 @@ private class ProbeExNullPointer {
         String s = null;
         Boolean hit = false;
         try { s.length(); } catch (NullPointerException e) { hit = true; }
-        Assert.isTrue(hit);
+        Assert.isTrue(hit, 'isTrue(hit)');
     }
 }

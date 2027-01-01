@@ -8,6 +8,6 @@ private class ProbeSoqlCaseInsensitive {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name = 'ALPHA'].size());
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name = 'ALPHA'].size(), 'areEqual(1, [SELECT Id FROM Account WHERE Name = \'ALPHA\'].size())');
     }
 }

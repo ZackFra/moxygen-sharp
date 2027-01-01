@@ -7,7 +7,7 @@ private class ProbeAsyncCallout {
         req.setEndpoint('https://example.com');
         req.setMethod('GET');
         HttpResponse res = new Http().send(req);
-        Assert.areEqual(200, res.getStatusCode());
-        Assert.areEqual('GET', res.getBody());
+        Assert.areEqual(200, res.getStatusCode(), 'areEqual(200, res.getStatusCode())');
+        Assert.areEqual('GET', res.getBody(), 'areEqual(\'GET\', res.getBody())');
     }
 }

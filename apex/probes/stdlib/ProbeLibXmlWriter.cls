@@ -6,6 +6,6 @@ private class ProbeLibXmlWriter {
         w.writeStartElement(null, 'a', null);
         w.writeCharacters('b');
         w.writeEndElement();
-        Assert.isTrue(w.getXmlString().contains('<a>b</a>'));
+        Assert.isTrue(w.getXmlString().contains('<a>b</a>'), 'isTrue(w.getXmlString().contains(\'<a>b</a>\'))');
     }
 }

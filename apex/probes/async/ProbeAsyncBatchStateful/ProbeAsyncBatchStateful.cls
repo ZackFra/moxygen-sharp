@@ -6,6 +6,7 @@ private class ProbeAsyncBatchStateful {
         Test.startTest();
         Database.executeBatch(new ProbeBS());
         Test.stopTest();
-        Assert.areEqual(2, [SELECT NumberOfEmployees FROM Account WHERE Name = 'total'].NumberOfEmployees);
+        Account t = [SELECT NumberOfEmployees FROM Account WHERE Name = 'total'];
+        Assert.areEqual(2, t.NumberOfEmployees, 'areEqual(2, t.NumberOfEmployees)');
     }
 }

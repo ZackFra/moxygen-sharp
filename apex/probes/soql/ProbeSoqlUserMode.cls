@@ -8,6 +8,6 @@ private class ProbeSoqlUserMode {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        Assert.areEqual(3, [SELECT Id FROM Account WITH USER_MODE].size());
+        Assert.areEqual(3, [SELECT Id FROM Account WITH USER_MODE].size(), 'areEqual(3, [SELECT Id FROM Account WITH USER_MODE].size())');
     }
 }

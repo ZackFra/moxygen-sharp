@@ -3,7 +3,7 @@ private class ProbeClsCallable {
     @IsTest
     static void check() {
         Callable c = new Echo();
-        Assert.areEqual('ping', c.call('ping', new Map<String, Object>()));
+        Assert.areEqual('ping', c.call('ping', new Map<String, Object>()), 'areEqual(\'ping\', c.call(\'ping\', new Map<String, Object>()))');
     }
 
     class Echo implements Callable {

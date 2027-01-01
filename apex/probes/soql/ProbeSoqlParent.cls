@@ -11,6 +11,6 @@ private class ProbeSoqlParent {
         Account a = [SELECT Id FROM Account WHERE Name = 'Alpha'];
         insert new Contact(LastName = 'Kid', AccountId = a.Id);
         Contact c = [SELECT Account.Name FROM Contact WHERE Account.Industry = 'Energy'];
-        Assert.areEqual('Alpha', c.Account.Name);
+        Assert.areEqual('Alpha', c.Account.Name, 'areEqual(\'Alpha\', c.Account.Name)');
     }
 }
