@@ -95,7 +95,7 @@ internal static class StdlibSupport
 
     private static bool KeepArray(string type) => type.StartsWith("Messaging.", StringComparison.Ordinal) || type.StartsWith("global", StringComparison.Ordinal) || type == "byte";
 
-    // Apex arrays are lists. List<T> converts implicitly for runtime APIs that still take arrays.
+    // Apex arrays are lists.
     private static string RewriteArrays(string code)
     {
         if (!code.Contains('[')) return code;
