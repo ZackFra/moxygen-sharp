@@ -111,7 +111,7 @@ public static partial class DataCompatRuntime
 
     // ---------- Compound names and audit fields ----------
 
-    private static readonly HashSet<string> PersonObjects = new(StringComparer.OrdinalIgnoreCase) { "Contact", "Lead", "User" };
+    private static readonly HashSet<string> PersonObjects = new(StringComparer.OrdinalIgnoreCase) { "Contact", "Lead", "User", "Individual" };
 
     internal static List<T> AfterSave<T>(List<SObject> records, List<T> results, bool updating) where T : Database.SaveResult
     {
@@ -120,6 +120,7 @@ public static partial class DataCompatRuntime
         {
             var record = records[i];
             if (record == null || results[i] == null || !results[i].isSuccess()) continue;
+            CorpusApiRuntime.AfterSave(record, results[i].getId());
             var person = PersonObjects.Contains(record.ApiName);
             if (!person && !updating) continue;
             var stored = Stored(record.Id ?? results[i].getId());

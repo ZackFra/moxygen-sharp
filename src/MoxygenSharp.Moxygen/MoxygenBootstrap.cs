@@ -166,6 +166,7 @@ public static class MoxygenBootstrap
 
         initialized = true;
         DataCompatBridge.Install(PrepareQuery);
+        CorpusApiBridge.Install();
         LocalDatabase.QueryHandler = SecurityRuntime.Engine(LocalDatabase.QueryHandler);
         LocalDatabase.CountHandler = SecurityRuntime.Engine(LocalDatabase.CountHandler);
         LocalDatabase.AggregateHandler = SecurityRuntime.Engine(LocalDatabase.AggregateHandler);

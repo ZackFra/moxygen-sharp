@@ -139,7 +139,7 @@ public static class Math
     public static long min(long a, long b) => global::System.Math.Min(a, b);
 }
 
-public static class UserInfo
+public static partial class UserInfo
 {
     public static ID getUserId() => SecurityRuntime.UserId;
     public static string getUserName() => SecurityRuntime.UserText("Username", "local@moxygen.sharp");
@@ -227,7 +227,7 @@ public static class CustomPermissionRuntime
                 var permissionSetId = ReadId(assignment, "PermissionSetId");
                 if (assigneeId != null && permissionSetId != null && assigneeId == currentUserId)
                 {
-                    assignedPermissionSets.Add(permissionSetId.to15());
+                    { assignedPermissionSets.Add(permissionSetId.to15()); CorpusApiRuntime.ExpandPermissionGroup(permissionSetId, assignedPermissionSets); }
                 }
             }
 
@@ -272,13 +272,13 @@ public static class CustomPermissionRuntime
     }
 }
 
-public static class Test
+public static partial class Test
 {
     public static bool Running { get; set; } = true;
     public static HttpCalloutMock CalloutMock { get; set; }
     public static bool isRunningTest() => Running;
     public static void startTest() { Limits.reset(); }
-    public static void stopTest() { AsyncRuntime.Drain(); }
+    public static void stopTest() { AsyncRuntime.Drain(); EventBus.Deliver(); }
     public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page;
     public static void setCurrentPageReference(PageReference page) => setCurrentPage(page);
     public static void setCreatedDate(ID recordId, Datetime createdDate)
@@ -316,7 +316,7 @@ public static class Test
     public static void assignCustomPermission(string name) => CustomPermissionRuntime.Assign(name);
 }
 
-public class Type
+public partial class Type
 {
     private readonly global::System.Type clrType;
     private readonly string name;
@@ -427,7 +427,7 @@ public class Type
     public static bool operator !=(Type left, global::System.Type right) => left?.clrType != right;
 }
 
-public class System
+public partial class System
 {
     public enum AccessLevel { USER_MODE, SYSTEM_MODE }
 
@@ -448,7 +448,7 @@ public class System
     {
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, job?.GetType().Name, "execute");
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => job.execute(new JobContext(jobId))));
+        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => CorpusApiRuntime.RunQueueable(job, jobId)));
         return jobId;
     }
 
@@ -488,7 +488,7 @@ public class System
     public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
 }
 
-public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST }
+public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST, NONE, INTERNAL }
 
 
 public static partial class Assert

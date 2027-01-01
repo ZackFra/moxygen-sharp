@@ -60,47 +60,7 @@ public class Url
     public override string ToString() => toExternalForm();
 }
 
-public static class EventBus
-{
-    public static Database.SaveResult publish(SObject eventRecord) => publish(new List<SObject> { eventRecord }).get(0);
-    public static List<Database.SaveResult> publish(List<SObject> eventRecords) => Database.insert(eventRecords ?? new List<SObject>());
-}
 
-public class Request
-{
-    private static readonly Request Current = new();
-    public static Request getCurrent() => Current;
-    public string getRequestId() => "local-request";
-    public Quiddity getQuiddity() => Quiddity.SYNCHRONOUS;
-}
-
-public enum Quiddity
-{
-    SYNCHRONOUS, FUTURE, QUEUEABLE, BATCH_APEX, SCHEDULED, RUNTEST_SYNC, RUNTEST_ASYNC
-}
-
-public static class Cache
-{
-    public static OrgPartition Org { get; } = new();
-    public static SessionPartition Session { get; } = new();
-
-    public class OrgPartition
-    {
-        private readonly Map<string, object> values = new();
-        public void put(string key, object value) => values.put(key, value);
-        public object get(string key) => values.get(key);
-        public bool contains(string key) => values.containsKey(key);
-        public bool remove(string key) => values.remove(key) != null || values.containsKey(key) == false;
-    }
-
-    public class SessionPartition
-    {
-        private readonly Map<string, object> values = new();
-        public void put(string key, object value) => values.put(key, value);
-        public object get(string key) => values.get(key);
-        public bool contains(string key) => values.containsKey(key);
-    }
-}
 
 public static class CustomMetadataStore
 {

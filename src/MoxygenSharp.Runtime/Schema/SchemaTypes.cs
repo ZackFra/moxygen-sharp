@@ -29,10 +29,10 @@ public partial class Schema
     public static SchemaSObject Task => new("Task");
     public static SchemaSObject Event => new("Event");
 
-    public class PicklistEntry
+    public partial class PicklistEntry
     {
-        private readonly string value;
-        private readonly string label;
+        public string value { get; }
+        public string label { get; }
         private readonly bool active;
         private readonly bool defaultValue;
         private readonly string validFor;

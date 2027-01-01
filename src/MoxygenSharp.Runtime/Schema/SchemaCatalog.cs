@@ -92,6 +92,7 @@ public static partial class SchemaCatalog
         RegisterStandard("Holiday", "0C0", HolidayFields(), Array.Empty<ChildRelationshipDef>());
         RegisterApprovalObjects();
         RegisterSecurityObjects();
+        RegisterGeneratedSchema();
     }
 
     public static Map<string, SObjectType> GlobalDescribe()
@@ -237,7 +238,7 @@ public static partial class SchemaCatalog
         }
 
         prefix = prefix.Substring(0, 3);
-        return PrefixToName.TryGetValue(prefix, out var name) ? GetType(name) : GetType("Account");
+        return PrefixToName.TryGetValue(prefix, out var name) ? GetType(SharedOwner(prefix, name, id)) : GetType("Account");
     }
 
     public static void RegisterCustom(string apiName)

@@ -85,6 +85,7 @@ public class TimeZone
     internal bool IsDaylight(DT utc) => zone.IsDaylightSavingTime(DT.SpecifyKind(utc, DateTimeKind.Utc));
 
     public string getID() => id;
+    public string getId() => id;
     public int getOffset(Datetime date)
     {
         if (date == null) throw new NullPointerException("Argument cannot be null.");

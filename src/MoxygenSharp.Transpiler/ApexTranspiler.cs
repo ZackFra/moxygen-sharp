@@ -36,6 +36,7 @@ public static class ApexTranspiler
     {
         RegisterCanonicalTypes(StandardTypeNames);
         apexCode = NameResolutionSupport.Preprocess(apexCode, ns);
+        apexCode = CorpusApiSupport.Preprocess(apexCode, ns);
         apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(SecuritySupport.Preprocess(apexCode, ns), ns));
         return SecuritySupport.Postprocess(DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
@@ -131,6 +132,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenApprovalProcesses.cs"), ApprovalProcessSupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenSecurity.cs"), SecuritySupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenFlows.cs"), FlowSupport.Emit(roots));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenFieldSets.cs"), CorpusApiSupport.EmitFieldSets(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         LanguageCompatSupport.Postprocess(results, csharpDir, ns);
@@ -582,8 +584,8 @@ public static class ApexTranspiler
         "Matcher", "Schema", "UserInfo", "Test", "System", "Database", "JSON", "Math", "Limits"
     };
 
-    private static readonly string[] StandardTypeNames =
-    {
+    private static readonly string[] StandardTypeNames = CorpusApiSupport.WithGenerated(
+    new[] {
         "Account", "Contact", "Opportunity", "Lead", "Case", "User", "Organization", "Task", "Event",
         "Campaign", "Product2", "Pricebook2", "PricebookEntry", "OpportunityLineItem", "ContentDocumentLink",
         "Order", "OrderItem", "CaseComment", "Note", "FeedItem", "Asset", "Contract", "RecordType", "Profile",

@@ -705,7 +705,7 @@ internal static class LanguageCompatSupport
                 s.Fields.Add(n);
             }
 
-            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "Apex.System.System.AccessLevel", "System.AccessLevel" })
+            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "Apex.System.System.AccessLevel", "System.AccessLevel" })
             {
                 s.Enums.Add(e);
             }
