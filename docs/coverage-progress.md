@@ -107,3 +107,5 @@ After the fixes on that branch, 279 of 281 pass. The two remaining cases need nu
 `scripts/corpus.sh` runs `moxygen-sharp check` over eight pinned open-source Apex projects. On `88d9f01`, 114 of 436 files compiled cleanly. Name resolution raised that to 204.
 
 `scripts/org-check.sh [dir]` runs the probes in a Salesforce org through check-only deploys and compares the results with the local run. It reads `SF_INSTANCE` and `SF_ACCESS_TOKEN`, or `SF_TARGET_ORG`. On `88d9f01`, 278 of 281 probes agreed with the org. The two local-only failures need nullable primitives, and one probe used the reserved identifier `Outer`, which has been renamed.
+
+`apex/probes2` holds 522 harder probes. Of the 446 that need no metadata, 294 agreed with the org, 118 failed only locally, 9 failed only in the org, and 25 failed in both. The org showed that delete and undelete triggers receive every record of a statement in one call, so only inserts, updates, and upserts are chunked.
