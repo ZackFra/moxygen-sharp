@@ -7,9 +7,9 @@ private class P2TrgOldReadOnly {
         Boolean thrownFlag = false;
         try {
             update a;
-        } catch (DmlException e) {
+        } catch (DmlException caughtEx) {
             thrownFlag = true;
-            Assert.isTrue(e.getMessage().contains('System.FinalException: Record is read-only'), e.getMessage());
+            Assert.isTrue(caughtEx.getMessage().contains('System.FinalException: Record is read-only'), caughtEx.getMessage());
         }
         Assert.isTrue(thrownFlag, 'expected DmlException');
         Assert.isNull(Trk.text, 'FinalException is not catchable');

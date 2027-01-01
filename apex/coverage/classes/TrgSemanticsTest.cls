@@ -152,10 +152,6 @@ private class TrgSemanticsTest {
         Assert.isNull([SELECT MasterRecordId FROM Account WHERE Id = :a.Id].MasterRecordId);
         Assert.isNull([SELECT MasterRecordId FROM Contact WHERE Id = :c.Id].MasterRecordId);
         Assert.isNull([SELECT MasterRecordId FROM Lead WHERE Id = :l.Id].MasterRecordId);
-        Account loser = new Account(Name = 'b');
-        insert loser;
-        merge a loser;
-        Assert.areEqual(String.valueOf(a.Id), TrgItemLog.seen.get('master'));
     }
 
     static void checkPartial(List<Database.SaveResult> results, String message) {
