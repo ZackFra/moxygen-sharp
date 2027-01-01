@@ -2,7 +2,7 @@ using Apex.SObjects;
 
 namespace Apex.System;
 
-public class SObject
+public partial class SObject
 {
     private readonly Dictionary<string, object> fields = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SObject> parents = new(StringComparer.OrdinalIgnoreCase);

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ApprovalProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <allowRecall>true</allowRecall>
+    <allowedSubmitters><type>owner</type></allowedSubmitters>
+    <entryCriteria><formula>AND(Kind__c = "formula", Amount__c &gt; 50)</formula></entryCriteria>
+    <approvalStep><allowDelegate>false</allowDelegate><assignedApprover><approver><name>Approver__c</name><type>relatedUserField</type></approver></assignedApprover><label>Only Label</label><name>Only</name></approvalStep>
+    <finalApprovalRecordLock>false</finalApprovalRecordLock>
+    <finalRejectionRecordLock>true</finalRejectionRecordLock>
+    <label>Formula Label</label>
+    <processOrder>2</processOrder>
+</ApprovalProcess>

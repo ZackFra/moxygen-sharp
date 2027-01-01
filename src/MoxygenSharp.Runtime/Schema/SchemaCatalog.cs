@@ -3,7 +3,7 @@ using Apex.System;
 
 namespace Apex.System;
 
-public static class SchemaCatalog
+public static partial class SchemaCatalog
 {
     private static readonly Dictionary<string, SObjectType> Types = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, string> PrefixToName = new(StringComparer.Ordinal);
@@ -90,6 +90,7 @@ public static class SchemaCatalog
         RegisterStandard("UserLicense", "100", UserLicenseFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("BusinessHours", "01m", BusinessHoursFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Holiday", "0C0", HolidayFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterApprovalObjects();
     }
 
     public static Map<string, SObjectType> GlobalDescribe()
@@ -279,6 +280,7 @@ public static class SchemaCatalog
 
         Register(apiName, prefix, fields.GroupBy(field => field.Name, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
         LinkCustomChildRelationships();
+        if (apiName.EndsWith("__c", StringComparison.OrdinalIgnoreCase)) LinkApprovalChildren(apiName);
     }
 
     // Custom lookup and master-detail fields declare the child relationship name
@@ -716,6 +718,7 @@ public static class SchemaCatalog
         Field("User", "IsActive", DisplayType.BOOLEAN),
         Field("User", "ProfileId", DisplayType.REFERENCE, "Profile", "Profile"),
         Field("User", "UserRoleId", DisplayType.REFERENCE, "UserRole", "UserRole"),
+        Field("User", "ManagerId", DisplayType.REFERENCE, "Manager", "User"),
         Field("User", "TimeZoneSidKey", DisplayType.STRING),
         Field("User", "LocaleSidKey", DisplayType.STRING)
     }).ToArray();

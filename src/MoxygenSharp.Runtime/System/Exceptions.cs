@@ -49,6 +49,13 @@ public class DmlException : Exception
 // Status codes are plain strings in this runtime.
 public static class StatusCode
 {
+    public const string ALREADY_IN_PROCESS = "ALREADY_IN_PROCESS";
+    public const string NO_APPLICABLE_PROCESS = "NO_APPLICABLE_PROCESS";
+    public const string INVALID_CROSS_REFERENCE_KEY = "INVALID_CROSS_REFERENCE_KEY";
+    public const string MANAGER_NOT_DEFINED = "MANAGER_NOT_DEFINED";
+    public const string INVALID_OPERATION = "INVALID_OPERATION";
+    public const string INVALID_ARGUMENT_TYPE = "INVALID_ARGUMENT_TYPE";
+    public const string ENTITY_IS_DELETED = "ENTITY_IS_DELETED";
     public const string FIELD_CUSTOM_VALIDATION_EXCEPTION = "FIELD_CUSTOM_VALIDATION_EXCEPTION";
     public const string REQUIRED_FIELD_MISSING = "REQUIRED_FIELD_MISSING";
     public const string STRING_TOO_LONG = "STRING_TOO_LONG";

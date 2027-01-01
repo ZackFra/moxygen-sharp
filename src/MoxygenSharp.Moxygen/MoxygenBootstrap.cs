@@ -131,7 +131,28 @@ public static class MoxygenBootstrap
                 SeedRecordTypes();
             }
 
+            if (id != null && id.ToString().StartsWith("04", StringComparison.Ordinal))
+            {
+                ApprovalRuntime.Seed();
+            }
+
             return DataStore.getById(id);
+        };
+        LocalDatabase.StoreHandler = record => DataStore.put(record);
+        LocalDatabase.RemoveHandler = id => DataStore.getAllBySot(SchemaCatalog.TypeFromId(id))?.remove(id);
+        LocalDatabase.AllHandler = name =>
+        {
+            if (string.Equals(name, "User", StringComparison.OrdinalIgnoreCase))
+            {
+                if (userLoaded && FindStoredRecord(User.SObjectType, UserInfo.getUserId()) == null)
+                {
+                    userLoaded = false;
+                }
+
+                LoadCurrentUser();
+            }
+
+            return DataStore.getAllBySot(SchemaCatalog.GetType(name))?.values() ?? new List<SObject>();
         };
         LocalDatabase.SetSavepointHandler = CaptureSavepoint;
         LocalDatabase.RollbackHandler = RestoreSavepoint;
@@ -230,6 +251,11 @@ public static class MoxygenBootstrap
 
     private static void PrepareQuery(string query)
     {
+        if (query != null && query.Contains("Process", StringComparison.OrdinalIgnoreCase))
+        {
+            ApprovalRuntime.Seed();
+        }
+
         if (query != null && query.Contains("StaticResource", StringComparison.OrdinalIgnoreCase))
         {
             LoadStaticResources();

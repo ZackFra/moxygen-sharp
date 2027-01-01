@@ -441,6 +441,12 @@ public partial class DescribeFieldResult
     public List<SObjectType> getReferenceTo()
     {
         var list = new List<SObjectType>();
+        if (field.Name == "TargetObjectId" && field.ObjectName is "ProcessInstance" or "ProcessInstanceHistory")
+        {
+            foreach (var name in SchemaCatalog.ApprovalTargetNames()) list.add(SchemaCatalog.GetType(name));
+            return list;
+        }
+
         if (!string.IsNullOrEmpty(field.ReferenceTo))
         {
             foreach (var name in field.ReferenceTo.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
