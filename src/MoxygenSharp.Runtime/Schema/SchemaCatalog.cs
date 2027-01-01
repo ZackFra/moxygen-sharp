@@ -14,30 +14,30 @@ public static class SchemaCatalog
     static SchemaCatalog()
     {
         RegisterStandard("Account", "001", AccountFields(), AccountChildren());
-        RegisterStandard("Contact", "003", ContactFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Opportunity", "006", OpportunityFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Lead", "00Q", LeadFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Case", "500", CaseFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("User", "005", UserFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Contact", "003", ContactFields(), ContactChildren());
+        RegisterStandard("Opportunity", "006", OpportunityFields(), OpportunityChildren());
+        RegisterStandard("Lead", "00Q", LeadFields(), LeadChildren());
+        RegisterStandard("Case", "500", CaseFields(), CaseChildren());
+        RegisterStandard("User", "005", UserFields(), UserChildren());
         RegisterStandard("Organization", "00D", OrganizationFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Task", "00T", ActivityFields("Task"), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Event", "00U", ActivityFields("Event"), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Campaign", "701", NameFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Product2", "01t", ProductFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Pricebook2", "01s", PricebookFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("PricebookEntry", "01u", PricebookEntryFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Campaign", "701", NameFields(), CampaignChildren());
+        RegisterStandard("Product2", "01t", ProductFields(), ProductChildren());
+        RegisterStandard("Pricebook2", "01s", PricebookFields(), PricebookChildren());
+        RegisterStandard("PricebookEntry", "01u", PricebookEntryFields(), PricebookEntryChildren());
         RegisterStandard("OpportunityLineItem", "00k", OpportunityLineItemFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("ContentDocumentLink", "06A", ContentDocumentLinkFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Order", "801", OrderFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Order", "801", OrderFields(), OrderChildren());
         RegisterStandard("OrderItem", "802", OrderItemFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("CaseComment", "00a", CaseCommentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Note", "002", NoteFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("FeedItem", "0D5", FeedItemFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Asset", "02i", AssetFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Contract", "800", ContractFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("FeedItem", "0D5", FeedItemFields(), FeedItemChildren());
+        RegisterStandard("Asset", "02i", AssetFields(), AssetChildren());
+        RegisterStandard("Contract", "800", ContractFields(), ContractChildren());
         RegisterStandard("RecordType", "012", RecordTypeFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Profile", "00e", ProfileFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("UserRole", "00E", UserRoleFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Profile", "00e", ProfileFields(), ProfileChildren());
+        RegisterStandard("UserRole", "00E", UserRoleFields(), UserRoleChildren());
         RegisterStandard("CampaignMember", "00v", CampaignMemberFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("CampaignMemberStatus", "01Y", CampaignMemberStatusFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("OpportunityContactRole", "00K", OpportunityContactRoleFields(), Array.Empty<ChildRelationshipDef>());
@@ -50,35 +50,35 @@ public static class SchemaCatalog
         RegisterStandard("CaseContactRole", "03j", CaseContactRoleFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("CaseTeamMember", "0B4", CaseTeamMemberFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("GroupMember", "011", GroupMemberFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("PermissionSet", "0PS", PermissionSetFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("PermissionSet", "0PS", PermissionSetFields(), PermissionSetChildren());
         RegisterStandard("PermissionSetAssignment", "0Pa", PermissionSetAssignmentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("CustomPermission", "0CP", CustomPermissionFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("SetupEntityAccess", "0J0", SetupEntityAccessFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("EmailMessage", "02s", EmailMessageFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("EmailTemplate", "00X", EmailTemplateFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Quote", "0Q0", QuoteFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Quote", "0Q0", QuoteFields(), QuoteChildren());
         RegisterStandard("QuoteLineItem", "0QL", QuoteLineItemFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("QuoteDocument", "0QD", QuoteDocumentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("FeedComment", "0D7", FeedCommentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Partner", "00I", PartnerFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("TaskRelation", "0RT", TaskRelationFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("EventRelation", "0RE", EventRelationFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Topic", "0TO", TopicFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Topic", "0TO", TopicFields(), TopicChildren());
         RegisterStandard("TopicAssignment", "0FT", TopicAssignmentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("WorkOrder", "0WO", WorkOrderFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Entitlement", "550", EntitlementFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Solution", "501", SolutionFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("ServiceContract", "810", ServiceContractFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ServiceContract", "810", ServiceContractFields(), ServiceContractChildren());
         RegisterStandard("ContractLineItem", "811", ContractLineItemFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("AssetRelationship", "1AR", AssetRelationshipFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Document", "015", DocumentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Folder", "00l", FolderFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Group", "00G", GroupFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Group", "00G", GroupFields(), GroupChildren());
         RegisterStandard("StaticResource", "081", StaticResourceFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("QuickText", "574", QuickTextFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Attachment", "00P", AttachmentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("ContentVersion", "068", ContentVersionFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("ContentDocument", "069", ContentDocumentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ContentDocument", "069", ContentDocumentFields(), ContentDocumentChildren());
         RegisterStandard("AggregateResult", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Name", "000", PolymorphicNameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("ApexClass", "01p", ApexClassFields(), Array.Empty<ChildRelationshipDef>());
@@ -493,6 +493,147 @@ public static class SchemaCatalog
         new ChildRelationshipDef("Cases", "Case", "AccountId"),
         new ChildRelationshipDef("Tasks", "Task", "WhatId"),
         new ChildRelationshipDef("Events", "Event", "WhatId")
+    };
+
+    // Salesforce describe relationship names for standard parents besides Account.
+    // Only register a relationship when the child object and lookup field already exist.
+    private static ChildRelationshipDef[] ContactChildren() => new[]
+    {
+        new ChildRelationshipDef("Cases", "Case", "ContactId"),
+        new ChildRelationshipDef("Tasks", "Task", "WhoId"),
+        new ChildRelationshipDef("Events", "Event", "WhoId"),
+        new ChildRelationshipDef("OpportunityContactRoles", "OpportunityContactRole", "ContactId"),
+        new ChildRelationshipDef("AccountContactRelations", "AccountContactRelation", "ContactId"),
+        new ChildRelationshipDef("AccountContactRoles", "AccountContactRole", "ContactId"),
+        new ChildRelationshipDef("CaseContactRoles", "CaseContactRole", "ContactId"),
+        new ChildRelationshipDef("CampaignMembers", "CampaignMember", "ContactId"),
+        new ChildRelationshipDef("Assets", "Asset", "ContactId")
+    };
+
+    private static ChildRelationshipDef[] OpportunityChildren() => new[]
+    {
+        new ChildRelationshipDef("OpportunityLineItems", "OpportunityLineItem", "OpportunityId"),
+        new ChildRelationshipDef("OpportunityContactRoles", "OpportunityContactRole", "OpportunityId"),
+        new ChildRelationshipDef("OpportunityTeamMembers", "OpportunityTeamMember", "OpportunityId"),
+        new ChildRelationshipDef("OpportunityCompetitors", "OpportunityCompetitor", "OpportunityId"),
+        new ChildRelationshipDef("OpportunityHistories", "OpportunityHistory", "OpportunityId"),
+        new ChildRelationshipDef("Quotes", "Quote", "OpportunityId"),
+        new ChildRelationshipDef("Tasks", "Task", "WhatId"),
+        new ChildRelationshipDef("Events", "Event", "WhatId"),
+        new ChildRelationshipDef("Partners", "Partner", "OpportunityId")
+    };
+
+    private static ChildRelationshipDef[] LeadChildren() => new[]
+    {
+        new ChildRelationshipDef("CampaignMembers", "CampaignMember", "LeadId"),
+        new ChildRelationshipDef("Tasks", "Task", "WhoId"),
+        new ChildRelationshipDef("Events", "Event", "WhoId")
+    };
+
+    private static ChildRelationshipDef[] CaseChildren() => new[]
+    {
+        new ChildRelationshipDef("CaseComments", "CaseComment", "ParentId"),
+        new ChildRelationshipDef("CaseContactRoles", "CaseContactRole", "CasesId"),
+        new ChildRelationshipDef("TeamMembers", "CaseTeamMember", "ParentId"),
+        new ChildRelationshipDef("Tasks", "Task", "WhatId"),
+        new ChildRelationshipDef("Events", "Event", "WhatId"),
+        new ChildRelationshipDef("EmailMessages", "EmailMessage", "ParentId")
+    };
+
+    private static ChildRelationshipDef[] UserChildren() => new[]
+    {
+        new ChildRelationshipDef("PermissionSetAssignments", "PermissionSetAssignment", "AssigneeId")
+    };
+
+    private static ChildRelationshipDef[] CampaignChildren() => new[]
+    {
+        new ChildRelationshipDef("CampaignMembers", "CampaignMember", "CampaignId"),
+        new ChildRelationshipDef("CampaignMemberStatuses", "CampaignMemberStatus", "CampaignId")
+    };
+
+    private static ChildRelationshipDef[] ProductChildren() => new[]
+    {
+        new ChildRelationshipDef("PricebookEntries", "PricebookEntry", "Product2Id"),
+        new ChildRelationshipDef("Assets", "Asset", "Product2Id")
+    };
+
+    private static ChildRelationshipDef[] PricebookChildren() => new[]
+    {
+        new ChildRelationshipDef("PricebookEntries", "PricebookEntry", "Pricebook2Id"),
+        new ChildRelationshipDef("Opportunities", "Opportunity", "Pricebook2Id"),
+        new ChildRelationshipDef("Orders", "Order", "Pricebook2Id")
+    };
+
+    private static ChildRelationshipDef[] PricebookEntryChildren() => new[]
+    {
+        new ChildRelationshipDef("OpportunityLineItems", "OpportunityLineItem", "PricebookEntryId"),
+        new ChildRelationshipDef("OrderItems", "OrderItem", "PricebookEntryId"),
+        new ChildRelationshipDef("QuoteLineItems", "QuoteLineItem", "PricebookEntryId"),
+        new ChildRelationshipDef("ContractLineItems", "ContractLineItem", "PricebookEntryId")
+    };
+
+    private static ChildRelationshipDef[] OrderChildren() => new[]
+    {
+        new ChildRelationshipDef("OrderItems", "OrderItem", "OrderId")
+    };
+
+    private static ChildRelationshipDef[] FeedItemChildren() => new[]
+    {
+        new ChildRelationshipDef("FeedComments", "FeedComment", "FeedItemId")
+    };
+
+    private static ChildRelationshipDef[] AssetChildren() => new[]
+    {
+        new ChildRelationshipDef("PrimaryAssets", "AssetRelationship", "AssetId"),
+        new ChildRelationshipDef("RelatedAssets", "AssetRelationship", "RelatedAssetId")
+    };
+
+    private static ChildRelationshipDef[] ContractChildren() => new[]
+    {
+        new ChildRelationshipDef("Tasks", "Task", "WhatId"),
+        new ChildRelationshipDef("Events", "Event", "WhatId")
+    };
+
+    private static ChildRelationshipDef[] ProfileChildren() => new[]
+    {
+        new ChildRelationshipDef("Users", "User", "ProfileId")
+    };
+
+    private static ChildRelationshipDef[] UserRoleChildren() => new[]
+    {
+        new ChildRelationshipDef("Users", "User", "UserRoleId")
+    };
+
+    private static ChildRelationshipDef[] PermissionSetChildren() => new[]
+    {
+        new ChildRelationshipDef("Assignments", "PermissionSetAssignment", "PermissionSetId"),
+        new ChildRelationshipDef("SetupEntityAccessItems", "SetupEntityAccess", "ParentId")
+    };
+
+    private static ChildRelationshipDef[] QuoteChildren() => new[]
+    {
+        new ChildRelationshipDef("QuoteLineItems", "QuoteLineItem", "QuoteId"),
+        new ChildRelationshipDef("QuoteDocuments", "QuoteDocument", "QuoteId")
+    };
+
+    private static ChildRelationshipDef[] TopicChildren() => new[]
+    {
+        new ChildRelationshipDef("TopicAssignments", "TopicAssignment", "TopicId")
+    };
+
+    private static ChildRelationshipDef[] ServiceContractChildren() => new[]
+    {
+        new ChildRelationshipDef("ContractLineItems", "ContractLineItem", "ServiceContractId")
+    };
+
+    private static ChildRelationshipDef[] ContentDocumentChildren() => new[]
+    {
+        new ChildRelationshipDef("ContentDocumentLinks", "ContentDocumentLink", "ContentDocumentId")
+    };
+
+    private static ChildRelationshipDef[] GroupChildren() => new[]
+    {
+        new ChildRelationshipDef("GroupMembers", "GroupMember", "GroupId")
     };
 
     private static FieldDef[] ContactFields() => CommonFields("Contact").Concat(new[]
