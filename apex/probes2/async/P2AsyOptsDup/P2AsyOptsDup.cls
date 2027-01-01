@@ -5,6 +5,6 @@ private class P2AsyOptsDup {
         AsyncOptions o = new AsyncOptions();
         o.DuplicateSignature = QueueableDuplicateSignature.Builder().addId(UserInfo.getUserId()).addString('s').addInteger(1).build();
         System.enqueueJob(new Q(), o);
-        { Boolean thrownFlag = false; try { System.enqueueJob(new Q(), o); } catch (DuplicateMessageException ex_) { thrownFlag = true; } Assert.isTrue(thrownFlag, 'expected DuplicateMessageException: System.enqueueJob(new Q(), o);'); }
+        { Boolean thrownFlag = false; try { System.enqueueJob(new Q(), o); } catch (DuplicateMessageException caughtEx) { thrownFlag = true; } Assert.isTrue(thrownFlag, 'expected DuplicateMessageException: System.enqueueJob(new Q(), o);'); }
     }
 }
