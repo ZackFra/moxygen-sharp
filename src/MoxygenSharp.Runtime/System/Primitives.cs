@@ -337,10 +337,6 @@ public class System
 
         return Apex.ApexSharp.Extensions.ApexEquals.Eq(left, right);
     }
-    public static bool isBatch() => false;
-    public static bool isFuture() => false;
-    public static bool isQueueable() => false;
-    public static bool isScheduled() => false;
     public static PageReference currentPageReference() => ApexPages.currentPage();
 
     public static void debug(object value) => Console.WriteLine(value);
