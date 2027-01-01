@@ -209,7 +209,7 @@ public static class SchemaCatalog
     {
         Field("Account", "Name", DisplayType.STRING, nillable: false),
         Field("Account", "Type", DisplayType.PICKLIST),
-        Field("Account", "Industry", DisplayType.PICKLIST),
+        Field("Account", "Industry", DisplayType.PICKLIST) with { PicklistValues = new[] { "Agriculture", "Tech", "Finance" } },
         Field("Account", "Phone", DisplayType.PHONE),
         Field("Account", "Website", DisplayType.URL),
         Field("Account", "ParentId", DisplayType.REFERENCE, "Parent", "Account"),
@@ -333,5 +333,5 @@ public static class SchemaCatalog
         => new(objectName, name, type, relationshipName, referenceTo, nillable);
 }
 
-public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable);
+public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable, string[] PicklistValues = null);
 public sealed record ChildRelationshipDef(string RelationshipName, string ChildObject, string FieldName);

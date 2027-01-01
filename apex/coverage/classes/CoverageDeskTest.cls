@@ -222,4 +222,29 @@ private class CoverageDeskTest {
         Database.merge(master, duplicate);
         Assert.areEqual(0, [SELECT Id FROM Account WHERE Id = :duplicate.Id].size(), 'merged duplicate');
     }
+
+    @IsTest
+    static void describeCloneAndUpsert() {
+        List<Schema.PicklistEntry> industries = Account.Industry.getDescribe().getPicklistValues();
+        Assert.isTrue(industries.size() > 0, 'industry picklist');
+        Account source = CoverageDesk.createAccount('Clone');
+        Account copy = source.clone(false, true, false, false);
+        Assert.areEqual(null, copy.Id, 'clone drops id');
+        Assert.areEqual('Clone Triggered', copy.Name, 'clone keeps name');
+        Map<Id, Account> byId = new Map<Id, Account>(new List<Account>{ source });
+        Assert.areEqual(source.Id, byId.get(source.Id).Id, 'map from list');
+        CoverageDesk.upsertInvoice('EXT-1', 'Open');
+        CoverageDesk.upsertInvoice('EXT-1', 'Paid');
+        Assert.areEqual(1, [SELECT Id FROM Invoice__c WHERE ExternalId__c = 'EXT-1'].size(), 'external id upsert');
+        Invoice__c paid = [SELECT Status__c FROM Invoice__c WHERE ExternalId__c = 'EXT-1'];
+        Assert.areEqual('Paid', paid.Status__c, 'upsert updated');
+        Assert.areEqual(1, [SELECT Id FROM Account WITH USER_MODE WHERE Id = :source.Id].size(), 'user mode query');
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Id = :source.Id FOR UPDATE].size(), 'for update');
+        Assert.isNotNull(Test.getStandardPricebookId(), 'pricebook');
+        Approval.ProcessSubmitRequest request = new Approval.ProcessSubmitRequest();
+        request.setObjectId(source.Id);
+        Assert.isTrue(Approval.process(request).isSuccess(), 'approval submit');
+        Assert.areEqual('A', new SelectOption('a', 'A').getLabel(), 'select option');
+        Assert.areEqual(source.Id, new ApexPages.StandardController(source).getId(), 'standard controller');
+    }
 }

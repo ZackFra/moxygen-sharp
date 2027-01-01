@@ -136,4 +136,8 @@ public static class ApexPages
     public static bool hasMessages() => false;
     public static PageReference currentPage() => CurrentPage ??= new PageReference("/apex/local");
     public static PageReference CurrentPage { get; set; }
+    public class StandardController : Apex.System.StandardController
+    {
+        public StandardController(SObject record) : base(record) { }
+    }
 }

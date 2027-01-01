@@ -3,6 +3,24 @@ using System.Security.Cryptography;
 
 namespace Apex.System;
 
+public interface Callable
+{
+    object call(string action, Map<string, object> args);
+}
+
+public class SelectOption
+{
+    private readonly string value;
+    private readonly string label;
+    private bool disabled;
+    public SelectOption(string value, string label) { this.value = value; this.label = label; }
+    public SelectOption(string value, string label, bool disabled) { this.value = value; this.label = label; this.disabled = disabled; }
+    public string getValue() => value;
+    public string getLabel() => label;
+    public bool getDisabled() => disabled;
+    public void setDisabled(bool value) => disabled = value;
+}
+
 public enum RoundingMode
 {
     CEILING, DOWN, FLOOR, HALF_DOWN, HALF_EVEN, HALF_UP, UNNECESSARY, UP
@@ -270,6 +288,40 @@ public static class StaticDataLoader
         values.add(current.ToString());
         return values;
     }
+}
+
+public static class Approval
+{
+    public class ProcessSubmitRequest
+    {
+        private ID objectId;
+        public void setObjectId(ID value) => objectId = value;
+        public ID getObjectId() => objectId;
+        public void setComments(string comments) { }
+        public void setSubmitterId(ID submitter) { }
+    }
+
+    public class ProcessResult
+    {
+        public bool isSuccess() => true;
+        public ID getInstanceId() => ID.valueOf("04g000000000001");
+        public List<ID> getNewWorkitemIds() => new();
+    }
+
+    public static ProcessResult process(ProcessSubmitRequest request) => new();
+}
+
+public static class BusinessHours
+{
+    public static bool isWithin(ID businessHoursId, Datetime target) => true;
+    public static ID defaultHours() => ID.valueOf("01m000000000001");
+}
+
+public static class Site
+{
+    public static string getName() => "local";
+    public static string getDomain() => "moxygen-sharp.local";
+    public static bool isLoginEnabled() => false;
 }
 
 public static class LabelCatalog

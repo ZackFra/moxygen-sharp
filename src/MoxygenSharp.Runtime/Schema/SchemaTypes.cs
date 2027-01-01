@@ -26,6 +26,17 @@ public class Schema
     public static SchemaSObject Organization => new("Organization");
     public static SchemaSObject Task => new("Task");
     public static SchemaSObject Event => new("Event");
+
+    public class PicklistEntry
+    {
+        private readonly string value;
+        private readonly string label;
+        public PicklistEntry(string value, string label) { this.value = value; this.label = label ?? value; }
+        public string getValue() => value;
+        public string getLabel() => label;
+        public bool isActive() => true;
+        public bool isDefaultValue() => false;
+    }
 }
 
 public sealed class SchemaSObject
@@ -180,6 +191,17 @@ public class DescribeFieldResult
     public bool isExternalID() => false;
     public bool isIdLookup() => isUnique();
     public SoapType getSoapType() => SoapType.STRING;
+    public List<Schema.PicklistEntry> getPicklistValues()
+    {
+        var values = new List<Schema.PicklistEntry>();
+        foreach (var value in field.PicklistValues ?? Array.Empty<string>())
+        {
+            values.add(new Schema.PicklistEntry(value, value));
+        }
+
+        return values;
+    }
+
     public List<SObjectType> getReferenceTo()
     {
         var list = new List<SObjectType>();

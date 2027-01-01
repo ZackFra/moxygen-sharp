@@ -877,6 +877,7 @@ public static class ApexTranspiler
         rewritten = FixMapInitializers(rewritten);
         rewritten = FixBaseConstructorCalls(rewritten);
         rewritten = Regex.Replace(rewritten, @"\b(object|string|bool|int|decimal|Datetime|Date|ID|SObject|Intermediary|ParentRecordData|Exception)\s+(\w+)\s*;", "$1 $2 = default;");
+        rewritten = Regex.Replace(rewritten, @"Soql\.upsert\((\w+)\s+([A-Za-z_][\w\.]*)\)", "Soql.upsert($1, \"$2\")");
         rewritten = RewriteNamedSObjectConstructors(rewritten);
         rewritten = RenameShadowingLocals(rewritten);
         rewritten = UsingSObjectsRegex.Replace(rewritten, "using Apex.SObjects;");

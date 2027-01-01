@@ -42,6 +42,15 @@ public class CoverageDesk {
         EventBus.publish(new CoverageEvent__e(Message__c = message));
     }
 
+    public static Invoice__c upsertInvoice(String externalId, String status) {
+        Invoice__c invoice = new Invoice__c();
+        invoice.Name = 'INV';
+        invoice.ExternalId__c = externalId;
+        invoice.Status__c = status;
+        upsert invoice ExternalId__c;
+        return invoice;
+    }
+
     public static String parsedName(String payload) {
         JSONParser parser = JSON.createParser(payload);
         while (parser.nextToken() != null) {

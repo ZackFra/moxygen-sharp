@@ -2,6 +2,17 @@ namespace Apex.System;
 
 public class Messaging
 {
+    public class CustomNotification
+    {
+        private string title;
+        private string body;
+        public void setTitle(string value) => title = value;
+        public void setBody(string value) => body = value;
+        public string getTitle() => title;
+        public string getBody() => body;
+        public void send(Set<string> users) { }
+    }
+
     private static readonly List<SingleEmailMessage> Sent = new();
 
     public static List<SingleEmailMessage> sentEmails() => new(Sent);

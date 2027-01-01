@@ -9,6 +9,7 @@ public static class Soql
 
     public static QueryList<T> query<T>(string soql, params object[] parameters) where T : SObject
     {
+        soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
         var records = binds.size() == 0
             ? Database.query(soql)
@@ -24,6 +25,7 @@ public static class Soql
 
     public static int countQuery(string soql, params object[] parameters)
     {
+        soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
         return binds.size() == 0
             ? Database.countQuery(soql)
@@ -37,7 +39,15 @@ public static class Soql
     public static void delete<T>(T record) where T : SObject => Database.delete(record);
     public static void delete<T>(Apex.System.List<T> records) where T : SObject => Database.delete(ToSObjects(records));
     public static void upsert<T>(T record) where T : SObject => Database.upsert(record);
+    public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(record, externalIdField);
     public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));
+    public static void upsert<T>(Apex.System.List<T> records, string externalIdField) where T : SObject
+    {
+        foreach (var record in records ?? new Apex.System.List<T>())
+        {
+            Database.upsert(record, externalIdField);
+        }
+    }
 
     public static QueryList<T> Query<T>(string soql, params object[] parameters) where T : SObject => query<T>(soql, parameters);
     public static void Insert<T>(T record) where T : SObject => insert(record);
@@ -49,6 +59,16 @@ public static class Soql
         var list = new Apex.System.List<SObject>();
         foreach (var record in records) list.add(record);
         return list;
+    }
+
+    private static string StripAccessClauses(string soql)
+    {
+        if (string.IsNullOrEmpty(soql))
+        {
+            return soql;
+        }
+
+        return Regex.Replace(soql, @"\s+WITH\s+(USER_MODE|SYSTEM_MODE|SECURITY_ENFORCED)\b", string.Empty, RegexOptions.IgnoreCase);
     }
 
     private static Map<string, object> BuildBinds(ref string soql, object[] parameters)

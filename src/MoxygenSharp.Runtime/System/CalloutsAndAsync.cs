@@ -19,6 +19,8 @@ public class HttpRequest
     public string getEndpoint() => endpoint;
     public void setBody(string value) => body = value;
     public string getBody() => body;
+    public void setBodyAsBlob(Blob value) => body = value?.toString();
+    public Blob getBodyAsBlob() => Blob.valueOf(body);
     public void setTimeout(int value) => timeout = value;
     public int getTimeout() => timeout;
     public void setCompressed(bool value) => compressed = value;

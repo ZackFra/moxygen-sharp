@@ -105,6 +105,20 @@ public class Database
     public static SaveResult update(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(record, allOrNone);
 
     public static UpsertResult upsert(SObject record) => upsert(new List<SObject> { record }, true).get(0);
+    public static UpsertResult upsert(SObject record, string externalIdField)
+    {
+        if (record != null && record.Id == null && !string.IsNullOrWhiteSpace(externalIdField) && record.get(externalIdField) != null)
+        {
+            var value = Convert.ToString(record.get(externalIdField))?.Replace("'", "\\'");
+            var existing = query("SELECT Id FROM " + record.ApiName + " WHERE " + externalIdField + " = '" + value + "' LIMIT 1");
+            if (existing.size() > 0)
+            {
+                record.Id = existing.get(0).Id;
+            }
+        }
+
+        return upsert(record);
+    }
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
     {
@@ -112,8 +126,17 @@ public class Database
         return TriggerDispatcher.Upsert(records, allOrNone, LocalDatabase.UpsertHandler);
     }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
-    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(record, allOrNone);
-    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone) => upsert(records, allOrNone);
+    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(record, field?.getDescribe()?.getName());
+    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone)
+    {
+        var results = new List<UpsertResult>();
+        foreach (var record in records ?? new List<SObject>())
+        {
+            results.add(upsert(record, field, allOrNone));
+        }
+
+        return results;
+    }
     public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(record, allOrNone);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);

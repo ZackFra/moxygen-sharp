@@ -207,12 +207,12 @@ public class SObject
     public bool isSet(string fieldName) => fields.ContainsKey(fieldName);
     public void clear() => fields.Clear();
 
-    public SObject clone()
+    public dynamic clone()
     {
         return clone(false, true, false, false);
     }
 
-    public SObject clone(bool preserveId, bool isDeepClone, bool preserveReadonlyTimestamps, bool preserveAutonumber)
+    public dynamic clone(bool preserveId, bool isDeepClone, bool preserveReadonlyTimestamps, bool preserveAutonumber)
     {
         var copy = SchemaCatalog.NewSObject(ApiName);
         foreach (var pair in fields)

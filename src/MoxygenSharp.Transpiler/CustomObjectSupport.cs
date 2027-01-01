@@ -10,6 +10,7 @@ public sealed class CustomField
     public string Type { get; init; }
     public string ReferenceTo { get; init; }
     public string RelationshipName { get; init; }
+    public string[] PicklistValues { get; init; }
 }
 
 public sealed class CustomObject
@@ -130,7 +131,7 @@ public static class CustomObjectSupport
         {
             var fields = string.Join(", ", custom.Fields.Select(field =>
                 "new FieldDef(\"" + custom.Name + "\", \"" + field.Name + "\", " + DisplayType(field.Type) + ", " +
-                Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true)"));
+                Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) + ")"));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "());");
             prefix++;
         }
@@ -252,7 +253,12 @@ public static class CustomObjectSupport
         var type = document.Root?.Element(ns + "type")?.Value ?? "Text";
         var reference = document.Root?.Element(ns + "referenceTo")?.Value;
         var relationship = document.Root?.Element(ns + "relationshipName")?.Value;
-        return new CustomField { Name = name, Type = type, ReferenceTo = reference, RelationshipName = relationship };
+        var picklist = document.Descendants(ns + "value")
+            .Select(value => value.Element(ns + "fullName")?.Value ?? value.Element(ns + "label")?.Value)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return new CustomField { Name = name, Type = type, ReferenceTo = reference, RelationshipName = relationship, PicklistValues = picklist.Length == 0 ? null : picklist };
     }
 
     private static string DisplayType(string type) => (type ?? "Text") switch
@@ -296,6 +302,12 @@ public static class CustomObjectSupport
     }
 
     private static string Quote(string value) => value == null ? "null" : "\"" + value + "\"";
+
+    private static string PicklistLiteral(string[] values)
+    {
+        if (values == null || values.Length == 0) return "null";
+        return "new[] { " + string.Join(", ", values.Select(value => "\"" + value.Replace("\"", "\\\"") + "\"")) + " }";
+    }
 
     private static string Literal(string value)
     {

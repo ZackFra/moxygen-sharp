@@ -160,6 +160,7 @@ public static class Test
     public static void setFixedSearchResults(List<ID> ids) => FixedSearchResults = ids;
     public static void setFixedSearchResults(ID[] ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids);
     public static List<SObject> loadData(SObjectType type, string resourceName) => StaticDataLoader.Load(type, resourceName);
+    public static ID getStandardPricebookId() => ID.valueOf("01s000000000001");
     public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
     public static void setMock(global::System.Type interfaceType, object mock)
     {
@@ -268,13 +269,17 @@ public class System
 
     public static void abortJob(ID jobId) { }
 
-    public static ID enqueueJob(Queueable job)
+    public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
+    public static ID enqueueJob(Queueable job, int delayMinutes)
     {
         var jobId = AsyncRuntime.NextJobId();
         Limits.recordQueueable();
         AsyncRuntime.Enqueue(() => job.execute(new JobContext(jobId)));
         return jobId;
     }
+
+    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow) => scheduleBatch(batch, jobName, minutesFromNow, 200);
+    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => Database.executeBatch(batch, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
