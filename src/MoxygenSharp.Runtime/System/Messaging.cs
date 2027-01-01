@@ -92,7 +92,18 @@ public class Messaging
         private string plainTextBody;
         private string htmlBody;
         private List<string> toAddresses = new();
+        private List<string> ccAddresses = new();
+        private List<string> bccAddresses = new();
         private string targetObjectId;
+        private string whatId;
+        private string replyTo;
+        private string senderDisplayName;
+        private string orgWideEmailAddressId;
+        private string charset;
+        private string inReplyTo;
+        private bool saveAsActivity = true;
+        private bool useSignature = true;
+        private EmailFileAttachment[] fileAttachments = Array.Empty<EmailFileAttachment>();
 
         public void setSubject(string value) => subject = value;
         public string getSubject() => subject;
@@ -103,15 +114,34 @@ public class Messaging
         public void setToAddresses(List<string> values) => toAddresses = values ?? new List<string>();
         public void setToAddresses(string[] values) => setToAddresses(values == null ? null : new List<string>(values));
         public List<string> getToAddresses() => toAddresses;
+        public void setCcAddresses(List<string> values) => ccAddresses = values ?? new List<string>();
+        public void setCcAddresses(string[] values) => setCcAddresses(values == null ? null : new List<string>(values));
+        public List<string> getCcAddresses() => ccAddresses;
+        public void setBccAddresses(List<string> values) => bccAddresses = values ?? new List<string>();
+        public void setBccAddresses(string[] values) => setBccAddresses(values == null ? null : new List<string>(values));
+        public List<string> getBccAddresses() => bccAddresses;
         public void setTargetObjectId(ID value) => targetObjectId = value?.ToString();
         public void setTargetObjectId(string value) => targetObjectId = value;
         public string getTargetObjectId() => targetObjectId;
+        public void setWhatId(ID value) => whatId = value?.ToString();
+        public void setWhatId(string value) => whatId = value;
+        public string getWhatId() => whatId;
         public void setFileAttachments(EmailFileAttachment[] attachments) => fileAttachments = attachments ?? Array.Empty<EmailFileAttachment>();
         public EmailFileAttachment[] getFileAttachments() => fileAttachments;
-        private EmailFileAttachment[] fileAttachments = Array.Empty<EmailFileAttachment>();
-        public void setSaveAsActivity(bool value) { }
-        public void setUseSignature(bool value) { }
-        public void setSenderDisplayName(string value) { }
-        public void setReplyTo(string value) { }
+        public void setSaveAsActivity(bool value) => saveAsActivity = value;
+        public bool getSaveAsActivity() => saveAsActivity;
+        public void setUseSignature(bool value) => useSignature = value;
+        public bool getUseSignature() => useSignature;
+        public void setSenderDisplayName(string value) => senderDisplayName = value;
+        public string getSenderDisplayName() => senderDisplayName;
+        public void setReplyTo(string value) => replyTo = value;
+        public string getReplyTo() => replyTo;
+        public void setOrgWideEmailAddressId(ID value) => orgWideEmailAddressId = value?.ToString();
+        public void setOrgWideEmailAddressId(string value) => orgWideEmailAddressId = value;
+        public string getOrgWideEmailAddressId() => orgWideEmailAddressId;
+        public void setCharset(string value) => charset = value;
+        public string getCharset() => charset;
+        public void setInReplyTo(string value) => inReplyTo = value;
+        public string getInReplyTo() => inReplyTo;
     }
 }
