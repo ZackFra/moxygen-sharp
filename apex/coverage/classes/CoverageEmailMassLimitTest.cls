@@ -125,15 +125,21 @@ private class CoverageEmailMassLimitTest {
     }
 
     private static void sendMassChunks(Integer chunks, Integer size) {
+        // One sendEmail invocation may carry many mass messages. The 10-invocation
+        // governor still applies, so 20 chunks of 250 stay in a single call.
+        List<Messaging.MassEmailMessage> mails = new List<Messaging.MassEmailMessage>();
         for (Integer chunk = 0; chunk < chunks; chunk++) {
-            Messaging.sendEmail(new Messaging.MassEmailMessage[] { massMail(contactIds(size)) });
+            mails.add(massMail(contactIds(size)));
         }
+        Messaging.sendEmail(mails);
     }
 
     private static void sendMassUserChunks(Integer chunks, Integer size) {
+        List<Messaging.MassEmailMessage> mails = new List<Messaging.MassEmailMessage>();
         for (Integer chunk = 0; chunk < chunks; chunk++) {
-            Messaging.sendEmail(new Messaging.MassEmailMessage[] { massMail(userIds(size)) });
+            mails.add(massMail(userIds(size)));
         }
+        Messaging.sendEmail(mails);
     }
 
     private static Messaging.MassEmailMessage massMail(List<Id> targetIds) {
