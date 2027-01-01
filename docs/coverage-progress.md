@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `a42580c` (`Merge pull request #13`). Coverage after that merge: 66 Apex tests in `apex/coverage`.
+Master is `a8925da` (`Merge pull request #20`). Coverage after that merge: 71 Apex tests in `apex/coverage`.
 
 ## Landed on master
 
@@ -36,11 +36,12 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #17 | `64af7c4` | `JSONGenerator` writing, pretty Salesforce spacing, and `writeObject`. |
 | #18 | `7296e21` | `SingleEmailMessage` cc, bcc, reply-to, sender, org-wide address, what id, charset, in-reply-to, and activity/signature defaults. |
 | #13 | `a42580c` | `LimitException` for SOQL queries, query rows, DML statements, DML rows, callouts, and SOSL. Future enqueues are counted. CPU and heap stay 0. |
+| #19 | `2a78383` | Formula functions `TEXT`, `CASE`, `ISBLANK`, `ISNULL`, `BLANKVALUE`, `AND`, `OR`, and `NOT`. Coverage after this merge alone: 68. |
+| #20 | `a8925da` | `Database.merge` reparents lookup children and returns those ids. Blank master fields still copy from the duplicate. Coverage: 71. |
 
 ## Still missing or partial
 
-- Formula functions beyond the simple engine, including `TEXT`, `CASE`, `ISBLANK`, `BLANKVALUE`, `AND`, `OR`, and `NOT`. Cross-object formulas and roll-ups stay blank.
-- `Database.merge` copies blank fields and deletes the duplicate, but does not reparent child records.
+- Formula functions still blank: `VALUE`, `LEN`, `LEFT`, `RIGHT`, `MID`, `DATE`, `TODAY`, `ROUND`, `ISPICKVAL`, `INCLUDES`, `NULLVALUE`, and the operators `&&`, `||`, and `!`. Cross-object formulas and roll-ups stay blank.
 - `JSON.serialize` of custom Apex classes does not walk instance fields. `JSONGenerator.writeObject` does.
 - Remaining `SingleEmailMessage` fields: bcc sender, priority, references, templates, entity and document attachments, and opt-out handling. No `MassEmailMessage`.
 - Sharing, field-level security, and `WITH USER_MODE` enforcement. `WITH USER_MODE` is stripped so queries still run.
@@ -50,11 +51,6 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Visualforce beyond page references and DOM parsing.
 - Setup objects still left out: `ApexClass`, `AsyncApexJob`, `CronTrigger`, `UserLicense`, `BusinessHours`.
 
-## Open
-
-- PR #19, `cursor/moxygen-formula-functions-3b68`: `TEXT`, `CASE`, `ISBLANK`, `ISNULL`, `BLANKVALUE`, `AND`, `OR`, and `NOT`. Local coverage after rebase: 68.
-- PR #20, `cursor/moxygen-database-merge-3b68`: merge reparents lookup children and returns those ids. Local coverage after rebase: 69.
-
 ## In progress
 
 - `JSON.serialize` of custom Apex class fields.
@@ -62,4 +58,4 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Next slice
 
-After the open formula and merge pull requests land, rebase the JSON serialize and email-field slices onto master, then continue with remaining formula functions and setup objects that ordinary org Apex references.
+Finish the JSON serialize and email-field slices, then add the remaining formula functions and setup objects that ordinary org Apex references.
