@@ -4,6 +4,38 @@ using Apex.SObjects;
 
 namespace Apex.System;
 
+public sealed class RecordTypePicklistValue
+{
+    public string Value { get; init; }
+    public bool Default { get; init; }
+
+    public RecordTypePicklistValue()
+    {
+    }
+
+    public RecordTypePicklistValue(string value, bool isDefault)
+    {
+        Value = value;
+        Default = isDefault;
+    }
+}
+
+public sealed class RecordTypePicklistField
+{
+    public string FieldName { get; init; }
+    public RecordTypePicklistValue[] Values { get; init; }
+
+    public RecordTypePicklistField()
+    {
+    }
+
+    public RecordTypePicklistField(string fieldName, RecordTypePicklistValue[] values)
+    {
+        FieldName = fieldName;
+        Values = values ?? Array.Empty<RecordTypePicklistValue>();
+    }
+}
+
 public sealed class RecordTypeDef
 {
     public string ObjectName { get; init; }
@@ -13,6 +45,7 @@ public sealed class RecordTypeDef
     public string Description { get; init; }
     public bool Master { get; init; }
     public ID Id { get; init; }
+    public RecordTypePicklistField[] Picklists { get; init; }
 }
 
 public static class RecordTypeCatalog
@@ -22,6 +55,11 @@ public static class RecordTypeCatalog
     private static readonly Dictionary<string, List<RecordTypeDef>> Custom = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Register(string objectName, string developerName, string label, bool active, string description)
+    {
+        Register(objectName, developerName, label, active, description, null);
+    }
+
+    public static void Register(string objectName, string developerName, string label, bool active, string description, RecordTypePicklistField[] picklists)
     {
         if (string.IsNullOrWhiteSpace(objectName) || string.IsNullOrWhiteSpace(developerName))
         {
@@ -50,7 +88,8 @@ public static class RecordTypeCatalog
                 Active = active,
                 Description = description,
                 Master = false,
-                Id = ID.valueOf(StableId(objectName, developerName))
+                Id = ID.valueOf(StableId(objectName, developerName)),
+                Picklists = picklists ?? Array.Empty<RecordTypePicklistField>()
             });
         }
     }
@@ -83,6 +122,52 @@ public static class RecordTypeCatalog
             if (info.isDefaultRecordTypeMapping() && info.isAvailable())
             {
                 return info.getRecordTypeId();
+            }
+        }
+
+        return null;
+    }
+
+    public static RecordTypeDef Find(string objectName, string recordTypeId)
+    {
+        if (string.IsNullOrWhiteSpace(objectName) || string.IsNullOrWhiteSpace(recordTypeId))
+        {
+            return null;
+        }
+
+        ID id;
+        try
+        {
+            id = ID.valueOf(recordTypeId);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
+        foreach (var info in InfosFor(objectName))
+        {
+            if (info.Id == id)
+            {
+                return info;
+            }
+        }
+
+        return null;
+    }
+
+    public static RecordTypePicklistField PicklistFor(RecordTypeDef recordType, string fieldName)
+    {
+        if (recordType?.Picklists == null || string.IsNullOrWhiteSpace(fieldName))
+        {
+            return null;
+        }
+
+        foreach (var picklist in recordType.Picklists)
+        {
+            if (string.Equals(picklist.FieldName, fieldName, StringComparison.OrdinalIgnoreCase))
+            {
+                return picklist;
             }
         }
 
@@ -172,7 +257,8 @@ public static class RecordTypeCatalog
             Active = true,
             Description = null,
             Master = true,
-            Id = ID.valueOf(MasterId(name))
+            Id = ID.valueOf(MasterId(name)),
+            Picklists = Array.Empty<RecordTypePicklistField>()
         };
     }
 

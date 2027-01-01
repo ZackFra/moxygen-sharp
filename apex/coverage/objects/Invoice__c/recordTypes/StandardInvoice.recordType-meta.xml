@@ -4,4 +4,15 @@
     <active>true</active>
     <label>Standard Invoice</label>
     <description>Coverage invoice record type</description>
+    <picklistValues>
+        <picklist>Channel__c</picklist>
+        <values>
+            <fullName>Retail</fullName>
+            <default>true</default>
+        </values>
+        <values>
+            <fullName>Wholesale</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
 </RecordType>

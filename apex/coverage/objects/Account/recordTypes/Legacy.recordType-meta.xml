@@ -4,4 +4,15 @@
     <active>false</active>
     <label>Legacy Account</label>
     <description>Inactive coverage account type</description>
+    <picklistValues>
+        <picklist>Industry</picklist>
+        <values>
+            <fullName>Finance</fullName>
+            <default>true</default>
+        </values>
+        <values>
+            <fullName>Tech</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
 </RecordType>
