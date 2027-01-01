@@ -13,6 +13,6 @@ private class P2SoqlTooManyRows {
             new Contact(LastName = 'Cid', AccountId = b.Id, Title = 'X'),
             new Contact(LastName = 'Dan', Title = 'Z')
         };
-        { Boolean thrown_ = false; try { Account r = [SELECT Id FROM Account]; } catch (QueryException ex_) { thrown_ = true; } Assert.isTrue(thrown_, 'expected QueryException: Account r = [SELECT Id FROM Account];'); }
+        { Boolean thrownFlag = false; try { Account r = [SELECT Id FROM Account]; } catch (QueryException ex_) { thrownFlag = true; } Assert.isTrue(thrownFlag, 'expected QueryException: Account r = [SELECT Id FROM Account];'); }
     }
 }
