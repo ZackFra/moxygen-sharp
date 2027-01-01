@@ -70,6 +70,15 @@ public class SObject
     public string Email { get => get("Email") as string; set => put("Email", value); }
     public string Phone { get => get("Phone") as string; set => put("Phone", value); }
     public string Channel { get => get("Channel") as string; set => put("Channel", value); }
+    public string Description { get => get("Description") as string; set => put("Description", value); }
+
+    private readonly List<string> errors = new();
+
+    public void addError(string message) => errors.add(message ?? "Trigger rejected the record");
+    public void addError(Exception error) => addError(error?.getMessage());
+    public bool hasErrors() => errors.size() > 0;
+    public List<string> getErrors() => errors;
+    public void clearErrors() => errors.clear();
 
     public virtual SObjectType getSObjectType() => SchemaCatalog.GetType(ApiName);
 

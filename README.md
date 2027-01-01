@@ -10,6 +10,7 @@ User Apex and Moxygen's Apex sources are transpiled to C#. SOQL and DML run agai
 2. Moxygen's Apex classes are transpiled into C# and compiled against a local Apex runtime.
 3. At startup, `MoxygenBootstrap` puts Moxygen in unit-test mode and registers that mock database as the local `Database` implementation.
 4. Your Apex is transpiled with the same ApexSharp pipeline. `insert`, `update`, `delete`, and `[SELECT ...]` calls execute against the in-memory store.
+5. `.trigger` files run on DML, custom objects are generated from metadata or Apex usage, and tests can use HTTP mocks, queueable and batch jobs, and savepoints.
 
 ## Requirements
 
@@ -22,6 +23,7 @@ dotnet test third_party/apexparser/ApexSharp.ApexParser.Tests/ApexSharp.ApexPars
 dotnet test tests/MoxygenSharp.Tests/MoxygenSharp.Tests.csproj
 dotnet test tests/MoxygenSharp.Moxygen.Tests/MoxygenSharp.Moxygen.Tests.csproj
 dotnet test tests/ApexSharp.Conformance.Tests/ApexSharp.Conformance.Tests.csproj
+dotnet test tests/MoxygenSharp.Coverage.Tests/MoxygenSharp.Coverage.Tests.csproj
 ```
 
 GitHub Actions runs those tests, the sample Apex commands, and the local Apex test runner on every push and pull request.
@@ -43,6 +45,7 @@ dotnet run --project src/MoxygenSharp.Cli -- transpile samples/hello/classes out
 dotnet run --project src/MoxygenSharp.Cli -- run samples/hello/classes --entry AccountService.countAccounts
 dotnet run --project src/MoxygenSharp.Cli -- test samples/hello/classes
 dotnet run --project src/MoxygenSharp.Cli -- test apex/apexsharp/classes
+dotnet run --project src/MoxygenSharp.Cli -- test apex/coverage
 ```
 
 `test` discovers `@IsTest` classes and methods, including private test classes and private test methods, and resets the in-memory database before each method.
@@ -55,6 +58,7 @@ dotnet run --project src/MoxygenSharp.Cli -- test apex/apexsharp/classes
 - `src/MoxygenSharp.Cli` — `moxygen-sharp` command
 - `apex/moxygen` — vendored Moxygen Apex
 - `apex/apexsharp` — Apex classes and 100 tests that verify ApexSharp behavior
+- `apex/coverage` — Apex tests for triggers, custom objects, callouts, async jobs, and savepoints
 - `samples/hello` — sample local Apex project
 - `tests/MoxygenSharp.Moxygen.Tests` — NUnit runner for transpiled Moxygen Apex tests
 - `tests/ApexSharp.Conformance.Tests` — NUnit runner for the ApexSharp verification tests

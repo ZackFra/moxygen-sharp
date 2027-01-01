@@ -29,6 +29,9 @@ public static class MoxygenBootstrap
         SetStaticField(typeof(fflib_IDGenerator), "fakeIdCount", 0);
         SetStaticField(typeof(OrganizationSingleton), "org", null);
         Limits.reset();
+        TriggerDispatcher.ResetContext();
+        AsyncRuntime.Reset();
+        Test.CalloutMock = null;
         Initialize();
     }
 
@@ -67,8 +70,65 @@ public static class MoxygenBootstrap
         LocalDatabase.DeleteHandler = (records, allOrNone) => MockDatabase.doDelete(records, allOrNone);
         LocalDatabase.UndeleteHandler = (records, allOrNone) => MockDatabase.doUndelete(records, allOrNone);
         LocalDatabase.GetByIdHandler = id => DataStore.getById(id);
+        LocalDatabase.SetSavepointHandler = CaptureSavepoint;
+        LocalDatabase.RollbackHandler = RestoreSavepoint;
 
         initialized = true;
+    }
+
+    private static Savepoint CaptureSavepoint()
+    {
+        var snapshot = new StoreSnapshot();
+        foreach (var sot in DataStore.mockRecords.keySet())
+        {
+            var records = DataStore.mockRecords.get(sot);
+            if (records == null)
+            {
+                continue;
+            }
+
+            foreach (var id in records.keySet())
+            {
+                var record = records.get(id);
+                snapshot.Records.Add((sot, id, record?.clone(true, true, true, false)));
+            }
+        }
+
+        foreach (var id in DataStore.deletedRecords)
+        {
+            snapshot.Deleted.Add(id);
+        }
+
+        return new Savepoint { State = snapshot };
+    }
+
+    private static void RestoreSavepoint(Savepoint savepoint)
+    {
+        if (savepoint?.State is not StoreSnapshot snapshot)
+        {
+            return;
+        }
+
+        DataStore.mockRecords.clear();
+        DataStore.deletedRecords.clear();
+        foreach (var item in snapshot.Records)
+        {
+            if (item.Record != null)
+            {
+                DataStore.put(item.Record);
+            }
+        }
+
+        foreach (var id in snapshot.Deleted)
+        {
+            DataStore.deletedRecords.add(id);
+        }
+    }
+
+    private sealed class StoreSnapshot
+    {
+        public List<(SObjectType Type, ID Id, SObject Record)> Records { get; } = new();
+        public List<ID> Deleted { get; } = new();
     }
 
     private static void PrepareQuery(string query)

@@ -42,11 +42,21 @@ public static class ApexTranspiler
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
     {
         Directory.CreateDirectory(csharpDir);
+        foreach (var stale in Directory.GetFiles(csharpDir, "*.cs"))
+        {
+            File.Delete(stale);
+        }
+
+        var roots = SourceRoots(apexDir).ToList();
+        var classFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.cls", SearchOption.AllDirectories)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+        var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+        var apexSources = classFiles.Concat(triggerFiles).Select(File.ReadAllText).ToList();
+        var customObjects = CustomObjectSupport.Discover(roots, apexSources);
         RegisterCanonicalTypes(StandardTypeNames);
-        RegisterCanonicalTypes(Directory.GetFiles(apexDir, "*.cls", SearchOption.AllDirectories)
-            .Select(Path.GetFileNameWithoutExtension));
+        RegisterCanonicalTypes(classFiles.Select(Path.GetFileNameWithoutExtension));
+        RegisterCanonicalTypes(customObjects.Select(item => item.Name));
         var results = new List<TranspileResult>();
-        foreach (var file in Directory.GetFiles(apexDir, "*.cls", SearchOption.AllDirectories).OrderBy(f => f))
+        foreach (var file in classFiles)
         {
             var name = Path.GetFileNameWithoutExtension(file);
             if (!includeTests && name.EndsWith("Test", StringComparison.OrdinalIgnoreCase))
@@ -73,8 +83,70 @@ public static class ApexTranspiler
             }
         }
 
+        var triggers = new List<TriggerSource>();
+        foreach (var file in triggerFiles)
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            var output = Path.Combine(csharpDir, name + ".cs");
+            if (File.Exists(output))
+            {
+                output = Path.Combine(csharpDir, name + "__trigger.cs");
+            }
+
+            try
+            {
+                var rewritten = TriggerSupport.Rewrite(File.ReadAllText(file));
+                triggers.Add(rewritten);
+                var csharp = ConvertToCSharp(rewritten.ClassSource, ns);
+                File.WriteAllText(output, csharp);
+                results.Add(new TranspileResult { SourcePath = file, OutputPath = output, Success = true });
+            }
+            catch (Exception ex)
+            {
+                results.Add(new TranspileResult
+                {
+                    SourcePath = file,
+                    OutputPath = output,
+                    Success = false,
+                    Error = ex.Message.Split('\n')[0]
+                });
+            }
+        }
+
         FixGeneratedDirectory(csharpDir);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects) : null);
+
         return results;
+    }
+
+    private static void WriteOrDelete(string path, string contents)
+    {
+        if (contents == null)
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            return;
+        }
+
+        File.WriteAllText(path, contents);
+    }
+
+    private static IEnumerable<string> SourceRoots(string apexDir)
+    {
+        yield return apexDir;
+        var trimmed = apexDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(Path.GetFileName(trimmed), "classes", StringComparison.OrdinalIgnoreCase))
+        {
+            var parent = Directory.GetParent(trimmed)?.FullName;
+            if (parent != null)
+            {
+                yield return parent;
+            }
+        }
     }
 
     private static void FixGeneratedDirectory(string csharpDir)
@@ -109,6 +181,11 @@ public static class ApexTranspiler
             code = RewriteApexEquality(code);
             code = RenameShadowedDuplicateLocals(code);
             code = Regex.Replace(code, @"(?<![\w\.])AccessLevel\.", "Apex.System.System.AccessLevel.");
+            code = Regex.Replace(code, @"\bTrigger\.new\b", "Trigger.@new");
+            if (code.Contains("Database.Batchable<"))
+            {
+                code = Regex.Replace(code, @"public\s+[\w.<>,]+\s+start\(Database\.BatchableContext", "public object start(Database.BatchableContext");
+            }
             code = MakeTopLevelTypesPublic(code);
             code = MakeTestMethodsPublic(code);
             code = MakeMembersVisibleToTests(code);

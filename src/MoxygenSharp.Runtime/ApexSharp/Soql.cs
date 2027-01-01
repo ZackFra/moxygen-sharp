@@ -9,7 +9,7 @@ public static class Soql
 
     public static QueryList<T> query<T>(string soql, params object[] parameters) where T : SObject
     {
-        var binds = BuildBinds(soql, parameters);
+        var binds = BuildBinds(ref soql, parameters);
         var records = binds.size() == 0
             ? Database.query(soql)
             : Database.queryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
@@ -24,7 +24,7 @@ public static class Soql
 
     public static int countQuery(string soql, params object[] parameters)
     {
-        var binds = BuildBinds(soql, parameters);
+        var binds = BuildBinds(ref soql, parameters);
         return binds.size() == 0
             ? Database.countQuery(soql)
             : Database.countQueryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
@@ -51,20 +51,29 @@ public static class Soql
         return list;
     }
 
-    private static Map<string, object> BuildBinds(string soql, object[] parameters)
+    private static Map<string, object> BuildBinds(ref string soql, object[] parameters)
     {
         var binds = new Map<string, object>();
-        if (parameters == null || parameters.Length == 0)
+        if (parameters == null || parameters.Length == 0 || string.IsNullOrEmpty(soql))
         {
             return binds;
         }
 
-        var names = BindRegex.Matches(soql ?? string.Empty);
-        for (var i = 0; i < parameters.Length && i < names.Count; i++)
+        var names = BindRegex.Matches(soql);
+        var rewritten = soql;
+        for (var i = names.Count - 1; i >= 0; i--)
         {
-            binds.put(names[i].Groups[1].Value, parameters[i]);
+            if (i >= parameters.Length)
+            {
+                continue;
+            }
+
+            var safe = "p" + i;
+            rewritten = rewritten.Substring(0, names[i].Index) + ":" + safe + rewritten.Substring(names[i].Index + names[i].Length);
+            binds.put(safe, parameters[i]);
         }
 
+        soql = rewritten;
         return binds;
     }
 }

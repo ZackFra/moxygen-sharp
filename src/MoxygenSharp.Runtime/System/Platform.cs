@@ -11,8 +11,24 @@ public static class Limits
     public static int getDmlStatements() => dmlStatements;
     public static int getLimitDmlStatements() => 150;
     public static int getQueryRows() => queryRows;
+    public static int getLimitQueryRows() => 50000;
+    public static int getDmlRows() => dmlRows;
+    public static int getLimitDmlRows() => 10000;
     public static int getCpuTime() => 0;
+    public static int getLimitCpuTime() => 10000;
     public static int getHeapSize() => 0;
+    public static int getLimitHeapSize() => 6000000;
+    public static int getCallouts() => callouts;
+    public static int getLimitCallouts() => 100;
+    public static int getFutureCalls() => futureCalls;
+    public static int getLimitFutureCalls() => 50;
+    public static int getQueueableJobs() => queueableJobs;
+    public static int getLimitQueueableJobs() => 50;
+
+    private static int dmlRows;
+    private static int callouts;
+    private static int futureCalls;
+    private static int queueableJobs;
 
     public static void recordQuery(int rows)
     {
@@ -20,30 +36,50 @@ public static class Limits
         queryRows += rows;
     }
 
-    public static void recordDml() => dmlStatements++;
+    public static void recordDml() => recordDml(0);
+
+    public static void recordDml(int rows)
+    {
+        dmlStatements++;
+        dmlRows += rows;
+    }
+
+    public static void recordCallout() => callouts++;
+    public static void recordQueueable() => queueableJobs++;
 
     public static void reset()
     {
         queries = 0;
         dmlStatements = 0;
         queryRows = 0;
+        dmlRows = 0;
+        callouts = 0;
+        futureCalls = 0;
+        queueableJobs = 0;
     }
+}
+
+public class Savepoint
+{
+    public object State { get; set; }
 }
 
 public static class Trigger
 {
-    public static bool isExecuting => false;
-    public static bool isBefore => false;
-    public static bool isAfter => false;
-    public static bool isInsert => false;
-    public static bool isUpdate => false;
-    public static bool isDelete => false;
-    public static bool isUndelete => false;
-    public static List<SObject> @new => new();
-    public static List<SObject> old => new();
-    public static Map<ID, SObject> newMap => new();
-    public static Map<ID, SObject> oldMap => new();
-    public static int size => 0;
+    public static bool isExecuting => TriggerDispatcher.Current != null;
+    public static bool isBefore => TriggerDispatcher.Current?.IsBefore ?? false;
+    public static bool isAfter => TriggerDispatcher.Current?.IsAfter ?? false;
+    public static bool isInsert => TriggerDispatcher.Current?.IsInsert ?? false;
+    public static bool isUpdate => TriggerDispatcher.Current?.IsUpdate ?? false;
+    public static bool isDelete => TriggerDispatcher.Current?.IsDelete ?? false;
+    public static bool isUndelete => TriggerDispatcher.Current?.IsUndelete ?? false;
+    public static dynamic @new => TriggerDispatcher.Current?.NewRecords;
+    public static dynamic old => TriggerDispatcher.Current?.OldRecords;
+    public static dynamic newMap => TriggerDispatcher.Current?.NewMap;
+    public static dynamic oldMap => TriggerDispatcher.Current?.OldMap;
+    public static int size => TriggerDispatcher.Current?.NewRecords?.size()
+        ?? TriggerDispatcher.Current?.OldRecords?.size()
+        ?? 0;
 }
 
 public class Blob
@@ -51,6 +87,8 @@ public class Blob
     private readonly byte[] data;
     public Blob(byte[] data) { this.data = data ?? Array.Empty<byte>(); }
     public static Blob valueOf(string value) => new(global::System.Text.Encoding.UTF8.GetBytes(value ?? string.Empty));
+    public static Blob valueOf(byte[] value) => new(value);
+    public byte[] bytes() => data;
     public int size() => data.Length;
     public override string ToString() => global::System.Text.Encoding.UTF8.GetString(data);
     public string toString() => ToString();
@@ -61,7 +99,7 @@ public static class EncodingUtil
     public static string base64Encode(Blob input) => Convert.ToBase64String(input == null ? Array.Empty<byte>() : global::System.Text.Encoding.UTF8.GetBytes(input.ToString()));
     public static Blob base64Decode(string input) => new(Convert.FromBase64String(input ?? string.Empty));
     public static string urlEncode(string input, string encoding) => Uri.EscapeDataString(input ?? string.Empty);
-    public static string convertToHex(Blob input) => Convert.ToHexString(global::System.Text.Encoding.UTF8.GetBytes(input?.ToString() ?? string.Empty));
+    public static string convertToHex(Blob input) => Convert.ToHexString(input?.bytes() ?? Array.Empty<byte>()).ToLowerInvariant();
 }
 
 public static class ApexPages

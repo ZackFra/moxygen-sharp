@@ -20,6 +20,8 @@ jobs:
         run: dotnet test tests/MoxygenSharp.Moxygen.Tests/MoxygenSharp.Moxygen.Tests.csproj --nologo
       - name: Run ApexSharp conformance tests
         run: dotnet test tests/ApexSharp.Conformance.Tests/ApexSharp.Conformance.Tests.csproj --nologo
+      - name: Run Apex coverage tests
+        run: dotnet test tests/MoxygenSharp.Coverage.Tests/MoxygenSharp.Coverage.Tests.csproj --nologo
       - name: Run sample Apex against the in-memory database
         run: |
           output="$(dotnet run --project src/MoxygenSharp.Cli -- run samples/hello/classes --entry AccountService.createAcme | tail -n 1)"
@@ -30,3 +32,4 @@ jobs:
           test "$count" = "1"
           dotnet run --project src/MoxygenSharp.Cli -- test samples/hello/classes
           dotnet run --project src/MoxygenSharp.Cli -- test apex/apexsharp/classes
+          dotnet run --project src/MoxygenSharp.Cli -- test apex/coverage

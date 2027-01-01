@@ -7,6 +7,8 @@ public static class SchemaCatalog
 {
     private static readonly Dictionary<string, SObjectType> Types = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, string> PrefixToName = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, Func<SObject>> Factories = new(StringComparer.OrdinalIgnoreCase);
+    private static int customPrefixCount;
 
     static SchemaCatalog()
     {
@@ -67,6 +69,11 @@ public static class SchemaCatalog
     public static SObject NewSObject(string apiName)
     {
         var canonical = Types.Keys.FirstOrDefault(k => string.Equals(k, apiName, StringComparison.OrdinalIgnoreCase)) ?? apiName;
+        if (Factories.TryGetValue(canonical, out var factory))
+        {
+            return factory();
+        }
+
         return canonical switch
         {
             "Account" => new Account(),
@@ -108,16 +115,40 @@ public static class SchemaCatalog
 
     public static void RegisterCustom(string apiName)
     {
-        if (Types.ContainsKey(apiName))
+        RegisterCustom(apiName, null, null, null);
+    }
+
+    public static void RegisterCustom(string apiName, string prefix, FieldDef[] extraFields, Func<SObject> factory)
+    {
+        if (string.IsNullOrWhiteSpace(apiName))
         {
             return;
         }
 
-        var prefix = "a00";
-        Register(apiName, prefix, CommonFields(apiName).Concat(new[]
+        if (factory != null)
         {
-            Field(apiName, "Name", DisplayType.STRING)
-        }).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
+            Factories[apiName] = factory;
+        }
+
+        if (Types.ContainsKey(apiName) && extraFields == null && prefix == null)
+        {
+            return;
+        }
+
+        prefix ??= Types.TryGetValue(apiName, out var existing) ? existing.getDescribe().getKeyPrefix() : NextCustomPrefix();
+        var fields = CommonFields(apiName).Concat(new[] { Field(apiName, "Name", DisplayType.STRING) });
+        if (extraFields != null)
+        {
+            fields = fields.Concat(extraFields);
+        }
+
+        Register(apiName, prefix, fields.GroupBy(field => field.Name, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
+    }
+
+    private static string NextCustomPrefix()
+    {
+        var index = customPrefixCount++;
+        return "a" + index.ToString("00");
     }
 
     private static void RegisterStandard(string name, string prefix, FieldDef[] fields, ChildRelationshipDef[] children)

@@ -111,15 +111,34 @@ public static class UserInfo
     public static string getName() => "Local User";
     public static ID getProfileId() => ID.valueOf("00e000000000001");
     public static string getLocale() => "en_US";
-    public static string getTimeZone() => "America/Los_Angeles";
+    public static TimeZone getTimeZone() => TimeZone.getTimeZone("America/Los_Angeles");
+}
+
+public class TimeZone
+{
+    private readonly string id;
+    private TimeZone(string id) { this.id = id; }
+    public static TimeZone getTimeZone(string id) => new(id ?? "GMT");
+    public string getID() => id;
+    public string getDisplayName() => id;
+    public override string ToString() => id;
 }
 
 public static class Test
 {
     public static bool Running { get; set; } = true;
+    public static HttpCalloutMock CalloutMock { get; set; }
     public static bool isRunningTest() => Running;
     public static void startTest() { Limits.reset(); }
-    public static void stopTest() { }
+    public static void stopTest() { AsyncRuntime.Drain(); }
+    public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
+    public static void setMock(global::System.Type interfaceType, object mock)
+    {
+        if (mock is HttpCalloutMock callout)
+        {
+            CalloutMock = callout;
+        }
+    }
 }
 
 public class Type
@@ -209,6 +228,16 @@ public class Type
 public class System
 {
     public enum AccessLevel { USER_MODE, SYSTEM_MODE }
+
+    public static ID enqueueJob(Queueable job)
+    {
+        var jobId = AsyncRuntime.NextJobId();
+        Limits.recordQueueable();
+        AsyncRuntime.Enqueue(() => job.execute(new JobContext(jobId)));
+        return jobId;
+    }
+
+    public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     public static void debug(object value) => Console.WriteLine(value);
     public static void debug(LoggingLevel level, object value) => Console.WriteLine(value);
