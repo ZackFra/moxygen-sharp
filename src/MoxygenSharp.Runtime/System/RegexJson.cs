@@ -49,7 +49,7 @@ public enum JSONToken
 public class JSONParser
 {
     private readonly byte[] utf8;
-    private readonly List<(JSONToken Token, string Text, int Start, int End)> tokens = new();
+    private readonly List<(JSONToken Token, string Text, string Name, int Start, int End)> tokens = new();
     private int index = -1;
     private bool currentCleared;
     private JSONToken? lastClearedToken;
@@ -57,8 +57,24 @@ public class JSONParser
     public JSONParser(string json)
     {
         utf8 = global::System.Text.Encoding.UTF8.GetBytes(json ?? "null");
+        try
+        {
+            ReadTokens();
+        }
+        catch (JSONException)
+        {
+            throw;
+        }
+        catch (global::System.Exception ex)
+        {
+            throw new JSONException(ex.Message, ex);
+        }
+    }
+
+    private void ReadTokens()
+    {
         var reader = new Utf8JsonReader(utf8);
-        string pendingName = null;
+        var contexts = new List<string> { null };
         while (reader.Read())
         {
             var start = (int)reader.TokenStartIndex;
@@ -66,36 +82,49 @@ public class JSONParser
             switch (reader.TokenType)
             {
                 case JsonTokenType.StartObject:
-                    tokens.Add((JSONToken.START_OBJECT, null, start, end));
+                    tokens.Add((JSONToken.START_OBJECT, "{", contexts[^1], start, end));
+                    contexts.Add(null);
                     break;
                 case JsonTokenType.EndObject:
-                    tokens.Add((JSONToken.END_OBJECT, null, start, end));
+                    if (contexts.Count > 1)
+                    {
+                        contexts.RemoveAt(contexts.Count - 1);
+                    }
+
+                    tokens.Add((JSONToken.END_OBJECT, "}", contexts[^1], start, end));
                     break;
                 case JsonTokenType.StartArray:
-                    tokens.Add((JSONToken.START_ARRAY, null, start, end));
+                    tokens.Add((JSONToken.START_ARRAY, "[", contexts[^1], start, end));
+                    contexts.Add(null);
                     break;
                 case JsonTokenType.EndArray:
-                    tokens.Add((JSONToken.END_ARRAY, null, start, end));
+                    if (contexts.Count > 1)
+                    {
+                        contexts.RemoveAt(contexts.Count - 1);
+                    }
+
+                    tokens.Add((JSONToken.END_ARRAY, "]", contexts[^1], start, end));
                     break;
                 case JsonTokenType.PropertyName:
-                    pendingName = reader.GetString();
-                    tokens.Add((JSONToken.FIELD_NAME, pendingName, start, end));
+                    var pendingName = reader.GetString();
+                    contexts[^1] = pendingName;
+                    tokens.Add((JSONToken.FIELD_NAME, pendingName, pendingName, start, end));
                     break;
                 case JsonTokenType.String:
-                    tokens.Add((JSONToken.VALUE_STRING, reader.GetString(), start, end));
+                    tokens.Add((JSONToken.VALUE_STRING, reader.GetString(), contexts[^1], start, end));
                     break;
                 case JsonTokenType.Number:
                     var raw = reader.GetDecimal().ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-                    tokens.Add((raw.Contains('.') ? JSONToken.VALUE_NUMBER_FLOAT : JSONToken.VALUE_NUMBER_INT, raw, start, end));
+                    tokens.Add((raw.Contains('.') ? JSONToken.VALUE_NUMBER_FLOAT : JSONToken.VALUE_NUMBER_INT, raw, contexts[^1], start, end));
                     break;
                 case JsonTokenType.True:
-                    tokens.Add((JSONToken.VALUE_TRUE, "true", start, end));
+                    tokens.Add((JSONToken.VALUE_TRUE, "true", contexts[^1], start, end));
                     break;
                 case JsonTokenType.False:
-                    tokens.Add((JSONToken.VALUE_FALSE, "false", start, end));
+                    tokens.Add((JSONToken.VALUE_FALSE, "false", contexts[^1], start, end));
                     break;
                 case JsonTokenType.Null:
-                    tokens.Add((JSONToken.VALUE_NULL, null, start, end));
+                    tokens.Add((JSONToken.VALUE_NULL, "null", contexts[^1], start, end));
                     break;
             }
         }
@@ -138,20 +167,7 @@ public class JSONParser
     public JSONToken? getCurrentToken() =>
         hasCurrentToken() ? tokens[index].Token : null;
     public string getText() => hasCurrentToken() ? tokens[index].Text : null;
-    public string getCurrentName()
-    {
-        if (!hasCurrentToken())
-        {
-            return null;
-        }
-
-        for (var i = index; i >= 0; i--)
-        {
-            if (tokens[i].Token == JSONToken.FIELD_NAME) return tokens[i].Text;
-        }
-
-        return null;
-    }
+    public string getCurrentName() => hasCurrentToken() ? tokens[index].Name : null;
 
     public int getIntegerValue()
     {
