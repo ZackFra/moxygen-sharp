@@ -58,6 +58,7 @@ public static class MoxygenBootstrap
         Messaging.reset();
         Test.FixedSearchResults = null;
         CustomPermissionRuntime.Reset();
+        Approval.ResetLocks();
         metadataSeeded = false;
         Initialize();
     }
@@ -189,6 +190,8 @@ public static class MoxygenBootstrap
             snapshot.Deleted.Add(id);
         }
 
+        snapshot.Locked.AddRange(Approval.SnapshotLocks());
+
         return new Savepoint { State = snapshot };
     }
 
@@ -213,12 +216,15 @@ public static class MoxygenBootstrap
         {
             DataStore.deletedRecords.add(id);
         }
+
+        Approval.RestoreLocks(snapshot.Locked);
     }
 
     private sealed class StoreSnapshot
     {
         public List<(SObjectType Type, ID Id, SObject Record)> Records { get; } = new();
         public List<ID> Deleted { get; } = new();
+        public List<ID> Locked { get; } = new();
     }
 
     private static void PrepareQuery(string query)
