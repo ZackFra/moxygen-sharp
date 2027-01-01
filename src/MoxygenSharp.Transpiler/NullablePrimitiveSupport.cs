@@ -19,7 +19,9 @@ internal static class NullablePrimitiveSupport
         "public", "private", "protected", "internal", "static", "readonly", "virtual", "override", "abstract", "new", "sealed", "volatile"
     };
 
-    private static readonly HashSet<string> NotCalls = new() { "if", "while", "for", "foreach", "switch", "catch", "return", "using", "lock" };
+    private static readonly HashSet<string> NotCalls = new() { "if", "while", "for", "foreach", "switch", "catch", "return", "using", "lock",
+        // Built-in collection methods share these names and unbox their own arguments.
+        "put", "add", "set", "contains", "get", "remove", "containsKey", "indexOf" };
 
     private sealed class Context
     {
