@@ -1057,15 +1057,18 @@ internal static class DataCompatBridge
         var query = LocalDatabase.QueryHandler;
         var count = LocalDatabase.CountHandler;
         var aggregate = LocalDatabase.AggregateHandler;
-        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => query(s, b));
-        LocalDatabase.CountHandler = (q, b) => Run(q, prepare, s => count(s, b));
-        LocalDatabase.AggregateHandler = (q, b) => Run(q, prepare, s => DataCompatRuntime.FillEmptyAggregate(s, aggregate(s, b)));
+        SoqlCompat.Fetch = query;
+        SoqlCompat.Seed = prepare;
+        SoqlCompat.DateFunction = DateFuncs.execute;
+        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return query(s, b); });
+        LocalDatabase.CountHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return count(s, b); });
+        LocalDatabase.AggregateHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return SoqlAggregate.Run(s, b) ?? DataCompatRuntime.FillEmptyAggregate(s, aggregate(s, b)); });
     }
 
     private static T Run<T>(string soql, Action<string> prepare, Func<string, T> handler)
     {
         soql = DataCompatRuntime.StripAllRows(soql, out var allRows);
-        if (soql != null && (soql.Contains("CreatedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("LastModifiedBy.", StringComparison.OrdinalIgnoreCase)))
+        if (soql != null && (soql.Contains("CreatedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("LastModifiedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("Owner.", StringComparison.OrdinalIgnoreCase)))
         {
             prepare("User");
         }

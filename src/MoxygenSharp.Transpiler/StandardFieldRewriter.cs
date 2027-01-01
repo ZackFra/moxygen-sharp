@@ -5,7 +5,7 @@ namespace MoxygenSharp.Transpiler;
 
 // Routes member access to custom fields on standard objects through the
 // generated MoxygenFields() accessors.
-internal sealed class StandardFieldRewriter
+internal sealed partial class StandardFieldRewriter
 {
     private const string Access = "MoxygenFields().";
     private const string TypePattern = @"[A-Za-z_][\w\.]*(?:<[\w\.<>,\s\?]+>)?\??";
