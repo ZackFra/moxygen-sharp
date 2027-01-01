@@ -218,7 +218,10 @@ public static class SchemaCatalog
         Field("Account", "BillingCountry", DisplayType.STRING),
         Field("Account", "Description", DisplayType.TEXTAREA),
         Field("Account", "AnnualRevenue", DisplayType.CURRENCY),
-        Field("Account", "NumberOfEmployees", DisplayType.INTEGER)
+        Field("Account", "NumberOfEmployees", DisplayType.INTEGER),
+        Field("Account", "ShippingCity", DisplayType.STRING),
+        Field("Account", "AccountNumber", DisplayType.STRING),
+        Field("Account", "Fax", DisplayType.PHONE)
     }).ToArray();
 
     private static ChildRelationshipDef[] AccountChildren() => new[]
@@ -238,7 +241,8 @@ public static class SchemaCatalog
         Field("Contact", "Email", DisplayType.EMAIL),
         Field("Contact", "Phone", DisplayType.PHONE),
         Field("Contact", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
-        Field("Contact", "Title", DisplayType.STRING)
+        Field("Contact", "Title", DisplayType.STRING),
+        Field("Contact", "MailingCity", DisplayType.STRING)
     }).ToArray();
 
     private static FieldDef[] OpportunityFields() => CommonFields("Opportunity").Concat(new[]
@@ -257,7 +261,8 @@ public static class SchemaCatalog
         Field("Lead", "FirstName", DisplayType.STRING),
         Field("Lead", "Company", DisplayType.STRING, nillable: false),
         Field("Lead", "Status", DisplayType.PICKLIST),
-        Field("Lead", "Email", DisplayType.EMAIL)
+        Field("Lead", "Email", DisplayType.EMAIL),
+        Field("Lead", "Phone", DisplayType.PHONE)
     }).ToArray();
 
     private static FieldDef[] CaseFields() => CommonFields("Case").Where(field => field.Name != "OwnerId").Concat(new[]
@@ -305,7 +310,8 @@ public static class SchemaCatalog
         Field("Task", "WhatId", DisplayType.REFERENCE, "What", "Account,Opportunity,Case,Contact"),
         Field("Task", "WhoId", DisplayType.REFERENCE, "Who", "Contact,Lead"),
         Field("Task", "CompletedDateTime", DisplayType.DATETIME),
-        Field("Task", "ActivityDate", DisplayType.DATE)
+        Field("Task", "ActivityDate", DisplayType.DATE),
+        Field("Task", "Priority", DisplayType.PICKLIST)
     }).ToArray();
 
     private static FieldDef[] OrderFields() => CommonFields("Order").Concat(new[]

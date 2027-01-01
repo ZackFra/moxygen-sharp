@@ -120,6 +120,46 @@ public static class ApexTranspiler
         return results;
     }
 
+    private static string RewriteFutureMethods(string code)
+    {
+        var marker = "[Future";
+        var searchFrom = 0;
+        var suffix = 0;
+        while (true)
+        {
+            var attribute = code.IndexOf(marker, searchFrom, StringComparison.Ordinal);
+            if (attribute < 0)
+            {
+                return code;
+            }
+
+            var signature = Regex.Match(code.Substring(attribute), @"public\s+static\s+void\s+(\w+)\s*\(([^)]*)\)\s*\{");
+            if (!signature.Success)
+            {
+                searchFrom = attribute + marker.Length;
+                continue;
+            }
+
+            var openBrace = attribute + signature.Index + signature.Length - 1;
+            var closeBrace = FindMatchingBrace(code, openBrace);
+            if (closeBrace < 0)
+            {
+                return code;
+            }
+
+            var name = signature.Groups[1].Value;
+            var parameters = signature.Groups[2].Value;
+            var body = code.Substring(openBrace, closeBrace - openBrace + 1);
+            var args = string.Join(", ", parameters.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(parameter => parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries).Last()));
+            var futureName = name + "_future" + suffix++;
+            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            AsyncRuntime.Enqueue(() => " + futureName + "(" + args + "));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
+            var methodStart = attribute + signature.Index;
+            code = code.Substring(0, methodStart) + replacement + code.Substring(closeBrace + 1);
+            searchFrom = methodStart + replacement.Length;
+        }
+    }
+
     private static void WriteOrDelete(string path, string contents)
     {
         if (contents == null)
@@ -186,6 +226,8 @@ public static class ApexTranspiler
             {
                 code = Regex.Replace(code, @"public\s+[\w.<>,]+\s+start\(Database\.BatchableContext", "public object start(Database.BatchableContext");
             }
+
+            code = RewriteFutureMethods(code);
             code = MakeTopLevelTypesPublic(code);
             code = MakeTestMethodsPublic(code);
             code = MakeMembersVisibleToTests(code);

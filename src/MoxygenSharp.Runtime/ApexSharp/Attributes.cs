@@ -31,7 +31,10 @@ public sealed class ApexSharpGeneratedAttribute : Attribute { }
 public sealed class AuraEnabledAttribute : Attribute { }
 
 [AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
-public sealed class FutureAttribute : Attribute { }
+public sealed class FutureAttribute : Attribute
+{
+    public bool callout { get; set; }
+}
 
 [AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
 public sealed class InvocableMethodAttribute : Attribute { }

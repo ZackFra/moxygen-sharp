@@ -64,9 +64,23 @@ public class Savepoint
     public object State { get; set; }
 }
 
+public enum TriggerOperation
+{
+    BEFORE_INSERT, AFTER_INSERT, BEFORE_UPDATE, AFTER_UPDATE, BEFORE_DELETE, AFTER_DELETE, AFTER_UNDELETE
+}
+
 public static class Trigger
 {
     public static bool isExecuting => TriggerDispatcher.Current != null;
+    public static TriggerOperation operationType => TriggerDispatcher.Current == null
+        ? TriggerOperation.BEFORE_INSERT
+        : TriggerDispatcher.Current.IsInsert && TriggerDispatcher.Current.IsBefore ? TriggerOperation.BEFORE_INSERT
+        : TriggerDispatcher.Current.IsInsert ? TriggerOperation.AFTER_INSERT
+        : TriggerDispatcher.Current.IsUpdate && TriggerDispatcher.Current.IsBefore ? TriggerOperation.BEFORE_UPDATE
+        : TriggerDispatcher.Current.IsUpdate ? TriggerOperation.AFTER_UPDATE
+        : TriggerDispatcher.Current.IsDelete && TriggerDispatcher.Current.IsBefore ? TriggerOperation.BEFORE_DELETE
+        : TriggerDispatcher.Current.IsDelete ? TriggerOperation.AFTER_DELETE
+        : TriggerOperation.AFTER_UNDELETE;
     public static bool isBefore => TriggerDispatcher.Current?.IsBefore ?? false;
     public static bool isAfter => TriggerDispatcher.Current?.IsAfter ?? false;
     public static bool isInsert => TriggerDispatcher.Current?.IsInsert ?? false;

@@ -32,6 +32,7 @@ public static class MoxygenBootstrap
         TriggerDispatcher.ResetContext();
         AsyncRuntime.Reset();
         Test.CalloutMock = null;
+        Messaging.reset();
         Initialize();
     }
 
@@ -72,6 +73,11 @@ public static class MoxygenBootstrap
         LocalDatabase.GetByIdHandler = id => DataStore.getById(id);
         LocalDatabase.SetSavepointHandler = CaptureSavepoint;
         LocalDatabase.RollbackHandler = RestoreSavepoint;
+        LocalDatabase.SetCreatedDateHandler = (id, created) =>
+        {
+            var record = DataStore.getById(id);
+            record?.put("CreatedDate", created);
+        };
 
         initialized = true;
     }

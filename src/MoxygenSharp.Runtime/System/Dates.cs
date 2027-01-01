@@ -115,7 +115,12 @@ public sealed class Datetime : IComparable<Datetime>
     public Datetime addYears(int years) => new(value.AddYears(years));
     public long getTime() => new DateTimeOffset(value).ToUnixTimeMilliseconds();
     public string format() => value.ToString("yyyy-MM-dd HH:mm:ss");
-    public string formatGmt(string pattern) => value.ToString(pattern.Replace("yyyy", "yyyy"));
+    public string format(string pattern) => value.ToString(ToNetPattern(pattern));
+    public string formatGmt(string pattern) => value.ToString(ToNetPattern(pattern));
+    public string format(string pattern, string timezone) => format(pattern);
+
+    private static string ToNetPattern(string pattern) =>
+        (pattern ?? "yyyy-MM-dd HH:mm:ss").Replace("EEEE", "dddd").Replace("E", "ddd");
     public override string ToString() => format();
     public global::System.DateTime toDateTime() => value;
 

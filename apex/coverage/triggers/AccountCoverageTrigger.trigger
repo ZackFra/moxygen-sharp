@@ -1,5 +1,5 @@
 trigger AccountCoverageTrigger on Account (before insert, after insert, before update, after update, before delete, after delete) {
-    if (Trigger.isBefore && Trigger.isInsert) {
+    if (Trigger.operationType == TriggerOperation.BEFORE_INSERT) {
         for (Account record : Trigger.new) {
             if (record.Name == 'Reject') {
                 record.addError('Name is rejected');

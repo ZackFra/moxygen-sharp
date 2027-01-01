@@ -73,6 +73,18 @@ public static class String
     public static bool isNotBlank(string value) => !isBlank(value);
     public static bool isEmpty(string value) => string.IsNullOrEmpty(value);
     public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
+    public static string escapeSingleQuotes(string value) => value?.Replace("'", "\\'");
+    public static string format(string pattern, List<object> args)
+    {
+        if (args == null) return pattern;
+        var result = pattern;
+        for (var i = 0; i < args.size(); i++)
+        {
+            result = result.Replace("{" + i + "}", Convert.ToString(args.get(i)));
+        }
+
+        return result;
+    }
 }
 
 public static class StringExtensions
@@ -112,6 +124,15 @@ public static class UserInfo
     public static ID getProfileId() => ID.valueOf("00e000000000001");
     public static string getLocale() => "en_US";
     public static TimeZone getTimeZone() => TimeZone.getTimeZone("America/Los_Angeles");
+    public static ID getOrganizationId() => ID.valueOf("00D000000000001");
+    public static string getOrganizationName() => "Moxygen Sharp";
+    public static string getFirstName() => "Local";
+    public static string getLastName() => "User";
+    public static string getUserEmail() => "local@moxygen.sharp";
+    public static string getLanguage() => "en_US";
+    public static string getDefaultCurrency() => "USD";
+    public static string getSessionId() => "local-session";
+    public static bool isMultiCurrencyOrganization() => false;
 }
 
 public class TimeZone
@@ -131,6 +152,10 @@ public static class Test
     public static bool isRunningTest() => Running;
     public static void startTest() { Limits.reset(); }
     public static void stopTest() { AsyncRuntime.Drain(); }
+    public static void setCreatedDate(ID recordId, Datetime createdDate)
+    {
+        LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate);
+    }
     public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
     public static void setMock(global::System.Type interfaceType, object mock)
     {
@@ -228,6 +253,16 @@ public class Type
 public class System
 {
     public enum AccessLevel { USER_MODE, SYSTEM_MODE }
+
+    public static ID schedule(string jobName, string cron, Schedulable job)
+    {
+        var jobId = AsyncRuntime.NextJobId();
+        Limits.recordQueueable();
+        AsyncRuntime.Enqueue(() => job.execute(new JobContext(jobId)));
+        return jobId;
+    }
+
+    public static void abortJob(ID jobId) { }
 
     public static ID enqueueJob(Queueable job)
     {

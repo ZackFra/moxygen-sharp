@@ -98,6 +98,58 @@ private class CoverageDeskTest {
     }
 
     @IsTest
+    static void futureRunsAtStopTest() {
+        CoverageDesk.createAccount('Later');
+        Test.startTest();
+        CoverageFuture.renameAccount('Later Triggered');
+        Account before = [SELECT Phone FROM Account WHERE Name = 'Later Triggered'];
+        Assert.areEqual(null, before.Phone, 'future waits');
+        Test.stopTest();
+        Account after = [SELECT Phone FROM Account WHERE Name = 'Later Triggered'];
+        Assert.areEqual('Future', after.Phone, 'future ran');
+    }
+
+    @IsTest
+    static void scheduledJobRunsAtStopTest() {
+        Test.startTest();
+        System.schedule('Nightly coverage', '0 0 0 * * ?', new CoverageScheduler());
+        Test.stopTest();
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name = 'Scheduled Triggered'].size(), 'scheduled insert');
+    }
+
+    @IsTest
+    static void emailIsCaptured() {
+        Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
+        mail.setSubject('Coverage');
+        mail.setPlainTextBody('Body');
+        mail.setToAddresses(new String[] { 'user@example.com' });
+        Messaging.SendEmailResult[] results = Messaging.sendEmail(new Messaging.SingleEmailMessage[] { mail });
+        Assert.isTrue(results[0].isSuccess(), 'send succeeded');
+        Assert.areEqual(1, Messaging.sentEmails().size(), 'one email');
+        Assert.areEqual('Coverage', Messaging.sentEmails()[0].getSubject(), 'subject');
+    }
+
+    @IsTest
+    static void standardFieldsAndEscaping() {
+        Account account = new Account(Name = 'Fields', BillingCity = 'Oakland', Industry = 'Tech');
+        insert account;
+        Account found = [SELECT BillingCity, Industry FROM Account WHERE Id = :account.Id];
+        Assert.areEqual('Oakland', found.BillingCity, 'billing city');
+        Assert.areEqual('Tech', found.Industry, 'industry');
+        Assert.areEqual('\\\'', String.escapeSingleQuotes('\''), 'escaped quote');
+        Assert.areEqual('00D000000000001', UserInfo.getOrganizationId().to15(), 'org id');
+    }
+
+    @IsTest
+    static void createdDateCanBeFixed() {
+        Account account = CoverageDesk.createAccount('Dated');
+        Datetime created = Datetime.newInstance(2024, 1, 2, 3, 4, 5);
+        Test.setCreatedDate(account.Id, created);
+        Account found = [SELECT CreatedDate FROM Account WHERE Id = :account.Id];
+        Assert.areEqual(created, found.CreatedDate, 'created date');
+    }
+
+    @IsTest
     static void timezoneAndLimitsAreReadable() {
         Assert.areEqual('America/Los_Angeles', UserInfo.getTimeZone().getID(), 'timezone');
         Assert.isTrue(Limits.getLimitQueries() > 0, 'query limit');

@@ -1,0 +1,81 @@
+namespace Apex.System;
+
+public class Messaging
+{
+    private static readonly List<SingleEmailMessage> Sent = new();
+
+    public static List<SingleEmailMessage> sentEmails() => new(Sent);
+
+    public static void reset() => Sent.clear();
+
+    public static SendEmailResult[] sendEmail(SingleEmailMessage[] messages) => sendEmail(messages, true);
+
+    public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages) => sendEmail(messages, true);
+
+    public static SendEmailResult[] sendEmail(SingleEmailMessage[] messages, bool allOrNothing)
+    {
+        var list = new List<SingleEmailMessage>();
+        if (messages != null)
+        {
+            foreach (var message in messages)
+            {
+                list.add(message);
+            }
+        }
+
+        return sendEmail(list, allOrNothing);
+    }
+
+    public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
+    {
+        var results = new List<SendEmailResult>();
+        if (messages != null)
+        {
+            foreach (var message in messages)
+            {
+                Sent.add(message);
+                results.add(new SendEmailResult { success = true });
+            }
+        }
+
+        return results.ToArray();
+    }
+
+    public class SendEmailResult
+    {
+        public bool success { get; set; }
+        public bool isSuccess() => success;
+        public List<SendEmailError> getErrors() => new();
+    }
+
+    public class SendEmailError
+    {
+        public string getMessage() => null;
+    }
+
+    public class SingleEmailMessage
+    {
+        private string subject;
+        private string plainTextBody;
+        private string htmlBody;
+        private List<string> toAddresses = new();
+        private string targetObjectId;
+
+        public void setSubject(string value) => subject = value;
+        public string getSubject() => subject;
+        public void setPlainTextBody(string value) => plainTextBody = value;
+        public string getPlainTextBody() => plainTextBody;
+        public void setHtmlBody(string value) => htmlBody = value;
+        public string getHtmlBody() => htmlBody;
+        public void setToAddresses(List<string> values) => toAddresses = values ?? new List<string>();
+        public void setToAddresses(string[] values) => setToAddresses(values == null ? null : new List<string>(values));
+        public List<string> getToAddresses() => toAddresses;
+        public void setTargetObjectId(ID value) => targetObjectId = value?.ToString();
+        public void setTargetObjectId(string value) => targetObjectId = value;
+        public string getTargetObjectId() => targetObjectId;
+        public void setSaveAsActivity(bool value) { }
+        public void setUseSignature(bool value) { }
+        public void setSenderDisplayName(string value) { }
+        public void setReplyTo(string value) { }
+    }
+}
