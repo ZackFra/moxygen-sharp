@@ -208,6 +208,7 @@ namespace ApexSharp.ApexParser.Toolbox
             return CSharpDateTimeTodayRegex.Replace(expression, "Date.today()");
         }
 
+        // Alternatives are kept disjoint and atomic: overlapping ones backtracked exponentially.
         private static Regex ApexConstructorInitializerRegex { get; } =
             new Regex(@"
                 \b new \s+ (?<ClassName>\w[\w\d_]*) \s*
@@ -215,9 +216,9 @@ namespace ApexSharp.ApexParser.Toolbox
                 (?<Body>
                     \s*
 	                (
-	                    (?<PropertyName>\w[\w\d_]*) \s* \= \s* (?<Value> ( [^\,\(\'] | (\' (\\.|[^\'])*  \') | (\([^\)]*\)) )* ) \s* \, \s*
+	                    (?<PropertyName>\w[\w\d_]*) \s* \= (?> [^\,\(\'] | \' (?> \\. | [^\'\\] | \\(?=\n) )* \' | \([^\)]*\) )* \, \s*
 	                )*
-	                (?<PropertyName>\w[\w\d_]*) \s* \= \s* (?<Value> ( [^\,\(] | (\'[^\']\') | (\([^\)]*\)) )* ) \s*
+	                (?<PropertyName>\w[\w\d_]*) \s* \= (?=(?> [^\,\(] | \([^\)]*\) | \'(?=[^\']\') )* (?<End>)) (?<Value> (?: [^\,\(] | \([^\)]*\) | \'(?=[^\']\') )* (?=\)) (?=(?> [^\,\(] | \([^\)]*\) | \'(?=[^\']\') )* \k<End>) )
                 )
                 \)",
                 RegexOptions.IgnorePatternWhitespace | RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);

@@ -366,6 +366,13 @@ namespace ApexSharp.ApexParser.Tests.Toolbox
             Assert.AreEqual("Date.today()", apex);
         }
 
+        [Test, Timeout(10000)]
+        public void LongUnmatchedConstructorInitializerIsLeftAlone()
+        {
+            var open = "new Something(First = 'value with spaces' + more.values   , Second = some.long.expression.value";
+            Assert.AreEqual(open, GenericExpressionHelper.ConvertApexConstructorInitializerToCSharp(open));
+        }
+
         [Test]
         public void ApexConstructorInitializerIsConvertedToCSharp()
         {
