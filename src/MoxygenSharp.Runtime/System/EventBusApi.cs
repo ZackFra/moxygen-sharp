@@ -36,6 +36,9 @@ public static class EventBus
         return results;
     }
 
+    public static Database.SaveResult publishWithAccessLevel(SObject eventRecord, System.AccessLevel level) => publish(eventRecord);
+    public static List<Database.SaveResult> publishWithAccessLevel(List<SObject> eventRecords, System.AccessLevel level) => publish(eventRecords);
+
     private static void Stamp(IEnumerable<SObject> events)
     {
         foreach (var e in events)

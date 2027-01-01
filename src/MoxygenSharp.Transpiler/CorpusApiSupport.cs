@@ -31,7 +31,8 @@ internal static class CorpusApiSupport
         (new Regex(@"\bVisualEditor\s*\.\s*DynamicPickListRows\b", RegexOptions.IgnoreCase), "VisualEditor.DynamicPickListRows"),
         (new Regex(@"\bInvocable\s*\.\s*Action\s*\.\s*Error\b", RegexOptions.IgnoreCase), "Invocable.Action.Error"),
         (new Regex(@"\bInvocable\s*\.\s*Action\s*\.\s*Result\b", RegexOptions.IgnoreCase), "Invocable.Action.Result"),
-        (new Regex(@"(?<![\w\.])System\s*\.\s*(Finalizer|FinalizerContext|ParentJobResult|OrgLimits|OrgLimit)\b"), "global::Apex.System.$1"),
+        (new Regex(@"(?<![\w\.])System\s*\.\s*(Finalizer|FinalizerContext|ParentJobResult|OrgLimits|OrgLimit|EventBus)\b"), "global::Apex.System.$1"),
+        (new Regex(@"\bCache\s*\.\s*(?:Org|Session)\s*\.\s*((?:Org|Session)CacheException)\b"), "Cache.$1"),
     };
 
     private static readonly Regex NamedSet = new(@"(?<=\.)fieldSets\s*\.\s*(?!getMap\b)(\w+)\b(?!\s*\()", RegexOptions.IgnoreCase);
