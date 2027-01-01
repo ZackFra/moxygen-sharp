@@ -138,7 +138,7 @@ internal static class BusinessHoursRuntime
             return true;
         }
 
-        return !HolidayCloses(local);
+        return !HolidayCloses(hours, local);
     }
 
     private static bool IsWeekdayOpen(SObject hours, global::System.DateTime local)
@@ -353,7 +353,7 @@ internal static class BusinessHoursRuntime
         // 24-hour days ignore holidays, matching Salesforce BusinessHours.
         if (!Window(hours, (int)day.DayOfWeek).AllDay)
         {
-            SubtractHolidays(intervals, day);
+            SubtractHolidays(hours, intervals, day);
         }
 
         return intervals;
@@ -387,10 +387,15 @@ internal static class BusinessHoursRuntime
         intervals.Add(new OpenInterval(day.Add(window.Start), day.Add(window.End)));
     }
 
-    private static void SubtractHolidays(List<OpenInterval> intervals, global::System.DateTime day)
+    private static void SubtractHolidays(SObject hours, List<OpenInterval> intervals, global::System.DateTime day)
     {
         foreach (var holiday in HolidayClosures())
         {
+            if (!holiday.AppliesTo(hours))
+            {
+                continue;
+            }
+
             foreach (var candidate in new[] { day.AddDays(-1), day, day.AddDays(1) })
             {
                 if (!holiday.AppliesOn(candidate))
@@ -422,11 +427,11 @@ internal static class BusinessHoursRuntime
         }
     }
 
-    private static bool HolidayCloses(global::System.DateTime local)
+    private static bool HolidayCloses(SObject hours, global::System.DateTime local)
     {
         foreach (var holiday in HolidayClosures())
         {
-            if (!holiday.AppliesOn(local.Date))
+            if (!holiday.AppliesTo(hours) || !holiday.AppliesOn(local.Date))
             {
                 continue;
             }
@@ -457,7 +462,7 @@ internal static class BusinessHoursRuntime
         try
         {
             rows = LocalDatabase.QueryHandler?.Invoke(
-                "SELECT Id, ActivityDate, IsAllDay, StartTimeInMinutes, EndTimeInMinutes, IsRecurrence, RecurrenceType, RecurrenceInterval, RecurrenceDayOfMonth, RecurrenceDayOfWeekMask, RecurrenceInstance, RecurrenceMonthOfYear, RecurrenceStartDate, RecurrenceEndDateOnly FROM Holiday",
+                "SELECT Id, Name, ActivityDate, IsAllDay, StartTimeInMinutes, EndTimeInMinutes, IsRecurrence, RecurrenceType, RecurrenceInterval, RecurrenceDayOfMonth, RecurrenceDayOfWeekMask, RecurrenceInstance, RecurrenceMonthOfYear, RecurrenceStartDate, RecurrenceEndDateOnly FROM Holiday",
                 new Map<string, object>()) ?? new List<SObject>();
         }
         catch (Exception)
@@ -670,12 +675,14 @@ internal static class BusinessHoursRuntime
     private sealed class HolidayClosure
     {
         private HolidayClosure(
+            SObject row,
             global::System.DateTime? date,
             bool allDay,
             int startMinutes,
             int endMinutes,
             RecurrenceRule recurrence)
         {
+            Row = row;
             Date = date?.Date;
             AllDay = allDay;
             StartMinutes = startMinutes;
@@ -683,6 +690,7 @@ internal static class BusinessHoursRuntime
             Recurrence = recurrence;
         }
 
+        public SObject Row { get; }
         public global::System.DateTime? Date { get; }
         public bool AllDay { get; }
         public int StartMinutes { get; }
@@ -697,7 +705,7 @@ internal static class BusinessHoursRuntime
                 var rule = RecurrenceRule.FromRow(row, activityDate);
                 if (rule != null)
                 {
-                    return new HolidayClosure(null, allDay, startMinutes, endMinutes, rule);
+                    return new HolidayClosure(row, null, allDay, startMinutes, endMinutes, rule);
                 }
             }
 
@@ -706,7 +714,21 @@ internal static class BusinessHoursRuntime
                 return null;
             }
 
-            return new HolidayClosure(activityDate, allDay, startMinutes, endMinutes, null);
+            return new HolidayClosure(row, activityDate, allDay, startMinutes, endMinutes, null);
+        }
+
+        public bool AppliesTo(SObject hours)
+        {
+            var names = BusinessHoursSettings.BusinessHoursFor(Row);
+            if (names == null)
+            {
+                // Holidays with no BusinessHoursSettings association keep the
+                // local default of applying to every business hours record.
+                return true;
+            }
+
+            var hoursName = hours?.get("Name") as string;
+            return hoursName != null && names.Contains(hoursName);
         }
 
         public bool AppliesOn(global::System.DateTime day)
