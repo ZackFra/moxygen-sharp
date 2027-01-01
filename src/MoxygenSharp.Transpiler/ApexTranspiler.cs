@@ -116,6 +116,7 @@ public static class ApexTranspiler
 
         FixGeneratedDirectory(csharpDir);
         RewriteGeneratedDoubleLiterals(csharpDir);
+        results = results.DistinctBy(result => result.OutputPath).ToList();
         ClassStubSupport.Instrument(results);
         NullablePrimitiveSupport.Apply(results, ns);
         KeywordMemberSupport.Apply(results, ns);
