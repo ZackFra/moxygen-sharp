@@ -28,7 +28,7 @@ fi
 dotnet "${args[@]}" > "$log" 2>&1
 status=$?
 
-grep -v -E 'warning (CS|CA|NU|MSB)' "$log" | grep -E -A6 'error [A-Z]+[0-9]+|^ *Failed |Error Message|Failed!|Passed!|No test matches' | grep -v '^--$' | awk '!seen[$0]++ || !/error [A-Z]+[0-9]+/'
+grep -v -E 'warning (CS|CA|NU|MSB)|VSTEST_ARTIFACTS' "$log" | grep -E -A6 'error [A-Z]+[0-9]+|^ *Failed |Error Message|Failed!|Passed!|No test matches' | grep -v '^--$' | awk '!seen[$0]++ || !/error [A-Z]+[0-9]+/'
 if [ "$status" -ne 0 ]; then
   if ! grep -q -E 'error [A-Z]+[0-9]+|Failed' "$log"; then
     tail -n 30 "$log"
