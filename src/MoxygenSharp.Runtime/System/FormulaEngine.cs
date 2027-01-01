@@ -157,6 +157,11 @@ public static class FormulaRuntime
     {
         foreach (var referenced in definition.ReferencedFields ?? Array.Empty<string>())
         {
+            if (IsGlobalPath(referenced))
+            {
+                continue;
+            }
+
             if (referenced.Contains('.'))
             {
                 var relationshipName = referenced.Substring(0, referenced.IndexOf('.'));
@@ -222,6 +227,66 @@ public static class FormulaRuntime
         return types;
     }
 
+    private static void AddGlobalPathTypes(Dictionary<string, object> types, string path)
+    {
+        var parts = path.Split('.');
+        if (parts.Length < 2 || !TryGlobalObject(parts[0], out var globalName))
+        {
+            return;
+        }
+
+        if (!types.TryGetValue(globalName, out var existing) || existing is not Dictionary<string, object> globalType)
+        {
+            globalType = new Dictionary<string, object>(StringComparer.Ordinal)
+            {
+                ["type"] = "object",
+                ["sobject"] = globalName,
+                ["properties"] = string.Equals(globalName, "$User", StringComparison.Ordinal)
+                    ? UserFieldTypes()
+                    : new Dictionary<string, object>(StringComparer.Ordinal)
+            };
+            types[globalName] = globalType;
+        }
+
+        var properties = globalType["properties"] as Dictionary<string, object>;
+        if (properties == null)
+        {
+            return;
+        }
+
+        var member = parts[parts.Length - 1];
+        if (string.Equals(globalName, "$User", StringComparison.Ordinal))
+        {
+            var fieldName = CanonicalUserField(member);
+            if (!properties.ContainsKey(fieldName))
+            {
+                properties[fieldName] = UserMemberType(fieldName);
+            }
+
+            return;
+        }
+
+        var labelName = CanonicalLabelName(member);
+        properties[labelName] = new Dictionary<string, object> { ["type"] = "string" };
+    }
+
+    private static Dictionary<string, object> UserFieldTypes()
+    {
+        var types = FieldTypes("User");
+        types["UserType"] = new Dictionary<string, object> { ["type"] = "string" };
+        types["UITheme"] = new Dictionary<string, object> { ["type"] = "string" };
+        types["UIThemeDisplayed"] = new Dictionary<string, object> { ["type"] = "string" };
+        return types;
+    }
+
+    private static Dictionary<string, object> UserMemberType(string fieldName)
+    {
+        var describe = UserFieldDescribe(fieldName);
+        return describe == null
+            ? new Dictionary<string, object> { ["type"] = "string" }
+            : FieldType(describe);
+    }
+
     private static Dictionary<string, object> FieldTypes(string objectName)
     {
         var types = new Dictionary<string, object>(StringComparer.Ordinal);
@@ -249,6 +314,12 @@ public static class FormulaRuntime
     {
         if (types == null || string.IsNullOrWhiteSpace(path) || !path.Contains('.'))
         {
+            return;
+        }
+
+        if (IsGlobalPath(path))
+        {
+            AddGlobalPathTypes(types, path);
             return;
         }
 
@@ -352,6 +423,12 @@ public static class FormulaRuntime
 
         foreach (var referenced in definition.ReferencedFields ?? Array.Empty<string>())
         {
+            if (IsGlobalPath(referenced))
+            {
+                AddGlobalContext(context, referenced);
+                continue;
+            }
+
             if (referenced.Contains('.'))
             {
                 AddRelatedContext(context, record, referenced);
@@ -421,6 +498,36 @@ public static class FormulaRuntime
             ? FormulaRuntime.Read(currentRecord, describe.getName())
             : currentRecord.GetStoredField(describe.getName());
         currentContext[describe.getName()] = ContextValue(raw, describe.getType());
+    }
+
+    // sformula does not provide $-prefixed globals, but callers can pass them as
+    // nested context objects such as { "$User": { "FirstName": "Local" } }.
+    private static void AddGlobalContext(Dictionary<string, object> context, string path)
+    {
+        var parts = path.Split('.');
+        if (parts.Length < 2 || !TryGlobalObject(parts[0], out var globalName))
+        {
+            return;
+        }
+
+        if (!context.TryGetValue(globalName, out var existing) || existing is not Dictionary<string, object> nested)
+        {
+            nested = new Dictionary<string, object>(StringComparer.Ordinal);
+            context[globalName] = nested;
+        }
+
+        var member = parts[parts.Length - 1];
+        if (string.Equals(globalName, "$User", StringComparison.Ordinal))
+        {
+            var fieldName = CanonicalUserField(member);
+            var describe = UserFieldDescribe(fieldName);
+            var raw = CurrentUserValue(fieldName);
+            nested[fieldName] = ContextValue(raw, describe?.getType() ?? DisplayType.STRING);
+            return;
+        }
+
+        var labelName = CanonicalLabelName(member);
+        nested[labelName] = CurrentLabelValue(labelName);
     }
 
     private static object ContextValue(object raw, DisplayType type)
@@ -565,6 +672,24 @@ public static class FormulaRuntime
                     || string.Equals(identifier, "NULL", StringComparison.OrdinalIgnoreCase))
                 {
                     output.Append(identifier.ToUpperInvariant());
+                    pathObject = objectName;
+                    afterDot = false;
+                }
+                else if (nextIsDot && TryGlobalObject(identifier, out var globalName))
+                {
+                    output.Append(globalName);
+                    pathObject = globalName;
+                    afterDot = false;
+                }
+                else if (afterDot && string.Equals(pathObject, "$User", StringComparison.Ordinal))
+                {
+                    output.Append(CanonicalUserField(identifier));
+                    pathObject = objectName;
+                    afterDot = false;
+                }
+                else if (afterDot && string.Equals(pathObject, "$Label", StringComparison.Ordinal))
+                {
+                    output.Append(CanonicalLabelName(identifier));
                     pathObject = objectName;
                     afterDot = false;
                 }
@@ -734,7 +859,214 @@ public static class FormulaRuntime
             return null;
         }
 
-        return SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap()?.get(fieldName)?.getDescribe();
+        var fields = SchemaCatalog.GetType(objectName)?.getDescribe()?.fields?.getMap();
+        if (fields == null)
+        {
+            return null;
+        }
+
+        var direct = fields.get(fieldName)?.getDescribe();
+        if (direct != null)
+        {
+            return direct;
+        }
+
+        foreach (var name in fields.keySet())
+        {
+            if (string.Equals(name, fieldName, StringComparison.OrdinalIgnoreCase))
+            {
+                return fields.get(name)?.getDescribe();
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsGlobalPath(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || path[0] != '$')
+        {
+            return false;
+        }
+
+        var separator = path.IndexOf('.');
+        var root = separator < 0 ? path : path.Substring(0, separator);
+        return TryGlobalObject(root, out _);
+    }
+
+    private static bool TryGlobalObject(string identifier, out string canonical)
+    {
+        canonical = null;
+        if (string.Equals(identifier, "$User", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$User";
+            return true;
+        }
+
+        if (string.Equals(identifier, "$Label", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$Label";
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string CanonicalUserField(string identifier)
+    {
+        var describe = UserFieldDescribe(identifier);
+        if (describe?.getName() != null)
+        {
+            return describe.getName();
+        }
+
+        if (string.Equals(identifier, "UserType", StringComparison.OrdinalIgnoreCase))
+        {
+            return "UserType";
+        }
+
+        if (string.Equals(identifier, "UITheme", StringComparison.OrdinalIgnoreCase))
+        {
+            return "UITheme";
+        }
+
+        if (string.Equals(identifier, "UIThemeDisplayed", StringComparison.OrdinalIgnoreCase))
+        {
+            return "UIThemeDisplayed";
+        }
+
+        return identifier;
+    }
+
+    private static DescribeFieldResult UserFieldDescribe(string fieldName) => FieldDescribe("User", fieldName);
+
+    private static string CanonicalLabelName(string identifier) =>
+        TryFindLabel(identifier, out var canonical, out _) ? canonical : identifier;
+
+    private static object CurrentUserValue(string fieldName)
+    {
+        if (string.Equals(fieldName, "Id", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getUserId();
+        }
+
+        if (string.Equals(fieldName, "FirstName", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getFirstName();
+        }
+
+        if (string.Equals(fieldName, "LastName", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getLastName();
+        }
+
+        if (string.Equals(fieldName, "Name", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getName();
+        }
+
+        if (string.Equals(fieldName, "Username", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getUserName();
+        }
+
+        if (string.Equals(fieldName, "Email", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getUserEmail();
+        }
+
+        if (string.Equals(fieldName, "ProfileId", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getProfileId();
+        }
+
+        if (string.Equals(fieldName, "UserRoleId", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getUserRoleId();
+        }
+
+        if (string.Equals(fieldName, "LocaleSidKey", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getLocale();
+        }
+
+        if (string.Equals(fieldName, "LanguageLocaleKey", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getLanguage();
+        }
+
+        if (string.Equals(fieldName, "TimeZoneSidKey", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getTimeZone()?.getID();
+        }
+
+        if (string.Equals(fieldName, "Type", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fieldName, "UserType", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getUserType();
+        }
+
+        if (string.Equals(fieldName, "UITheme", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getUiTheme();
+        }
+
+        if (string.Equals(fieldName, "UIThemeDisplayed", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getUiThemeDisplayed();
+        }
+
+        if (string.Equals(fieldName, "IsActive", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return null;
+    }
+
+    private static object CurrentLabelValue(string labelName) =>
+        TryFindLabel(labelName, out _, out var value) ? value : null;
+
+    private static bool TryFindLabel(string identifier, out string canonical, out string value)
+    {
+        canonical = null;
+        value = null;
+        if (string.IsNullOrWhiteSpace(identifier))
+        {
+            return false;
+        }
+
+        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            global::System.Type labelType;
+            try
+            {
+                labelType = assembly.GetType("Apex.System.Label");
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            if (labelType == null)
+            {
+                continue;
+            }
+
+            foreach (var property in labelType.GetProperties(BindingFlags.Public | BindingFlags.Static))
+            {
+                if (property.PropertyType != typeof(string) || !string.Equals(property.Name, identifier, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                canonical = property.Name;
+                value = property.GetValue(null) as string;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool TryFieldName(string objectName, string identifier, out string canonical)
