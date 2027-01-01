@@ -8,7 +8,7 @@ public sealed class CustomField
 {
     public string Name { get; init; }
     public string Type { get; set; }
-    public string ReferenceTo { get; init; }
+    public string ReferenceTo { get; set; }
     public string RelationshipName { get; init; }
     public string[] PicklistValues { get; init; }
     public string[] PicklistLabels { get; init; }
@@ -38,7 +38,7 @@ public sealed class CustomObject
     public List<CustomField> Fields { get; } = new();
 }
 
-public static class CustomObjectSupport
+public static partial class CustomObjectSupport
 {
     private static readonly Regex[] CustomTypePatterns =
     {
@@ -54,12 +54,20 @@ public static class CustomObjectSupport
 
     public static List<CustomObject> Discover(IEnumerable<string> roots, IEnumerable<string> apexSources)
     {
+        roots = roots.ToList();
         var objects = new Dictionary<string, CustomObject>(StringComparer.OrdinalIgnoreCase);
+        GlobalValueSetSupport.Load(roots);
+        var standard = DiscoverStandard(roots);
         foreach (var root in roots.Where(Directory.Exists))
         {
             foreach (var meta in Directory.GetFiles(root, "*.object-meta.xml", SearchOption.AllDirectories))
             {
                 var name = Path.GetFileName(meta).Replace(".object-meta.xml", "", StringComparison.OrdinalIgnoreCase);
+                if (StandardSchema.IsStandard(name))
+                {
+                    continue;
+                }
+
                 var custom = Get(objects, name);
                 custom.DescribeMetadata ??= DescribeMetadataSupport.ReadObject(meta);
                 var settingsType = ReadCustomSettingsType(meta);
@@ -110,6 +118,17 @@ public static class CustomObjectSupport
             }
         }
 
+        var schema = new Dictionary<string, CustomObject>(objects, StringComparer.OrdinalIgnoreCase);
+        foreach (var item in standard)
+        {
+            schema[item.Name] = item;
+        }
+
+        foreach (var field in standard.SelectMany(item => item.Fields))
+        {
+            ResolveSummaryType(schema, null, field);
+        }
+
         foreach (var custom in objects.Values)
         {
             if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase)
@@ -126,7 +145,7 @@ public static class CustomObjectSupport
 
             foreach (var field in custom.Fields)
             {
-                ResolveSummaryType(objects, custom, field);
+                ResolveSummaryType(schema, custom, field);
             }
         }
 
@@ -175,17 +194,7 @@ public static class CustomObjectSupport
         var prefix = 0;
         foreach (var custom in objects)
         {
-            var fields = string.Join(", ", custom.Fields.Select(field =>
-                "new FieldDef(\"" + custom.Name + "\", \"" + field.Name + "\", " + DisplayType(EffectiveType(field)) + ", " +
-                Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) +
-                ", " + Quote(field.Formula) + ", " + (field.TreatBlanksAsZero ? "true" : "false") + ", " + field.Scale +
-                ", " + Quote(field.SummaryOperation) + ", " + Quote(field.SummaryForeignKey) + ", " + Quote(field.SummarizedField) +
-                ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) +
-                ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") +
-                ", " + Quote(field.SummaryFilters) + ", " + PicklistLiteral(field.PicklistLabels) +
-                ", " + Quote(field.PicklistDefault) + ", " + BoolLiteral(field.PicklistActive) +
-                ", " + Quote(field.ControllingField) + ", " + PicklistLiteral(field.PicklistDependencyControllers) + ")" +
-                (field.DescribeMetadata == null ? "" : " { Metadata = FieldMetadata.Parse(" + DescribeMetadataSupport.Literal(field.DescribeMetadata) + ") }")));
+            var fields = string.Join(", ", custom.Fields.Select(field => FieldDefLiteral(custom, field)));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "(), " + Quote(custom.CustomSettingsType) + ");");
             if (custom.DescribeMetadata != null)
             {
@@ -194,6 +203,7 @@ public static class CustomObjectSupport
 
             prefix++;
         }
+        EmitStandardRegistration(builder);
 
         foreach (var row in metadataRows)
         {
@@ -305,7 +315,7 @@ public static class CustomObjectSupport
                 }
             }
 
-            foreach (var child in objects)
+            foreach (var child in objects.Concat(StandardObjects))
             {
                 foreach (var field in child.Fields)
                 {
@@ -327,7 +337,7 @@ public static class CustomObjectSupport
                 }
             }
 
-            if (objects.Any(child => child.Fields.Any(field =>
+            if (objects.Concat(StandardObjects).Any(child => child.Fields.Any(field =>
                 !string.IsNullOrWhiteSpace(field.ReferenceTo)
                 && field.ReferenceTo.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                     .Any(target => string.Equals(target, custom.Name, StringComparison.OrdinalIgnoreCase)))))
@@ -353,6 +363,18 @@ public static class CustomObjectSupport
 
         return builder.ToString();
     }
+
+    private static string FieldDefLiteral(CustomObject custom, CustomField field) =>
+                "new FieldDef(\"" + custom.Name + "\", \"" + field.Name + "\", " + DisplayType(EffectiveType(field)) + ", " +
+                Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) +
+                ", " + Quote(field.Formula) + ", " + (field.TreatBlanksAsZero ? "true" : "false") + ", " + field.Scale +
+                ", " + Quote(field.SummaryOperation) + ", " + Quote(field.SummaryForeignKey) + ", " + Quote(field.SummarizedField) +
+                ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) +
+                ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") +
+                ", " + Quote(field.SummaryFilters) + ", " + PicklistLiteral(field.PicklistLabels) +
+                ", " + Quote(field.PicklistDefault) + ", " + BoolLiteral(field.PicklistActive) +
+                ", " + Quote(field.ControllingField) + ", " + PicklistLiteral(field.PicklistDependencyControllers) + ")" +
+                (field.DescribeMetadata == null ? "" : " { Metadata = FieldMetadata.Parse(" + DescribeMetadataSupport.Literal(field.DescribeMetadata) + ") }");
 
     private static CustomObject Get(Dictionary<string, CustomObject> objects, string name)
     {
@@ -380,7 +402,7 @@ public static class CustomObjectSupport
         var type = document.Root?.Element(ns + "type")?.Value ?? "Text";
         var reference = document.Root?.Element(ns + "referenceTo")?.Value;
         var relationship = document.Root?.Element(ns + "relationshipName")?.Value;
-        var picklistEntries = document.Descendants(ns + "value")
+        var picklistEntries = (GlobalValueSetSupport.Values(document.Root) ?? document.Descendants(ns + "value"))
             .Select(value => new
             {
                 Value = value.Element(ns + "fullName")?.Value ?? value.Element(ns + "label")?.Value,
@@ -510,7 +532,7 @@ public static class CustomObjectSupport
             childField = child.Fields.FirstOrDefault(item => string.Equals(item.Name, childFieldName, StringComparison.OrdinalIgnoreCase));
         }
 
-        var resolved = childField?.Type ?? "Number";
+        var resolved = childField?.Type ?? StandardSchema.SummaryType(childName, childFieldName) ?? "Number";
         if (string.Equals(resolved, "Summary", StringComparison.OrdinalIgnoreCase))
         {
             resolved = childField?.ReturnType ?? "Number";
@@ -570,7 +592,7 @@ public static class CustomObjectSupport
         };
     }
 
-    private static string Quote(string value) => value == null ? "null" : "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+    private static string Quote(string value) => value == null ? "null" : "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
 
     private static string PicklistLiteral(string[] values)
     {
@@ -589,6 +611,6 @@ public static class CustomObjectSupport
         if (value == null) return "null";
         if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(value, "false", StringComparison.OrdinalIgnoreCase)) return value.ToLowerInvariant();
         if (decimal.TryParse(value, global::System.Globalization.NumberStyles.Number, global::System.Globalization.CultureInfo.InvariantCulture, out _)) return value;
-        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
     }
 }

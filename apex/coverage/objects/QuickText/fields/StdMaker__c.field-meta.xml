@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>StdMaker__c</fullName>
+    <label>StdMaker</label>
+    <type>Text</type>
+    <length>20</length>
+    <defaultValue>"Acme"</defaultValue>
+</CustomField>
