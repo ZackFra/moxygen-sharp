@@ -345,8 +345,9 @@ internal static class SecurityEnforcement
         var allowed = new List<SObject>();
         for (var i = 0; i < records.Count; i++)
         {
-            errors[i] = Check(grant, dml, records[i], externalId, out _);
+            errors[i] = Check(grant, dml, records[i], externalId, out var objectDenied);
             if (errors[i] == null) allowed.Add(records[i]);
+            else if (allOrNone && objectDenied) throw new SecurityException($"Access to entity '{SecurityRuntime.Canonical(records[i].ApiName)}' denied");
             else if (allOrNone) throw Failure(dml, i, records[i], errors[i]);
         }
 

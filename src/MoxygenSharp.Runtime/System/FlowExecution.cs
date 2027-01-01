@@ -66,7 +66,7 @@ internal sealed class FlowExecution
     private static object Scalar(FlowVariable variable, object value) => variable.DataType switch
     {
         "SObject" => value is SObject record ? Clone(record) : value == null ? null : throw new FlowException("Variable " + variable.Name + " expects an sObject."),
-        "Apex" => value,
+        "Apex" => ApexBoxing.Unbox(value),
         _ => Coerce(value, Display(variable.DataType))
     };
 
@@ -938,7 +938,7 @@ internal sealed class FlowExecution
 
     private static bool IsSimple(ClrType type)
     {
-        type = Nullable.GetUnderlyingType(type) ?? type;
+        type = ApexBoxing.Underlying(type) ?? Nullable.GetUnderlyingType(type) ?? type;
         return type.IsPrimitive || type == typeof(string) || type == typeof(decimal) || type == typeof(ID) ||
             type == typeof(Date) || type == typeof(Datetime) || type == typeof(Time) || type == typeof(object);
     }

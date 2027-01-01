@@ -12,4 +12,11 @@ public static partial class ApexEnums
 
         return list;
     }
+
+    public static List<T?> NullableValues<T>() where T : struct, Enum
+    {
+        var list = new List<T?>();
+        foreach (var value in Enum.GetValues<T>()) list.add(value);
+        return list;
+    }
 }

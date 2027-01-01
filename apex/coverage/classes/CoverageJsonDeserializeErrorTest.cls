@@ -20,6 +20,15 @@ private class CoverageJsonDeserializeErrorTest {
         assertUntypedThrows(null, 'null input');
     }
 
+    static void assertNullInput(Boolean strict) {
+        String msg;
+        try {
+            if (strict) JSON.deserializeStrict(null, Account.class);
+            else JSON.deserialize(null, Account.class);
+        } catch (NullPointerException e) { msg = e.getMessage(); }
+        Assert.areEqual('Argument cannot be null.', msg);
+    }
+
     @IsTest
     static void deserializeRejectsInvalidJson() {
         assertDeserializeThrows('{', 'truncated object');
@@ -29,7 +38,7 @@ private class CoverageJsonDeserializeErrorTest {
         assertDeserializeThrows('', 'empty input');
         assertDeserializeThrows('{"title":"Spring",}', 'trailing comma');
         assertDeserializeThrows('{"title":"Spring"} extra', 'trailing text');
-        assertDeserializeThrows(null, 'null input');
+        assertNullInput(false);
     }
 
     @IsTest
@@ -41,7 +50,7 @@ private class CoverageJsonDeserializeErrorTest {
         assertStrictThrows('', 'empty input');
         assertStrictThrows('{"title":"Spring",}', 'trailing comma');
         assertStrictThrows('{"title":"Spring"} extra', 'trailing text');
-        assertStrictThrows(null, 'null input');
+        assertNullInput(true);
     }
 
     @IsTest

@@ -37,7 +37,7 @@ public static class ValidationRuleRuntime
     }
 
     internal static bool HasRules(List<SObject> records) =>
-        records != null && records.Any(record => For(record) != null || FieldConstraints.For(record) != null || DataCompatRuntime.HasRequired(record));
+        records != null && records.Any(record => For(record) != null || FieldConstraints.Applies(record) || DataCompatRuntime.HasRequired(record));
 
     private static List<Rule> For(SObject record) =>
         record?.ApiName != null && Rules.TryGetValue(record.ApiName, out var rules) && rules.Count > 0 ? rules : null;
@@ -63,7 +63,7 @@ public static class ValidationRuleRuntime
             {
                 var record = records[i];
                 inserting[i] = operation == "insert" || (operation == "upsert" && record?.Id == null);
-                if (!inserting[i] && record?.Id != null && (For(record) != null || FieldConstraints.For(record) != null))
+                if (!inserting[i] && record?.Id != null && (For(record) != null || FieldConstraints.Applies(record)))
                 {
                     SObject stored = null;
                     try
@@ -151,7 +151,7 @@ public static class ValidationRuleRuntime
             }
 
             if (DataCompatRuntime.CheckRequired(record, inserting[index]) is { } missing) { errors.add(missing); return errors; }
-            if (FieldConstraints.For(record) != null && (inserting[index] ? record.Id == null : prior[index] != null))
+            if (FieldConstraints.Applies(record) && (inserting[index] ? record.Id == null : prior[index] != null))
             {
                 errors = constraints.Check(record, prior[index]);
                 if (errors.Count > 0)

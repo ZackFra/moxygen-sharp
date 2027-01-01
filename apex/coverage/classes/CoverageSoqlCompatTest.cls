@@ -80,7 +80,8 @@ private class CoverageSoqlCompatTest {
         List<Account> bound = new List<Account>{accounts[1]};
         Assert.areEqual(1, [SELECT COUNT() FROM Contact WHERE AccountId IN :bound]);
         insert new List<Contact>{new Contact(LastName = 'a_b'), new Contact(LastName = 'axb')};
-        Assert.areEqual(1, [SELECT COUNT() FROM Contact WHERE LastName LIKE 'a\_b']);
+        String escaped = 'a\\_b';
+        Assert.areEqual(1, [SELECT COUNT() FROM Contact WHERE LastName LIKE :escaped]);
     }
 
     @IsTest

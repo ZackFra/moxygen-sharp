@@ -2,6 +2,6 @@
 private class P2RefSchemaNs {
     @IsTest
     static void check() {
-        Assert.areEqual(Account.class, Type.forName('Schema', 'Account'), 'Account.class ;; Type.forName(\'Schema\', \'Account\')');
+        Assert.isNull(Type.forName('Schema', 'Account'), 'null ;; Type.forName(\'Schema\', \'Account\')');
     }
 }

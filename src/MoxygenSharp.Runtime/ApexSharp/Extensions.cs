@@ -161,7 +161,7 @@ public static class StringExtensions
         while (builder.Length + value.Length < length) builder.Append(pad);
         var padded = builder.ToString();
         var extra = padded.Length + value.Length - length;
-        if (extra > 0) padded = padded.Substring(extra);
+        if (extra > 0) padded = padded.Substring(0, padded.Length - extra);
         return padded + value;
     }
     public static string escapeHtml4(this string value) => EscapeHtml(value);
@@ -503,7 +503,7 @@ public static class ApexLists
             var list = new Apex.System.List<object>();
             foreach (var item in enumerable)
             {
-                list.add(item);
+                list.add(ApexBoxing.Unbox(item));
             }
 
             return list;
@@ -517,15 +517,19 @@ public static class ApexCast
 {
     public static T To<T>(object value)
     {
+        value = ApexBoxing.Unbox(value);
         if (value == null)
         {
             return default;
         }
 
+        if (ApexBoxing.Underlying(typeof(T)) is { } raw && raw.IsInstanceOfType(value)) return (T)ApexBoxing.Wrap(value, typeof(T));
         if (value is T typed)
         {
             return typed;
         }
+
+        if (typeof(T) == typeof(string) && value is ID id) return (T)(object)id.ToString();
 
         throw new Apex.System.TypeException("Invalid conversion from runtime type " + RuntimeTypeName(value) + " to " + ApexTypeName(typeof(T)));
     }
@@ -537,6 +541,7 @@ public static class ApexCast
             return "null";
         }
 
+        value = ApexBoxing.Unbox(value);
         if (value is string) return "String";
         if (value is int) return "Integer";
         if (value is long) return "Long";
@@ -551,16 +556,16 @@ public static class ApexCast
         return value.GetType().Name;
     }
 
-    private static string ApexTypeName(global::System.Type type) => type.Name;
+    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : type.Name;
 }
 
 public static class ApexUnbox
 {
-    public static int? ToInt(object value) => value == null ? null : global::System.Convert.ToInt32(value);
-    public static long? ToLong(object value) => value == null ? null : global::System.Convert.ToInt64(value);
-    public static decimal? ToDecimal(object value) => value == null ? null : global::System.Convert.ToDecimal(value);
-    public static double? ToDouble(object value) => value == null ? null : global::System.Convert.ToDouble(value);
-    public static bool? ToBool(object value) => value == null ? null : global::System.Convert.ToBoolean(value);
+    public static int? ToInt(object value) => value == null ? null : global::System.Convert.ToInt32(ApexBoxing.Unbox(value));
+    public static long? ToLong(object value) => value == null ? null : global::System.Convert.ToInt64(ApexBoxing.Unbox(value));
+    public static decimal? ToDecimal(object value) => value == null ? null : global::System.Convert.ToDecimal(ApexBoxing.Unbox(value));
+    public static double? ToDouble(object value) => value == null ? null : global::System.Convert.ToDouble(ApexBoxing.Unbox(value));
+    public static bool? ToBool(object value) => value == null ? null : global::System.Convert.ToBoolean(ApexBoxing.Unbox(value));
     public static string ToApexString(object value) => value == null ? null : value as string ?? value.ToString();
 }
 
@@ -568,6 +573,8 @@ public static class ApexEquals
 {
     public static bool Eq(object left, object right)
     {
+        left = ApexBoxing.Unbox(left);
+        right = ApexBoxing.Unbox(right);
         if (left is string leftText && right is string rightText)
         {
             return string.Equals(leftText, rightText, StringComparison.OrdinalIgnoreCase);
@@ -577,6 +584,8 @@ public static class ApexEquals
         {
             return global::System.Convert.ToDecimal(left) == global::System.Convert.ToDecimal(right);
         }
+
+        if (left is SObject record && right is SObject other) return record.SameRecord(other);
 
         return Equals(left, right);
     }

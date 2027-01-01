@@ -28,7 +28,7 @@ public static class FlowSupport
     {
         if (code != null && code.Contains("Interview.", StringComparison.Ordinal))
         {
-            code = Regex.Replace(code, @"(?<![\w.])(?:(?:global::)?Apex\.System\.)?Flow\.Interview\.(?!createInterview\b|CreateInterview\b)(\w+)", "global::MoxygenFlowInterviews.@$1");
+            code = SourceScanner.Apply(code, Regex.Matches(SourceScanner.Mask(code, true), @"(?<![\w.])(?:(?:global::)?Apex\.System\.)?Flow\.Interview\.(?!createInterview\b|CreateInterview\b)(\w+)").Select(m => (m.Index, m.Length, "global::MoxygenFlowInterviews.@" + m.Groups[1].Value)).ToList());
         }
 
         if (code == null || !code.Contains("getVariableValue", StringComparison.Ordinal))
@@ -62,7 +62,7 @@ public static class FlowSupport
         return code;
     }
 
-    public static string Emit(IEnumerable<string> roots)
+    public static string Emit(IEnumerable<string> roots, IEnumerable<string> generated = null)
     {
         var files = roots.Where(Directory.Exists)
             .SelectMany(root => Directory.GetFiles(root, "*.flow-meta.xml", SearchOption.AllDirectories)
@@ -100,7 +100,23 @@ public static class FlowSupport
             }
         }
 
-        if (calls.Length == 0)
+        // Flows referenced without metadata still get a type; constructing one throws TypeException.
+        foreach (var file in generated ?? Enumerable.Empty<string>())
+        {
+            var code = File.ReadAllText(file);
+            if (!code.Contains("MoxygenFlowInterviews.@", StringComparison.Ordinal)) continue;
+            foreach (Match use in Regex.Matches(code, @"global::MoxygenFlowInterviews\.@(\w+)"))
+            {
+                var name = use.Groups[1].Value;
+                if (!seen.Add(name)) continue;
+                classes.AppendLine("    [MissingFlow] public class @" + name + " : Flow.Interview");
+                classes.AppendLine("    {");
+                classes.AppendLine("        public @" + name + "(Map<string, object> inputs) : base(" + Quote(name) + ", inputs) { }");
+                classes.AppendLine("    }");
+            }
+        }
+
+        if (calls.Length == 0 && classes.Length == 0)
         {
             return null;
         }

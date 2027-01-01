@@ -68,7 +68,10 @@ public static partial class CustomObjectSupport
 
     public static string EmitStandardFields(IReadOnlyList<CustomObject> customObjects, IEnumerable<TranspileResult> results)
     {
-        if (!HasStandardFields)
+        // Custom lookups to standard objects add child relationships to those objects.
+        if (!HasStandardFields && !customObjects.Any(custom => custom.Fields.Any(field =>
+                !string.IsNullOrWhiteSpace(field.RelationshipName) && field.ReferenceTo != null
+                && field.ReferenceTo.Split(',', StringSplitOptions.TrimEntries).Any(t => StandardSchema.Canonical(t) is not (null or "AggregateResult")))))
         {
             return null;
         }

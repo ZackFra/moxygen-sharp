@@ -2,7 +2,7 @@
 private class P2LibCacheObj {
     @IsTest
     static void check() {
-        Cache.Org.put('acct', new Account(Name = 'c'), 600, Cache.Visibility.ALL, false);
-        Assert.areEqual('c', ((Account) Cache.Org.get('acct')).Name, '\'c\' ;; ((Account) Cache.Org.get(\'acct\')).Name');
+        String failure; try { Cache.Org.put('acct', new Account(Name = 'c'), 600, Cache.Visibility.ALL, false); } catch (Cache.Org.OrgCacheException caughtEx) { failure = caughtEx.getMessage(); }
+        Assert.isTrue(failure != null && failure.startsWith('A default partition was not found'), 'no default partition');
     }
 }

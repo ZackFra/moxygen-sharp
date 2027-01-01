@@ -54,6 +54,7 @@ public static class MoxygenBootstrap
         Limits.ResetTransaction();
         TriggerDispatcher.ResetContext();
         AsyncRuntime.Reset();
+        Cache.Reset();
         Test.CalloutMock = null;
         Messaging.reset();
         Test.FixedSearchResults = null;
@@ -461,20 +462,23 @@ public static class MoxygenBootstrap
             }
         }
 
+        names.UnionWith(ApexClassSources.Bodies.Keys);
         var index = 1;
         foreach (var name in names)
         {
             var id = ID.valueOf("01p" + index.ToString("000000000000"));
             ApexClassIds[name] = id;
+            ApexClassSources.Bodies.TryGetValue(name, out var body);
             var apexClass = new ApexClass
             {
                 Id = id,
+                Body = body,
                 Name = name,
                 NamespacePrefix = null,
                 Status = "Active",
                 IsValid = true,
-                ApiVersion = 61.0m,
-                LengthWithoutComments = 1
+                ApiVersion = RecipesCompat.ApiVersions.TryGetValue(name, out var version) ? version : 61.0m,
+                LengthWithoutComments = string.IsNullOrEmpty(body) ? 1 : body.Length
             };
             UpsertSetupRecord(apexClass);
             index++;
@@ -974,18 +978,28 @@ public static class MoxygenBootstrap
         }
 
         var directory = FindStaticResourceDirectory();
-        if (directory == null)
+        if (directory == null && RecipesCompat.Resources.Count == 0)
         {
             return;
         }
 
         var index = 1;
-        foreach (var file in Directory.GetFiles(directory, "*.json").OrderBy(path => path, StringComparer.Ordinal))
+        var loaded = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in (directory == null ? Array.Empty<string>() : Directory.GetFiles(directory, "*.json")).OrderBy(path => path, StringComparer.Ordinal))
         {
+            loaded.Add(Path.GetFileNameWithoutExtension(file));
             var resource = new StaticResource();
             resource.Name = Path.GetFileNameWithoutExtension(file);
             resource.Body = Blob.valueOf(File.ReadAllText(file));
             resource.Id = ID.valueOf("081" + index.ToString("000000000000"));
+            MockDatabase.doMockInsert(resource);
+            index++;
+        }
+
+        foreach (var pair in RecipesCompat.Resources.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!loaded.Add(pair.Key)) continue;
+            var resource = new StaticResource { Name = pair.Key, Body = new Blob(pair.Value), Id = ID.valueOf("081" + index.ToString("000000000000")) };
             MockDatabase.doMockInsert(resource);
             index++;
         }

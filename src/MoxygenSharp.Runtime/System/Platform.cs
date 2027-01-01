@@ -144,7 +144,7 @@ public static class Trigger
         ?? 0;
 }
 
-public class Blob
+public partial class Blob
 {
     private readonly byte[] data;
     public Blob(byte[] data) { this.data = data ?? Array.Empty<byte>(); }
@@ -153,7 +153,11 @@ public class Blob
     public byte[] bytes() => data;
     public int size() => data.Length;
     public override string ToString() => global::System.Text.Encoding.UTF8.GetString(data);
-    public string toString() => ToString();
+    public string toString()
+    {
+        try { return StrictUtf8.GetString(data); }
+        catch (DecoderFallbackException) { throw new StringException("BLOB is not a valid UTF-8 string"); }
+    }
 }
 
 public static class EncodingUtil

@@ -275,6 +275,8 @@ public static partial class SchemaCatalog
 
         prefix ??= Types.TryGetValue(apiName, out var existing) ? existing.getDescribe().getKeyPrefix() : NextCustomPrefix();
         var fields = CommonFields(apiName).Concat(new[] { Field(apiName, "Name", DisplayType.STRING) });
+        if (apiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
+            fields = fields.Concat(new[] { "DeveloperName", "MasterLabel", "Label", "QualifiedApiName", "NamespacePrefix" }.Select(n => Field(apiName, n, DisplayType.STRING)));
         if (extraFields != null)
         {
             fields = fields.Concat(extraFields);
@@ -292,7 +294,7 @@ public static partial class SchemaCatalog
         foreach (var childType in Types.Values.ToArray())
         {
             var childName = childType.ToString();
-            if (string.IsNullOrWhiteSpace(childName) || (!childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !HasStandardCustomFields(childName)))
+            if (string.IsNullOrWhiteSpace(childName) || (!childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !childName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && !HasStandardCustomFields(childName)))
             {
                 continue;
             }

@@ -117,8 +117,10 @@ private class CoveragePlatformCompatTest {
         Assert.areEqual(1, Limits.getPublishImmediateDML());
         Assert.areEqual(0, Limits.getDmlStatements());
         Assert.areEqual('', log());
+        CoveragePlatformSupport.publisher = UserInfo.getUserId();
         Test.getEventBus().deliver();
         Assert.areEqual('a,b', log());
+        Assert.areEqual(CoveragePlatformSupport.publisher, UserInfo.getUserId());
     }
 
     @IsTest

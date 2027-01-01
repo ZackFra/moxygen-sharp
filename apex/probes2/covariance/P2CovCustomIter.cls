@@ -7,10 +7,13 @@ private class P2CovCustomIter {
         Assert.areEqual(6, t, '6 ;; t');
     }
 
-    class R implements Iterable<Integer>, Iterator<Integer> {
+    public class R implements Iterable<Integer> {
+        public Iterator<Integer> iterator() { return new It(); }
+    }
+
+    public class It implements Iterator<Integer> {
         Integer i = 0;
-        public Iterator<Integer> iterator() { return this; }
         public Boolean hasNext() { return i < 3; }
-        public Integer next() { return ++i; }
+        public Integer next() { i++; return i; }
     }
 }

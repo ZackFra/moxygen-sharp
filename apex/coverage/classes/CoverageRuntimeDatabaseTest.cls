@@ -16,8 +16,12 @@ private class CoverageRuntimeDatabaseTest {
         Assert.isFalse(results[1].isSuccess(), 'live record is not in the bin');
         Assert.areEqual(1, results[1].getErrors().size(), 'error');
 
-        Assert.areEqual(0, [SELECT Id FROM Account WHERE Id = :acct.Id ALL ROWS].size(), 'account gone');
-        Assert.areEqual(0, [SELECT Id FROM Contact WHERE Id = :child.Id ALL ROWS].size(), 'cascaded child gone');
+        Assert.areEqual(0, [SELECT Id FROM Account WHERE Id = :acct.Id].size(), 'account gone');
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Id = :acct.Id ALL ROWS].size(), 'still readable through ALL ROWS');
+        Assert.areEqual(1, [SELECT Id FROM Contact WHERE Id = :child.Id ALL ROWS].size(), 'cascaded child readable');
+        Assert.isFalse(Database.undelete(acct.Id, false).isSuccess(), 'cannot undelete');
+        Assert.isFalse(Database.undelete(child.Id, false).isSuccess(), 'cannot undelete child');
+        Assert.isFalse(Database.emptyRecycleBin(acct.Id).isSuccess(), 'already emptied');
         Assert.areEqual(1, [SELECT Id FROM Account WHERE Id = :kept.Id].size(), 'kept');
 
         delete kept;

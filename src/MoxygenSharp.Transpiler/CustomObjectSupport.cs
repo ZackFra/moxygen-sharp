@@ -203,6 +203,7 @@ public static partial class CustomObjectSupport
 
             prefix++;
         }
+        builder.Append(ShareRegistration(objects));
         EmitStandardRegistration(builder);
 
         foreach (var row in metadataRows)
@@ -229,12 +230,13 @@ public static partial class CustomObjectSupport
             builder.AppendLine("{");
             builder.AppendLine("    public " + custom.Name + "() : base(\"" + custom.Name + "\") { }");
             builder.AppendLine("    public static SObjectType SObjectType => SchemaCatalog.GetType(\"" + custom.Name + "\");");
+            builder.Append(ShareMembers(custom, objects));
             if (metadata)
             {
                 builder.AppendLine("    public string DeveloperName { get => get(\"DeveloperName\") as string; set => put(\"DeveloperName\", value); }");
                 builder.AppendLine("    public string MasterLabel { get => get(\"MasterLabel\") as string; set => put(\"MasterLabel\", value); }");
                 builder.AppendLine("    public string Label { get => get(\"Label\") as string; set => put(\"Label\", value); }");
-                builder.AppendLine("    public static " + custom.Name + " getInstance(string developerName) => First(developerName);");
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string developerName) => ConfigCompat.FindMetadata<" + custom.Name + ">(\"" + custom.Name + "\", developerName);");
             }
             else if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase))
             {
@@ -260,39 +262,7 @@ public static partial class CustomObjectSupport
 
             if (metadata)
             {
-                builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
-                builder.AppendLine("    {");
-                builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
-                builder.AppendLine("        foreach (var row in Database.query(\"SELECT Id, Name FROM " + custom.Name + "\"))");
-                builder.AppendLine("        {");
-                builder.AppendLine("            var typed = row as " + custom.Name + " ?? new " + custom.Name + "();");
-                builder.AppendLine("            if (row is not " + custom.Name + ") { foreach (var field in row.getPopulatedFieldsAsMap()) typed.put(field.Key, field.Value); }");
-                builder.AppendLine("            all.put(typed.Name, typed);");
-                builder.AppendLine("        }");
-                builder.AppendLine("        return all;");
-                builder.AppendLine("    }");
-                builder.AppendLine("    private static " + custom.Name + " First(string name)");
-                builder.AppendLine("    {");
-                builder.AppendLine("        var query = \"SELECT Id, Name\" + FieldList() + \" FROM " + custom.Name + "\";");
-                builder.AppendLine("        if (!string.IsNullOrEmpty(name)) query += \" WHERE DeveloperName = '\" + name.Replace(\"'\", \"\\\\'\") + \"'\";");
-                builder.AppendLine("        query += \" LIMIT 1\";");
-                builder.AppendLine("        var rows = Database.query(query);");
-                builder.AppendLine("        if (rows.size() == 0) return new " + custom.Name + "();");
-                builder.AppendLine("        if (rows[0] is " + custom.Name + " typed) return typed;");
-                builder.AppendLine("        var copy = new " + custom.Name + "();");
-                builder.AppendLine("        foreach (var field in rows[0].getPopulatedFieldsAsMap()) copy.put(field.Key, field.Value);");
-                builder.AppendLine("        return copy;");
-                builder.AppendLine("    }");
-                builder.AppendLine("    private static string FieldList()");
-                builder.AppendLine("    {");
-                builder.AppendLine("        var fields = SchemaCatalog.GetType(\"" + custom.Name + "\").getDescribe().fields.getMap();");
-                builder.AppendLine("        var names = new List<string>();");
-                builder.AppendLine("        foreach (var field in fields.keySet())");
-                builder.AppendLine("        {");
-                builder.AppendLine("            if (!string.Equals(field, \"Id\", StringComparison.OrdinalIgnoreCase) && !string.Equals(field, \"Name\", StringComparison.OrdinalIgnoreCase)) names.add(field);");
-                builder.AppendLine("        }");
-                builder.AppendLine("        return names.size() == 0 ? string.Empty : \", \" + string.Join(\", \", names);");
-                builder.AppendLine("    }");
+                builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll() => ConfigCompat.AllMetadata<" + custom.Name + ">(\"" + custom.Name + "\");");
             }
             foreach (var field in custom.Fields)
             {
@@ -319,7 +289,7 @@ public static partial class CustomObjectSupport
             {
                 foreach (var field in child.Fields)
                 {
-                    if (string.IsNullOrWhiteSpace(field.ReferenceTo) || string.IsNullOrWhiteSpace(field.RelationshipName))
+                    if (string.IsNullOrWhiteSpace(field.ReferenceTo) || string.IsNullOrWhiteSpace(field.RelationshipName) || IsShare(child.Name))
                     {
                         continue;
                     }
@@ -552,11 +522,13 @@ public static partial class CustomObjectSupport
     private static string DisplayType(string type) => (type ?? "Text") switch
     {
         "Checkbox" => "DisplayType.BOOLEAN",
-        "Number" or "Currency" or "Percent" => "DisplayType.DOUBLE",
+        "Number" => "DisplayType.DOUBLE",
+        "Currency" => "DisplayType.CURRENCY",
+        "Percent" => "DisplayType.PERCENT",
         "Date" => "DisplayType.DATE",
         "DateTime" => "DisplayType.DATETIME",
         "Time" => "DisplayType.TIME",
-        "Lookup" or "MasterDetail" or "Hierarchy" => "DisplayType.REFERENCE",
+        "Lookup" or "MasterDetail" or "Hierarchy" or "MetadataRelationship" => "DisplayType.REFERENCE",
         "Email" => "DisplayType.EMAIL",
         "Phone" => "DisplayType.PHONE",
         "Url" => "DisplayType.URL",
@@ -580,6 +552,7 @@ public static partial class CustomObjectSupport
     private static string Getter(CustomField field)
     {
         var name = field.Name;
+        if (field.Type == "MetadataRelationship") return "get(\"" + name + "\")?.ToString()";
         return ClrType(EffectiveType(field)) switch
         {
             "bool?" => "get(\"" + name + "\") as bool?",

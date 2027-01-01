@@ -126,7 +126,16 @@ public abstract class SubParser {
         for (
             String aggregateFunc : AggregateService.SUPPORTED_AGGREGATE_FUNCS
         ) {
-            if (isNext(query, aggregateFunc)) {
+            if (
+                isNext(query, aggregateFunc) &&
+                isNext(
+                    skipWhitespace(
+                        query.subString(aggregateFunc.length())
+                            .replaceFirst('^[A-Za-z0-9_]*', '')
+                    ),
+                    Token.LPAREN
+                )
+            ) {
                 return true;
             }
         }

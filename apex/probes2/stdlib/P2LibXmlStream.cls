@@ -7,6 +7,7 @@ private class P2LibXmlStream {
         Assert.areEqual('r', x.getLocalName(), '\'r\' ;; x.getLocalName()');
         Assert.areEqual('1', x.getAttributeValue(null, 'a'), '\'1\' ;; x.getAttributeValue(null, \'a\')');
         x.nextTag();
-        Assert.areEqual('t', x.getElementText(), '\'t\' ;; x.getElementText()');
+        x.next();
+        Assert.areEqual('t', x.getText(), '\'t\' ;; x.getText()');
     }
 }

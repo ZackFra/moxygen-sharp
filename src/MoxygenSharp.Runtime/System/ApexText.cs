@@ -1,0 +1,176 @@
+using System.Collections;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using ClrType = global::System.Type;
+
+namespace Apex.System;
+
+// String.valueOf and string conversion as user Apex sees them.
+public static class ApexText
+{
+    private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+    private sealed class Shape
+    {
+        public MethodInfo Custom;
+        public (string Name, Func<object, object> Read)[] Fields;
+    }
+
+    private static readonly ConditionalWeakTable<ClrType, Shape> Shapes = new();
+
+    private static readonly ConditionalWeakTable<Assembly, object> Referencing = new();
+
+    private static bool References(Assembly assembly) =>
+        (bool)Referencing.GetValue(assembly, a => a.GetReferencedAssemblies().Any(r => r.Name == typeof(ApexText).Assembly.GetName().Name));
+
+    private static bool IsUser(ClrType type) =>
+        type.IsClass && type.Assembly != typeof(ApexText).Assembly && !typeof(global::System.Exception).IsAssignableFrom(type) &&
+        !typeof(SObject).IsAssignableFrom(type) && !typeof(Delegate).IsAssignableFrom(type) && type.Namespace != "Moxygen" &&
+        References(type.Assembly);
+
+    // Iterating a child relationship that has no rows runs no iterations.
+    public static IEnumerable<T> Children<T>(IEnumerable<T> rows) => rows ?? Enumerable.Empty<T>();
+
+    public static bool Missing(object source, object key) => source is IDictionary map && (key == null ? source is not INullKeyMap { HasNullKey: true } : !map.Contains(key));
+
+    // String.valueOf(null) is null in Apex.
+    public static string ValueOf(object value) => value == null ? null : String.valueOf(value);
+    public static string ValueOf(Date value) => String.valueOf(value);
+
+    // Aggregates and currency fields hold decimals that Apex lets callers cast to Double.
+    public static double ToDouble(object value) => value switch
+    {
+        null => 0,
+        decimal or int or long or float => Convert.ToDouble(value, CultureInfo.InvariantCulture),
+        _ => (double)value
+    };
+
+    private static readonly global::System.Text.RegularExpressions.Regex CastError = new(@"Unable to cast object of type '([^']+)' to type '([^']+)'");
+
+    internal static string CastMessage(string message)
+    {
+        var m = CastError.Match(message ?? "");
+        if (!m.Success || m.Groups[1].Value.Contains('`') || m.Groups[2].Value.Contains('`')) return message;
+        return $"Invalid conversion from runtime type {CastName(m.Groups[1].Value)} to {CastName(m.Groups[2].Value)}";
+    }
+
+    private static string CastName(string name)
+    {
+        switch (name)
+        {
+            case "System.Int32": return "Integer";
+            case "System.Int64": return "Long";
+            case "Apex.System.ID": return "Id";
+        }
+        var dot = name.LastIndexOf('.');
+        return (dot < 0 ? name : name.Substring(dot + 1)).Replace('+', '.');
+    }
+
+    public static string Format(object value) => Format(value, null);
+
+    private static string Format(object value, HashSet<object> path)
+    {
+        switch (value)
+        {
+            case null: return "null";
+            case string s: return s;
+            case bool b: return b ? "true" : "false";
+            case IDictionary map and IApexCollection:
+                return "{" + string.Join(", ", Entries(map).Select(e => Format(e.Key, path) + "=" + Format(e.Value, path))) + "}";
+            case IEnumerable items and IApexCollection:
+                var text = string.Join(", ", items.Cast<object>().Select(i => Format(i, path)));
+                return items is IList ? "(" + text + ")" : "{" + text + "}";
+        }
+
+        var type = value.GetType();
+        if (!IsUser(type)) return Convert.ToString(value, CultureInfo.InvariantCulture);
+        var shape = Shapes.GetValue(type, Describe);
+        if (shape.Custom != null)
+        {
+            try { return (string)shape.Custom.Invoke(value, null); }
+            catch (TargetInvocationException e) when (e.InnerException != null)
+            {
+                global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
+        }
+
+        path ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
+        if (!path.Add(value)) return "(already output)";
+        try
+        {
+            return type.Name + ":[" + string.Join(", ", shape.Fields.Select(f => f.Name + "=" + Format(f.Read(value), path))) + "]";
+        }
+        finally { path.Remove(value); }
+    }
+
+    private static IEnumerable<DictionaryEntry> Entries(IDictionary map)
+    {
+        var e = map.GetEnumerator();
+        while (e.MoveNext()) yield return e.Entry;
+    }
+
+    private static Shape Describe(ClrType type)
+    {
+        var shape = new Shape();
+        var fields = new List<(string, Func<object, object>)>();
+        for (var t = type; t != null && t != typeof(object) && t.Assembly != typeof(ApexText).Assembly; t = t.BaseType)
+        {
+            var custom = t.GetMethod("toString", Members, null, ClrType.EmptyTypes, null);
+            if (shape.Custom == null && custom != null && custom.ReturnType == typeof(string)) shape.Custom = custom;
+            var prefix = t == type ? "" : t.Name + ".";
+            var own = t.GetFields(Members);
+            var props = t.GetProperties(Members);
+            var seen = new HashSet<string>();
+            foreach (var f in own)
+            {
+                var name = f.Name;
+                if (name.StartsWith('<'))
+                {
+                    var end = name.IndexOf(">k__BackingField", StringComparison.Ordinal);
+                    if (end < 0) continue;
+                    name = name.Substring(1, end - 1);
+                }
+                else if (name.StartsWith("__backing_", StringComparison.Ordinal)) name = name.Substring(10);
+                else if (name.StartsWith('_') && props.Any(p => p.Name == name.Substring(1))) name = name.Substring(1);
+                if (seen.Add(name)) fields.Add((prefix + name, f.GetValue));
+            }
+            // Properties without storage still appear, with a null value.
+            foreach (var prop in props)
+                if (prop.GetIndexParameters().Length == 0 && seen.Add(prop.Name)) fields.Add((prefix + prop.Name, _ => null));
+        }
+
+        shape.Fields = fields.OrderBy(f => f.Item1, StringComparer.Ordinal).ToArray();
+        return shape;
+    }
+}
+
+public partial class List<T>
+{
+    public override string ToString() => ApexText.Format(this);
+}
+
+public partial class Set<T>
+{
+    public override string ToString() => ApexText.Format(this);
+}
+
+public partial class Map<TKey, TValue>
+{
+    public override string ToString() => ApexText.Format(this);
+}
+
+// Apex source of every class in the project, including classes that did not compile.
+public static class ApexClassSources
+{
+    public static readonly Dictionary<string, string> Bodies = new(StringComparer.OrdinalIgnoreCase);
+
+    public static void Register(string packed)
+    {
+        using var input = new global::System.IO.Compression.GZipStream(new global::System.IO.MemoryStream(Convert.FromBase64String(packed)), global::System.IO.Compression.CompressionMode.Decompress);
+        using var reader = new global::System.IO.StreamReader(input);
+        foreach (var pair in global::System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(reader.ReadToEnd()))
+            Bodies[pair.Key] = pair.Value;
+    }
+}

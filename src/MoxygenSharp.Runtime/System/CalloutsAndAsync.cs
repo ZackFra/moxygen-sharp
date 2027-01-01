@@ -155,8 +155,10 @@ public static partial class Crypto
             "MD5" => MD5.HashData(bytes),
             "SHA1" or "SHA" => SHA1.HashData(bytes),
             "SHA256" => SHA256.HashData(bytes),
-            "SHA3384" => SHA3_384.HashData(bytes),
-            "SHA3512" => SHA3_512.HashData(bytes),
+            "SHA3224" => Sha3.Hash(bytes, 224),
+            "SHA3256" => Sha3.Hash(bytes, 256),
+            "SHA3384" => Sha3.Hash(bytes, 384),
+            "SHA3512" => Sha3.Hash(bytes, 512),
             "SHA512" => SHA512.HashData(bytes),
             _ => throw new SecurityException("Unsupported digest algorithm: " + algorithm)
         };
@@ -168,6 +170,7 @@ public static partial class Crypto
 
     public static Blob generateAesKey(int size)
     {
+        if (size is not (128 or 192 or 256)) throw new InvalidParameterValueException("Invalid size for AES key generation (must be 128, 192, or 256)");
         var key = new byte[size / 8];
         RandomNumberGenerator.Fill(key);
         return Blob.valueOf(key);
@@ -406,7 +409,7 @@ public static class AsyncRuntime
             JobName = jobName,
             CronExpression = cronExpression,
             State = "WAITING",
-            NextFireTime = Datetime.now().addDays(1),
+            NextFireTime = CronNextFire.After(cronExpression, Datetime.now()) ?? Datetime.now().addDays(1),
             StartTime = Datetime.now(),
             TimesTriggered = 0
         });
@@ -542,10 +545,8 @@ public static class AsyncRuntime
                 }
                 else if (status == "Completed")
                 {
-                    trigger.State = "COMPLETE";
-                    trigger.PreviousFireTime = Datetime.now();
-                    trigger.NextFireTime = null;
-                    trigger.TimesTriggered++;
+                    // Test.stopTest() runs the job without advancing its CronTrigger.
+                    trigger.State = "WAITING";
                 }
                 else if (status == "Failed")
                 {

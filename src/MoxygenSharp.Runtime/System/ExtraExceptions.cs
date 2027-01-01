@@ -2,10 +2,12 @@ namespace Apex.System;
 
 public class AuraHandledException : Exception
 {
-    public AuraHandledException() { }
-    public AuraHandledException(string message) : base(message) { }
-    public AuraHandledException(global::System.Exception inner) : base(inner) { }
-    public AuraHandledException(string message, global::System.Exception inner) : base(message, inner) { }
+    // Apex hides the constructor message; only setMessage changes it.
+    private const string Hidden = "Script-thrown exception";
+    public AuraHandledException() : base(Hidden) { }
+    public AuraHandledException(string message) : base(Hidden) { }
+    public AuraHandledException(global::System.Exception inner) : base(Hidden, inner) { }
+    public AuraHandledException(string message, global::System.Exception inner) : base(Hidden, inner) { }
 }
 
 public class UnsupportedOperationException : Exception

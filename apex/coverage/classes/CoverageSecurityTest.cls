@@ -285,10 +285,10 @@ private class CoverageSecurityTest {
             Assert.isFalse(Database.upsert(new CoverageVault__c(Code__c = '1', Open__c = 'y'), CoverageVault__c.Code__c, AccessLevel.USER_MODE).isCreated());
 
             Boolean caught = false;
-            try { Database.insert(new Contact(LastName = 'No'), AccessLevel.USER_MODE); } catch (DmlException e) { caught = true; }
+            try { Database.insert(new Contact(LastName = 'No'), AccessLevel.USER_MODE); } catch (SecurityException e) { caught = true; }
             Assert.isTrue(caught);
             caught = false;
-            try { Database.delete(v, AccessLevel.USER_MODE); } catch (DmlException e) { caught = true; }
+            try { Database.delete(v, AccessLevel.USER_MODE); } catch (SecurityException e) { caught = true; }
             Assert.isTrue(caught);
 
             List<Database.SaveResult> results = Database.update(new List<CoverageVault__c>{

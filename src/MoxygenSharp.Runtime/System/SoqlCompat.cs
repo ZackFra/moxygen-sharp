@@ -23,6 +23,7 @@ public static class SoqlCompat
     private static readonly Regex AnyFields = new(@"(?<![\w.])FIELDS\s*\(", I);
     private static readonly Regex DateConst = new(@"(?<![\w.:-])\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?(?![\w])", I);
     private static readonly Regex Next90 = new(@"(?<![\w.:])NEXT_90_DAYS\b", I);
+    private static readonly Regex EqualsBind = new(@"(?<![<>!=])(=|!=|<>)\s*:\s*(\w+)", RegexOptions.Compiled);
     private static readonly Regex Glued = new(@"\)(?=[A-Za-z])", RegexOptions.Compiled);
     private static readonly Regex Path = new(@"(?<![\w.:$])(?<!:\s)([A-Za-z_]\w*)\.([A-Za-z_][\w.]*)", RegexOptions.Compiled);
 
@@ -210,6 +211,11 @@ public static class SoqlCompat
         return missing && Field(target, parts[^1]) != null ? SchemaCatalog.NewSObject(target) : null;
     }
 
+    public static bool IsId(object value) => value is ID;
+
+    public static int CompareIds(object left, object right) =>
+        string.CompareOrdinal(DataCompatRuntime.AsId(left)?.to15(), DataCompatRuntime.AsId(right)?.to15() ?? Convert.ToString(right));
+
     public static bool Like(object value, object pattern)
     {
         var text = Convert.ToString(pattern, CultureInfo.InvariantCulture) ?? "";
@@ -289,6 +295,7 @@ public static class SoqlCompat
     {
         if (string.IsNullOrWhiteSpace(soql)) return soql;
         binds = Binds(binds);
+        soql = NormalizeSpacing(soql);
         var masked = DataCompatRuntime.Mask(soql);
         var edits = new List<(int, int, string)>();
         var n = 0;
@@ -300,11 +307,42 @@ public static class SoqlCompat
             binds[name] = value is Datetime t ? t.toDateTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) : value;
             edits.Add((m.Index, m.Length, ":" + name));
         }
+        // `field = :collection` and `field != :collection` mean IN and NOT IN.
+        foreach (Match m in EqualsBind.Matches(masked))
+        {
+            if (!TryBind(binds, m.Groups[2].Value, out var bound) || bound is string || bound is not global::System.Collections.IEnumerable || bound is global::System.Collections.IDictionary) continue;
+            var op = m.Groups[1];
+            edits.Add((op.Index, op.Length, op.Value == "=" ? " IN " : " NOT IN "));
+        }
         foreach (Match m in Glued.Matches(masked)) edits.Add((m.Index + 1, 0, " "));
         // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
         foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
         soql = Apply(soql, edits);
         return Rewrite(soql, null, false);
+    }
+
+    // The engine expects single spaces between tokens; the transpiler can also
+    // drop the whitespace after a closing quote or parenthesis.
+    internal static string NormalizeSpacing(string soql)
+    {
+        var masked = DataCompatRuntime.Mask(soql);
+        var sb = new StringBuilder(soql.Length + 8);
+        var quoted = false;
+        for (var i = 0; i < soql.Length; i++)
+        {
+            var c = masked[i];
+            if (!quoted && char.IsWhiteSpace(c))
+            {
+                while (i + 1 < soql.Length && char.IsWhiteSpace(masked[i + 1])) i++;
+                if (sb.Length > 0 && i + 1 < soql.Length) sb.Append(' ');
+                continue;
+            }
+            sb.Append(soql[i]);
+            if (c != '\'') continue;
+            quoted = !quoted;
+            if (!quoted && i + 1 < soql.Length && char.IsLetter(masked[i + 1])) sb.Append(' ');
+        }
+        return sb.ToString();
     }
 
     internal static string Apply(string text, List<(int Start, int Length, string Text)> edits)
@@ -319,6 +357,12 @@ public static class SoqlCompat
     {
         var shape = Parse(soql);
         if (shape == null) return soql;
+        // `(SELECT Id FROM Account.Contacts)` names the parent before the relationship.
+        if (child && shape.From.IndexOf('.') is > 0 and var dot && Same(shape.From.Substring(0, dot), parent))
+        {
+            soql = soql.Remove(shape.FromEnd - shape.From.Length, dot + 1);
+            shape = Parse(soql);
+        }
         var target = child ? Child(parent, shape.From)?.getChildSObject().ToString() : shape.From;
 
         if (shape.Alias != null && Regex.IsMatch(shape.Alias, @"^[A-Za-z_]\w*$"))

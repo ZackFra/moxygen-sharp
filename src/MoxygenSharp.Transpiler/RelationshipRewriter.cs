@@ -222,10 +222,17 @@ internal sealed partial class StandardFieldRewriter
                     : AssignedTo(masked, start, after, rel.Target);
             }
             else needed = false;
-            if (!needed) continue;
+            var through = !safe && !rel.Children && next.Success && ReadsThrough(masked, rel.Target, after);
+            if (!needed)
+            {
+                if (!through) continue;
+                opens.Add((start, after, declared == "SObject" || custom ? "RelationshipAccess.Through(" : $"RelationshipAccess.Through<{Qualify(rel.Target)}>("));
+                closes.Add((after, start, ")"));
+                continue;
+            }
 
             var target = Qualify(rel.Target);
-            var call = rel.Children ? $"RelationshipAccess.Children<{target}>(" : $"RelationshipAccess.Parent<{target}>(";
+            var call = rel.Children ? $"RelationshipAccess.Children<{target}>(" : $"RelationshipAccess.{(through ? "Through" : "Parent")}<{target}>(";
             if (safe)
             {
                 // Keep null propagation for the rest of the chain.
@@ -255,6 +262,31 @@ internal sealed partial class StandardFieldRewriter
     }
 
     private readonly List<(int Start, int End)> removed = new();
+    private static readonly Regex WriteNext = new(@"\G\s*(?:=(?![=>])|[-+*/]=|\+\+|--)", RegexOptions.Compiled);
+
+    // True when the chain after a parent relationship ends by reading a field.
+    private bool ReadsThrough(string masked, string type, int at)
+    {
+        while (true)
+        {
+            var next = NextAccess.Match(masked, at);
+            if (!next.Success || next.Groups[2].Success) return false;
+            var member = next.Groups[1].Value;
+            at = next.Index + next.Length;
+            var rel = FindRel(type, member);
+            if (rel != null)
+            {
+                if (rel.Children || next.Value.TrimStart().StartsWith('?')) return false;
+                type = rel.Target;
+                continue;
+            }
+            if (member is "IsDeleted" or "ApiName" or "MoxygenFields" or "CreatedBy" or "LastModifiedBy" or "RecordType") return false;
+            if (!HasMember(type, member)) return false;
+            var declared = DeclaredType(type, member);
+            if (declared != null && (declared.StartsWith("List") || declared == "SObject" || IsRecord(declared) || declared is "bool" or "int" or "decimal" or "double")) return false;
+            return !WriteNext.IsMatch(masked, at);
+        }
+    }
 
     private static string Qualify(string type) => "global::Apex.SObjects." + type;
 

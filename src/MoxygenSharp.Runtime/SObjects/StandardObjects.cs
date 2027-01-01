@@ -22,7 +22,7 @@ public partial class Account : SObject
     public string ShippingCity { get => get("ShippingCity") as string; set => put("ShippingCity", value); }
     public string AccountNumber { get => get("AccountNumber") as string; set => put("AccountNumber", value); }
     public string Fax { get => get("Fax") as string; set => put("Fax", value); }
-    public SObject Parent => getSObject("Parent");
+    public SObject Parent { get => getSObject("Parent"); set => AssignParent("Parent", value); }
     public Apex.System.List<Contact> Contacts => CastChildren<Contact>(getSObjects("Contacts"));
     public Apex.System.List<Opportunity> Opportunities => CastChildren<Opportunity>(getSObjects("Opportunities"));
     public Apex.System.List<Task> Tasks => CastChildren<Task>(getSObjects("Tasks"));
@@ -68,7 +68,7 @@ public partial class Contact : SObject
         }
         set => put("HasOptedOutOfEmail", value);
     }
-    public SObject Account => getSObject("Account");
+    public SObject Account { get => getSObject("Account"); set => AssignParent("Account", value); }
 }
 
 public partial class Opportunity : SObject
@@ -83,7 +83,7 @@ public partial class Opportunity : SObject
     public decimal? Amount { get => get("Amount") == null ? null : Convert.ToDecimal(get("Amount")); set => put("Amount", value); }
     public decimal? Probability { get => get("Probability") == null ? null : Convert.ToDecimal(get("Probability")); set => put("Probability", value); }
     public ID Pricebook2Id { get => get("Pricebook2Id") as ID; set => put("Pricebook2Id", value); }
-    public SObject Account => getSObject("Account");
+    public SObject Account { get => getSObject("Account"); set => AssignParent("Account", value); }
 }
 
 public partial class Lead : SObject
@@ -139,8 +139,8 @@ public partial class Case : SObject
     public string Origin { get => get("Origin") as string; set => put("Origin", value); }
     public string CaseNumber { get => get("CaseNumber") as string; set => put("CaseNumber", value); }
     public new string Type { get => get("Type") as string; set => put("Type", value); }
-    public SObject Account => getSObject("Account");
-    public SObject Contact => getSObject("Contact");
+    public SObject Account { get => getSObject("Account"); set => AssignParent("Account", value); }
+    public SObject Contact { get => getSObject("Contact"); set => AssignParent("Contact", value); }
 }
 
 public partial class User : SObject
@@ -185,9 +185,9 @@ public partial class Task : SObject
     public new string Status { get => get("Status") as string; set => put("Status", value); }
     public string Priority { get => get("Priority") as string; set => put("Priority", value); }
     public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
-    public SObject What => getSObject("What");
-    public SObject Who => getSObject("Who");
-    public SObject Account => getSObject("Account");
+    public SObject What { get => getSObject("What"); set => AssignParent("What", value); }
+    public SObject Who { get => getSObject("Who"); set => AssignParent("Who", value); }
+    public SObject Account { get => getSObject("Account"); set => AssignParent("Account", value); }
     public Datetime CompletedDateTime { get => get("CompletedDateTime") as Datetime; set => put("CompletedDateTime", value); }
 }
 
@@ -203,9 +203,9 @@ public partial class Event : SObject
     public Datetime StartDateTime { get => get("StartDateTime") as Datetime; set => put("StartDateTime", value); }
     public Datetime EndDateTime { get => get("EndDateTime") as Datetime; set => put("EndDateTime", value); }
     public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
-    public SObject What => getSObject("What");
-    public SObject Who => getSObject("Who");
-    public SObject Account => getSObject("Account");
+    public SObject What { get => getSObject("What"); set => AssignParent("What", value); }
+    public SObject Who { get => getSObject("Who"); set => AssignParent("Who", value); }
+    public SObject Account { get => getSObject("Account"); set => AssignParent("Account", value); }
 }
 public partial class Campaign : SObject { public Campaign() : base("Campaign") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Campaign"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public partial class Product2 : SObject
@@ -510,7 +510,7 @@ public partial class SetupEntityAccess : SObject
     public ID ParentId { get => AsId(get("ParentId")); set => put("ParentId", value); }
     public ID SetupEntityId { get => AsId(get("SetupEntityId")); set => put("SetupEntityId", value); }
     public string SetupEntityType { get => get("SetupEntityType") as string; set => put("SetupEntityType", value); }
-    public SObject Parent => getSObject("Parent");
+    public SObject Parent { get => getSObject("Parent"); set => AssignParent("Parent", value); }
 
     private static ID AsId(object value)
     {
@@ -830,7 +830,7 @@ public partial class AsyncApexJob : SObject
     public int? TotalJobItems { get => get("TotalJobItems") == null ? null : Convert.ToInt32(get("TotalJobItems")); set => put("TotalJobItems", value); }
     public int? NumberOfErrors { get => get("NumberOfErrors") == null ? null : Convert.ToInt32(get("NumberOfErrors")); set => put("NumberOfErrors", value); }
     public Datetime CompletedDate { get => get("CompletedDate") as Datetime; set => put("CompletedDate", value); }
-    public SObject ApexClass => getSObject("ApexClass");
+    public SObject ApexClass { get => getSObject("ApexClass"); set => AssignParent("ApexClass", value); }
 }
 
 public partial class CronTrigger : SObject
@@ -847,7 +847,7 @@ public partial class CronTrigger : SObject
     public string CronExpression { get => get("CronExpression") as string; set => put("CronExpression", value); }
     public string TimeZoneSidKey { get => get("TimeZoneSidKey") as string; set => put("TimeZoneSidKey", value); }
     public int? TimesTriggered { get => get("TimesTriggered") == null ? null : Convert.ToInt32(get("TimesTriggered")); set => put("TimesTriggered", value); }
-    public SObject CronJobDetail => getSObject("CronJobDetail");
+    public SObject CronJobDetail { get => getSObject("CronJobDetail"); set => AssignParent("CronJobDetail", value); }
 }
 
 public partial class CronJobDetail : SObject

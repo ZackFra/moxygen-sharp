@@ -213,7 +213,9 @@ private class CoveragePlatformExtrasTest {
         try {
             throw new AuraHandledException('nope');
         } catch (AuraHandledException e) {
-            Assert.areEqual('nope', e.getMessage(), 'aura');
+            Assert.areEqual('Script-thrown exception', e.getMessage(), 'aura');
+            e.setMessage('shown');
+            Assert.areEqual('shown', e.getMessage(), 'aura setMessage');
         }
         Assert.areEqual('NONE', LoggingLevel.NONE.name(), 'logging level');
     }

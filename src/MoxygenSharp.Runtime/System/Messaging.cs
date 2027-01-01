@@ -328,7 +328,7 @@ public partial class Messaging
         public string getContentType() => contentType;
     }
 
-    public class SingleEmailMessage
+    public class SingleEmailMessage : Email
     {
         private string subject;
         private string plainTextBody;
@@ -338,19 +338,13 @@ public partial class Messaging
         private List<string> bccAddresses = new();
         private string targetObjectId;
         private string whatId;
-        private string replyTo;
-        private string senderDisplayName;
         private string orgWideEmailAddressId;
         private string charset;
         private string inReplyTo;
         private string references;
-        private string templateId;
         private string templateName;
         private string emailPriority = "Normal";
         private string optOutPolicy = "SEND";
-        private bool saveAsActivity = true;
-        private bool useSignature = true;
-        private bool bccSender;
         private bool treatBodiesAsTemplate;
         private bool treatTargetObjectAsRecipient = true;
         private Map<string, string> customHeaders;
@@ -381,14 +375,6 @@ public partial class Messaging
         public string getWhatId() => whatId;
         public void setFileAttachments(EmailFileAttachment[] attachments) => fileAttachments = attachments ?? Array.Empty<EmailFileAttachment>();
         public EmailFileAttachment[] getFileAttachments() => fileAttachments;
-        public void setSaveAsActivity(bool value) => saveAsActivity = value;
-        public bool getSaveAsActivity() => saveAsActivity;
-        public void setUseSignature(bool value) => useSignature = value;
-        public bool getUseSignature() => useSignature;
-        public void setSenderDisplayName(string value) => senderDisplayName = value;
-        public string getSenderDisplayName() => senderDisplayName;
-        public void setReplyTo(string value) => replyTo = value;
-        public string getReplyTo() => replyTo;
         public void setOrgWideEmailAddressId(ID value) => orgWideEmailAddressId = value?.ToString();
         public void setOrgWideEmailAddressId(string value) => orgWideEmailAddressId = value;
         public string getOrgWideEmailAddressId() => orgWideEmailAddressId;
@@ -396,15 +382,10 @@ public partial class Messaging
         public string getCharset() => charset;
         public void setInReplyTo(string value) => inReplyTo = value;
         public string getInReplyTo() => inReplyTo;
-        public void setBccSender(bool value) => bccSender = value;
-        public bool getBccSender() => bccSender;
         public void setEmailPriority(string value) => emailPriority = value;
         public string getEmailPriority() => emailPriority;
         public void setReferences(string value) => references = value;
         public string getReferences() => references;
-        public void setTemplateId(ID value) => templateId = value?.ToString();
-        public void setTemplateId(string value) => templateId = value;
-        public string getTemplateId() => templateId;
         public void setTemplateName(string value) => templateName = value;
         public string getTemplateName() => templateName;
         public void setDocumentAttachments(ID[] values) => documentAttachments = CopyIds(values);
@@ -504,22 +485,14 @@ public partial class Messaging
         }
     }
 
-    public class MassEmailMessage
+    public class MassEmailMessage : Email
     {
         private string description;
-        private string templateId;
         private List<ID> targetObjectIds = new();
         private List<ID> whatIds = new();
-        private bool saveAsActivity = true;
-        private bool useSignature = true;
-        private string senderDisplayName;
-        private string replyTo;
 
         public void setDescription(string value) => description = value;
         public string getDescription() => description;
-        public void setTemplateId(ID value) => templateId = value?.ToString();
-        public void setTemplateId(string value) => templateId = value;
-        public string getTemplateId() => templateId;
         public void setTargetObjectIds(ID[] values) => targetObjectIds = CopyIds(values);
         public void setTargetObjectIds(List<ID> values) => targetObjectIds = CopyIds(values);
         public void setTargetObjectIds(string[] values) => targetObjectIds = CopyIds(values);
@@ -530,14 +503,6 @@ public partial class Messaging
         public void setWhatIds(string[] values) => whatIds = CopyIds(values);
         public void setWhatIds(List<string> values) => whatIds = CopyIds(values);
         public List<ID> getWhatIds() => whatIds;
-        public void setSaveAsActivity(bool value) => saveAsActivity = value;
-        public bool getSaveAsActivity() => saveAsActivity;
-        public void setUseSignature(bool value) => useSignature = value;
-        public bool getUseSignature() => useSignature;
-        public void setSenderDisplayName(string value) => senderDisplayName = value;
-        public string getSenderDisplayName() => senderDisplayName;
-        public void setReplyTo(string value) => replyTo = value;
-        public string getReplyTo() => replyTo;
 
         private static List<ID> CopyIds(IEnumerable<ID> values)
         {

@@ -245,8 +245,27 @@ internal static class CheckRun
             var errors = Errors(compilation.GetDiagnostics());
             if (errors.Count == 0)
             {
+                if (CheckRunLazyStatics.Apply(compilation, t => sources.ContainsKey(t.FilePath), ParseOptions) is { } lazy) compilation = lazy;
+                else
+                {
+                    var resettable = compilation;
+                    foreach (var tree in compilation.SyntaxTrees.Where(t => sources.ContainsKey(t.FilePath)))
+                    {
+                        var rewritten = CheckRunStatics.Rewrite(tree);
+                        if (rewritten != tree) resettable = resettable.ReplaceSyntaxTree(tree, rewritten);
+                    }
+                    if (Errors(resettable.GetDiagnostics()).Count == 0) compilation = resettable;
+                }
                 using var stream = File.Create(dll);
-                var emitted = compilation.Emit(stream);
+                var debug = compilation;
+                foreach (var tree in compilation.SyntaxTrees.Where(t => t.Encoding == null))
+                    debug = debug.ReplaceSyntaxTree(tree, CSharpSyntaxTree.ParseText(tree.ToString(), ParseOptions, tree.FilePath, Encoding.UTF8));
+                var emitted = debug.Emit(stream, options: new Microsoft.CodeAnalysis.Emit.EmitOptions(debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.Embedded));
+                if (!emitted.Success)
+                {
+                    stream.SetLength(0);
+                    emitted = compilation.Emit(stream);
+                }
                 if (emitted.Success) { built = true; break; }
                 errors = Errors(emitted.Diagnostics);
             }
@@ -301,6 +320,8 @@ internal static class CheckRun
         if (runnable.Count > 0)
         {
             File.WriteAllText(dll + ".json", JsonSerializer.Serialize(runnable.Select(t => new[] { t.Class, t.Method })));
+            var apexFiles = results.Where(r => r.Success).GroupBy(r => Path.GetFullPath(r.OutputPath)).ToDictionary(g => g.Key, g => g.First().SourcePath);
+            CheckRunLines.Save(dll, compilation.SyntaxTrees.Where(t => apexFiles.ContainsKey(t.FilePath)).Select(t => (t.FilePath, apexFiles[t.FilePath], t.ToString())));
             Supervise(dll, runnable, TimeSpan.FromSeconds(report.TimeoutSeconds), report.Isolate);
             var names = new HashSet<string>(results.Select(r => Path.GetFileNameWithoutExtension(r.SourcePath)), StringComparer.OrdinalIgnoreCase);
             foreach (var tree in trees.Where(t => sources.ContainsKey(t.FilePath)))
@@ -489,7 +510,9 @@ internal static class CheckRun
         var tests = JsonSerializer.Deserialize<string[][]>(File.ReadAllText(dll + ".json"));
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(dll);
         System.Runtime.CompilerServices.RuntimeHelpers.RunModuleConstructor(assembly.ManifestModule.ModuleHandle);
+        CheckRunLines.Load(dll);
         MoxygenBootstrap.Reset();
+        var resetStatics = CheckRunStatics.Create();
         const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
         for (var i = from; i < to; i++)
@@ -503,11 +526,15 @@ internal static class CheckRun
                 var methods = type.GetMethods(flags);
                 var method = methods.First(m => m.Name == tests[i][1] && m.GetCustomAttribute<Apex.ApexSharp.NUnit.TestAttribute>() != null);
                 MoxygenBootstrap.Reset();
+                if (i > from) resetStatics(assembly);
+                Apex.System.StaticGeneration.Next();
                 object instance = method.IsStatic ? null : Activator.CreateInstance(type, true);
                 phase = "@TestSetup: ";
                 foreach (var setup in methods.Where(m => m.GetCustomAttribute<NUnit.Framework.SetUpAttribute>() != null))
                     setup.Invoke(setup.IsStatic ? null : instance ?? Activator.CreateInstance(type, true), null);
                 phase = "";
+                // @TestSetup runs in its own transaction.
+                if (methods.Any(m => m.GetCustomAttribute<NUnit.Framework.SetUpAttribute>() != null)) Apex.System.StaticGeneration.Next();
                 method.Invoke(instance, null);
                 Send(new Message(i, Pass, Ms: clock.ElapsedMilliseconds));
             }

@@ -24,7 +24,7 @@ public static class VisualEditor
         private readonly object value;
         private readonly bool selected;
         public DataRow(string label, object value) : this(label, value, false) { }
-        public DataRow(string label, object value, bool selected) { this.label = label; this.value = value; this.selected = selected; }
+        public DataRow(string label, object value, bool selected) { this.label = label; this.value = ApexBoxing.Unbox(value); this.selected = selected; }
         public string getLabel() => label;
         public object getValue() => value;
         public bool isSelected() => selected;

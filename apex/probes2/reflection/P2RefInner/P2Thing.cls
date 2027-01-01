@@ -1,1 +1,1 @@
-public class P2Thing { public class Inner {} }
+public class P2Thing { public class Nested {} }

@@ -29,10 +29,10 @@ public partial class Database
         foreach (var id in ids)
         {
             var result = new EmptyRecycleBinResult { id = id };
-            if (id != null && CorpusApiRuntime.IsDeleted(id))
+            if (DataCompatRuntime.InRecycleBin(id))
             {
-                foreach (var child in DataCompatRuntime.TakeCascaded(id)) CorpusApiRuntime.Purge(child);
-                CorpusApiRuntime.Purge(id);
+                foreach (var child in DataCompatRuntime.TakeCascaded(id)) DataCompatRuntime.EmptyFromBin(child);
+                DataCompatRuntime.EmptyFromBin(id);
                 result.success = true;
             }
             else

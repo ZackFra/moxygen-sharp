@@ -249,6 +249,7 @@ public static class EventBusRuntime
             lastError = chunk[0].LastError
         };
         var outer = Current;
+        var user = SecurityRuntime.RunAsAutomatedProcess();
         var savepoint = Mark();
         Current = context;
         try
@@ -269,6 +270,7 @@ public static class EventBusRuntime
         finally
         {
             Current = outer;
+            user.Dispose();
         }
     }
 

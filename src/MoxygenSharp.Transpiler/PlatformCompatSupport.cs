@@ -113,6 +113,38 @@ internal static class PlatformCompatSupport
             }
         }
 
+        foreach (var (suffix, method) in new[] { (".permissionsetgroup-meta.xml", "RegisterGroup"), (".app-meta.xml", "RegisterApp") })
+        {
+            foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*" + suffix, SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.Ordinal))
+            {
+                var name = Path.GetFileName(file);
+                name = name.Substring(0, name.Length - suffix.Length);
+                calls.AppendLine($"        RecipesCompat.{method}({DescribeMetadataSupport.Literal(name)}, {DescribeMetadataSupport.Literal(File.ReadAllText(file))});");
+            }
+        }
+
+        if (sources.Any(s => s.Contains("ApiVersion", StringComparison.OrdinalIgnoreCase)))
+        {
+            var versions = new StringBuilder();
+            foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*.cls-meta.xml", SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.Ordinal))
+            {
+                var m = Regex.Match(File.ReadAllText(file), @"<apiVersion>\s*([\d.]+)\s*</apiVersion>");
+                var name = Path.GetFileName(file);
+                if (m.Success) versions.Append(name.Substring(0, name.Length - ".cls-meta.xml".Length)).Append('=').Append(m.Groups[1].Value).Append(';');
+            }
+            if (versions.Length > 0) calls.AppendLine($"        RecipesCompat.RegisterApiVersions({DescribeMetadataSupport.Literal(versions.ToString())});");
+        }
+
+        if (sources.Any(s => Regex.IsMatch(s, @"\bFROM\s+StaticResource\b", RegexOptions.IgnoreCase)))
+        {
+            var folders = dirs.SelectMany(d => Directory.GetDirectories(d, "staticresources", SearchOption.AllDirectories)).Distinct();
+            foreach (var file in folders.SelectMany(Directory.GetFiles).OrderBy(f => f, StringComparer.Ordinal))
+            {
+                if (file.EndsWith("-meta.xml", StringComparison.OrdinalIgnoreCase) || new FileInfo(file).Length > MaxEmbeddedResource) continue;
+                calls.AppendLine($"        RecipesCompat.RegisterResource({DescribeMetadataSupport.Literal(Path.GetFileNameWithoutExtension(file))}, \"{Convert.ToBase64String(File.ReadAllBytes(file))}\");");
+            }
+        }
+
         if (calls.Length == 0) return null;
         return "using Apex.System;\n\nnamespace Apex.SObjects;\n\ninternal static class MoxygenPlatformRegistration\n{\n" +
             "    [global::System.Runtime.CompilerServices.ModuleInitializer]\n    internal static void Register()\n    {\n" + calls + "    }\n}\n";

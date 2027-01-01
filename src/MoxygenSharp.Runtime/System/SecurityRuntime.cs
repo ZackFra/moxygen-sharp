@@ -12,13 +12,14 @@ internal enum Crud { None = 0, Read = 1, Create = 2, Edit = 4, Delete = 8, ViewA
 // Effective user for System.runAs and the object and field permissions that
 // user holds. Permissions come from profile and permission set metadata and
 // are stored as ObjectPermissions and FieldPermissions rows.
-public static class SecurityRuntime
+public static partial class SecurityRuntime
 {
     public static readonly ID DefaultUserId = ID.valueOf("005000000000001");
     public static readonly ID AdminProfileId = ID.valueOf("00e000000000001");
     public static readonly ID DefaultRoleId = ID.valueOf("00E000000000001");
     internal const string AdminProfile = "System Administrator";
     internal const string StandardProfile = "Standard User";
+    internal const string MarketingProfile = "Marketing User";
     internal const string MinimumProfile = "Minimum Access - Salesforce";
 
     private sealed class Definition
@@ -45,7 +46,7 @@ public static class SecurityRuntime
 
     private static readonly Dictionary<string, Definition> Definitions = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<ID, Definition> BySet = new();
-    private static readonly Regex SetupQuery = new(@"(?<![\w])(Profile|PermissionSet|PermissionSetAssignment|ObjectPermissions|FieldPermissions|ObjectPerms|FieldPerms|SetupEntityAccess)(?![\w])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex SetupQuery = new(@"(?<![\w])(Profile|PermissionSet|PermissionSetGroup|PermissionSetAssignment|ObjectPermissions|FieldPermissions|ObjectPerms|FieldPerms|SetupEntityAccess)(?![\w])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static SObject current;
     private static int suspended;
@@ -61,7 +62,7 @@ public static class SecurityRuntime
         var definition = new Definition { Name = isProfile ? ProfileName(name) : name, IsProfile = isProfile };
         definition.Label = Text(root, "label") ?? definition.Name;
         definition.Description = Text(root, "description");
-        definition.Standard = isProfile && definition.Name == StandardProfile;
+        definition.Standard = isProfile && (definition.Name == StandardProfile || definition.Name == MarketingProfile);
         if (definition.Standard) AddStandardGrants(definition);
 
         foreach (var node in root.Elements())
@@ -113,6 +114,7 @@ public static class SecurityRuntime
         {
             "admin" or "system_administrator" => AdminProfile,
             "standard" => StandardProfile,
+            "marketingprofile" => MarketingProfile,
             _ => name
         };
     }
@@ -162,12 +164,14 @@ public static class SecurityRuntime
             }
         }
 
-        return new Scope(() => current = previous);
+        UserClock.Use(IsAutomatedProcess ? null : UserText("TimeZoneSidKey", null));
+        return new Scope(() => { current = previous; UserClock.Use(IsAutomatedProcess ? null : UserText("TimeZoneSidKey", null)); });
     }
 
     public static void Reset()
     {
         current = null;
+        UserClock.Use(null);
         sentinel = null;
         suspended = 0;
         BySet.Clear();
@@ -212,6 +216,7 @@ public static class SecurityRuntime
 
     public static bool PrepareQuery(string query)
     {
+        PrepareAutomatedProcess(query);
         if (query == null || query.IndexOf('p') < 0 && query.IndexOf('P') < 0 || !SetupQuery.IsMatch(query)) return false;
         Seed();
         return true;
@@ -239,6 +244,7 @@ public static class SecurityRuntime
             Find("P:" + StandardProfile) ?? StandardDefinition(),
             Find("P:" + MinimumProfile) ?? new Definition { Name = MinimumProfile, Label = MinimumProfile, IsProfile = true }
         };
+        profiles.Add(Find("P:" + MarketingProfile) ?? StandardDefinition(MarketingProfile));
         profiles.AddRange(Definitions.Values.Where(d => d.IsProfile && !profiles.Any(p => Same(p.Name, d.Name))).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase));
         var sets = Definitions.Values.Where(d => !d.IsProfile).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
@@ -326,13 +332,14 @@ public static class SecurityRuntime
         }
 
         foreach (var set in sets) Emit(set, null);
+        RecipesCompat.SeedGroups(BySet.Where(p => !p.Value.IsProfile).ToDictionary(p => p.Value.Name, p => p.Key, StringComparer.OrdinalIgnoreCase));
     }
 
     private static Definition Find(string key) => Definitions.TryGetValue(key, out var d) ? d : null;
 
-    private static Definition StandardDefinition()
+    private static Definition StandardDefinition(string name = StandardProfile)
     {
-        var d = new Definition { Name = StandardProfile, Label = StandardProfile, IsProfile = true, Standard = true };
+        var d = new Definition { Name = name, Label = name, IsProfile = true, Standard = true };
         AddStandardGrants(d);
         return d;
     }
@@ -342,6 +349,10 @@ public static class SecurityRuntime
     {
         foreach (var name in new[] { "Account", "Contact", "Lead", "Opportunity", "Case", "Asset", "Contract", "Order", "Quote", "Document" }) d.Objects[name] = Crud.All;
         foreach (var name in new[] { "Campaign", "Product2", "Pricebook2", "Solution" }) d.Objects[name] = Crud.Read;
+        if (d.Name != MarketingProfile) return;
+        d.Objects["Case"] = Crud.Read;
+        d.Objects["Campaign"] = Crud.All;
+        d.Fields["Account.Tradestyle"] = Crud.None;
     }
 
     // ---------- Evaluation ----------
@@ -366,6 +377,7 @@ public static class SecurityRuntime
     {
         var grant = new Grant();
         var profile = ProfileId;
+        if (IsAutomatedProcess) { grant.Full = true; return grant; }
         // Users created without a profile keep the historical full access.
         if (profile == null || profile == AdminProfileId) { grant.Full = true; return grant; }
         Seed();
@@ -468,7 +480,7 @@ public static class SecurityRuntime
     };
 
     private static bool Governed(string name) =>
-        Permissioned.Contains(name) || (name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(name)));
+        Permissioned.Contains(name) || EventBusRuntime.IsEvent(name) || (name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(name)));
 
     internal static Crud ObjectAccess(Grant grant, string name)
     {
@@ -520,7 +532,7 @@ public static class SecurityRuntime
     {
         var name = field.getName();
         if (SystemFields.Contains(name) || field.isMasterDetail() || field.Metadata?.Required == true) return false;
-        if (field.isCustom()) return !target.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(target));
+        if (field.isCustom()) return !EventBusRuntime.IsEvent(target) && !target.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(target));
         if (!field.isNillable() || AlwaysGranted.Contains(target + "." + name) || DataCompatRuntime.IsRequiredStandard(target, name)) return false;
         return Governed(target) || Inherited.ContainsKey(target) || Same(target, "Task") || Same(target, "Event");
     }

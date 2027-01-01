@@ -15,6 +15,8 @@ internal static class FieldConstraints
 
     internal static void Invalidate(string name) => Cache.Remove(name);
 
+    internal static bool Applies(SObject record) => For(record) != null || SchemaCatalog.IsListCustomSetting(record?.ApiName);
+
     internal static DescribeFieldResult[] For(SObject record)
     {
         var name = record?.ApiName;
@@ -121,6 +123,7 @@ internal static class FieldConstraints
         internal List<Database.Error> Check(SObject record, SObject prior)
         {
             var errors = new List<Database.Error>();
+            if (record != null && SchemaCatalog.IsListCustomSetting(record.ApiName)) CheckListSetting(record, prior, errors);
             var fields = For(record);
             if (fields == null)
             {
@@ -203,6 +206,9 @@ internal static class FieldConstraints
         // Records the unique values of an accepted row for later rows in the batch.
         internal void Accept(SObject record, SObject prior)
         {
+            if (prior == null && record != null && SchemaCatalog.IsListCustomSetting(record.ApiName) && record.GetStoredField("Name") is string listName)
+                ListNames(record.ApiName)[listName] = listName;
+
             foreach (var field in For(record) ?? Array.Empty<DescribeFieldResult>())
             {
                 var name = field.getName();
@@ -225,6 +231,21 @@ internal static class FieldConstraints
                     values[Key(value)] = owner;
                 }
             }
+        }
+
+        // Salesforce rejects duplicate list custom setting names within one DML statement.
+        private void CheckListSetting(SObject record, SObject prior, List<Database.Error> errors)
+        {
+            if (prior != null || record.GetStoredField("Name") is not string name || IsBlank(name)) return;
+            if (ListNames(record.ApiName).ContainsKey(name))
+                errors.add(Error("FIELD_INTEGRITY_EXCEPTION", "There is already an item in this list with the name " + name, "Name"));
+        }
+
+        private Dictionary<string, string> ListNames(string objectName)
+        {
+            var cacheKey = objectName + ".Name";
+            if (!taken.TryGetValue(cacheKey, out var values)) taken[cacheKey] = values = new Dictionary<string, string>(StringComparer.Ordinal);
+            return values;
         }
 
         private Dictionary<string, string> Taken(string objectName, DescribeFieldResult field)

@@ -44,6 +44,12 @@ internal static class SoqlCompatSupport
         {
             apex = apex.Replace("String regexPattern =", "if (SoqlCompat.Active) { return SoqlCompat.Like(sObjectFieldValue, fieldValue); }\n        String regexPattern =");
         }
+        else if (System.Text.RegularExpressions.Regex.Match(apex, @"class (Greater|Less)Than(OrEqual)?Handler ") is { Success: true } cmp)
+        {
+            var op = (cmp.Groups[1].Value == "Greater" ? ">" : "<") + (cmp.Groups[2].Success ? "=" : "");
+            apex = apex.Replace("throw new QueryException('Invalid field type');",
+                $"if (SoqlCompat.Active && SoqlCompat.IsId(sObjectFieldValue)) {{ return SoqlCompat.CompareIds(sObjectFieldValue, fieldValue) {op} 0; }}\n            throw new QueryException('Invalid field type');");
+        }
         return apex;
     }
 

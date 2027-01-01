@@ -41,15 +41,17 @@ public static partial class Soql
             : Database.countQueryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
     }
 
-    public static void insert<T>(T record) where T : SObject => Database.insert(record);
+    private static T Present<T>(T record) where T : SObject => record ?? throw new NullPointerException(ApexExceptions.NullMessage);
+
+    public static void insert<T>(T record) where T : SObject => Database.insert(Present(record));
     public static void insert<T>(Apex.System.List<T> records) where T : SObject => Database.insert(ToSObjects(records));
-    public static void update<T>(T record) where T : SObject => Database.update(record);
+    public static void update<T>(T record) where T : SObject => Database.update(Present(record));
     public static void update<T>(Apex.System.List<T> records) where T : SObject => Database.update(ToSObjects(records));
-    public static void delete<T>(T record) where T : SObject => Database.delete(record);
+    public static void delete<T>(T record) where T : SObject => Database.delete(Present(record));
     public static void delete<T>(Apex.System.List<T> records) where T : SObject => Database.delete(ToSObjects(records));
     public static void undelete<T>(T record) where T : SObject => Database.undelete(record, true);
     public static void undelete<T>(Apex.System.List<T> records) where T : SObject => Database.undelete(ToSObjects(records), true);
-    public static void upsert<T>(T record) where T : SObject => Database.upsert(record);
+    public static void upsert<T>(T record) where T : SObject => Database.upsert(Present(record));
     public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(record, externalIdField);
     public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));
     public static void upsert<T>(Apex.System.List<T> records, string externalIdField) where T : SObject
@@ -96,7 +98,7 @@ public static partial class Soql
 
             var safe = "p" + i;
             rewritten = rewritten.Substring(0, names[i].Index) + ":" + safe + rewritten.Substring(names[i].Index + names[i].Length);
-            binds.put(safe, parameters[i]);
+            binds.put(safe, ApexBoxing.UnboxDeep(parameters[i]));
         }
 
         soql = rewritten;

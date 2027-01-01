@@ -2,6 +2,7 @@ public class CoveragePlatformSupport {
     public static List<String> received = new List<String>();
     public static List<String> errors = new List<String>();
     public static String batchError;
+    public static Id publisher;
     public static Integer asyncQueries;
     public static Integer asyncCpu;
     public static Integer asyncUsed;
@@ -26,7 +27,8 @@ public class CoveragePlatformSupport {
             } else {
                 Assert.isNotNull(e.ReplayId);
                 Assert.isNotNull(e.EventUuid);
-                Assert.areEqual(UserInfo.getUserId(), e.CreatedById);
+                Assert.areEqual(publisher, e.CreatedById);
+                Assert.areEqual('AutomatedProcess', UserInfo.getUserType());
                 received.add(msg);
             }
         }

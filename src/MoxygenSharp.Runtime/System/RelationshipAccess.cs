@@ -14,6 +14,8 @@ public partial class SObject
         (assignedParents ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(relationship);
     }
 
+    internal bool HasAssignedParents => assignedParents is { Count: > 0 };
+
     internal void ResolveAssignedParents()
     {
         if (assignedParents == null) return;
@@ -57,12 +59,37 @@ public partial class SObject
 }
 
 // Typed relationship access used by transpiled Apex.
-public static class RelationshipAccess
+public static partial class RelationshipAccess
 {
     internal static void Resolve(IEnumerable<SObject> records)
     {
         if (records == null) return;
         foreach (var record in records) record?.ResolveAssignedParents();
+    }
+
+    // A heterogeneous insert runs one chunk per type, so children can refer
+    // by external id to parents inserted earlier in the same list.
+    internal static List<Database.SaveResult> InsertInChunks(List<SObject> records, bool allOrNone)
+    {
+        if (records == null || records.Count < 2 || !records.Any(r => r != null && r.HasAssignedParents)) return null;
+        var first = records[0]?.ApiName;
+        if (records.Any(r => r == null) || records.All(r => SoqlCompat.Same(r.ApiName, first))) return null;
+        var results = new List<Database.SaveResult>();
+        var savepoint = allOrNone ? Database.setSavepoint() : null;
+        try
+        {
+            for (var start = 0; start < records.Count;)
+            {
+                var chunk = new List<SObject>();
+                var type = records[start].ApiName;
+                while (start < records.Count && SoqlCompat.Same(records[start].ApiName, type)) chunk.Add(records[start++]);
+                Resolve(chunk);
+                ActivityAccountRuntime.Prepare(chunk);
+                results.AddRange(Database.InsertChunk(chunk, allOrNone));
+            }
+        }
+        catch when (savepoint != null) { Database.rollback(savepoint); throw; }
+        return results;
     }
 
     public static SObject Assign(SObject record, string relationship, SObject parent)

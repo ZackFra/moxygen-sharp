@@ -17,7 +17,10 @@ public sealed class ID : IEquatable<ID>
 
     public SObjectType getSObjectType() => SchemaCatalog.TypeFromId(this);
     public string to15() => value.Length >= 15 ? value.Substring(0, 15) : value;
-    public override string ToString() => value;
+    private bool shortForm;
+    internal ID AsShort() => new ID(value) { shortForm = true };
+    public static object Widen(object v) => v is ID { shortForm: true } id ? new ID(id.value) : v;
+    public override string ToString() => shortForm ? to15() : value;
     public string toString() => value;
 
     public bool Equals(ID other) => other != null && string.Equals(to15(), other.to15(), StringComparison.OrdinalIgnoreCase);

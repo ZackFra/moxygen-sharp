@@ -10,6 +10,6 @@ private class P2OopDiamond {
     interface Root { String a(); }
     interface L extends Root {}
     interface R extends Root {}
-    interface D extends L, R {}
-    class Impl implements D { public String a() { return 'a'; } }
+    interface D extends L {}
+    class Impl implements D, R { public String a() { return 'a'; } }
 }

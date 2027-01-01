@@ -40,7 +40,7 @@ public static class CustomSettingRuntime
             return Copy(apiName, organizationRow);
         }
 
-        return SchemaCatalog.NewSObject(apiName);
+        return Empty(apiName);
     }
 
     public static SObject GetValues(string apiName, string owner)
@@ -77,14 +77,17 @@ public static class CustomSettingRuntime
     public static Map<string, SObject> GetListAll(string apiName)
     {
         var all = new Map<string, SObject>();
+        var index = -1;
         foreach (var row in LoadRows(apiName))
         {
+            index++;
             var name = Convert.ToString(row.GetStoredField("Name") ?? row.get("Name"));
             if (string.IsNullOrWhiteSpace(name))
             {
                 continue;
             }
 
+            if (all.containsKey(name)) throw new ListException("Row with duplicate Name at index: " + index);
             all.put(name, Copy(apiName, row));
         }
 
@@ -93,7 +96,7 @@ public static class CustomSettingRuntime
 
     private static SObject Merge(string apiName, string ownerId, SObject lowest, SObject middle, SObject highest)
     {
-        var merged = SchemaCatalog.NewSObject(apiName);
+        var merged = Empty(apiName);
         Overlay(merged, highest);
         Overlay(merged, middle);
         Overlay(merged, lowest);
@@ -104,6 +107,21 @@ public static class CustomSettingRuntime
 
         merged.put("SetupOwnerId", ID.valueOf(ownerId));
         return merged;
+    }
+
+    // Unset checkboxes read as false.
+    private static SObject Empty(string apiName)
+    {
+        var record = SchemaCatalog.NewSObject(apiName);
+        var fields = SchemaCatalog.GetType(apiName)?.getDescribe()?.fields?.getMap();
+        if (record == null || fields == null) return record;
+        foreach (var token in fields.Values)
+        {
+            var field = token.getDescribe();
+            if (field.isCustom() && field.getType() == DisplayType.BOOLEAN) record.put(field.getName(), false);
+        }
+
+        return record;
     }
 
     private static void Overlay(SObject target, SObject source)
@@ -126,7 +144,7 @@ public static class CustomSettingRuntime
 
     private static SObject Copy(string apiName, SObject source)
     {
-        var copy = SchemaCatalog.NewSObject(apiName);
+        var copy = Empty(apiName);
         Overlay(copy, source);
         var owner = source.GetStoredField("SetupOwnerId") ?? source.get("SetupOwnerId");
         if (owner != null)
@@ -144,7 +162,8 @@ public static class CustomSettingRuntime
             return new QueryRows();
         }
 
-        return Database.query("SELECT " + FieldList(apiName) + " FROM " + apiName) ?? new QueryRows();
+        // Custom setting accessors read the cache and use no SOQL limit.
+        return new QueryRows(LocalDatabase.QueryHandler?.Invoke("SELECT " + FieldList(apiName) + " FROM " + apiName, new Map<string, object>()) ?? new List<SObject>());
     }
 
     private static string FieldList(string apiName)

@@ -67,7 +67,7 @@ internal sealed class LocalFinalizerContext : FinalizerContext
     public ParentJobResult getResult() => Error == null ? ParentJobResult.SUCCESS : ParentJobResult.UNHANDLED_EXCEPTION;
 }
 
-public class AsyncOptions
+public partial class AsyncOptions
 {
     public int? MaximumQueueableStackDepth { get; set; }
     public int? MinimumQueueableDelayInMinutes { get; set; }
@@ -102,7 +102,7 @@ public partial class System
     public static ID enqueueJob(Queueable job, AsyncOptions options)
     {
         if (options?.MaximumQueueableStackDepth is <= 0) throw new AsyncException("Maximum stack depth must be greater than zero.");
-        return CorpusApiRuntime.EnqueueWith(options, () => enqueueJob(job, options?.MinimumQueueableDelayInMinutes ?? 0));
+        return AsyncCompat.Enqueue(options, () => CorpusApiRuntime.EnqueueWith(options, () => enqueueJob(job, options?.MinimumQueueableDelayInMinutes ?? 0)));
     }
 }
 
@@ -178,6 +178,7 @@ public static class CorpusApiRuntime
     public static void Reset()
     {
         Options.Clear();
+        AsyncCompat.Reset();
         pendingOptions = null;
         inQueueable = false;
         attached = null;
@@ -185,10 +186,12 @@ public static class CorpusApiRuntime
         MaxQueueDepth = null;
         seeded = 0;
         SeededFields.Clear();
+        SeededCalculated.Clear();
         Entities.Clear();
         Access.Clear();
         Request.Reset();
         EventBus.Reset();
+        PlatformApi2Runtime.Reset();
     }
 
     internal static SObject Stored(ID id)
@@ -300,6 +303,7 @@ public static class CorpusApiRuntime
 
     internal static void AfterSave(SObject record, ID id)
     {
+        RecipesCompat.AfterSave(record, record.Id ?? id);
         switch (record.ApiName)
         {
             case "Event":
@@ -366,6 +370,12 @@ public static class CorpusApiRuntime
 
     private static string Developer(string name) => name.Contains("__") ? name.Substring(0, name.IndexOf("__", StringComparison.Ordinal)) : name;
 
+    internal static ID EntityId(string name)
+    {
+        SeedEntities();
+        return Entities.GetValueOrDefault(name);
+    }
+
     private static void SeedEntities()
     {
         foreach (var type in SchemaCatalog.AllTypes())
@@ -395,31 +405,60 @@ public static class CorpusApiRuntime
         }
     }
 
+    private static readonly Regex FieldsSubquery = new(@"\bFROM\s+Fields\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex CalculatedOnly = new(@"\bIsCalculated\s*=\s*true\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly HashSet<string> SeededCalculated = new(StringComparer.OrdinalIgnoreCase);
+
+    private static List<string> Owners(string soql, Map<string, object> binds)
+    {
+        var owners = new List<string>();
+        foreach (var literal in Literals(soql, binds))
+        {
+            var owner = Entities.ContainsKey(literal) ? literal : Entities.FirstOrDefault(p => p.Value.to15() == (literal.Length > 15 ? literal.Substring(0, 15) : literal)).Key;
+            if (owner == null && !literal.Contains("__")) owner = Entities.ContainsKey(literal + "__c") ? literal + "__c" : null;
+            if (owner != null) owners.Add(owner);
+        }
+        return owners;
+    }
+
+    private static void SeedFields(string owner, bool calculatedOnly = false)
+    {
+        if (SeededFields.Contains(owner)) return;
+        var partial = SeededCalculated.Contains(owner);
+        if (calculatedOnly) { if (!SeededCalculated.Add(owner)) return; }
+        else SeededFields.Add(owner);
+        foreach (var token in SchemaCatalog.GetType(owner).fields.getMap().Values)
+        {
+            var f = token.getDescribe();
+            if (calculatedOnly && !f.isCalculated() || partial && f.isCalculated()) continue;
+            Store("FieldDefinition", ("DurableId", owner + "." + f.getName()), ("QualifiedApiName", f.getName()), ("DeveloperName", Developer(f.getName())),
+                ("EntityDefinitionId", Entities[owner]), ("MasterLabel", f.getLabel()), ("Label", f.getLabel()), ("Length", f.getLength()),
+                ("DataType", f.getType().ToString()), ("IsCalculated", f.isCalculated()), ("IsNameField", f.isNameField()), ("IsNillable", f.isNillable()),
+                ("Scale", f.getScale()), ("IsApiFilterable", f.isFilterable()), ("IsApiSortable", f.isSortable()), ("IsApiGroupable", f.isGroupable()),
+                ("RelationshipName", f.getRelationshipName()));
+        }
+    }
+
     public static void Prepare(string soql, Map<string, object> binds)
     {
         if (soql == null || LocalDatabase.StoreHandler == null) return;
+        RecipesCompat.Prepare(soql);
         if (soql.IndexOf("Definition", StringComparison.OrdinalIgnoreCase) < 0 && soql.IndexOf("UserRecordAccess", StringComparison.OrdinalIgnoreCase) < 0) return;
         switch (DataCompatRuntime.FromObject(soql)?.ToLowerInvariant())
         {
             case "entitydefinition":
                 SeedEntities();
+                if (FieldsSubquery.IsMatch(DataCompatRuntime.Mask(soql)))
+                {
+                    var owners = Owners(soql, binds);
+                    if (owners.Count > 0) foreach (var owner in owners) SeedFields(owner);
+                    else if (CalculatedOnly.IsMatch(soql)) foreach (var owner in Entities.Keys) SeedFields(owner, true);
+                    else foreach (var owner in Entities.Keys) SeedFields(owner);
+                }
                 break;
             case "fielddefinition":
                 SeedEntities();
-                foreach (var literal in Literals(soql, binds))
-                {
-                    var owner = Entities.ContainsKey(literal) ? literal : Entities.FirstOrDefault(p => p.Value.to15() == (literal.Length > 15 ? literal.Substring(0, 15) : literal)).Key;
-                    if (owner == null || !SeededFields.Add(owner)) continue;
-                    foreach (var token in SchemaCatalog.GetType(owner).fields.getMap().Values)
-                    {
-                        var f = token.getDescribe();
-                        Store("FieldDefinition", ("DurableId", owner + "." + f.getName()), ("QualifiedApiName", f.getName()), ("DeveloperName", Developer(f.getName())),
-                            ("EntityDefinitionId", Entities[owner]), ("MasterLabel", f.getLabel()), ("Label", f.getLabel()), ("Length", f.getLength()),
-                            ("DataType", f.getType().ToString()), ("IsCalculated", f.isCalculated()), ("IsNameField", f.isNameField()), ("IsNillable", f.isNillable()),
-                            ("Scale", f.getScale()), ("IsApiFilterable", f.isFilterable()), ("IsApiSortable", f.isSortable()), ("IsApiGroupable", f.isGroupable()),
-                            ("RelationshipName", f.getRelationshipName()));
-                    }
-                }
+                foreach (var owner in Owners(soql, binds)) SeedFields(owner);
                 break;
             case "userrecordaccess":
                 var ids = Literals(soql, binds).Select(l => DataCompatRuntime.AsId(l)).Where(i => i != null).Distinct().ToArray();

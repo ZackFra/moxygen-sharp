@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 namespace MoxygenSharp.Transpiler;
 
 // Apex language semantics that the generated C# does not carry on its own.
-internal static class LanguageCompatSupport
+internal static partial class LanguageCompatSupport
 {
     private const string Rt = "global::Apex.System.";
     private const string InitName = "moxygenInstanceInit";
@@ -196,8 +196,12 @@ internal static class LanguageCompatSupport
         foreach (var type in Scan(m, true).Where(t => t.Kind == "class"))
         {
             var blocks = type.Members.Where(b => b.Body >= 0 && b.Header.Trim().Length == 0).ToList();
-            if (blocks.Count == 0) continue;
             var calls = new StringBuilder();
+            var moved = MoveInstanceInitializers(apex, m, type, edits);
+            // Assigned inline so that final fields can be set too.
+            if (moved != null) calls.Append(moved);
+
+            if (blocks.Count == 0 && moved == null) continue;
             for (var k = 0; k < blocks.Count; k++)
             {
                 edits.Add((blocks[k].Body, 0, $"private void {InitName}{k}() "));
@@ -226,6 +230,42 @@ internal static class LanguageCompatSupport
         return Apply(apex, edits);
     }
 
+    // Apex instance field initializers may call instance methods; C# only allows that in a constructor.
+    private static string MoveInstanceInitializers(string apex, string m, TypeDecl type, List<(int, int, string)> edits)
+    {
+        var methods = type.Members.Where(x => x.IsMethod && x.Name != null && !string.IsNullOrEmpty(x.Type)).ToLookup(x => x.Name, StringComparer.OrdinalIgnoreCase);
+        bool UsesInstance(string expr)
+        {
+            if (Regex.IsMatch(expr, @"(?<![\w.])this\s*\.", RegexOptions.IgnoreCase)) return true;
+            foreach (Match c in Regex.Matches(expr, @"(?<![\w.])(?<!\bnew\s+)([A-Za-z_]\w*)\s*\(", RegexOptions.IgnoreCase))
+            {
+                var overloads = methods[c.Groups[1].Value].ToList();
+                if (overloads.Count > 0 && overloads.All(o => !o.Has("static"))) return true;
+            }
+
+            return false;
+        }
+
+        StringBuilder moved = null;
+        var movedNames = new List<string>();
+        foreach (var f in type.Members)
+        {
+            if (f.IsMethod || f.Body >= 0 || f.Name == null || string.IsNullOrEmpty(f.Type) || f.Has("static")) continue;
+            var eq = f.Header.IndexOf('=');
+            if (eq < 0) continue;
+            var expr = f.Header.Substring(eq + 1);
+            if (SourceScanner.SplitArgs(f.Header, false).Count != 1) continue;
+            if (!UsesInstance(expr) && !movedNames.Any(n => Regex.IsMatch(expr, @"(?<![\w.])" + Regex.Escape(n) + @"\b", RegexOptions.IgnoreCase))) continue;
+            moved ??= new StringBuilder();
+            movedNames.Add(f.Name);
+            var at = f.Start + eq;
+            moved.Append($" this.{f.Name} = {apex.Substring(at + 1, f.End - at - 1).Trim()};");
+            edits.Add((at, f.End - at, ""));
+        }
+
+        return moved?.ToString();
+    }
+
     // ---------- postprocessing ----------
 
     public static void Postprocess(IEnumerable<TranspileResult> results, string csharpDir, string ns)
@@ -239,12 +279,17 @@ internal static class LanguageCompatSupport
             symbols.Add(codes.TryGetValue(file, out var code) ? code : File.ReadAllText(file), codes.ContainsKey(file));
         }
 
+        WidenNullCheckedFields(codes, symbols);
         foreach (var file in files)
         {
             var code = codes[file];
             var updated = NameResolutionSupport.Active ? code : FixCase(code, symbols);
             updated = RewriteEnums(updated, symbols);
+            updated = RewriteEnumSafeCalls(updated, symbols);
+            updated = RenameReusedLoopVariables(updated);
+            updated = ApexTranspiler.ExtendStringCasts(updated);
             updated = RewriteExactEquality(updated);
+            updated = RewriteStringOrder(updated, symbols);
             updated = RewriteCatches(updated);
             updated = RewriteMembers(updated);
             updated = updated.Replace("using Apex.ApexSharp.Extensions;", "using Apex.ApexSharp.StrictExtensions;");
@@ -350,6 +395,7 @@ internal static class LanguageCompatSupport
                 var after = SourceScanner.NextNonSpace(m, at + r.Length);
                 // Skip named arguments in object initializers.
                 if (m[before] is '{' or ',' && m[after] == '=' && m[after + 1] != '=' && InInitializer(m, a.Body, at)) continue;
+                if (InTypePosition(m, before, after)) continue;
                 referenced = true;
             }
         }
@@ -383,6 +429,7 @@ internal static class LanguageCompatSupport
                 var before = SourceScanner.PrevNonSpace(m, at - 1);
                 var after = SourceScanner.NextNonSpace(m, at + r.Length);
                 if (m[before] is '{' or ',' && m[after] == '=' && m[after + 1] != '=' && InInitializer(m, a.Body, at)) continue;
+                if (InTypePosition(m, before, after)) continue;
                 local.Add((r.Index, r.Length, backing));
             }
 
@@ -391,6 +438,98 @@ internal static class LanguageCompatSupport
 
         sb.Append('}');
         edits.Add((member.Start, member.BodyEnd - member.Start + 1, sb.ToString()));
+        return true;
+    }
+
+    // A type named like the property, as in Example.class inside property example.
+    private static bool InTypePosition(string m, int before, int after)
+    {
+        if (m[before] != '(') return false;
+        if (before >= 6 && m.Substring(before - 6, 6) == "typeof") return true;
+        if (m[after] != ')') return false;
+        var next = SourceScanner.NextNonSpace(m, after + 1);
+        var prior = SourceScanner.PrevNonSpace(m, before - 1);
+        return next < m.Length && m[next] == '(' && (prior < 0 || !SourceScanner.IsIdent(m[prior]) || m.Substring(0, prior + 1).EndsWith("return"));
+    }
+
+    private static readonly Regex EnumSafeRx = new(@"\?\.\s*(?<fn>name|ordinal)\s*\(\s*\)");
+
+    private static string RewriteEnumSafeCalls(string code, Symbols symbols)
+    {
+        if (!code.Contains("?.")) return code;
+        var m = SourceScanner.Mask(code, true);
+        var edits = new List<(int, int, string)>();
+        var floor = 0;
+        foreach (Match c in EnumSafeRx.Matches(m))
+        {
+            var fn = c.Groups["fn"].Value;
+            if (symbols.UserMethods.Exact.Contains(fn)) continue;
+            var start = LeftOperand(m, c.Index);
+            if (start >= c.Index || start < floor) continue;
+            var recv = m.Substring(start, c.Index - start);
+            if (recv.Contains('=') || recv.Contains('<') && !recv.Contains('>') || recv.Contains('!') || recv.Contains('+') || recv.Contains('-')) continue;
+            var helper = fn == "name" ? "Name" : "Ordinal";
+            edits.Add((start, 0, $"{Rt}ApexEnumSafe.{helper}("));
+            edits.Add((c.Index, c.Length, ")"));
+            floor = c.Index + c.Length;
+        }
+
+        return Apply(code, edits);
+    }
+
+    private static readonly Regex ForeachRx = new(@"\bforeach\s*\(\s*[\w.<>,\s\[\]?]+?\s+(?<name>@?[A-Za-z_]\w*)\s+in\b");
+
+    // Apex lets a method declare a local after a loop variable of the same name went out of scope.
+    private static string RenameReusedLoopVariables(string code)
+    {
+        if (!code.Contains("foreach")) return code;
+        var m = SourceScanner.Mask(code, true);
+        var edits = new List<(int, int, string)>();
+        foreach (var member in Scan(m, false).SelectMany(t => t.Members).Where(x => x.Body >= 0))
+        {
+            var body = m.Substring(member.Body, member.BodyEnd - member.Body);
+            if (!body.Contains("foreach")) continue;
+            foreach (Match loop in ForeachRx.Matches(body))
+            {
+                var open = member.Body + body.IndexOf('(', loop.Index);
+                var close = SourceScanner.FindClose(m, open);
+                if (close < 0) continue;
+                var begin = SourceScanner.NextNonSpace(m, close + 1);
+                if (begin >= member.BodyEnd || m[begin] != '{') continue;
+                var end = SourceScanner.FindClose(m, begin);
+                if (end < 0) continue;
+                var name = loop.Groups["name"].Value;
+                // Foreach variables are often copied into a local at the top of the body.
+                var copy = Regex.Match(m.Substring(begin, end - begin), @"^\{\s*[\w.<>,\s\[\]?]+?\s+(?<copy>[A-Za-z_]\w*)\s*=\s*" + Regex.Escape(name) + ";");
+                if (copy.Success) name = copy.Groups["copy"].Value;
+                var later = Locals(m, end + 1, member.BodyEnd).FirstOrDefault(l => l.Name == name.TrimStart('@') && Encloses(m, member.Body, open, l.At));
+                if (later == null) continue;
+                var renamed = name.TrimStart('@') + "Loop" + open;
+                if (!copy.Success) edits.Add((member.Body + loop.Groups["name"].Index, name.Length, renamed));
+                foreach (Match r in Regex.Matches(m.Substring(begin, end - begin), @"(?<![\w.@])" + Regex.Escape(name) + @"(?![\w])(?!\s*\()"))
+                {
+                    var pos = begin + r.Index;
+                    var before = SourceScanner.PrevNonSpace(m, pos - 1);
+                    var after = SourceScanner.NextNonSpace(m, pos + r.Length);
+                    if (m[before] is '{' or ',' && m[after] == '=' && m[after + 1] != '=' && InInitializer(m, begin, pos)) continue;
+                    edits.Add((pos, r.Length, renamed));
+                }
+            }
+        }
+
+        return Apply(code, edits);
+    }
+
+    // True when the block holding `later` also holds `inner`.
+    private static bool Encloses(string m, int floor, int inner, int later)
+    {
+        var depth = 0;
+        for (var i = later - 1; i > floor; i--)
+        {
+            if (m[i] == '}') depth++;
+            else if (m[i] == '{' && depth-- == 0) return i < inner;
+        }
+
         return true;
     }
 
@@ -705,7 +844,7 @@ internal static class LanguageCompatSupport
                 s.Fields.Add(n);
             }
 
-            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "Apex.System.System.AccessLevel", "System.AccessLevel" })
+            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "Compression.Level", "Compression.Method", "FormulaEval.FormulaReturnType", "Cache.Visibility", "Apex.System.System.AccessLevel", "System.AccessLevel" })
             {
                 s.Enums.Add(e);
             }
@@ -750,6 +889,7 @@ internal static class LanguageCompatSupport
                 var t = md.GetTypeDefinition(h);
                 var vis = t.Attributes & TypeAttributes.VisibilityMask;
                 if (vis is not (TypeAttributes.Public or TypeAttributes.NestedPublic)) continue;
+                if (Simple(md.GetString(t.Name)) is "ApexValue" or "ApexBoxing" or "ApexMath" or "ApexValueExtensions" or "ApexInteger" or "ApexLong" or "ApexDecimal" or "ApexDouble" or "ApexBoolean") continue;
                 var info = new TypeInfo { Name = Simple(md.GetString(t.Name)), Qualified = Qualify(t), Kind = "class" };
                 if (t.BaseType.Kind == HandleKind.TypeDefinition && !t.BaseType.IsNil)
                 {

@@ -22,7 +22,7 @@ internal static class Probe
     private const string CompileError = "compile-error";
     private const string RuntimeError = "runtime-error";
     private static readonly string[] Statuses = { Pass, TranspileError, CompileError, RuntimeError };
-    private const string Usage = "moxygen-sharp probe <dir> [--report out.json] [--timeout seconds] [--strict]";
+    private const string Usage = "moxygen-sharp probe <dir> [--report out.json] [--timeout seconds] [--only keys.txt] [--strict]";
     private const string Marker = "@@probe ";
 
     private sealed class Case
@@ -52,7 +52,7 @@ internal static class Probe
         if (args.Length >= 2 && args[1] == "--transpile-worker") return TranspileWorker(args[2], int.Parse(args[3]));
         if (args.Length >= 2 && args[1] == "--run-worker") return RunWorker(args[2], int.Parse(args[3]));
 
-        string dir = null, report = null;
+        string dir = null, report = null, only = null;
         var timeout = 10.0;
         var strict = false;
         for (var i = 1; i < args.Length; i++)
@@ -64,6 +64,7 @@ internal static class Probe
                     if (!double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out timeout) || timeout <= 0)
                         return UsageError("--timeout must be a positive number of seconds");
                     break;
+                case "--only" when i + 1 < args.Length: only = args[++i]; break;
                 case "--strict": strict = true; break;
                 default:
                     if (args[i].StartsWith("--") || dir != null) return UsageError($"Unexpected argument '{args[i]}'");
@@ -79,6 +80,15 @@ internal static class Probe
         var root = Path.GetFullPath(dir);
         var cases = Discover(root);
         if (cases.Count == 0) return UsageError($"No probe cases found in {dir}");
+        if (only != null)
+        {
+            // One "<area>/<case>" key per line.
+            if (!File.Exists(only)) return UsageError($"File not found: {only}");
+            var keys = new HashSet<string>(File.ReadAllLines(only), StringComparer.Ordinal);
+            cases = cases.Where(c => keys.Contains(c.Area + "/" + c.Name)).ToList();
+            for (var i = 0; i < cases.Count; i++) cases[i].Index = i;
+            if (cases.Count == 0) return UsageError($"No probe cases in {dir} match {only}");
+        }
 
         var work = Path.Combine(Path.GetTempPath(), "moxygen-probe-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(work);

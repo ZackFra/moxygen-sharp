@@ -197,8 +197,8 @@ internal static class SimpleDateFormat
 
 public sealed partial class Datetime
 {
-    public static Datetime newInstance(int year, int month, int day) => newInstanceGmt(year, month, day);
-    public static Datetime valueOf(object value) => value switch
+    public static Datetime newInstance(int year, int month, int day) => UserClock.FromLocal(newInstanceGmt(year, month, day));
+    public static Datetime valueOf(object value) => ApexBoxing.Unbox(value) switch
     {
         null => null,
         Datetime dt => dt,
@@ -208,8 +208,8 @@ public sealed partial class Datetime
         _ => valueOf(Convert.ToString(value, CultureInfo.InvariantCulture))
     };
     public static Datetime valueOfGmt(object value) => valueOf(value);
-    public int dayOfYear() => value.DayOfYear;
+    public int dayOfYear() => Local.DayOfYear;
     public int dayOfYearGmt() => value.DayOfYear;
-    public bool isSameDay(Datetime other) => other != null && value.Date == other.value.Date;
+    public bool isSameDay(Datetime other) => other != null && Local.Date == other.Local.Date;
     public string format(string pattern, string timezone) => SimpleDateFormat.Format(value, pattern, TimeZone.getTimeZone(timezone));
 }
