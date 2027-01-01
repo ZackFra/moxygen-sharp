@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `189e4fa` (`Merge pull request #50`). Coverage on master after that merge is 275 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-6-3b68`. Local coverage on that branch is 440.
+Master is `88d9f01` (`Merge pull request #51`). Coverage on master after that merge is 440 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-7-3b68`.
 
 ## Landed on master
 
@@ -67,6 +67,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #47 | `4b97060` | Formula `$Organization`, `$Profile`, `$UserRole`, `TODAY()`, and `NOW()`. `Messaging.renderEmailTemplate` renders template bodies. Coverage on that branch: 170. |
 | #48 | `e726489` | JSONParser typed getters require the documented token, and `getCurrentToken` returns null when no token is current. Coverage on that branch: 180. |
 | #49 | `746047c` | JSONParser structural `getText` and `getCurrentName`, formula `TIMENOW()` and `$Setup`, and documented mass-email limits. Coverage on that branch: 194. |
+| #51 | `88d9f01` | Validation rules, approval processes, flows, XML, Visualforce controllers, describe metadata, class stubs, and broad DML, SOQL, language, and standard library fixes. Coverage: 440. |
 
 ## Still missing or partial
 
@@ -91,7 +92,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- `cursor/moxygen-coverage-6-3b68`: the local Apex test runner caches a compiled test assembly when Apex sources and runtime assemblies are unchanged. Dependent picklists load `controllingField` and `valueSettings`, and describe, JSON `validFor`, and ConnectApi dependency maps are covered. Formula fields evaluate `ISPICKVAL`, `TEXT`, `CASE`, `INCLUDES`, `CASESAFEID`, `BEGINS`, and `CONTAINS`. `Pattern.matches` and `Matcher.matches` require the entire region, and `Matcher.find` advances across matches. `Approval.isLocked`, `Approval.lock`, and `Approval.unlock` record lock state. `Type.forName` uses an index of loaded types, and formulas reuse compiled forms and results for identical inputs. Validation rules, DOM and streaming XML, and Visualforce controller APIs are implemented. `scripts/t.sh [filter] [suite]` runs tests quietly. `Database.upsert` with an external id field honors `allOrNone`, runs a list as one statement, and reports `isCreated` correctly. `Pattern.matches` backtracks across alternatives, regions bound the search, and zero-width splits keep every character. Describe metadata and field constraints, concrete class stubs, and inline SOQL expressions are implemented. Custom fields on standard objects and global value sets are supported. Approval processes run from metadata. Catch blocks map .NET errors to Apex exceptions, and constructor chaining, initializer blocks, enum methods, `===`, and case-insensitive identifiers work. DML, SOQL, collection, and standard library gaps found by the probes are fixed, and flows execute. Local coverage NUnit and CLI: 440. Moxygen: 720. Later coverage slices stay on this branch.
+- `cursor/moxygen-coverage-7-3b68`: tooling to measure compatibility on real-world projects and against a Salesforce org.
 
 ## Next slice
 
@@ -101,3 +102,7 @@ Sharing, field-level security, and `WITH USER_MODE` remain unenforced. Managed-p
 
 `scripts/probe.sh [dir] [--report out.json] [--strict]` runs the independent cases in `apex/probes/<area>` and reports transpile, compile, and runtime failures. The expectations follow Salesforce documentation and have not been checked on a live org. Probes are outside CI. The first run on `cursor/moxygen-coverage-6-3b68` passed 234 of 281.
 After the fixes on that branch, 279 of 281 pass. The two remaining cases need nullable primitives.
+
+`scripts/corpus.sh` runs `moxygen-sharp check` over eight pinned open-source Apex projects. On `88d9f01`, 114 of 436 files compiled cleanly.
+
+`scripts/org-check.sh [dir]` runs the probes in a Salesforce org through check-only deploys and compares the results with the local run. It reads `SF_INSTANCE` and `SF_ACCESS_TOKEN`, or `SF_TARGET_ORG`. It has only been tested offline.
