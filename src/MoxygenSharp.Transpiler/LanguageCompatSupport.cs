@@ -919,15 +919,29 @@ internal static class LanguageCompatSupport
             return folded;
         }
 
+        // A nested type declared in an enclosing class hides a runtime type of the same name.
+        TypeInfo Scoped(string type)
+        {
+            if (string.IsNullOrEmpty(type)) return null;
+            for (var scope = self?.Qualified; !string.IsNullOrEmpty(scope);)
+            {
+                if (symbols.Types.TryGetValue(scope + "." + type, out var nested) && nested.User) return nested;
+                var dot = scope.LastIndexOf('.');
+                scope = dot < 0 ? null : scope.Substring(0, dot);
+            }
+
+            return symbols.Find(type);
+        }
+
         TypeInfo ReceiverType(string recv, int at)
         {
             if (recv is "this" or "base") return self;
-            if (symbols.Types.TryGetValue(recv, out var exactType) && !locals.Any(x => x.Name == recv && x.At <= at) && symbols.Lookup(self, recv, false) != recv) return exactType;
+            if (symbols.Types.ContainsKey(recv) && !locals.Any(x => x.Name == recv && x.At <= at) && symbols.Lookup(self, recv, false) != recv) return Scoped(recv);
             var l = FindLocal(recv, at);
-            if (l != null) return symbols.Find(l.Type);
+            if (l != null) return Scoped(l.Type);
             var f = symbols.Lookup(self, recv, false);
-            if (f != null) return symbols.Find(symbols.FieldType(self, f));
-            return symbols.Find(recv);
+            if (f != null) return Scoped(symbols.FieldType(self, f));
+            return Scoped(recv);
         }
 
         var text = m.Substring(start, end - start);
@@ -961,7 +975,7 @@ internal static class LanguageCompatSupport
                 var known = rtype == null ? null : symbols.Lookup(rtype, name, call);
                 if (known != null) fix = known;
                 else if (!call && symbols.TypeNames.Exact.Contains(name)) continue;
-                else if (symbols.HasRuntime)
+                else if (symbols.HasRuntime && (rtype == null || !rtype.User || rtype.Bases.Count > 0 || call))
                 {
                     fix = (call ? symbols.Methods : symbols.Fields).Fix(name);
                     if (fix == null && !call && rtype != null && rtype.User) fix = symbols.TypeNames.Fix(name);
