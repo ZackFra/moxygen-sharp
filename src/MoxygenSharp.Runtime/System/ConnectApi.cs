@@ -80,12 +80,13 @@ public static class RecordUi
         var assigned = RecordTypeCatalog.PicklistFor(recordType, field.getName());
         var values = new Apex.System.List<PicklistValue>();
         PicklistValue defaultValue = null;
+        var dependent = field.isDependentPicklist();
 
         if (assigned == null)
         {
             foreach (var entry in entries)
             {
-                var item = ToPicklistValue(entry.getValue(), entry.getLabel());
+                var item = ToPicklistValue(entry.getValue(), entry.getLabel(), dependent ? field.ValidForIndexes(entry.getValue()) : null);
                 values.add(item);
                 if (entry.isDefaultValue())
                 {
@@ -103,7 +104,7 @@ public static class RecordUi
                     continue;
                 }
 
-                var item = ToPicklistValue(match.getValue(), match.getLabel());
+                var item = ToPicklistValue(match.getValue(), match.getLabel(), dependent ? field.ValidForIndexes(match.getValue()) : null);
                 values.add(item);
                 if (assignedValue.Default)
                 {
@@ -114,7 +115,7 @@ public static class RecordUi
 
         return new PicklistValues
         {
-            controllerValues = new Apex.System.Map<string, int>(),
+            controllerValues = dependent ? field.ControllerValueIndexes() : new Apex.System.Map<string, int>(),
             defaultValue = defaultValue,
             url = "/services/data/v66.0/ui-api/object-info/" + objectApiName + "/picklist-values/" + recordType.Id + "/" + field.getName(),
             values = values
@@ -134,11 +135,11 @@ public static class RecordUi
         return null;
     }
 
-    private static PicklistValue ToPicklistValue(string value, string label) => new()
+    private static PicklistValue ToPicklistValue(string value, string label, Apex.System.List<int> validFor) => new()
     {
         attributes = null,
         label = label ?? value,
-        validFor = new Apex.System.List<int>(),
+        validFor = validFor ?? new Apex.System.List<int>(),
         value = value
     };
 }

@@ -33,13 +33,16 @@ public class Schema
         private readonly string label;
         private readonly bool active;
         private readonly bool defaultValue;
+        private readonly string validFor;
         public PicklistEntry(string value, string label) : this(value, label, true, false) { }
-        public PicklistEntry(string value, string label, bool active, bool defaultValue)
+        public PicklistEntry(string value, string label, bool active, bool defaultValue) : this(value, label, active, defaultValue, null) { }
+        public PicklistEntry(string value, string label, bool active, bool defaultValue, string validFor)
         {
             this.value = value;
             this.label = label ?? value;
             this.active = active;
             this.defaultValue = defaultValue;
+            this.validFor = validFor;
         }
         public string getValue() => value;
         public string getLabel() => label;
@@ -286,10 +289,22 @@ public class DescribeFieldResult
     public bool isExternalID() => false;
     public bool isIdLookup() => isUnique();
     public SoapType getSoapType() => SoapType.STRING;
+    public bool isDependentPicklist() => !string.IsNullOrWhiteSpace(field.ControllingField);
+    public SObjectField getController()
+    {
+        if (!isDependentPicklist() || objectType == null)
+        {
+            return null;
+        }
+
+        return objectType.getDescribe().fields.getMap().get(field.ControllingField);
+    }
+
     public List<Schema.PicklistEntry> getPicklistValues()
     {
         var values = new List<Schema.PicklistEntry>();
         var picklistValues = field.PicklistValues ?? Array.Empty<string>();
+        var dependent = isDependentPicklist();
         for (var i = 0; i < picklistValues.Length; i++)
         {
             var active = field.PicklistActive == null || i >= field.PicklistActive.Length || field.PicklistActive[i];
@@ -304,10 +319,132 @@ public class DescribeFieldResult
                 : value;
             var isDefault = !string.IsNullOrWhiteSpace(field.PicklistDefault)
                 && string.Equals(value, field.PicklistDefault, StringComparison.OrdinalIgnoreCase);
-            values.add(new Schema.PicklistEntry(value, label, true, isDefault));
+            var validFor = dependent ? DependentPicklistRuntime.EncodeValidFor(ValidForIndexes(value, i), ControllerIndexCount()) : null;
+            values.add(new Schema.PicklistEntry(value, label, true, isDefault, validFor));
         }
 
         return values;
+    }
+
+    internal int ControllerIndexCount()
+    {
+        var controller = getController()?.getDescribe();
+        if (controller == null)
+        {
+            return 0;
+        }
+
+        if (controller.getType() == DisplayType.BOOLEAN)
+        {
+            return 2;
+        }
+
+        return controller.getPicklistValues().size();
+    }
+
+    internal Map<string, int> ControllerValueIndexes()
+    {
+        var indexes = new Map<string, int>();
+        var controller = getController()?.getDescribe();
+        if (controller == null)
+        {
+            return indexes;
+        }
+
+        if (controller.getType() == DisplayType.BOOLEAN)
+        {
+            indexes.put("false", 0);
+            indexes.put("true", 1);
+            return indexes;
+        }
+
+        var entries = controller.getPicklistValues();
+        for (var i = 0; i < entries.size(); i++)
+        {
+            indexes.put(entries[i].getValue(), i);
+        }
+
+        return indexes;
+    }
+
+    internal List<int> ValidForIndexes(string dependentValue)
+    {
+        var picklistValues = field.PicklistValues ?? Array.Empty<string>();
+        for (var i = 0; i < picklistValues.Length; i++)
+        {
+            if (string.Equals(picklistValues[i], dependentValue, StringComparison.OrdinalIgnoreCase))
+            {
+                return ValidForIndexes(dependentValue, i);
+            }
+        }
+
+        return new List<int>();
+    }
+
+    private List<int> ValidForIndexes(string dependentValue, int picklistIndex)
+    {
+        var indexes = new List<int>();
+        if (!isDependentPicklist())
+        {
+            return indexes;
+        }
+
+        var encoded = field.PicklistDependencyControllers != null && picklistIndex < field.PicklistDependencyControllers.Length
+            ? field.PicklistDependencyControllers[picklistIndex]
+            : null;
+        if (string.IsNullOrEmpty(encoded))
+        {
+            return indexes;
+        }
+
+        var controller = getController()?.getDescribe();
+        foreach (var controllingValue in encoded.Split('\u001f', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var index = ControllerIndex(controller, controllingValue);
+            if (index >= 0 && !indexes.contains(index))
+            {
+                indexes.add(index);
+            }
+        }
+
+        indexes.Sort();
+        return indexes;
+    }
+
+    private static int ControllerIndex(DescribeFieldResult controller, string controllingValue)
+    {
+        if (controller == null || string.IsNullOrWhiteSpace(controllingValue))
+        {
+            return -1;
+        }
+
+        if (controller.getType() == DisplayType.BOOLEAN)
+        {
+            if (string.Equals(controllingValue, "unchecked", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(controllingValue, "false", StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+
+            if (string.Equals(controllingValue, "checked", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(controllingValue, "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return 1;
+            }
+
+            return -1;
+        }
+
+        var entries = controller.getPicklistValues();
+        for (var i = 0; i < entries.size(); i++)
+        {
+            if (string.Equals(entries[i].getValue(), controllingValue, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     public List<SObjectType> getReferenceTo()
