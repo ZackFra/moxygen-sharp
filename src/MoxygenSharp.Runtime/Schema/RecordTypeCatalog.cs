@@ -55,6 +55,54 @@ public static class RecordTypeCatalog
         }
     }
 
+    // Salesforce Apex: isAvailable() is true when the current user can use the
+    // record type while creating a record. Profile recordTypeVisibilities supply
+    // that assignment. An inactive type stays unavailable even when visible.
+    // Master stays available when it is the only type on the object.
+    // If no current-profile metadata was loaded, active types stay available.
+    public static bool IsAvailable(RecordTypeDef info)
+    {
+        if (info == null || !info.Active)
+        {
+            return false;
+        }
+
+        if (!ProfileRecordTypeCatalog.Loaded)
+        {
+            return true;
+        }
+
+        if (info.Master && !HasCustomTypes(info.ObjectName))
+        {
+            return true;
+        }
+
+        if (!ProfileRecordTypeCatalog.HasAssignmentsFor(info.ObjectName))
+        {
+            return true;
+        }
+
+        return ProfileRecordTypeCatalog.IsVisible(info.ObjectName, info.DeveloperName);
+    }
+
+    // isDefaultRecordTypeMapping() is the current user's default record type.
+    // Profile metadata field default marks that mapping. Missing profile
+    // metadata, or a profile with no visibilities for the object, keeps Master.
+    public static bool IsDefaultRecordTypeMapping(RecordTypeDef info)
+    {
+        if (info == null)
+        {
+            return false;
+        }
+
+        if (!ProfileRecordTypeCatalog.Loaded || !ProfileRecordTypeCatalog.HasAssignmentsFor(info.ObjectName))
+        {
+            return info.Master;
+        }
+
+        return ProfileRecordTypeCatalog.IsDefault(info.ObjectName, info.DeveloperName);
+    }
+
     public static bool HasCustomTypes(string objectName)
     {
         if (string.IsNullOrWhiteSpace(objectName))

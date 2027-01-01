@@ -119,6 +119,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects, roots) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenRecordTypes.cs"), RecordTypeSupport.Emit(RecordTypeSupport.Discover(roots)));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         return results;
     }

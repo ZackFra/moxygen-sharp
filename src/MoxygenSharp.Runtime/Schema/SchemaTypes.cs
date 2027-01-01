@@ -327,8 +327,8 @@ public class RecordTypeInfo
     public string getDeveloperName() => info.DeveloperName;
     public bool isMaster() => info.Master;
     public bool isActive() => info.Active;
-    public bool isAvailable() => info.Active;
-    public bool isDefaultRecordTypeMapping() => info.Master;
+    public bool isAvailable() => RecordTypeCatalog.IsAvailable(info);
+    public bool isDefaultRecordTypeMapping() => RecordTypeCatalog.IsDefaultRecordTypeMapping(info);
     public ID getRecordTypeId() => info.Id;
 }
 
