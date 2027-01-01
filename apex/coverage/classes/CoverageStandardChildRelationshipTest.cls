@@ -108,6 +108,46 @@ private class CoverageStandardChildRelationshipTest {
         assertRelationship('Account', 'Cases', 'Case', 'AccountId');
         assertRelationship('Account', 'Tasks', 'Task', 'WhatId');
         assertRelationship('Account', 'Events', 'Event', 'WhatId');
+        assertRelationship('Account', 'ChildAccounts', 'Account', 'ParentId');
+        assertRelationship('Account', 'AccountContactRelations', 'AccountContactRelation', 'AccountId');
+        assertRelationship('Account', 'AccountContactRoles', 'AccountContactRole', 'AccountId');
+        assertRelationship('Account', 'Assets', 'Asset', 'AccountId');
+        assertRelationship('Account', 'Orders', 'Order', 'AccountId');
+        assertRelationship('Account', 'Contracts', 'Contract', 'AccountId');
+        assertRelationship('Account', 'Notes', 'Note', 'ParentId');
+        assertRelationship('Account', 'Attachments', 'Attachment', 'ParentId');
+    }
+
+    @IsTest
+    static void accountOrderAndChildAccountSubqueriesReturnChildren() {
+        Account parent = new Account(Name = 'Parent Account');
+        insert parent;
+        Account child = new Account(Name = 'Child Account', ParentId = parent.Id);
+        insert child;
+        Order salesOrder = new Order(
+            Name = 'Parent Order',
+            AccountId = parent.Id,
+            Status = 'Draft',
+            EffectiveDate = Date.today()
+        );
+        insert salesOrder;
+        Contract contract = new Contract(AccountId = parent.Id, Status = 'Draft', StartDate = Date.today(), ContractTerm = 12);
+        insert contract;
+
+        Account found = [
+            SELECT Id,
+                (SELECT Id FROM ChildAccounts),
+                (SELECT Id FROM Orders),
+                (SELECT Id FROM Contracts)
+            FROM Account
+            WHERE Id = :parent.Id
+        ];
+        Assert.areEqual(1, found.getSObjects('ChildAccounts').size(), 'child accounts');
+        Assert.areEqual(child.Id, found.getSObjects('ChildAccounts')[0].Id, 'child account id');
+        Assert.areEqual(1, found.getSObjects('Orders').size(), 'account orders');
+        Assert.areEqual(salesOrder.Id, found.getSObjects('Orders')[0].Id, 'account order id');
+        Assert.areEqual(1, found.getSObjects('Contracts').size(), 'account contracts');
+        Assert.areEqual(contract.Id, found.getSObjects('Contracts')[0].Id, 'account contract id');
     }
 
     static void assertRelationship(String parentName, String relationshipName, String childName, String fieldName) {

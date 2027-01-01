@@ -492,7 +492,20 @@ public static class SchemaCatalog
         new ChildRelationshipDef("Opportunities", "Opportunity", "AccountId"),
         new ChildRelationshipDef("Cases", "Case", "AccountId"),
         new ChildRelationshipDef("Tasks", "Task", "WhatId"),
-        new ChildRelationshipDef("Events", "Event", "WhatId")
+        new ChildRelationshipDef("Events", "Event", "WhatId"),
+        new ChildRelationshipDef("ChildAccounts", "Account", "ParentId"),
+        new ChildRelationshipDef("AccountContactRelations", "AccountContactRelation", "AccountId"),
+        new ChildRelationshipDef("AccountContactRoles", "AccountContactRole", "AccountId"),
+        new ChildRelationshipDef("Assets", "Asset", "AccountId"),
+        new ChildRelationshipDef("Attachments", "Attachment", "ParentId"),
+        new ChildRelationshipDef("ContentDocumentLinks", "ContentDocumentLink", "LinkedEntityId"),
+        new ChildRelationshipDef("Contracts", "Contract", "AccountId"),
+        new ChildRelationshipDef("Entitlements", "Entitlement", "AccountId"),
+        new ChildRelationshipDef("Notes", "Note", "ParentId"),
+        new ChildRelationshipDef("Orders", "Order", "AccountId"),
+        new ChildRelationshipDef("ServiceContracts", "ServiceContract", "AccountId"),
+        new ChildRelationshipDef("TopicAssignments", "TopicAssignment", "EntityId"),
+        new ChildRelationshipDef("WorkOrders", "WorkOrder", "AccountId")
     };
 
     // Salesforce describe relationship names for standard parents besides Account.
