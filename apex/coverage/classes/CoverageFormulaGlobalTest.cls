@@ -22,6 +22,21 @@ private class CoverageFormulaGlobalTest {
     }
 
     @IsTest
+    static void defaultNamespaceLabelsEvaluate() {
+        CoverageFormula__c record = new CoverageFormula__c();
+        record.Name = 'Namespaced Labels';
+        insert record;
+
+        Assert.areEqual(Label.CoverageGreeting, Label.c.CoverageGreeting, 'apex default namespace label');
+        Assert.areEqual(Label.CoverageGreeting, record.LabelNamespaceGreeting__c, 'in-memory namespaced label');
+
+        CoverageFormula__c found = [SELECT LabelNamespaceGreeting__c, LowerLabelNamespaceGreeting__c, OtherNamespaceLabel__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        Assert.areEqual(Label.CoverageGreeting, found.LabelNamespaceGreeting__c, 'default namespace label formula');
+        Assert.areEqual(Label.CoverageGreeting, found.LowerLabelNamespaceGreeting__c, 'lowercase default namespace label formula');
+        Assert.areEqual(null, found.OtherNamespaceLabel__c, 'unknown label namespace stays blank');
+    }
+
+    @IsTest
     static void organizationProfileAndRoleGlobalsEvaluate() {
         CoverageFormula__c record = new CoverageFormula__c();
         record.Name = 'Setup Globals';

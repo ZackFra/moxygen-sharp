@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LabelNamespaceGreeting__c</fullName>
+    <label>Label Namespace Greeting</label>
+    <type>Text</type>
+    <formula>$Label.c.CoverageGreeting</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+</CustomField>

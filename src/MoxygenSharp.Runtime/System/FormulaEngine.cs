@@ -872,6 +872,24 @@ public static class FormulaRuntime
                 }
                 else if (afterDot && string.Equals(pathObject, "$Label", StringComparison.Ordinal))
                 {
+                    if (nextIsDot && IsLabelNamespace(identifier))
+                    {
+                        pathObject = "$Label";
+                        pathTargets = new[] { "$Label" };
+                        while (index < formula.Length && char.IsWhiteSpace(formula[index]))
+                        {
+                            index++;
+                        }
+
+                        if (index < formula.Length && formula[index] == '.')
+                        {
+                            index++;
+                        }
+
+                        afterDot = true;
+                        continue;
+                    }
+
                     output.Append(CanonicalLabelName(identifier));
                     pathObject = objectName;
                     pathTargets = new[] { objectName };
@@ -1389,6 +1407,11 @@ public static class FormulaRuntime
 
     private static string CanonicalLabelName(string identifier) =>
         TryFindLabel(identifier, out var canonical, out _) ? canonical : identifier;
+
+    // Unpackaged orgs address custom labels as $Label.c.labelName. This runtime
+    // has no managed namespace, so c is the only namespace that resolves.
+    private static bool IsLabelNamespace(string identifier) =>
+        string.Equals(identifier, "c", StringComparison.OrdinalIgnoreCase);
 
     private static object CurrentUserValue(string fieldName)
     {
