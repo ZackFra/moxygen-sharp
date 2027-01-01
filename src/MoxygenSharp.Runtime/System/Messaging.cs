@@ -101,9 +101,19 @@ public class Messaging
         private string orgWideEmailAddressId;
         private string charset;
         private string inReplyTo;
+        private string references;
+        private string templateId;
+        private string templateName;
+        private string emailPriority = "Normal";
+        private string optOutPolicy = "SEND";
         private bool saveAsActivity = true;
         private bool useSignature = true;
+        private bool bccSender;
+        private bool treatBodiesAsTemplate;
+        private bool treatTargetObjectAsRecipient = true;
         private EmailFileAttachment[] fileAttachments = Array.Empty<EmailFileAttachment>();
+        private List<ID> documentAttachments = new();
+        private List<string> entityAttachments = new();
 
         public void setSubject(string value) => subject = value;
         public string getSubject() => subject;
@@ -143,5 +153,88 @@ public class Messaging
         public string getCharset() => charset;
         public void setInReplyTo(string value) => inReplyTo = value;
         public string getInReplyTo() => inReplyTo;
+        public void setBccSender(bool value) => bccSender = value;
+        public bool getBccSender() => bccSender;
+        public void setEmailPriority(string value) => emailPriority = value;
+        public string getEmailPriority() => emailPriority;
+        public void setReferences(string value) => references = value;
+        public string getReferences() => references;
+        public void setTemplateId(ID value) => templateId = value?.ToString();
+        public void setTemplateId(string value) => templateId = value;
+        public string getTemplateId() => templateId;
+        public void setTemplateName(string value) => templateName = value;
+        public string getTemplateName() => templateName;
+        public void setDocumentAttachments(ID[] values) => documentAttachments = CopyIds(values);
+        public void setDocumentAttachments(List<ID> values) => documentAttachments = CopyIds(values);
+        public void setDocumentAttachments(string[] values) => documentAttachments = CopyIds(values);
+        public void setDocumentAttachments(List<string> values) => documentAttachments = CopyIds(values);
+        public List<ID> getDocumentAttachments() => documentAttachments;
+        public void setEntityAttachments(List<string> values) => entityAttachments = CopyStrings(values);
+        public void setEntityAttachments(string[] values) => entityAttachments = CopyStrings(values);
+        public void setEntityAttachments(List<ID> values) => entityAttachments = CopyStrings(values);
+        public void setEntityAttachments(ID[] values) => entityAttachments = CopyStrings(values);
+        public List<string> getEntityAttachments() => entityAttachments;
+        public void setOptOutPolicy(string value) => optOutPolicy = value;
+        public string getOptOutPolicy() => optOutPolicy;
+        public void setTreatBodiesAsTemplate(bool value) => treatBodiesAsTemplate = value;
+        public bool getTreatBodiesAsTemplate() => treatBodiesAsTemplate;
+        public void setTreatTargetObjectAsRecipient(bool value) => treatTargetObjectAsRecipient = value;
+        public bool getTreatTargetObjectAsRecipient() => treatTargetObjectAsRecipient;
+
+        private static List<ID> CopyIds(IEnumerable<ID> values)
+        {
+            var copy = new List<ID>();
+            if (values != null)
+            {
+                foreach (var value in values)
+                {
+                    copy.add(value);
+                }
+            }
+
+            return copy;
+        }
+
+        private static List<ID> CopyIds(IEnumerable<string> values)
+        {
+            var copy = new List<ID>();
+            if (values != null)
+            {
+                foreach (var value in values)
+                {
+                    copy.add(value);
+                }
+            }
+
+            return copy;
+        }
+
+        private static List<string> CopyStrings(IEnumerable<string> values)
+        {
+            var copy = new List<string>();
+            if (values != null)
+            {
+                foreach (var value in values)
+                {
+                    copy.add(value);
+                }
+            }
+
+            return copy;
+        }
+
+        private static List<string> CopyStrings(IEnumerable<ID> values)
+        {
+            var copy = new List<string>();
+            if (values != null)
+            {
+                foreach (var value in values)
+                {
+                    copy.add(value?.ToString());
+                }
+            }
+
+            return copy;
+        }
     }
 }
