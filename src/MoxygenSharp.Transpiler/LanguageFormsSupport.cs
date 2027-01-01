@@ -207,7 +207,7 @@ internal static class LanguageFormsSupport
         if (code.Contains("AccessLevel", StringComparison.Ordinal))
         {
             var masked = SourceScanner.Mask(code, true);
-            code = SourceScanner.Apply(code, Regex.Matches(masked, @"(?<![\w\.])AccessLevel(?=\s*(?:@?\w|[,>)\]]))")
+            code = SourceScanner.Apply(code, Regex.Matches(masked, @"(?<![\w\.])AccessLevel\b(?=\s*(?:@?\w|[,>)\]]))")
                 .Select(m => (m.Index, m.Length, "Apex.System.System.AccessLevel")).ToList());
         }
 

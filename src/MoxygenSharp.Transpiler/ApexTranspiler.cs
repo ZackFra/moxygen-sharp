@@ -35,11 +35,12 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
+        apexCode = NameResolutionSupport.Preprocess(apexCode, ns);
         apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(apexCode, ns));
         return DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
         var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
-        return FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))); });
+        return NameResolutionSupport.Postprocess(FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))), ns); });
     }
 
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
@@ -58,6 +59,7 @@ public static class ApexTranspiler
         RegisterCanonicalTypes(StandardTypeNames);
         RegisterCanonicalTypes(classFiles.Select(Path.GetFileNameWithoutExtension));
         RegisterCanonicalTypes(customObjects.Select(item => item.Name));
+        NameResolutionSupport.Begin(apexSources, customObjects, ns);
         var results = new List<TranspileResult>();
         foreach (var file in classFiles)
         {
@@ -131,6 +133,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         LanguageCompatSupport.Postprocess(results, csharpDir, ns);
+        NameResolutionSupport.End();
         return results;
     }
 
@@ -325,7 +328,7 @@ public static class ApexTranspiler
             File.WriteAllText(file, code);
         }
 
-        CanonicalizeGeneratedSymbols(files);
+        if (!NameResolutionSupport.Active) CanonicalizeGeneratedSymbols(files);
         foreach (var file in files)
         {
             var code = File.ReadAllText(file);
