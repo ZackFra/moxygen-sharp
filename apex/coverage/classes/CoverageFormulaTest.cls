@@ -22,7 +22,7 @@ private class CoverageFormulaTest {
         Assert.areEqual(3.13, found.Ratio__c, 'price divided by quantity');
         Assert.areEqual('Few', found.Band__c, 'if quantity band');
         Assert.areEqual('Yes', found.ActiveLabel__c, 'if checkbox');
-        Assert.areEqual(null, found.Complex__c, 'unsupported TEXT formula stays blank');
+        Assert.areEqual('4', found.Complex__c, 'TEXT of quantity');
         Assert.areEqual('Desk', found.get('CopyLabel__c'), 'dynamic field read');
         Assert.isTrue(CoverageFormula__c.SObjectType.getDescribe().fields.getMap().get('Total__c').getDescribe().isCalculated(), 'formula describe');
     }

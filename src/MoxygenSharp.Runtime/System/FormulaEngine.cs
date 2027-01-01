@@ -215,6 +215,8 @@ public static class FormulaRuntime
                 return IsTrue(test)
                     ? EvaluateNode(record, definition, conditional.WhenTrue)
                     : EvaluateNode(record, definition, conditional.WhenFalse);
+            case FormulaNode.Call call:
+                return EvaluateCall(record, definition, call);
             default:
                 throw new FormulaUnsupportedException();
         }
@@ -257,6 +259,16 @@ public static class FormulaRuntime
         if (raw is ID id)
         {
             return FormulaValue.FromText(id.ToString());
+        }
+
+        if (raw is Date date)
+        {
+            return FormulaValue.FromText(date.format());
+        }
+
+        if (raw is Datetime datetime)
+        {
+            return FormulaValue.FromText(datetime.format() + "Z");
         }
 
         var text = Convert.ToString(raw, CultureInfo.InvariantCulture);
@@ -461,6 +473,200 @@ public static class FormulaRuntime
     private static string FormatNumber(decimal number) =>
         number.ToString("0.############################", CultureInfo.InvariantCulture);
 
+    private static FormulaValue EvaluateCall(SObject record, FormulaDefinition definition, FormulaNode.Call call)
+    {
+        var name = call.Name ?? string.Empty;
+        var args = call.Arguments ?? Array.Empty<FormulaNode>();
+        if (string.Equals(name, "TEXT", StringComparison.OrdinalIgnoreCase))
+        {
+            return EvaluateText(record, definition, args[0]);
+        }
+
+        if (string.Equals(name, "CASE", StringComparison.OrdinalIgnoreCase))
+        {
+            return EvaluateCase(record, definition, args);
+        }
+
+        if (string.Equals(name, "ISBLANK", StringComparison.OrdinalIgnoreCase))
+        {
+            var value = EvaluateNode(record, definition, args[0]);
+            return FormulaValue.FromBool(IsBlankValue(record, definition, args[0], value));
+        }
+
+        if (string.Equals(name, "ISNULL", StringComparison.OrdinalIgnoreCase))
+        {
+            var value = EvaluateNode(record, definition, args[0]);
+            return FormulaValue.FromBool(IsNullValue(record, definition, args[0], value));
+        }
+
+        if (string.Equals(name, "BLANKVALUE", StringComparison.OrdinalIgnoreCase))
+        {
+            var value = EvaluateNode(record, definition, args[0]);
+            return IsBlankValue(record, definition, args[0], value)
+                ? EvaluateNode(record, definition, args[1])
+                : value;
+        }
+
+        if (string.Equals(name, "AND", StringComparison.OrdinalIgnoreCase))
+        {
+            var allTrue = true;
+            foreach (var arg in args)
+            {
+                if (!IsTrue(EvaluateNode(record, definition, arg)))
+                {
+                    allTrue = false;
+                }
+            }
+
+            return FormulaValue.FromBool(allTrue);
+        }
+
+        if (string.Equals(name, "OR", StringComparison.OrdinalIgnoreCase))
+        {
+            var anyTrue = false;
+            foreach (var arg in args)
+            {
+                if (IsTrue(EvaluateNode(record, definition, arg)))
+                {
+                    anyTrue = true;
+                }
+            }
+
+            return FormulaValue.FromBool(anyTrue);
+        }
+
+        if (string.Equals(name, "NOT", StringComparison.OrdinalIgnoreCase))
+        {
+            return FormulaValue.FromBool(!IsTrue(EvaluateNode(record, definition, args[0])));
+        }
+
+        throw new FormulaUnsupportedException();
+    }
+
+    private static FormulaValue EvaluateText(SObject record, FormulaDefinition definition, FormulaNode node)
+    {
+        var value = EvaluateNode(record, definition, node);
+        if (value.IsBlank)
+        {
+            if (definition.TreatBlanksAsZero && IsNumericSource(record, node))
+            {
+                return FormulaValue.FromText("0");
+            }
+
+            return FormulaValue.Blank;
+        }
+
+        if (value.Kind == FormulaValueKind.Number)
+        {
+            var number = value.Number;
+            if (IsPercentSource(record, node))
+            {
+                number /= 100;
+            }
+
+            return FormulaValue.FromText(FormatNumber(number));
+        }
+
+        if (value.Kind == FormulaValueKind.Boolean)
+        {
+            return FormulaValue.FromText(value.Flag ? "true" : "false");
+        }
+
+        return FormulaValue.FromText(value.Text ?? string.Empty);
+    }
+
+    private static FormulaValue EvaluateCase(SObject record, FormulaDefinition definition, FormulaNode[] args)
+    {
+        var expression = EvaluateNode(record, definition, args[0]);
+        FormulaValue matched = null;
+        for (var i = 1; i < args.Length - 1; i += 2)
+        {
+            var candidate = EvaluateNode(record, definition, args[i]);
+            var result = EvaluateNode(record, definition, args[i + 1]);
+            if (matched == null && ValuesEqual(expression, candidate))
+            {
+                matched = result;
+            }
+        }
+
+        var otherwise = EvaluateNode(record, definition, args[args.Length - 1]);
+        return matched ?? otherwise;
+    }
+
+    private static bool ValuesEqual(FormulaValue left, FormulaValue right)
+    {
+        var compared = Compare(left, right, "=");
+        return compared.Kind == FormulaValueKind.Boolean && compared.Flag;
+    }
+
+    private static bool IsBlankValue(SObject record, FormulaDefinition definition, FormulaNode node, FormulaValue value)
+    {
+        if (value.Kind == FormulaValueKind.Text)
+        {
+            return string.IsNullOrEmpty(value.Text);
+        }
+
+        if (!value.IsBlank)
+        {
+            return false;
+        }
+
+        return !(definition.TreatBlanksAsZero && IsNumericSource(record, node));
+    }
+
+    private static bool IsNullValue(SObject record, FormulaDefinition definition, FormulaNode node, FormulaValue value)
+    {
+        if (IsTextSource(record, node, value))
+        {
+            return false;
+        }
+
+        return IsBlankValue(record, definition, node, value);
+    }
+
+    private static bool IsNumericSource(SObject record, FormulaNode node)
+    {
+        if (node is FormulaNode.Field field)
+        {
+            var type = Describe(record.ApiName, field.Name)?.getType();
+            return type is DisplayType.DOUBLE or DisplayType.CURRENCY or DisplayType.PERCENT or DisplayType.INTEGER or DisplayType.LONG;
+        }
+
+        return node is FormulaNode.Binary binary && binary.Operator is "+" or "-" or "*" or "/"
+            || node is FormulaNode.Unary unary && unary.Operator is "+" or "-";
+    }
+
+    private static bool IsPercentSource(SObject record, FormulaNode node) =>
+        node is FormulaNode.Field field && Describe(record.ApiName, field.Name)?.getType() == DisplayType.PERCENT;
+
+    private static bool IsTextSource(SObject record, FormulaNode node, FormulaValue value)
+    {
+        if (value.Kind == FormulaValueKind.Text)
+        {
+            return true;
+        }
+
+        if (node is FormulaNode.Literal literal)
+        {
+            return literal.Value.Kind == FormulaValueKind.Text;
+        }
+
+        if (node is FormulaNode.Field field)
+        {
+            var type = Describe(record.ApiName, field.Name)?.getType();
+            return type is DisplayType.STRING or DisplayType.TEXTAREA or DisplayType.EMAIL or DisplayType.PHONE
+                or DisplayType.URL or DisplayType.ENCRYPTEDSTRING or DisplayType.PICKLIST or DisplayType.MULTIPICKLIST
+                or DisplayType.ID;
+        }
+
+        if (node is FormulaNode.Binary binary && binary.Operator == "&")
+        {
+            return true;
+        }
+
+        return node is FormulaNode.Call call && string.Equals(call.Name, "TEXT", StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class FormulaUnsupportedException : Exception
     {
     }
@@ -518,6 +724,12 @@ internal abstract class FormulaNode
         public FormulaNode Condition { get; init; }
         public FormulaNode WhenTrue { get; init; }
         public FormulaNode WhenFalse { get; init; }
+    }
+
+    public sealed class Call : FormulaNode
+    {
+        public string Name { get; init; }
+        public FormulaNode[] Arguments { get; init; }
     }
 }
 
@@ -705,31 +917,29 @@ internal sealed class FormulaParser
         Skip();
         if (Peek() == '(')
         {
-            if (!string.Equals(identifier, "IF", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new FormulaParseException();
-            }
-
             Match('(');
-            var condition = ParseExpression();
-            if (!Match(','))
-            {
-                throw new FormulaParseException();
-            }
-
-            var whenTrue = ParseExpression();
-            if (!Match(','))
-            {
-                throw new FormulaParseException();
-            }
-
-            var whenFalse = ParseExpression();
+            var arguments = ParseArgumentList();
             if (!Match(')'))
             {
                 throw new FormulaParseException();
             }
 
-            return new FormulaNode.If { Condition = condition, WhenTrue = whenTrue, WhenFalse = whenFalse };
+            if (string.Equals(identifier, "IF", StringComparison.OrdinalIgnoreCase))
+            {
+                if (arguments.Count != 3)
+                {
+                    throw new FormulaParseException();
+                }
+
+                return new FormulaNode.If { Condition = arguments[0], WhenTrue = arguments[1], WhenFalse = arguments[2] };
+            }
+
+            if (!IsSupportedFunction(identifier, arguments.Count))
+            {
+                throw new FormulaParseException();
+            }
+
+            return new FormulaNode.Call { Name = identifier, Arguments = arguments.ToArray() };
         }
 
         if (Peek() == '.')
@@ -754,6 +964,53 @@ internal sealed class FormulaParser
 
         referenced.Add(identifier);
         return new FormulaNode.Field { Name = identifier };
+    }
+
+    private List<FormulaNode> ParseArgumentList()
+    {
+        var arguments = new List<FormulaNode>();
+        Skip();
+        if (Peek() == ')')
+        {
+            return arguments;
+        }
+
+        arguments.Add(ParseExpression());
+        while (Match(','))
+        {
+            arguments.Add(ParseExpression());
+        }
+
+        return arguments;
+    }
+
+    private static bool IsSupportedFunction(string identifier, int argumentCount)
+    {
+        if (string.Equals(identifier, "TEXT", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(identifier, "ISBLANK", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(identifier, "ISNULL", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(identifier, "NOT", StringComparison.OrdinalIgnoreCase))
+        {
+            return argumentCount == 1;
+        }
+
+        if (string.Equals(identifier, "BLANKVALUE", StringComparison.OrdinalIgnoreCase))
+        {
+            return argumentCount == 2;
+        }
+
+        if (string.Equals(identifier, "CASE", StringComparison.OrdinalIgnoreCase))
+        {
+            return argumentCount >= 2 && argumentCount % 2 == 0;
+        }
+
+        if (string.Equals(identifier, "AND", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(identifier, "OR", StringComparison.OrdinalIgnoreCase))
+        {
+            return argumentCount >= 1;
+        }
+
+        return false;
     }
 
     private string ReadComparisonOperator()
