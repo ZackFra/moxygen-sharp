@@ -96,7 +96,7 @@ public static partial class Soql
 
             var safe = "p" + i;
             rewritten = rewritten.Substring(0, names[i].Index) + ":" + safe + rewritten.Substring(names[i].Index + names[i].Length);
-            binds.put(safe, parameters[i]);
+            binds.put(safe, ApexValues.UnboxDeep(parameters[i]));
         }
 
         soql = rewritten;

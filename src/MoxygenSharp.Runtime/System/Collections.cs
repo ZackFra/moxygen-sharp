@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public class List<T> : global::System.Collections.Generic.List<T>
+public partial class List<T> : global::System.Collections.Generic.List<T>
 {
     public List() { }
     public List(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
@@ -36,8 +36,8 @@ public class List<T> : global::System.Collections.Generic.List<T>
         return result;
     }
 
-    public void add(T item) => Add(item);
-    public void add(int index, T item) => Insert(index, item);
+    public void add(T item) => Add(ApexValues.UnboxItem(item));
+    public void add(int index, T item) => Insert(index, ApexValues.UnboxItem(item));
     public void addAll(IEnumerable<T> items)
     {
         if (items != null)
@@ -60,7 +60,7 @@ public class List<T> : global::System.Collections.Generic.List<T>
     public int size() => Count;
     public bool isEmpty() => Count == 0;
     public void clear() => Clear();
-    public bool contains(T item) => Contains(item);
+    public bool contains(T item) => Contains(ApexValues.UnboxItem(item));
     public int indexOf(T item) => IndexOf(item);
     public T remove(int index)
     {
@@ -160,7 +160,7 @@ public class Set<T> : global::System.Collections.Generic.HashSet<T>
     public Set(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
     public Set(List<T> items) : base(items ?? Enumerable.Empty<T>()) { }
 
-    public bool add(T item) => Add(item);
+    public bool add(T item) => Add(ApexValues.UnboxItem(item));
     public bool addAll(IEnumerable<T> items)
     {
         var changed = false;
@@ -179,7 +179,7 @@ public class Set<T> : global::System.Collections.Generic.HashSet<T>
 
     public bool addAll(List<T> items) => addAll((IEnumerable<T>)items);
     public bool addAll(Set<T> items) => addAll((IEnumerable<T>)items);
-    public bool contains(T item) => Contains(item);
+    public bool contains(T item) => Contains(ApexValues.UnboxItem(item));
     public bool containsAll(IEnumerable<T> items) => items != null && items.All(Contains);
     public bool remove(T item) => Remove(item);
     public int size() => Count;
@@ -224,7 +224,7 @@ public class Set<T> : global::System.Collections.Generic.HashSet<T>
     }
 }
 
-public class Map<TKey, TValue> : Dictionary<TKey, TValue>
+public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 {
     public Map() : base(CreateComparer()) { }
     public Map(IDictionary<TKey, TValue> items) : base(items ?? new Dictionary<TKey, TValue>(), CreateComparer()) { }
@@ -260,6 +260,8 @@ public class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
     public TValue put(TKey key, TValue value)
     {
+        key = ApexValues.UnboxItem(key);
+        value = ApexValues.UnboxItem(value);
         TryGetValue(key, out var previous);
         this[key] = value;
         return previous;
@@ -286,8 +288,8 @@ public class Map<TKey, TValue> : Dictionary<TKey, TValue>
         }
     }
 
-    public TValue get(TKey key) => TryGetValue(key, out var value) ? value : default;
-    public bool containsKey(TKey key) => ContainsKey(key);
+    public TValue get(TKey key) => TryGetValue(ApexValues.UnboxItem(key), out var value) ? value : default;
+    public bool containsKey(TKey key) => ContainsKey(ApexValues.UnboxItem(key));
     public bool containsValue(TValue value) => Values.Contains(value);
     public TValue remove(TKey key)
     {
@@ -334,6 +336,7 @@ internal static class ApexHash
     public static int Of(object value)
     {
         if (value == null) return 0;
+        value = ApexValues.Unbox(value);
         if (value is string text) return Apex.ApexSharp.Extensions.StringExtensions.hashCode(text);
         if (value is int i) return i;
         if (value is long l) return unchecked((int)(l ^ (l >> 32)));

@@ -513,7 +513,7 @@ public static class ApexLists
             var list = new Apex.System.List<object>();
             foreach (var item in enumerable)
             {
-                list.add(item);
+                list.add(ApexValues.Unbox(item));
             }
 
             return list;
@@ -527,6 +527,7 @@ public static class ApexCast
 {
     public static T To<T>(object value)
     {
+        value = ApexValues.Unbox(value);
         if (value == null)
         {
             return default;
@@ -547,6 +548,7 @@ public static class ApexCast
             return "null";
         }
 
+        value = ApexValues.Unbox(value);
         if (value is string) return "String";
         if (value is int) return "Integer";
         if (value is long) return "Long";
@@ -566,11 +568,11 @@ public static class ApexCast
 
 public static class ApexUnbox
 {
-    public static int? ToInt(object value) => value == null ? null : global::System.Convert.ToInt32(value);
-    public static long? ToLong(object value) => value == null ? null : global::System.Convert.ToInt64(value);
-    public static decimal? ToDecimal(object value) => value == null ? null : global::System.Convert.ToDecimal(value);
-    public static double? ToDouble(object value) => value == null ? null : global::System.Convert.ToDouble(value);
-    public static bool? ToBool(object value) => value == null ? null : global::System.Convert.ToBoolean(value);
+    public static int? ToInt(object value) => value == null ? null : global::System.Convert.ToInt32(ApexValues.Unbox(value));
+    public static long? ToLong(object value) => value == null ? null : global::System.Convert.ToInt64(ApexValues.Unbox(value));
+    public static decimal? ToDecimal(object value) => value == null ? null : global::System.Convert.ToDecimal(ApexValues.Unbox(value));
+    public static double? ToDouble(object value) => value == null ? null : global::System.Convert.ToDouble(ApexValues.Unbox(value));
+    public static bool? ToBool(object value) => value == null ? null : global::System.Convert.ToBoolean(ApexValues.Unbox(value));
     public static string ToApexString(object value) => value == null ? null : value as string ?? value.ToString();
 }
 
@@ -578,6 +580,8 @@ public static class ApexEquals
 {
     public static bool Eq(object left, object right)
     {
+        left = ApexValues.Unbox(left);
+        right = ApexValues.Unbox(right);
         if (left is string leftText && right is string rightText)
         {
             return string.Equals(leftText, rightText, StringComparison.OrdinalIgnoreCase);
