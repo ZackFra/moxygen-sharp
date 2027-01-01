@@ -18,7 +18,6 @@ public partial class Account
     public Date LastActivityDate { get => GeneratedFieldAccess.Day(get("LastActivityDate")); set => put("LastActivityDate", value); }
     public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
-    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public string NaicsCode { get => GeneratedFieldAccess.Text(get("NaicsCode")); set => put("NaicsCode", value); }
     public string NaicsDesc { get => GeneratedFieldAccess.Text(get("NaicsDesc")); set => put("NaicsDesc", value); }
     public string Ownership { get => GeneratedFieldAccess.Text(get("Ownership")); set => put("Ownership", value); }
@@ -116,7 +115,6 @@ public partial class Contact
     public string MailingState { get => GeneratedFieldAccess.Text(get("MailingState")); set => put("MailingState", value); }
     public string MailingStateCode { get => GeneratedFieldAccess.Text(get("MailingStateCode")); set => put("MailingStateCode", value); }
     public string MailingStreet { get => GeneratedFieldAccess.Text(get("MailingStreet")); set => put("MailingStreet", value); }
-    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public string MiddleName { get => GeneratedFieldAccess.Text(get("MiddleName")); set => put("MiddleName", value); }
     public string MobilePhone { get => GeneratedFieldAccess.Text(get("MobilePhone")); set => put("MobilePhone", value); }
     public string OtherCity { get => GeneratedFieldAccess.Text(get("OtherCity")); set => put("OtherCity", value); }
@@ -139,8 +137,8 @@ public partial class Contact
     public Datetime LastCUUpdateDate { get => GeneratedFieldAccess.Stamp(get("LastCUUpdateDate")); set => put("LastCUUpdateDate", value); }
     public string FirstNameLocal { get => GeneratedFieldAccess.Text(get("FirstNameLocal")); set => put("FirstNameLocal", value); }
     public string LastNameLocal { get => GeneratedFieldAccess.Text(get("LastNameLocal")); set => put("LastNameLocal", value); }
-    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => putSObject("Individual", value); }
     public Apex.SObjects.Contact MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "MasterRecord"); set => putSObject("MasterRecord", value); }
+    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => putSObject("Individual", value); }
     public Apex.SObjects.Contact ReportsTo { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ReportsTo"); set => putSObject("ReportsTo", value); }
     public Apex.System.List<Apex.SObjects.Case> Cases => StandardCustomFieldAccess.Children<Apex.SObjects.Case>(this, "Cases");
     public Apex.System.List<Apex.SObjects.Task> Tasks => StandardCustomFieldAccess.Children<Apex.SObjects.Task>(this, "Tasks");
@@ -249,7 +247,6 @@ public partial class Lead
     public decimal? Latitude { get => GeneratedFieldAccess.Number(get("Latitude")); set => put("Latitude", value); }
     public string LeadSource { get => GeneratedFieldAccess.Text(get("LeadSource")); set => put("LeadSource", value); }
     public decimal? Longitude { get => GeneratedFieldAccess.Number(get("Longitude")); set => put("Longitude", value); }
-    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public string MiddleName { get => GeneratedFieldAccess.Text(get("MiddleName")); set => put("MiddleName", value); }
     public string MobilePhone { get => GeneratedFieldAccess.Text(get("MobilePhone")); set => put("MobilePhone", value); }
     public int? NumberOfEmployees { get => GeneratedFieldAccess.Int(get("NumberOfEmployees")); set => put("NumberOfEmployees", value); }
@@ -269,11 +266,11 @@ public partial class Lead
     public string CompanyLocal { get => GeneratedFieldAccess.Text(get("CompanyLocal")); set => put("CompanyLocal", value); }
     public string FirstNameLocal { get => GeneratedFieldAccess.Text(get("FirstNameLocal")); set => put("FirstNameLocal", value); }
     public string LastNameLocal { get => GeneratedFieldAccess.Text(get("LastNameLocal")); set => put("LastNameLocal", value); }
+    public Apex.SObjects.Lead MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "MasterRecord"); set => putSObject("MasterRecord", value); }
     public Apex.SObjects.Account ConvertedAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "ConvertedAccount"); set => putSObject("ConvertedAccount", value); }
     public Apex.SObjects.Contact ConvertedContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ConvertedContact"); set => putSObject("ConvertedContact", value); }
     public Apex.SObjects.Opportunity ConvertedOpportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "ConvertedOpportunity"); set => putSObject("ConvertedOpportunity", value); }
     public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => putSObject("Individual", value); }
-    public Apex.SObjects.Lead MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "MasterRecord"); set => putSObject("MasterRecord", value); }
     public Apex.SObjects.Account PartnerAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "PartnerAccount"); set => putSObject("PartnerAccount", value); }
     public Apex.System.List<Apex.SObjects.CampaignMember> CampaignMembers => StandardCustomFieldAccess.Children<Apex.SObjects.CampaignMember>(this, "CampaignMembers");
     public Apex.System.List<Apex.SObjects.Task> Tasks => StandardCustomFieldAccess.Children<Apex.SObjects.Task>(this, "Tasks");
@@ -3513,6 +3510,7 @@ public partial class AccountChangeEvent : SObject
     public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public string Industry { get => GeneratedFieldAccess.Text(get("Industry")); set => put("Industry", value); }
     public string Website { get => GeneratedFieldAccess.Text(get("Website")); set => put("Website", value); }
+    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public ID ParentId { get => GeneratedFieldAccess.Ref(get("ParentId")); set => put("ParentId", value); }
     public string BillingCity { get => GeneratedFieldAccess.Text(get("BillingCity")); set => put("BillingCity", value); }
     public string BillingState { get => GeneratedFieldAccess.Text(get("BillingState")); set => put("BillingState", value); }
@@ -3535,7 +3533,6 @@ public partial class AccountChangeEvent : SObject
     public Date LastActivityDate { get => GeneratedFieldAccess.Day(get("LastActivityDate")); set => put("LastActivityDate", value); }
     public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
-    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public string NaicsCode { get => GeneratedFieldAccess.Text(get("NaicsCode")); set => put("NaicsCode", value); }
     public string NaicsDesc { get => GeneratedFieldAccess.Text(get("NaicsDesc")); set => put("NaicsDesc", value); }
     public string Ownership { get => GeneratedFieldAccess.Text(get("Ownership")); set => put("Ownership", value); }
@@ -3571,6 +3568,7 @@ public partial class ContactChangeEvent : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
     public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
+    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public ID AccountId { get => GeneratedFieldAccess.Ref(get("AccountId")); set => put("AccountId", value); }
     public string Title { get => GeneratedFieldAccess.Text(get("Title")); set => put("Title", value); }
     public string MailingCity { get => GeneratedFieldAccess.Text(get("MailingCity")); set => put("MailingCity", value); }
@@ -3606,7 +3604,6 @@ public partial class ContactChangeEvent : SObject
     public string MailingState { get => GeneratedFieldAccess.Text(get("MailingState")); set => put("MailingState", value); }
     public string MailingStateCode { get => GeneratedFieldAccess.Text(get("MailingStateCode")); set => put("MailingStateCode", value); }
     public string MailingStreet { get => GeneratedFieldAccess.Text(get("MailingStreet")); set => put("MailingStreet", value); }
-    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public string MiddleName { get => GeneratedFieldAccess.Text(get("MiddleName")); set => put("MiddleName", value); }
     public string MobilePhone { get => GeneratedFieldAccess.Text(get("MobilePhone")); set => put("MobilePhone", value); }
     public string OtherCity { get => GeneratedFieldAccess.Text(get("OtherCity")); set => put("OtherCity", value); }
@@ -3681,6 +3678,7 @@ public partial class LeadChangeEvent : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
     public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
+    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public string Company { get => GeneratedFieldAccess.Text(get("Company")); set => put("Company", value); }
     public bool? IsConverted { get => GeneratedFieldAccess.Flag(get("IsConverted")); set => put("IsConverted", value); }
     public ID ConvertedAccountId { get => GeneratedFieldAccess.Ref(get("ConvertedAccountId")); set => put("ConvertedAccountId", value); }
@@ -3711,7 +3709,6 @@ public partial class LeadChangeEvent : SObject
     public decimal? Latitude { get => GeneratedFieldAccess.Number(get("Latitude")); set => put("Latitude", value); }
     public string LeadSource { get => GeneratedFieldAccess.Text(get("LeadSource")); set => put("LeadSource", value); }
     public decimal? Longitude { get => GeneratedFieldAccess.Number(get("Longitude")); set => put("Longitude", value); }
-    public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public string MiddleName { get => GeneratedFieldAccess.Text(get("MiddleName")); set => put("MiddleName", value); }
     public string MobilePhone { get => GeneratedFieldAccess.Text(get("MobilePhone")); set => put("MobilePhone", value); }
     public int? NumberOfEmployees { get => GeneratedFieldAccess.Int(get("NumberOfEmployees")); set => put("NumberOfEmployees", value); }
