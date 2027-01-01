@@ -972,7 +972,7 @@ public static class ApexTranspiler
             chunk = Regex.Replace(chunk, @"\bSystem\.(Label|UUID|Url|RoundingMode|JSONParser|JSONToken|Request|Quiddity)\b", "$1");
             chunk = Regex.Replace(chunk, @"\bPage\.([A-Za-z_][\w]*)\b", "Page.get(\"$1\")");
             chunk = chunk.Replace("System.Assert.", "Assert.");
-            chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref)\b", "@$1");
+            chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref|lock)\b", "@$1");
             chunk = ApexSObjectRegex.Replace(chunk, "SObject");
             chunk = ApexSObjectTypeRegex.Replace(chunk, "SObjectType");
             chunk = ApexSObjectFieldRegex.Replace(chunk, "SObjectField");

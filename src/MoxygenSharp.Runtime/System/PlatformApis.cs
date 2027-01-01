@@ -292,27 +292,6 @@ public static class StaticDataLoader
     }
 }
 
-public static class Approval
-{
-    public class ProcessSubmitRequest
-    {
-        private ID objectId;
-        public void setObjectId(ID value) => objectId = value;
-        public ID getObjectId() => objectId;
-        public void setComments(string comments) { }
-        public void setSubmitterId(ID submitter) { }
-    }
-
-    public class ProcessResult
-    {
-        public bool isSuccess() => true;
-        public ID getInstanceId() => ID.valueOf("04g000000000001");
-        public List<ID> getNewWorkitemIds() => new();
-    }
-
-    public static ProcessResult process(ProcessSubmitRequest request) => new();
-}
-
 public static class Site
 {
     public static string getName() => "local";
