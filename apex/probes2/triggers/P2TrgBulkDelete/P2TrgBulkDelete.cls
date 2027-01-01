@@ -6,6 +6,6 @@ private class P2TrgBulkDelete {
         for (Integer i = 0; i < 450; i++) rows.add(new Account(Name = 'B' + i, NumberOfEmployees = 1));
         insert rows;
         delete rows;
-        Assert.areEqual('200,200,50', String.join(Trk.sizes, ','), '\'200,200,50\' ;; String.join(Trk.sizes, \',\')');
+        Assert.areEqual('450', String.join(Trk.sizes, ','), '\'450\' ;; String.join(Trk.sizes, \',\')');
     }
 }

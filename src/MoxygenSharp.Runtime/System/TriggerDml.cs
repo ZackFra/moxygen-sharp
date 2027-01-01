@@ -31,6 +31,8 @@ public static partial class TriggerDispatcher
         {
             var results = new List<T>();
             var size = records.Any(r => r?.ApiName?.EndsWith("__e", StringComparison.OrdinalIgnoreCase) == true) ? 2000 : ChunkSize;
+            // A live org runs delete and undelete triggers once for the whole statement.
+            if (operation is "delete" or "undelete") size = int.MaxValue;
             for (var start = 0; start < records.Count; start += size)
             {
                 var rows = records.Skip(start).Take(size).Select((record, i) => new Row

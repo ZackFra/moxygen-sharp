@@ -97,10 +97,10 @@ private class TrgSemanticsTest {
         Assert.areEqual(6, TrgItemLog.sizes.size());
         TrgItemLog.sizes.clear();
         delete rows;
-        Assert.areEqual('200,200,200,200,50,50', String.join(TrgItemLog.sizes, ','));
+        Assert.areEqual('450,450', String.join(TrgItemLog.sizes, ','));
         TrgItemLog.sizes.clear();
         undelete rows;
-        Assert.areEqual('200,200,50', String.join(TrgItemLog.sizes, ','));
+        Assert.areEqual('450', String.join(TrgItemLog.sizes, ','));
     }
 
     @IsTest

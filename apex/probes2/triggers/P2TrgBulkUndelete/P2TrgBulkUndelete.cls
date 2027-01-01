@@ -7,6 +7,6 @@ private class P2TrgBulkUndelete {
         insert rows;
         delete rows;
         undelete rows;
-        Assert.areEqual('200,200,50', String.join(Trk.sizes, ','), '\'200,200,50\' ;; String.join(Trk.sizes, \',\')');
+        Assert.areEqual('450', String.join(Trk.sizes, ','), '\'450\' ;; String.join(Trk.sizes, \',\')');
     }
 }
