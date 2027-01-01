@@ -35,12 +35,12 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
-        apexCode = NameResolutionSupport.Preprocess(apexCode, ns);
+        apexCode = NameResolutionSupport.Preprocess(ClassStructureSupport.Preprocess(apexCode, ns), ns);
         apexCode = CorpusApiSupport.Preprocess(apexCode, ns);
         apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(SecuritySupport.Preprocess(apexCode, ns), ns));
         return SecuritySupport.Postprocess(SoqlCompatSupport.Convert(apexCode, ns, prepared => DataCompatSupport.Convert(prepared, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
-        var generated = ApexToCSharpHelpers.ConvertToCSharp(PlatformCompatSupport.Preprocess(apexCode, ns), ns);
+        var generated = ClassStructureSupport.Generate(PlatformCompatSupport.Preprocess(apexCode, ns), ns);
         return NameResolutionSupport.Postprocess(FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))), ns); })));
     }
 
@@ -57,10 +57,11 @@ public static class ApexTranspiler
         var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
         var apexSources = classFiles.Concat(triggerFiles).Select(File.ReadAllText).ToList();
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
+        ClassStructureSupport.Begin(apexSources, ns);
         RegisterCanonicalTypes(StandardTypeNames);
         RegisterCanonicalTypes(classFiles.Select(Path.GetFileNameWithoutExtension));
         RegisterCanonicalTypes(customObjects.Select(item => item.Name));
-        NameResolutionSupport.Begin(apexSources, customObjects, ns);
+        NameResolutionSupport.Begin(apexSources.Select(s => ClassStructureSupport.Preprocess(s, ns)).ToList(), customObjects, ns);
         var results = new List<TranspileResult>();
         foreach (var file in classFiles)
         {
@@ -137,6 +138,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         LanguageCompatSupport.Postprocess(results, csharpDir, ns);
+        ClassStructureSupport.Postprocess(results, csharpDir, ns);
         if (ns != "Moxygen") StandardFieldRewriter.RewriteRelationships(customObjects, CustomObjectSupport.StandardObjects, results);
         PlatformCompatSupport.Apply(csharpDir, ns);
         NameResolutionSupport.End();
@@ -1543,6 +1545,7 @@ public static class ApexTranspiler
 
     private static string RewriteApexEquality(string code)
     {
+        if (ClassStructureSupport.Active) return ClassStructureSupport.RewriteEquality(code);
         var output = new StringBuilder();
         var index = 0;
         while (index < code.Length)
