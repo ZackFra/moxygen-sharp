@@ -54,6 +54,16 @@ public class Contact : SObject
     public new string Phone { get => get("Phone") as string; set => put("Phone", value); }
     public string Title { get => get("Title") as string; set => put("Title", value); }
     public string MailingCity { get => get("MailingCity") as string; set => put("MailingCity", value); }
+    public bool? HasOptedOutOfEmail
+    {
+        get
+        {
+            var value = get("HasOptedOutOfEmail");
+            if (value is bool flag) return flag;
+            return value == null ? null : Convert.ToBoolean(value);
+        }
+        set => put("HasOptedOutOfEmail", value);
+    }
     public SObject Account => getSObject("Account");
 }
 
@@ -98,6 +108,16 @@ public class Lead : SObject
     public ID ConvertedOpportunityId { get => AsLeadId(get("ConvertedOpportunityId")); set => put("ConvertedOpportunityId", value); }
     public Date ConvertedDate { get => get("ConvertedDate") as Date; set => put("ConvertedDate", value); }
     public Date LastActivityDate { get => get("LastActivityDate") as Date; set => put("LastActivityDate", value); }
+    public bool? HasOptedOutOfEmail
+    {
+        get
+        {
+            var value = get("HasOptedOutOfEmail");
+            if (value is bool flag) return flag;
+            return value == null ? null : Convert.ToBoolean(value);
+        }
+        set => put("HasOptedOutOfEmail", value);
+    }
 
     private static ID AsLeadId(object value) => value as ID ?? (value is string text ? ID.valueOf(text) : null);
 }

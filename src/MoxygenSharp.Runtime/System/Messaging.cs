@@ -1,3 +1,4 @@
+using Apex.SObjects;
 using global::System.Text.RegularExpressions;
 
 namespace Apex.System;
@@ -82,6 +83,15 @@ public class Messaging
             foreach (var message in messages)
             {
                 ApplyTemplateIfNeeded(message);
+                ApplyTreatBodiesAsTemplate(message);
+                var failure = OptOutFailure(message);
+                if (failure != null)
+                {
+                    results.add(failure);
+                    continue;
+                }
+
+                SaveActivityIfNeeded(message);
                 Sent.add(message);
                 results.add(new SendEmailResult { success = true });
             }
@@ -127,13 +137,20 @@ public class Messaging
     public class SendEmailResult
     {
         public bool success { get; set; }
+        public List<SendEmailError> errors { get; set; } = new();
         public bool isSuccess() => success;
-        public List<SendEmailError> getErrors() => new();
+        public List<SendEmailError> getErrors() => errors ?? new List<SendEmailError>();
     }
 
     public class SendEmailError
     {
-        public string getMessage() => null;
+        public string message { get; set; }
+        public string statusCode { get; set; }
+        public string targetObjectId { get; set; }
+        public string getMessage() => message;
+        public string getStatusCode() => statusCode;
+        public string getTargetObjectId() => targetObjectId;
+        public List<string> getFields() => new();
     }
 
     public class EmailFileAttachment
@@ -174,6 +191,7 @@ public class Messaging
         private bool bccSender;
         private bool treatBodiesAsTemplate;
         private bool treatTargetObjectAsRecipient = true;
+        private Map<string, string> customHeaders;
         private EmailFileAttachment[] fileAttachments = Array.Empty<EmailFileAttachment>();
         private List<ID> documentAttachments = new();
         private List<string> entityAttachments = new();
@@ -243,6 +261,29 @@ public class Messaging
         public bool getTreatBodiesAsTemplate() => treatBodiesAsTemplate;
         public void setTreatTargetObjectAsRecipient(bool value) => treatTargetObjectAsRecipient = value;
         public bool getTreatTargetObjectAsRecipient() => treatTargetObjectAsRecipient;
+        public void setCustomHeaders(Map<string, string> values)
+        {
+            if (values == null)
+            {
+                customHeaders = null;
+                return;
+            }
+
+            customHeaders = new Map<string, string>();
+            foreach (var key in values.keySet())
+            {
+                var name = key ?? string.Empty;
+                if (!name.StartsWith("X-SFDC-X-", StringComparison.OrdinalIgnoreCase))
+                {
+                    name = "X-SFDC-X-" + name;
+                }
+
+                customHeaders.put(name, values.get(key));
+            }
+        }
+
+        public Map<string, string> getCustomHeaders() =>
+            customHeaders == null ? null : new Map<string, string>(customHeaders);
 
         private static List<ID> CopyIds(IEnumerable<ID> values)
         {
@@ -363,6 +404,117 @@ public class Messaging
 
             return copy;
         }
+    }
+
+    private static void ApplyTreatBodiesAsTemplate(SingleEmailMessage message)
+    {
+        if (message == null || !message.getTreatBodiesAsTemplate())
+        {
+            return;
+        }
+
+        var who = LoadRecord(ParseId(message.getTargetObjectId()));
+        var what = LoadRecord(ParseId(message.getWhatId()));
+        var loaded = (who != null ? 1 : 0) + (what != null ? 1 : 0);
+        if (loaded > 0)
+        {
+            Limits.recordQuery(loaded);
+        }
+        if (!string.IsNullOrEmpty(message.getSubject()))
+        {
+            message.setSubject(RenderMergeFields(message.getSubject(), who, what));
+        }
+
+        if (!string.IsNullOrEmpty(message.getPlainTextBody()))
+        {
+            message.setPlainTextBody(RenderMergeFields(message.getPlainTextBody(), who, what));
+        }
+
+        if (!string.IsNullOrEmpty(message.getHtmlBody()))
+        {
+            message.setHtmlBody(RenderMergeFields(message.getHtmlBody(), who, what));
+        }
+    }
+
+    private static SendEmailResult OptOutFailure(SingleEmailMessage message)
+    {
+        if (message == null || !EnforcesOptOut(message.getOptOutPolicy()))
+        {
+            return null;
+        }
+
+        var target = LoadRecord(ParseId(message.getTargetObjectId()));
+        if (!IsOptedOutRecipient(target))
+        {
+            return null;
+        }
+
+        var error = new SendEmailError
+        {
+            statusCode = "EMAIL_OPTED_OUT",
+            message = "A single email message was sent with the REJECT setting in the optOutPolicy field to recipients that have opted out from receiving email.",
+            targetObjectId = message.getTargetObjectId()
+        };
+        var result = new SendEmailResult { success = false };
+        result.errors.add(error);
+        return result;
+    }
+
+    private static bool EnforcesOptOut(string policy) =>
+        string.Equals(policy, "FILTER", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(policy, "REJECT", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsOptedOutRecipient(SObject record)
+    {
+        if (record == null)
+        {
+            return false;
+        }
+
+        if (!string.Equals(record.ApiName, "Contact", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(record.ApiName, "Lead", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var value = record.get("HasOptedOutOfEmail");
+        if (value is bool flag)
+        {
+            return flag;
+        }
+
+        return value != null && Convert.ToBoolean(value);
+    }
+
+    private static void SaveActivityIfNeeded(SingleEmailMessage message)
+    {
+        if (message == null || !message.getSaveAsActivity())
+        {
+            return;
+        }
+
+        var whoId = ParseId(message.getTargetObjectId());
+        var who = LoadRecord(whoId);
+        if (who == null)
+        {
+            return;
+        }
+
+        if (!string.Equals(who.ApiName, "Contact", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(who.ApiName, "Lead", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var task = new Task
+        {
+            WhoId = whoId,
+            WhatId = ParseId(message.getWhatId()),
+            Subject = "Email: " + (message.getSubject() ?? string.Empty),
+            Status = "Completed",
+            Description = message.getPlainTextBody() ?? message.getHtmlBody()
+        };
+        Database.insert(task);
     }
 
     private static void ApplyTemplateIfNeeded(SingleEmailMessage message)
