@@ -123,15 +123,29 @@ public static class JSON
 {
     public static JSONGenerator createGenerator(bool pretty) => new(pretty);
     public static JSONParser createParser(string json) => new(json);
-    public static string serialize(object value) => JsonSerializer.Serialize(ToPlain(value));
-    public static string serializePretty(object value) => JsonSerializer.Serialize(ToPlain(value), new JsonSerializerOptions { WriteIndented = true });
+    public static string serialize(object value) => serialize(value, false);
+    public static string serialize(object value, bool suppressApexObjectNulls) =>
+        JsonSerializer.Serialize(ToPlain(value, suppressApexObjectNulls));
+    public static string serializePretty(object value) => serializePretty(value, false);
+    public static string serializePretty(object value, bool suppressApexObjectNulls)
+    {
+        var generator = createGenerator(true);
+        generator.writeObject(ToPlain(value, suppressApexObjectNulls));
+        return generator.getAsString();
+    }
     public static object deserializeUntyped(string json) => FromElement(JsonDocument.Parse(json).RootElement);
 
     public static object deserialize(string json, Type apexType)
     {
         var untyped = deserializeUntyped(json);
         if (apexType == null) return untyped;
-        var instance = apexType.newInstance();
+        var target = apexType.clr();
+        if (target != null && target != typeof(object) && untyped is not Map<string, object>)
+        {
+            return ConvertValue(untyped, target);
+        }
+
+        var instance = CreateDeserializeInstance(apexType);
         if (instance is SObject sobj && untyped is Map<string, object> map)
         {
             PopulateSObject(sobj, map);
@@ -146,32 +160,120 @@ public static class JSON
         return instance;
     }
 
+    private static object CreateDeserializeInstance(Type apexType)
+    {
+        var clr = apexType.clr();
+        if (clr != null && typeof(SObject).IsAssignableFrom(clr))
+        {
+            return apexType.newInstance();
+        }
+
+        if (clr != null && clr.GetConstructor(global::System.Type.EmptyTypes) != null)
+        {
+            return Activator.CreateInstance(clr);
+        }
+
+        return CreateInstance(clr ?? typeof(object));
+    }
+
     private static void Populate(object instance, Map<string, object> fields)
     {
+        const BindingFlags flags =
+            BindingFlags.Instance |
+            BindingFlags.Public |
+            BindingFlags.NonPublic |
+            BindingFlags.DeclaredOnly;
         foreach (var key in fields.keySet())
         {
-            var prop = instance.GetType().GetProperty(key) ?? instance.GetType().GetProperty(char.ToUpperInvariant(key[0]) + key.Substring(1));
-            if (prop != null && prop.CanWrite)
+            if (string.IsNullOrEmpty(key)) continue;
+            for (var type = instance.GetType(); type != null && type != typeof(object); type = type.BaseType)
             {
-                prop.SetValue(instance, ConvertValue(fields.get(key), prop.PropertyType));
-            }
+                var prop = type.GetProperty(key, flags)
+                    ?? type.GetProperty(char.ToUpperInvariant(key[0]) + key.Substring(1), flags);
+                if (prop != null && prop.CanWrite)
+                {
+                    prop.SetValue(instance, ConvertValue(fields.get(key), prop.PropertyType));
+                }
 
-            var field = instance.GetType().GetField(key);
-            if (field != null) field.SetValue(instance, ConvertValue(fields.get(key), field.FieldType));
+                var field = type.GetField(key, flags);
+                if (field != null)
+                {
+                    field.SetValue(instance, ConvertValue(fields.get(key), field.FieldType));
+                }
+            }
         }
     }
 
     private static object ConvertValue(object value, global::System.Type target)
     {
         if (value == null) return null;
-        if (target == typeof(bool) || target == typeof(bool?)) return Convert.ToBoolean(value);
-        if (target == typeof(string)) return Convert.ToString(value);
-        if (target == typeof(ID)) return value is ID id ? id : ID.valueOf(Convert.ToString(value));
-        if (value is Map<string, object> nested && target.IsClass && target != typeof(object) && target != typeof(string))
+        if (target == null || target == typeof(object)) return value;
+        var underlying = Nullable.GetUnderlyingType(target) ?? target;
+        if (underlying.IsInstanceOfType(value) && underlying != typeof(string)) return value;
+        if (underlying == typeof(bool)) return Convert.ToBoolean(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(string)) return Convert.ToString(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(int)) return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(long)) return Convert.ToInt64(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(short)) return Convert.ToInt16(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(byte)) return Convert.ToByte(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(decimal)) return Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(double)) return Convert.ToDouble(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(float)) return Convert.ToSingle(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(ID)) return value is ID id ? id : ID.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (underlying == typeof(Date)) return value is Date date ? date : Date.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (underlying == typeof(Datetime)) return value is Datetime datetime ? datetime : Datetime.valueOfGmt(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (underlying == typeof(Time)) return value is Time time ? time : ParseTime(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (underlying == typeof(Blob))
         {
-            var child = typeof(SObject).IsAssignableFrom(target)
-                ? SchemaCatalog.NewSObject(target.Name)
-                : CreateInstance(target);
+            if (value is Blob blob) return blob;
+            var text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+            try
+            {
+                return new Blob(Convert.FromBase64String(text));
+            }
+            catch (FormatException)
+            {
+                return Blob.valueOf(text);
+            }
+        }
+
+        if (underlying.IsGenericType && underlying.GetGenericTypeDefinition() == typeof(List<>))
+        {
+            var itemType = underlying.GetGenericArguments()[0];
+            var list = (global::System.Collections.IList)Activator.CreateInstance(underlying);
+            if (value is IEnumerable enumerable and not string)
+            {
+                foreach (var item in enumerable)
+                {
+                    list.Add(ConvertValue(item, itemType));
+                }
+            }
+
+            return list;
+        }
+
+        if (underlying.IsGenericType && underlying.GetGenericTypeDefinition() == typeof(Map<,>))
+        {
+            var keyType = underlying.GetGenericArguments()[0];
+            var valueType = underlying.GetGenericArguments()[1];
+            var map = Activator.CreateInstance(underlying);
+            var put = underlying.GetMethod("put");
+            if (value is Map<string, object> source && put != null)
+            {
+                foreach (var key in source.keySet())
+                {
+                    put.Invoke(map, new[] { ConvertValue(key, keyType), ConvertValue(source.get(key), valueType) });
+                }
+            }
+
+            return map;
+        }
+
+        if (value is Map<string, object> nested && underlying.IsClass && underlying != typeof(string))
+        {
+            var child = typeof(SObject).IsAssignableFrom(underlying)
+                ? SchemaCatalog.NewSObject(underlying.Name)
+                : CreateInstance(underlying);
             if (child is SObject sobj)
             {
                 PopulateSObject(sobj, nested);
@@ -182,31 +284,19 @@ public static class JSON
             return child;
         }
 
-        if (target.IsGenericType && target.GetGenericTypeDefinition() == typeof(List<>))
-        {
-            var itemType = target.GetGenericArguments()[0];
-            var list = (global::System.Collections.IList)Activator.CreateInstance(target);
-            if (value is IEnumerable enumerable and not string)
-            {
-                foreach (var item in enumerable)
-                {
-                    if (item is Map<string, object> map)
-                    {
-                        var child = CreateInstance(itemType);
-                        Populate(child, map);
-                        list.Add(child);
-                    }
-                    else
-                    {
-                        list.Add(item);
-                    }
-                }
-            }
-
-            return list;
-        }
-
         return value;
+    }
+
+    private static Time ParseTime(string value)
+    {
+        var text = (value ?? string.Empty).Trim().TrimEnd('Z');
+        var parts = text.Split(':');
+        var hour = parts.Length > 0 ? int.Parse(parts[0], CultureInfo.InvariantCulture) : 0;
+        var minute = parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 0;
+        var secondParts = (parts.Length > 2 ? parts[2] : "0").Split('.');
+        var second = int.Parse(secondParts[0], CultureInfo.InvariantCulture);
+        var millisecond = secondParts.Length > 1 ? int.Parse(secondParts[1].PadRight(3, '0')[..3], CultureInfo.InvariantCulture) : 0;
+        return Time.newInstance(hour, minute, second, millisecond);
     }
 
     private static void PopulateSObject(SObject sobj, Map<string, object> map)
@@ -277,10 +367,10 @@ public static class JSON
         return global::System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(target);
     }
 
-    private static object ToPlain(object value) =>
-        ToPlain(value, new HashSet<object>(ReferenceEqualityComparer.Instance));
+    private static object ToPlain(object value, bool suppressApexObjectNulls) =>
+        ToPlain(value, new HashSet<object>(ReferenceEqualityComparer.Instance), suppressApexObjectNulls);
 
-    private static object ToPlain(object value, HashSet<object> visiting)
+    private static object ToPlain(object value, HashSet<object> visiting, bool suppressApexObjectNulls)
     {
         switch (value)
         {
@@ -289,18 +379,18 @@ public static class JSON
                 var dict = new Dictionary<string, object>();
                 foreach (var pair in sobj.getPopulatedFieldsAsMap())
                 {
-                    dict[pair.Key] = ToPlain(pair.Value, visiting);
+                    dict[pair.Key] = ToPlain(pair.Value, visiting, suppressApexObjectNulls);
                 }
                 foreach (var parent in sobj.GetParents())
                 {
-                    dict[parent.Key] = ToPlain(parent.Value, visiting);
+                    dict[parent.Key] = ToPlain(parent.Value, visiting, suppressApexObjectNulls);
                 }
 
                 foreach (var child in sobj.GetChildren())
                 {
                     dict[child.Key] = new Dictionary<string, object>
                     {
-                        ["records"] = ToPlain(child.Value, visiting),
+                        ["records"] = ToPlain(child.Value, visiting, suppressApexObjectNulls),
                         ["totalSize"] = child.Value?.size() ?? 0,
                         ["done"] = true
                     };
@@ -308,44 +398,47 @@ public static class JSON
 
                 dict["attributes"] = new Dictionary<string, object> { ["type"] = sobj.ApiName };
                 return dict;
-            case Blob blob: return blob.toString();
+            case Blob blob: return Convert.ToBase64String(blob.bytes());
             case ID id: return id.ToString();
-            case Date d: return d.ToString();
-            case Datetime dt: return dt.ToString();
+            case Date d: return d.format();
+            case Datetime dt: return FormatJsonDateTime(dt);
             case Time t: return t.toString();
             case Map<string, object> map:
                 var m = new Dictionary<string, object>();
-                foreach (var key in map.keySet()) m[key] = ToPlain(map.get(key), visiting);
+                foreach (var key in map.keySet()) m[key] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
                 return m;
             case IDictionary dictionary:
                 var mapped = new Dictionary<string, object>();
                 foreach (DictionaryEntry entry in dictionary)
                 {
-                    mapped[MapKey(entry.Key, visiting)] = ToPlain(entry.Value, visiting);
+                    mapped[MapKey(entry.Key, visiting, suppressApexObjectNulls)] = ToPlain(entry.Value, visiting, suppressApexObjectNulls);
                 }
 
                 return mapped;
             case IEnumerable enumerable when value is not string:
-                return enumerable.Cast<object>().Select(item => ToPlain(item, visiting)).ToList();
+                return enumerable.Cast<object>().Select(item => ToPlain(item, visiting, suppressApexObjectNulls)).ToList();
             default:
                 if (IsJsonScalar(value)) return value;
                 if (value.GetType().IsEnum) return value.ToString();
-                return ToPlainApexObject(value, visiting);
+                return ToPlainApexObject(value, visiting, suppressApexObjectNulls);
         }
     }
+
+    private static string FormatJsonDateTime(Datetime value) =>
+        value.toDateTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
     private static bool IsJsonScalar(object value) =>
         value is string or bool or byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal or char;
 
-    private static string MapKey(object key, HashSet<object> visiting)
+    private static string MapKey(object key, HashSet<object> visiting, bool suppressApexObjectNulls)
     {
         if (key == null) return "null";
-        var plain = ToPlain(key, visiting);
+        var plain = ToPlain(key, visiting, suppressApexObjectNulls);
         if (plain is bool flag) return flag ? "true" : "false";
         return Convert.ToString(plain, CultureInfo.InvariantCulture);
     }
 
-    private static Dictionary<string, object> ToPlainApexObject(object value, HashSet<object> visiting)
+    private static Dictionary<string, object> ToPlainApexObject(object value, HashSet<object> visiting, bool suppressApexObjectNulls)
     {
         if (!value.GetType().IsValueType && !visiting.Add(value))
         {
@@ -366,7 +459,9 @@ public static class JSON
                 {
                     if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
                     if (IsTransient(field) || dict.ContainsKey(field.Name)) continue;
-                    dict[field.Name] = ToPlain(field.GetValue(value), visiting);
+                    var plain = ToPlain(field.GetValue(value), visiting, suppressApexObjectNulls);
+                    if (suppressApexObjectNulls && plain == null) continue;
+                    dict[field.Name] = plain;
                 }
 
                 foreach (var prop in type.GetProperties(flags))
@@ -378,7 +473,9 @@ public static class JSON
                     object propValue;
                     try { propValue = prop.GetValue(value); }
                     catch (Exception) { continue; }
-                    dict[prop.Name] = ToPlain(propValue, visiting);
+                    var plain = ToPlain(propValue, visiting, suppressApexObjectNulls);
+                    if (suppressApexObjectNulls && plain == null) continue;
+                    dict[prop.Name] = plain;
                 }
             }
 
