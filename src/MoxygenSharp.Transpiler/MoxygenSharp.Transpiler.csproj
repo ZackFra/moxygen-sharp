@@ -8,6 +8,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\MoxygenSharp.Runtime\Schema\SchemaCatalog.cs" LogicalName="SchemaCatalog.source" />
     <ProjectReference Include="..\..\third_party\apexparser\ApexSharp.ApexParser\ApexSharp.ApexParser.csproj" />
     <ProjectReference Include="..\..\third_party\apexparser\ApexSharp.ApexToCSharp\ApexSharp.ApexToCSharp.csproj" />
   </ItemGroup>

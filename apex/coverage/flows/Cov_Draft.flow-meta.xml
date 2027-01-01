@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>60.0</apiVersion>
+    <label>Cov_Draft</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><connector><targetReference>Set</targetReference></connector><filterLogic>and</filterLogic><filters><field>Kind__c</field><operator>EqualTo</operator><value><stringValue>draft</stringValue></value></filters><object>FlowItem__c</object><recordTriggerType>Create</recordTriggerType><triggerType>RecordBeforeSave</triggerType></start>
+    <status>Draft</status>
+    <assignments><name>Set</name><label>Set</label><assignmentItems><assignToReference>$Record.Flag__c</assignToReference><operator>Assign</operator><value><booleanValue>true</booleanValue></value></assignmentItems></assignments>
+</Flow>

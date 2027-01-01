@@ -144,16 +144,18 @@ public class Http
     }
 }
 
-public static class Crypto
+public static partial class Crypto
 {
     public static Blob generateDigest(string algorithm, Blob input)
     {
-        var bytes = input == null ? Array.Empty<byte>() : global::System.Text.Encoding.UTF8.GetBytes(input.ToString());
+        var bytes = input == null ? Array.Empty<byte>() : input.bytes();
         var hash = (algorithm ?? "SHA-256").Replace("-", string.Empty).ToUpperInvariant() switch
         {
             "MD5" => MD5.HashData(bytes),
             "SHA1" or "SHA" => SHA1.HashData(bytes),
             "SHA256" => SHA256.HashData(bytes),
+            "SHA3384" => SHA3_384.HashData(bytes),
+            "SHA3512" => SHA3_512.HashData(bytes),
             "SHA512" => SHA512.HashData(bytes),
             _ => throw new SecurityException("Unsupported digest algorithm: " + algorithm)
         };

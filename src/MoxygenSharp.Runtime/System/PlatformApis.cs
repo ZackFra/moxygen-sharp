@@ -292,27 +292,6 @@ public static class StaticDataLoader
     }
 }
 
-public static class Approval
-{
-    public class ProcessSubmitRequest
-    {
-        private ID objectId;
-        public void setObjectId(ID value) => objectId = value;
-        public ID getObjectId() => objectId;
-        public void setComments(string comments) { }
-        public void setSubmitterId(ID submitter) { }
-    }
-
-    public class ProcessResult
-    {
-        public bool isSuccess() => true;
-        public ID getInstanceId() => ID.valueOf("04g000000000001");
-        public List<ID> getNewWorkitemIds() => new();
-    }
-
-    public static ProcessResult process(ProcessSubmitRequest request) => new();
-}
-
 public static class Site
 {
     public static string getName() => "local";
@@ -361,18 +340,6 @@ public static class Auth
     }
 }
 
-public static class Flow
-{
-    public class Interview
-    {
-        private readonly Map<string, object> values;
-        public Interview(Map<string, object> values) { this.values = values ?? new Map<string, object>(); }
-        public static Interview createInterview(string name, Map<string, object> inputs) => new(inputs);
-        public void start() { }
-        public object getVariableValue(string name) => values.get(name);
-    }
-}
-
 public interface StubProvider
 {
     object handleMethodCall(object stubbedObject, string stubbedMethodName, Type returnType, List<Type> listOfParamTypes, List<string> listOfParamNames, List<object> listOfArgs);
@@ -391,7 +358,7 @@ public static class StubFactory
             return proxy;
         }
 
-        return Activator.CreateInstance(type);
+        return ClassStubs.Create(type, provider);
     }
 }
 
@@ -408,7 +375,7 @@ public class StubDispatchProxy : DispatchProxy
         var paramValues = new List<object>();
         foreach (var parameter in targetMethod.GetParameters())
         {
-            paramTypes.add(parameter.ParameterType);
+            paramTypes.add(ClassStubs.Describe(parameter.ParameterType));
             paramNames.add(parameter.Name);
         }
 
@@ -417,7 +384,8 @@ public class StubDispatchProxy : DispatchProxy
             foreach (var arg in args) paramValues.add(arg);
         }
 
-        return Provider.handleMethodCall(this, targetMethod.Name, targetMethod.ReturnType, paramTypes, paramNames, paramValues);
+        var result = Provider.handleMethodCall(this, targetMethod.Name, ClassStubs.Describe(targetMethod.ReturnType), paramTypes, paramNames, paramValues);
+        return ClassStubs.Convert(result, targetMethod.ReturnType);
     }
 }
 
@@ -429,35 +397,6 @@ public class Continuation
     public Continuation(int timeout) { this.timeout = timeout; }
     public string addHttpRequest(HttpRequest request) => "callout-1";
     public HttpResponse getResponse(string label) => new();
-}
-
-public static class Dom
-{
-    public class Document
-    {
-        private XmlElement root;
-        public void load(string xml)
-        {
-            var document = new global::System.Xml.XmlDocument();
-            document.LoadXml(xml ?? "<root />");
-            root = new XmlElement(document.DocumentElement);
-        }
-
-        public XmlElement getRootElement() => root;
-    }
-
-    public class XmlElement
-    {
-        private readonly global::System.Xml.XmlElement element;
-        public XmlElement(global::System.Xml.XmlElement element) { this.element = element; }
-        public string getName() => element?.Name;
-        public string getText() => element?.InnerText;
-        public XmlElement getChildElement(string name, string ns)
-        {
-            var child = element?[name];
-            return child == null ? null : new XmlElement(child);
-        }
-    }
 }
 
 public static class LabelCatalog

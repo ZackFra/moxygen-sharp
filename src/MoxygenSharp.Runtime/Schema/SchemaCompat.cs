@@ -1,0 +1,61 @@
+namespace Apex.System;
+
+public enum SObjectDescribeOptions { DEFAULT, DEFERRED, FULL }
+
+public partial class Schema
+{
+    public static List<DescribeSObjectResult> describeSObjects(IEnumerable<string> sObjectTypes) =>
+        describeSObjects(sObjectTypes, SObjectDescribeOptions.DEFAULT);
+
+    public static List<DescribeSObjectResult> describeSObjects(IEnumerable<string> sObjectTypes, SObjectDescribeOptions options)
+    {
+        if (sObjectTypes == null) throw new NullPointerException("Argument cannot be null.");
+        var results = new List<DescribeSObjectResult>();
+        foreach (var name in sObjectTypes)
+        {
+            if (!SchemaCatalog.Contains(name)) throw new InvalidParameterValueException("Invalid sobject provided. The Schema class methods do not support object " + name + ".");
+            results.add(SchemaCatalog.GetType(name).getDescribe());
+        }
+
+        return results;
+    }
+
+    // Salesforce returns lowercase keys and looks them up case-insensitively.
+    public static Map<string, SObjectType> UserGlobalDescribe()
+    {
+        var map = new Map<string, SObjectType>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in SchemaCatalog.GlobalDescribe()) map.put(pair.Key.ToLowerInvariant(), pair.Value);
+        return map;
+    }
+}
+
+public partial class SObjectType
+{
+    public FieldMapView fields => describe.fields;
+    public DescribeSObjectResult getDescribe(SObjectDescribeOptions options) => describe;
+    public string getName() => describe.getName();
+    public string getLabel() => describe.getLabel();
+    public string getLabelPlural() => describe.getLabelPlural();
+    public string getLocalName() => describe.getLocalName();
+    public string getKeyPrefix() => describe.getKeyPrefix();
+    public bool isCustom() => describe.isCustom();
+    public bool isCustomSetting() => describe.isCustomSetting();
+    public bool isSearchable() => describe.isSearchable();
+    public List<ChildRelationship> getChildRelationships() => describe.getChildRelationships();
+    public List<RecordTypeInfo> getRecordTypeInfos() => describe.getRecordTypeInfos();
+    public Map<string, RecordTypeInfo> getRecordTypeInfosByDeveloperName() => describe.getRecordTypeInfosByDeveloperName();
+    public Map<string, RecordTypeInfo> getRecordTypeInfosByName() => describe.getRecordTypeInfosByName();
+    public Map<ID, RecordTypeInfo> getRecordTypeInfosById() => describe.getRecordTypeInfosById();
+}
+
+public partial class ChildRelationship
+{
+    public bool isCascadeDelete()
+    {
+        var field = getField()?.getDescribe();
+        return field != null && (field.isCascadeDelete() || DataCompatRuntime.IsStandardCascade(def.ChildObject, def.FieldName));
+    }
+
+    public bool isRestrictedDelete() => getField()?.getDescribe().isRestrictedDelete() == true;
+    public bool isDeprecatedAndHidden() => false;
+}

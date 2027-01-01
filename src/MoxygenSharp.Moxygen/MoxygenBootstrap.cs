@@ -58,6 +58,8 @@ public static class MoxygenBootstrap
         Messaging.reset();
         Test.FixedSearchResults = null;
         CustomPermissionRuntime.Reset();
+        Approval.ResetLocks();
+        ApexPages.ResetState();
         metadataSeeded = false;
         Initialize();
     }
@@ -129,7 +131,28 @@ public static class MoxygenBootstrap
                 SeedRecordTypes();
             }
 
+            if (id != null && id.ToString().StartsWith("04", StringComparison.Ordinal))
+            {
+                ApprovalRuntime.Seed();
+            }
+
             return DataStore.getById(id);
+        };
+        LocalDatabase.StoreHandler = record => DataStore.put(record);
+        LocalDatabase.RemoveHandler = id => DataStore.getAllBySot(SchemaCatalog.TypeFromId(id))?.remove(id);
+        LocalDatabase.AllHandler = name =>
+        {
+            if (string.Equals(name, "User", StringComparison.OrdinalIgnoreCase))
+            {
+                if (userLoaded && FindStoredRecord(User.SObjectType, UserInfo.getUserId()) == null)
+                {
+                    userLoaded = false;
+                }
+
+                LoadCurrentUser();
+            }
+
+            return DataStore.getAllBySot(SchemaCatalog.GetType(name))?.values() ?? new List<SObject>();
         };
         LocalDatabase.SetSavepointHandler = CaptureSavepoint;
         LocalDatabase.RollbackHandler = RestoreSavepoint;
@@ -141,6 +164,7 @@ public static class MoxygenBootstrap
         };
 
         initialized = true;
+        DataCompatBridge.Install(PrepareQuery);
         if (!metadataSeeded)
         {
             CustomMetadataStore.Seed();
@@ -180,7 +204,7 @@ public static class MoxygenBootstrap
             foreach (var id in records.keySet())
             {
                 var record = records.get(id);
-                snapshot.Records.Add((sot, id, record?.clone(true, true, true, false)));
+                snapshot.Records.Add((sot, id, record?.CopyRecord()));
             }
         }
 
@@ -188,6 +212,9 @@ public static class MoxygenBootstrap
         {
             snapshot.Deleted.Add(id);
         }
+
+        snapshot.Locked.AddRange(Approval.SnapshotLocks());
+        snapshot.Cascaded = DataCompatRuntime.Snapshot();
 
         return new Savepoint { State = snapshot };
     }
@@ -213,16 +240,26 @@ public static class MoxygenBootstrap
         {
             DataStore.deletedRecords.add(id);
         }
+
+        Approval.RestoreLocks(snapshot.Locked);
+        DataCompatRuntime.Restore(snapshot.Cascaded);
     }
 
     private sealed class StoreSnapshot
     {
         public List<(SObjectType Type, ID Id, SObject Record)> Records { get; } = new();
         public List<ID> Deleted { get; } = new();
+        public List<ID> Locked { get; } = new();
+        public object Cascaded;
     }
 
     private static void PrepareQuery(string query)
     {
+        if (query != null && query.Contains("Process", StringComparison.OrdinalIgnoreCase))
+        {
+            ApprovalRuntime.Seed();
+        }
+
         if (query != null && query.Contains("StaticResource", StringComparison.OrdinalIgnoreCase))
         {
             LoadStaticResources();
@@ -988,5 +1025,50 @@ public static class MoxygenBootstrap
     {
         var field = type.GetField(fieldName, BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
         field?.SetValue(null, value);
+    }
+}
+
+internal static class DataCompatBridge
+{
+    public static void Install(Action<string> prepare)
+    {
+        DataCompatRuntime.Reset();
+        DataCompatRuntime.StoreHandler = () => DataStore.mockRecords
+            .Where(t => t.Value != null)
+            .Select(t => new System.Collections.Generic.KeyValuePair<string, System.Collections.Generic.IEnumerable<SObject>>(t.Key.ToString(), t.Value.Values.ToArray()))
+            .ToArray();
+        DataCompatRuntime.SetDeletedHandler = (record, deleted) =>
+        {
+            if (deleted) DataStore.softDelete(record.Id);
+            else DataStore.restore(record.Id);
+            record.put("IsDeleted", deleted);
+        };
+
+        var query = LocalDatabase.QueryHandler;
+        var count = LocalDatabase.CountHandler;
+        var aggregate = LocalDatabase.AggregateHandler;
+        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => query(s, b));
+        LocalDatabase.CountHandler = (q, b) => Run(q, prepare, s => count(s, b));
+        LocalDatabase.AggregateHandler = (q, b) => Run(q, prepare, s => DataCompatRuntime.FillEmptyAggregate(s, aggregate(s, b)));
+    }
+
+    private static T Run<T>(string soql, Action<string> prepare, Func<string, T> handler)
+    {
+        soql = DataCompatRuntime.StripAllRows(soql, out var allRows);
+        if (soql != null && (soql.Contains("CreatedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("LastModifiedBy.", StringComparison.OrdinalIgnoreCase)))
+        {
+            prepare("User");
+        }
+
+        var previous = DataCompatRuntime.IncludeDeleted;
+        var previousUser = DataCompatRuntime.UserQuery;
+        DataCompatRuntime.IncludeDeleted = allRows;
+        DataCompatRuntime.UserQuery = true;
+        try { return handler(soql); }
+        finally
+        {
+            DataCompatRuntime.IncludeDeleted = previous;
+            DataCompatRuntime.UserQuery = previousUser;
+        }
     }
 }

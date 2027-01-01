@@ -3,7 +3,7 @@ using Apex.System;
 
 namespace Apex.ApexSharp;
 
-public static class Soql
+public static partial class Soql
 {
     private static readonly Regex BindRegex = new(@":\s*([A-Za-z_][\w\.]*)", RegexOptions.Compiled);
 
@@ -53,12 +53,7 @@ public static class Soql
     public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(record, externalIdField);
     public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));
     public static void upsert<T>(Apex.System.List<T> records, string externalIdField) where T : SObject
-    {
-        foreach (var record in records ?? new Apex.System.List<T>())
-        {
-            Database.upsert(record, externalIdField);
-        }
-    }
+        => Database.upsert(ToSObjects(records), externalIdField, true);
 
     public static QueryList<T> Query<T>(string soql, params object[] parameters) where T : SObject => query<T>(soql, parameters);
     public static void Insert<T>(T record) where T : SObject => insert(record);
@@ -90,7 +85,7 @@ public static class Soql
             return binds;
         }
 
-        var names = BindRegex.Matches(soql);
+        var names = BindRegex.Matches(MaskLiterals(soql));
         var rewritten = soql;
         for (var i = names.Count - 1; i >= 0; i--)
         {

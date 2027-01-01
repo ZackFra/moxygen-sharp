@@ -35,8 +35,11 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
+        apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(apexCode, ns));
+        return DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
+        apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
         var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
-        return PostProcess(generated);
+        return FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))); });
     }
 
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
@@ -48,8 +51,8 @@ public static class ApexTranspiler
         }
 
         var roots = SourceRoots(apexDir).ToList();
-        var classFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.cls", SearchOption.AllDirectories)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
-        var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+        var classFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.cls", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+        var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
         var apexSources = classFiles.Concat(triggerFiles).Select(File.ReadAllText).ToList();
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
         RegisterCanonicalTypes(StandardTypeNames);
@@ -115,12 +118,19 @@ public static class ApexTranspiler
 
         FixGeneratedDirectory(csharpDir);
         RewriteGeneratedDoubleLiterals(csharpDir);
+        StdlibSupport.Apply(csharpDir, ns);
+        ClassStubSupport.Instrument(results);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
-        WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects, roots) : null);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenStandardFields.cs"), CustomObjectSupport.EmitStandardFields(customObjects, results));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 || CustomObjectSupport.HasStandardFields ? CustomObjectSupport.Emit(customObjects, roots) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenRecordTypes.cs"), RecordTypeSupport.Emit(RecordTypeSupport.Discover(roots)));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenValidationRules.cs"), ValidationRuleSupport.Emit(roots));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenApprovalProcesses.cs"), ApprovalProcessSupport.Emit(roots));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenFlows.cs"), FlowSupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
+        LanguageCompatSupport.Postprocess(results, csharpDir, ns);
         return results;
     }
 
@@ -581,7 +591,8 @@ public static class ApexTranspiler
         "PermissionSetAssignment", "CustomPermission", "SetupEntityAccess", "EmailMessage", "EmailTemplate", "Quote", "QuoteLineItem", "QuoteDocument",
         "FeedComment", "Partner", "TaskRelation", "EventRelation", "Topic", "TopicAssignment", "WorkOrder",
         "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder",
-        "ApexClass", "ApexTrigger", "ApexPage", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours", "Holiday"
+        "ApexClass", "ApexTrigger", "ApexPage", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours", "Holiday",
+        "ProcessDefinition", "ProcessNode", "ProcessInstance", "ProcessInstanceStep", "ProcessInstanceWorkitem", "ProcessInstanceHistory"
     };
 
     private static string MakeTopLevelTypesPublic(string code)
@@ -972,7 +983,7 @@ public static class ApexTranspiler
             chunk = Regex.Replace(chunk, @"\bSystem\.(Label|UUID|Url|RoundingMode|JSONParser|JSONToken|Request|Quiddity)\b", "$1");
             chunk = Regex.Replace(chunk, @"\bPage\.([A-Za-z_][\w]*)\b", "Page.get(\"$1\")");
             chunk = chunk.Replace("System.Assert.", "Assert.");
-            chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref)\b", "@$1");
+            chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref|lock)\b", "@$1");
             chunk = ApexSObjectRegex.Replace(chunk, "SObject");
             chunk = ApexSObjectTypeRegex.Replace(chunk, "SObjectType");
             chunk = ApexSObjectFieldRegex.Replace(chunk, "SObjectField");
@@ -1649,6 +1660,11 @@ public static class ApexTranspiler
                 index--;
                 continue;
             }
+            else if (depth == 0 && ch == '>' && GenericSpan.Start(text, index) is var open and >= 0)
+            {
+                index = open - 1;
+                continue;
+            }
             else if (depth == 0 && (ch is ';' or ',' or '=' or '<' or '>' or '!' or '&' or '|' or '?' or ':'))
             {
                 break;
@@ -1697,6 +1713,11 @@ public static class ApexTranspiler
             else if (depth == 0 && ch == '?' && index + 1 < text.Length && text[index + 1] == '.')
             {
                 index++;
+                continue;
+            }
+            else if (depth == 0 && ch == '<' && GenericSpan.End(text, index) is var close and >= 0)
+            {
+                index = close + 1;
                 continue;
             }
             else if (depth == 0 && (ch is ';' or ',' or '=' or '<' or '>' or '&' or '|' or '?' or ':'))

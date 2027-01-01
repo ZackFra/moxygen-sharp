@@ -31,7 +31,7 @@ internal readonly struct FormulaEvaluation
     public static FormulaEvaluation Result(object value) => new() { Supported = true, Value = value };
 }
 
-public static class FormulaRuntime
+public static partial class FormulaRuntime
 {
     [ThreadStatic]
     private static HashSet<string> evaluating;
@@ -80,10 +80,45 @@ public static class FormulaRuntime
             return;
         }
 
+        string lastType = null;
+        var lastHasCalculated = true;
         foreach (var row in rows)
         {
-            Apply(row);
+            if (row == null)
+            {
+                continue;
+            }
+
+            if (lastType == null || lastType != row.ApiName)
+            {
+                lastType = row.ApiName;
+                lastHasCalculated = HasCalculatedFields(row);
+            }
+
+            if (lastHasCalculated)
+            {
+                Apply(row);
+            }
         }
+    }
+
+    private static bool HasCalculatedFields(SObject row)
+    {
+        var fields = row.getSObjectType()?.getDescribe()?.fields?.getMap();
+        if (fields == null)
+        {
+            return false;
+        }
+
+        foreach (var name in fields.keySet())
+        {
+            if (fields.get(name)?.getDescribe()?.isCalculated() == true)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static void Apply(SObject row)
@@ -2388,6 +2423,22 @@ internal static class SformulaHost
             ["returnType"] = returnType,
             ["scale"] = scale
         });
+        return TryCompilePayload(payload, out fields);
+    }
+
+    public static bool TryCompileValidation(string formula, Dictionary<string, object> inputTypes, out string[] fields) =>
+        TryCompilePayload(JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["formula"] = formula,
+            ["inputTypes"] = inputTypes,
+            ["blankAsZero"] = true,
+            ["returnType"] = "boolean",
+            ["validation"] = true
+        }), out fields);
+
+    private static bool TryCompilePayload(string payload, out string[] fields)
+    {
+        fields = Array.Empty<string>();
 
         if (!TryInvoke("moxygenCompile", payload, out var document))
         {
@@ -2410,25 +2461,96 @@ internal static class SformulaHost
         }
     }
 
+    private static readonly Dictionary<string, int> CompiledIds = new(StringComparer.Ordinal);
+    private const int MaxCompiled = 512;
+
+    private static readonly Dictionary<string, (bool Ok, object Value)> Results = new(StringComparer.Ordinal);
+    private const int MaxResults = 20000;
+
     public static bool TryEvaluate(object request, out object value)
     {
         value = null;
-        var payload = JsonSerializer.Serialize(request);
-        if (!TryInvoke("moxygenEvaluate", payload, out var document))
+        lock (Gate)
         {
-            return false;
-        }
-
-        using (document)
-        {
-            if (!document.RootElement.GetProperty("ok").GetBoolean())
+            var payload = EvaluationPayload(request, out var resultKey);
+            if (resultKey != null && Results.TryGetValue(resultKey, out var cached))
             {
+                value = cached.Value;
+                return cached.Ok;
+            }
+
+            if (!TryInvoke("moxygenEvaluate", payload, out var document))
+            {
+                CompiledIds.Clear();
+                Results.Clear();
                 return false;
             }
 
-            value = ReadJson(document.RootElement.GetProperty("value"));
-            return true;
+            using (document)
+            {
+                var ok = document.RootElement.GetProperty("ok").GetBoolean();
+                if (ok)
+                {
+                    value = ReadJson(document.RootElement.GetProperty("value"));
+                }
+
+                if (resultKey != null)
+                {
+                    if (Results.Count >= MaxResults)
+                    {
+                        Results.Clear();
+                    }
+
+                    Results[resultKey] = (ok, value);
+                }
+
+                return ok;
+            }
         }
+    }
+
+    // Parsing a formula in Jint costs far more than evaluating it, so compiled
+    // formulas stay in the engine and later evaluations send only their id.
+    // Clock functions are already literals here, so equal inputs give equal results.
+    private static string EvaluationPayload(object request, out string resultKey)
+    {
+        resultKey = null;
+        if (request is not Dictionary<string, object> fields)
+        {
+            return JsonSerializer.Serialize(request);
+        }
+
+        var compile = new Dictionary<string, object>();
+        foreach (var field in fields)
+        {
+            if (field.Key != "context")
+            {
+                compile[field.Key] = field.Value;
+            }
+        }
+
+        var compileKey = JsonSerializer.Serialize(compile);
+        fields.TryGetValue("context", out var context);
+        if (CompiledIds.TryGetValue(compileKey, out var id))
+        {
+            resultKey = JsonSerializer.Serialize(new Dictionary<string, object> { ["id"] = id, ["context"] = context });
+            return resultKey;
+        }
+
+        var clear = CompiledIds.Count >= MaxCompiled;
+        if (clear)
+        {
+            CompiledIds.Clear();
+            Results.Clear();
+        }
+
+        id = CompiledIds.Count + 1;
+        CompiledIds[compileKey] = id;
+        resultKey = JsonSerializer.Serialize(new Dictionary<string, object> { ["id"] = id, ["context"] = context });
+        compile["id"] = id;
+        compile["clear"] = clear;
+        compile["context"] = context;
+        return JsonSerializer.Serialize(compile);
     }
 
     private static bool TryInvoke(string method, string payload, out JsonDocument document)
@@ -2461,7 +2583,14 @@ internal static class SformulaHost
 
         RegisterResolver();
         var created = new Engine();
-        created.Execute(ReadBundle());
+        created.SetValue("moxygenRegexMatch", new Func<string, string, bool>(FormulaRuntime.MatchesValidationRegex));
+        // Expose the parser and builtin tables so validation rules can add
+        // ISNEW, ISCHANGED, PRIORVALUE and REGEX, which sformula lacks.
+        const string anchor = "function traverseAndCreateFormula(";
+        var bundle = ReadBundle().Replace(anchor, "moxygenSformulaInternals = { parse: _formula.parseFormula, types: _builtin.types, context: _builtin.context };\n" + anchor);
+        created.Execute("var moxygenSformulaInternals = null;");
+        created.Execute(bundle);
+        created.Execute(ValidationAdapter);
         created.Execute(@"
 function moxygenOptions(req) {
   var options = {
@@ -2479,7 +2608,7 @@ function moxygenOptions(req) {
 function moxygenCompile(payload) {
   var req = JSON.parse(payload);
   try {
-    var compiled = sformula.parseSync(req.formula, moxygenOptions(req));
+    var compiled = moxygenParse(req);
     return JSON.stringify({
       ok: true,
       fields: (compiled.compiled && compiled.compiled.fields) || []
@@ -2491,10 +2620,23 @@ function moxygenCompile(payload) {
     });
   }
 }
+var moxygenCompiled = {};
 function moxygenEvaluate(payload) {
   var req = JSON.parse(payload);
   try {
-    var compiled = sformula.parseSync(req.formula, moxygenOptions(req));
+    if (req.clear) {
+      moxygenCompiled = {};
+    }
+    var compiled = req.id ? moxygenCompiled[req.id] : undefined;
+    if (!compiled) {
+      if (req.formula === undefined) {
+        return JSON.stringify({ ok: false, error: 'Formula is not compiled' });
+      }
+      compiled = moxygenParse(req);
+      if (req.id) {
+        moxygenCompiled[req.id] = compiled;
+      }
+    }
     var value = compiled.evaluate(req.context || {});
     if (value instanceof Date) {
       value = value.toISOString();
@@ -2514,6 +2656,87 @@ function moxygenEvaluate(payload) {
 ");
         engine = created;
     }
+
+    private const string ValidationAdapter = @"
+var moxygenIsNew = '$moxygenIsNew';
+var moxygenPrior = '$moxygenPrior';
+var moxygenChanged = '$moxygenChanged';
+function moxygenFn(args, impl) {
+  return {
+    type: { type: 'function', arguments: args.map(function (t) { return { argument: { type: t }, optional: false }; }), returns: { type: 'boolean' } },
+    impl: impl
+  };
+}
+if (moxygenSformulaInternals) {
+  var regexFn = moxygenFn(['string', 'string'], function (text, pattern) {
+    return moxygenRegexMatch(text == null ? '' : String(text), pattern == null ? '' : String(pattern));
+  });
+  moxygenSformulaInternals.types.REGEX = regexFn.type;
+  moxygenSformulaInternals.context.REGEX = regexFn.impl;
+}
+function moxygenId(name, loc) { return { type: 'Identifier', name: name, loc: loc }; }
+function moxygenMember(root, path, loc) {
+  var node = moxygenId(root, loc);
+  path.forEach(function (part) {
+    node = { type: 'MemberExpression', computed: false, object: node, property: moxygenId(part, loc), optional: false, loc: loc };
+  });
+  return node;
+}
+function moxygenPath(node) {
+  if (node.type === 'Identifier') { return [node.name]; }
+  if (node.type === 'MemberExpression') { return moxygenPath(node.object).concat([node.property.name]); }
+  throw new Error('Expected a field reference');
+}
+function moxygenExpect(node, count) {
+  if (node.arguments.length !== count) { throw new Error(node.callee.name + ' expects ' + count + ' argument(s)'); }
+}
+function moxygenRewrite(node, types) {
+  switch (node.type) {
+    case 'UnaryExpression':
+      node.argument = moxygenRewrite(node.argument, types);
+      return node;
+    case 'BinaryExpression':
+    case 'LogicalExpression':
+      node.left = moxygenRewrite(node.left, types);
+      node.right = moxygenRewrite(node.right, types);
+      return node;
+    case 'CallExpression':
+      var name = node.callee.name;
+      if (name === 'ISNEW') {
+        moxygenExpect(node, 0);
+        return moxygenId(moxygenIsNew, node.loc);
+      }
+      if (name === 'PRIORVALUE') {
+        moxygenExpect(node, 1);
+        return moxygenMember(moxygenPrior, moxygenPath(node.arguments[0]), node.loc);
+      }
+      if (name === 'ISCHANGED') {
+        moxygenExpect(node, 1);
+        var path = moxygenPath(node.arguments[0]);
+        var key = path.join('$');
+        types[moxygenChanged].properties[key] = { type: 'boolean' };
+        return moxygenMember(moxygenChanged, [key], node.loc);
+      }
+      node.arguments = node.arguments.map(function (arg) { return moxygenRewrite(arg, types); });
+      return node;
+    default:
+      return node;
+  }
+}
+function moxygenParse(req) {
+  var options = moxygenOptions(req);
+  if (!req.validation) {
+    return sformula.parseSync(req.formula, options);
+  }
+  var types = Object.assign({}, options.inputTypes);
+  types[moxygenIsNew] = { type: 'boolean' };
+  types[moxygenPrior] = { type: 'object', sobject: 'Prior', properties: options.inputTypes };
+  types[moxygenChanged] = { type: 'object', sobject: 'Changed', properties: {} };
+  var ast = moxygenRewrite(moxygenSformulaInternals.parse(req.formula), types);
+  options.inputTypes = types;
+  return sformula.compileSync(ast, options);
+}
+";
 
     private static string ReadBundle()
     {

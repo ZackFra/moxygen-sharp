@@ -32,6 +32,7 @@ public static class TriggerDispatcher
     public static void ResetContext()
     {
         Frames.Clear();
+        FieldConstraints.ResetAutoNumbers();
     }
 
     public static void Register(string name, string sobjectName, IEnumerable<string> events, Action body)
@@ -49,6 +50,7 @@ public static class TriggerDispatcher
     public static List<Database.SaveResult> Insert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.SaveResult>> handler)
     {
         RecordTypeRuntime.AssignInsertDefaults(records);
+        FieldConstraints.ApplyDefaults(records);
         return RunSave(records, allOrNone, "insert", handler, beforeNeedsOld: false, afterUsesNew: true);
     }
 
@@ -60,6 +62,14 @@ public static class TriggerDispatcher
     public static List<Database.UpsertResult> Upsert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UpsertResult>> handler)
     {
         RecordTypeRuntime.AssignInsertDefaultsForUpsert(records);
+        FieldConstraints.ApplyDefaults(records);
+        var validation = ValidationRuleRuntime.HasRules(records) ? new ValidationRuleRuntime.Batch(records, "upsert") : null;
+        if (validation != null)
+        {
+            var save = handler;
+            handler = (batch, flag) => validation.Save(batch, flag, save);
+        }
+
         if (records == null || !HasRelevant(records, "insert") && !HasRelevant(records, "update"))
         {
             return handler(records, allOrNone);
@@ -86,8 +96,14 @@ public static class TriggerDispatcher
             Fire(updates, "before", "update", SnapshotOld(updates));
             ThrowIfErrors(records, allOrNone);
             var results = handler(records, allOrNone);
+            if (validation != null)
+            {
+                inserts = validation.AcceptedSubset(inserts);
+                updates = validation.AcceptedSubset(updates);
+            }
+
             Fire(inserts, "after", "insert", oldRecords: null);
-            Fire(updates, "after", "update", SnapshotOld(updates));
+            Fire(updates, "after", "update", FlowRuntime.UpsertPrior(updates) ?? SnapshotOld(updates));
             if (HasErrors(records))
             {
                 Rollback(savepoint);
@@ -154,6 +170,13 @@ public static class TriggerDispatcher
         bool beforeNeedsOld,
         bool afterUsesNew)
     {
+        var validation = ValidationRuleRuntime.HasRules(records) ? new ValidationRuleRuntime.Batch(records, operation) : null;
+        if (validation != null)
+        {
+            var save = handler;
+            handler = (batch, flag) => validation.Save(batch, flag, save);
+        }
+
         if (records == null || !HasRelevant(records, operation))
         {
             return handler(records, allOrNone);
@@ -166,7 +189,14 @@ public static class TriggerDispatcher
             Fire(records, "before", operation, oldRecords);
             ThrowIfErrors(records, allOrNone);
             var results = handler(records, allOrNone);
-            Fire(afterUsesNew ? records : records, "after", operation, oldRecords);
+            if (validation != null)
+            {
+                Fire(validation.Accepted(records), "after", operation, validation.Accepted(oldRecords));
+            }
+            else
+            {
+                Fire(afterUsesNew ? records : records, "after", operation, oldRecords);
+            }
             if (HasErrors(records))
             {
                 Rollback(savepoint);
@@ -189,6 +219,7 @@ public static class TriggerDispatcher
             return;
         }
 
+        if (timing == "before") FlowRuntime.Fire(records, timing, operation, oldRecords);
         foreach (var group in records.Where(record => record != null).GroupBy(record => record.ApiName, StringComparer.OrdinalIgnoreCase))
         {
             var eventName = timing + " " + operation;
@@ -258,6 +289,7 @@ public static class TriggerDispatcher
                 Frames.Pop();
             }
         }
+        if (timing == "after") FlowRuntime.Fire(records, timing, operation, oldRecords);
     }
 
     private static List<SObject> SnapshotOld(List<SObject> records)
@@ -272,12 +304,12 @@ public static class TriggerDispatcher
         {
             if (record?.Id == null)
             {
-                snapshot.add(record?.clone(true, true, true, false));
+                snapshot.add(record?.CopyRecord());
                 continue;
             }
 
             var stored = LocalDatabase.GetById(record.Id);
-            snapshot.add(stored == null ? record.clone(true, true, true, false) : stored.clone(true, true, true, false));
+            snapshot.add(stored == null ? record.CopyRecord() : stored.CopyRecord());
         }
 
         return snapshot;
@@ -304,6 +336,7 @@ public static class TriggerDispatcher
 
     private static bool HasRelevant(List<SObject> records, string operation)
     {
+        if (FlowRuntime.HasTriggers(records, operation)) return true;
         if (!HasTriggers || records == null)
         {
             return false;

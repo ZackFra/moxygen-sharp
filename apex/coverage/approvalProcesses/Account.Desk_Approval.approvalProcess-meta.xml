@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ApprovalProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <allowRecall>true</allowRecall>
+    <allowedSubmitters><type>owner</type></allowedSubmitters>
+    <entryCriteria><criteriaItems><field>Account.Name</field><operation>equals</operation><value>Clone Triggered</value></criteriaItems></entryCriteria>
+    <approvalStep><allowDelegate>false</allowDelegate><assignedApprover><approver><name>local@moxygen.sharp</name><type>user</type></approver></assignedApprover><label>Review Label</label><name>Review</name></approvalStep>
+    <finalApprovalRecordLock>false</finalApprovalRecordLock>
+    <finalRejectionRecordLock>false</finalRejectionRecordLock>
+    <label>Desk_Approval Label</label>
+    <processOrder>1</processOrder>
+</ApprovalProcess>

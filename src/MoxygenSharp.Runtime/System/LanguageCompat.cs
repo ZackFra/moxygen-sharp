@@ -1,0 +1,233 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Clr = global::System;
+
+namespace Apex.System;
+
+public partial class Exception
+{
+    private Exception _cause;
+    internal Clr.Exception ClrSource;
+
+    public Exception getCause()
+    {
+        if (_cause == null && InnerException != null)
+        {
+            _cause = InnerException as Exception ?? ApexExceptions.Map(InnerException);
+        }
+
+        return _cause;
+    }
+
+    // Apex keeps the first cause that was set.
+    public void initCause(Exception cause)
+    {
+        if (getCause() == null)
+        {
+            _cause = cause;
+        }
+    }
+
+    public string getTypeName() => ApexExceptions.TypeName(GetType());
+    public string getStackTraceString() => ApexExceptions.StackTrace(ClrSource ?? this);
+    public int getLineNumber() => ApexExceptions.LineNumber(ClrSource ?? this);
+}
+
+public static class ApexExceptions
+{
+    public const string NullMessage = "Attempt to de-reference a null object";
+    private static readonly ConditionalWeakTable<Clr.Exception, Exception> Mapped = new();
+
+    public static bool Matches<T>(Clr.Exception error) where T : Exception
+    {
+        if (error is Exception) return error is T;
+        if (error is Clr.OutOfMemoryException or Clr.StackOverflowException or Clr.Threading.ThreadAbortException) return false;
+        var ns = error.GetType().Namespace ?? "";
+        if (ns.StartsWith("NUnit", StringComparison.Ordinal)) return false;
+        return Map(error) is T;
+    }
+
+    public static T As<T>(Clr.Exception error) where T : Exception => (T)Map(error);
+
+    public static Exception Map(Clr.Exception error)
+    {
+        if (error is Exception apex) return apex;
+        return Mapped.GetValue(error, Create);
+    }
+
+    private static Exception Create(Clr.Exception error)
+    {
+        var message = error.Message;
+        Exception result = error switch
+        {
+            Clr.IndexOutOfRangeException or Clr.ArgumentOutOfRangeException => new ListException(message),
+            Clr.DivideByZeroException => new MathException("Divide by 0"),
+            Clr.OverflowException => new MathException(message),
+            Clr.InvalidCastException => new TypeException(message),
+            Clr.NullReferenceException => new NullPointerException(NullMessage),
+            _ => new Exception(message)
+        };
+        result.ClrSource = error;
+        return result;
+    }
+
+    internal static string QualifiedName(Clr.Type type)
+    {
+        var name = type.Name;
+        for (var outer = type.DeclaringType; outer != null; outer = outer.DeclaringType)
+        {
+            name = outer.Name + "." + name;
+        }
+
+        return name;
+    }
+
+    internal static string TypeName(Clr.Type type)
+    {
+        if (type.Assembly == typeof(Exception).Assembly)
+        {
+            var ns = type.Namespace == "Apex.System" || string.IsNullOrEmpty(type.Namespace) ? "System" : type.Namespace;
+            return ns + "." + QualifiedName(type);
+        }
+
+        return QualifiedName(type);
+    }
+
+    private static List<StackFrame> UserFrames(Clr.Exception error)
+    {
+        var frames = new List<StackFrame>();
+        foreach (var frame in new StackTrace(error, true).GetFrames())
+        {
+            var type = frame.GetMethod()?.DeclaringType;
+            if (type == null) continue;
+            var ns = type.Namespace ?? "";
+            if (type.Assembly == typeof(Exception).Assembly || ns.StartsWith("System", StringComparison.Ordinal) ||
+                ns.StartsWith("NUnit", StringComparison.Ordinal) || ns.StartsWith("MoxygenSharp", StringComparison.Ordinal) ||
+                ns.StartsWith("Microsoft", StringComparison.Ordinal) || ns.StartsWith("InvokeStub", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            frames.Add(frame);
+        }
+
+        return frames;
+    }
+
+    internal static string StackTrace(Clr.Exception error)
+    {
+        if (error.StackTrace == null) return "()";
+        var frames = UserFrames(error);
+        if (frames.Count == 0) return error.StackTrace;
+        return string.Join("\n", frames.Select(frame =>
+        {
+            var method = frame.GetMethod();
+            var type = method.DeclaringType;
+            while (type.Name.StartsWith("<", StringComparison.Ordinal) && type.DeclaringType != null) type = type.DeclaringType;
+            var name = method.Name == ".ctor" ? "<init>" : method.Name == ".cctor" ? "<clinit>" : method.Name;
+            var lambda = Clr.Text.RegularExpressions.Regex.Match(name, "^<([^>]+)>");
+            if (lambda.Success) name = lambda.Groups[1].Value;
+            return "Class." + QualifiedName(type) + "." + name + ": line " + Clr.Math.Max(1, frame.GetFileLineNumber()) + ", column " + Clr.Math.Max(1, frame.GetFileColumnNumber());
+        }));
+    }
+
+    internal static int LineNumber(Clr.Exception error)
+    {
+        if (error.StackTrace == null) return 0;
+        var frame = UserFrames(error).FirstOrDefault();
+        return Clr.Math.Max(1, frame?.GetFileLineNumber() ?? 0);
+    }
+}
+
+public static class ApexReference
+{
+    // Keeps generated property backing fields out of JSON output.
+    public sealed class TransientAttribute : Attribute { }
+
+    // === compares references for objects and exact values for primitives.
+    public static bool Same(object left, object right)
+    {
+        if (ReferenceEquals(left, right)) return true;
+        if (left == null || right == null) return false;
+        if (left is string || right is string || left is ID || right is ID)
+        {
+            return (left is string or ID) && (right is string or ID) && string.Equals(left.ToString(), right.ToString(), StringComparison.Ordinal);
+        }
+
+        if (IsNumber(left) && IsNumber(right)) return Apex.ApexSharp.Extensions.ApexEquals.Eq(left, right);
+        if (left.GetType().IsValueType || left is Date or Datetime or Time) return left.Equals(right);
+        return false;
+    }
+
+    public static bool Different(object left, object right) => !Same(left, right);
+
+    private static bool IsNumber(object value) =>
+        value is byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal;
+}
+
+public static class ApexBatch
+{
+    public static List<TTo> Scope<TFrom, TTo>(List<TFrom> scope)
+    {
+        if (scope == null) return null;
+        if (scope is List<TTo> same) return same;
+        var result = new List<TTo>();
+        foreach (var row in scope) result.add((TTo)(object)row);
+        return result;
+    }
+}
+
+public static class ApexEnumMethods
+{
+    private static class Info<T> where T : struct, Enum
+    {
+        public static readonly (string Name, T Value)[] Members = Load();
+
+        private static (string, T)[] Load()
+        {
+            var members = new List<(string, T)>();
+            var seen = new HashSet<T>();
+            foreach (var field in typeof(T).GetFields(BindingFlags.Public | BindingFlags.Static).OrderBy(f => f.MetadataToken))
+            {
+                var value = (T)field.GetValue(null);
+                if (seen.Add(value)) members.Add((field.Name, value));
+            }
+
+            return members.ToArray();
+        }
+    }
+
+    public static string name<T>(this T value) where T : struct, Enum
+    {
+        foreach (var member in Info<T>.Members)
+        {
+            if (member.Value.Equals(value)) return member.Name;
+        }
+
+        return value.ToString();
+    }
+
+    public static int ordinal<T>(this T value) where T : struct, Enum
+    {
+        var members = Info<T>.Members;
+        for (var i = 0; i < members.Length; i++)
+        {
+            if (members[i].Value.Equals(value)) return i;
+        }
+
+        return Convert.ToInt32(value);
+    }
+
+    public static List<T> Values<T>() where T : struct, Enum => new(Info<T>.Members.Select(m => m.Value));
+
+    public static T ValueOf<T>(string text) where T : struct, Enum
+    {
+        foreach (var member in Info<T>.Members)
+        {
+            if (string.Equals(member.Name, text, StringComparison.OrdinalIgnoreCase)) return member.Value;
+        }
+
+        throw new NoSuchElementException("No enum value found called " + text);
+    }
+}

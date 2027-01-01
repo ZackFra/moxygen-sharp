@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ApprovalProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+    <active>true</active>
+    <allowRecall>true</allowRecall>
+    <allowedSubmitters><type>owner</type></allowedSubmitters>
+    <entryCriteria><booleanFilter>1 AND (2 OR 3)</booleanFilter><criteriaItems><field>CoverageApproval__c.Kind__c</field><operation>equals</operation><value>filter</value></criteriaItems><criteriaItems><field>CoverageApproval__c.Amount__c</field><operation>lessThan</operation><value>10</value></criteriaItems><criteriaItems><field>CoverageApproval__c.Stage__c</field><operation>equals</operation><value>Draft,Reviewed</value></criteriaItems></entryCriteria>
+    <approvalStep><allowDelegate>false</allowDelegate><assignedApprover><approver><name>local@moxygen.sharp</name><type>user</type></approver></assignedApprover><entryCriteria><formula>Amount__c &gt; 1000</formula></entryCriteria><ifCriteriaNotMet>GotoNextStep</ifCriteriaNotMet><label>Skip Label</label><name>Skip</name></approvalStep>
+    <approvalStep><allowDelegate>false</allowDelegate><assignedApprover><approver><name>local@moxygen.sharp</name><type>user</type></approver><approver><name>approver@example.com</name><type>user</type></approver><whenMultipleApprovers>Unanimous</whenMultipleApprovers></assignedApprover><entryCriteria><formula>Amount__c &gt;= 0</formula></entryCriteria><label>Both Label</label><name>Both</name></approvalStep>
+    <finalApprovalRecordLock>false</finalApprovalRecordLock>
+    <finalRejectionRecordLock>false</finalRejectionRecordLock>
+    <label>Filter Label</label>
+    <processOrder>3</processOrder>
+</ApprovalProcess>

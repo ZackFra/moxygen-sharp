@@ -155,22 +155,10 @@ public class Blob
 
 public static class EncodingUtil
 {
-    public static string base64Encode(Blob input) => Convert.ToBase64String(input == null ? Array.Empty<byte>() : global::System.Text.Encoding.UTF8.GetBytes(input.ToString()));
+    public static string base64Encode(Blob input) => Convert.ToBase64String(input == null ? Array.Empty<byte>() : input.bytes());
     public static Blob base64Decode(string input) => new(Convert.FromBase64String(input ?? string.Empty));
-    public static string urlEncode(string input, string encoding) => Uri.EscapeDataString(input ?? string.Empty);
-    public static string urlDecode(string input, string encoding) => Uri.UnescapeDataString((input ?? string.Empty).Replace("+", " "));
+    public static string urlEncode(string input, string encoding) => UrlCodec.Encode(input, encoding);
+    public static string urlDecode(string input, string encoding) => UrlCodec.Decode(input, encoding);
     public static string convertToHex(Blob input) => Convert.ToHexString(input?.bytes() ?? Array.Empty<byte>()).ToLowerInvariant();
     public static Blob convertFromHex(string input) => Blob.valueOf(Convert.FromHexString(input ?? string.Empty));
-}
-
-public static class ApexPages
-{
-    public static void addMessage(object message) { }
-    public static bool hasMessages() => false;
-    public static PageReference currentPage() => CurrentPage ??= new PageReference("/apex/local");
-    public static PageReference CurrentPage { get; set; }
-    public class StandardController : Apex.System.StandardController
-    {
-        public StandardController(SObject record) : base(record) { }
-    }
 }

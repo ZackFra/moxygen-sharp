@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Workflow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fieldUpdates><fullName>Set_Submitted</fullName><field>Stage__c</field><name>Set_Submitted</name><operation>Literal</operation><literalValue>Submitted</literalValue></fieldUpdates>
+    <fieldUpdates><fullName>Set_Reviewed</fullName><field>Stage__c</field><name>Set_Reviewed</name><operation>Literal</operation><literalValue>Reviewed</literalValue></fieldUpdates>
+    <fieldUpdates><fullName>Set_Approved</fullName><field>Stage__c</field><name>Set_Approved</name><operation>Literal</operation><literalValue>Approved</literalValue></fieldUpdates>
+    <fieldUpdates><fullName>Set_Rejected</fullName><field>Stage__c</field><name>Set_Rejected</name><operation>Literal</operation><literalValue>Rejected</literalValue></fieldUpdates>
+    <fieldUpdates><fullName>Set_Recalled</fullName><field>Stage__c</field><name>Set_Recalled</name><operation>Literal</operation><literalValue>Recalled</literalValue></fieldUpdates>
+    <fieldUpdates><fullName>Clear_Note</fullName><field>Note__c</field><name>Clear_Note</name><operation>Null</operation></fieldUpdates>
+    <fieldUpdates><fullName>Set_Flag</fullName><field>Flag__c</field><name>Set_Flag</name><operation>Literal</operation><literalValue>1</literalValue></fieldUpdates>
+    <fieldUpdates><fullName>Set_Score</fullName><field>Score__c</field><name>Set_Score</name><operation>Formula</operation><formula>Amount__c * 2</formula></fieldUpdates>
+    <fieldUpdates><fullName>Set_Due</fullName><field>Due__c</field><name>Set_Due</name><operation>Literal</operation><literalValue>2030-01-15</literalValue></fieldUpdates>
+    <fieldUpdates><fullName>Set_Bad</fullName><field>Stage__c</field><name>Set_Bad</name><operation>Literal</operation><literalValue>Nope</literalValue></fieldUpdates>
+    <fieldUpdates><fullName>Set_Owner</fullName><field>Approver__c</field><name>Set_Owner</name><operation>LookupValue</operation><lookupValue>approver@example.com</lookupValue><lookupValueType>User</lookupValueType></fieldUpdates>
+    <fieldUpdates><fullName>Next_Stage</fullName><field>Stage__c</field><name>Next_Stage</name><operation>NextValue</operation></fieldUpdates>
+</Workflow>
