@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Apex.System;
 
 // Salesforce data semantics layered over the Moxygen store for user DML and SOQL.
-public static class DataCompatRuntime
+public static partial class DataCompatRuntime
 {
     // Store access supplied by the Moxygen bootstrap.
     public static Func<IEnumerable<KeyValuePair<string, IEnumerable<SObject>>>> StoreHandler { get; set; }
@@ -109,7 +109,7 @@ public static class DataCompatRuntime
 
     // ---------- Compound names and audit fields ----------
 
-    private static readonly HashSet<string> PersonObjects = new(StringComparer.OrdinalIgnoreCase) { "Contact", "Lead", "User" };
+    private static readonly HashSet<string> PersonObjects = new(StringComparer.OrdinalIgnoreCase) { "Contact", "Lead", "User", "Individual" };
 
     internal static List<T> AfterSave<T>(List<SObject> records, List<T> results, bool updating) where T : Database.SaveResult
     {
@@ -118,6 +118,7 @@ public static class DataCompatRuntime
         {
             var record = records[i];
             if (record == null || results[i] == null || !results[i].isSuccess()) continue;
+            CorpusApiRuntime.AfterSave(record, results[i].getId());
             var person = PersonObjects.Contains(record.ApiName);
             if (!person && !updating) continue;
             var stored = Stored(record.Id ?? results[i].getId());

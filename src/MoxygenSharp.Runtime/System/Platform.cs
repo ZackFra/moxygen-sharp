@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public static class Limits
+public static partial class Limits
 {
     private static int queries;
     private static int dmlStatements;
@@ -79,6 +79,7 @@ public static class Limits
         asyncCalls = 0;
         soslQueries = 0;
         emailInvocations = 0;
+        ResetExtra();
     }
 
     public static void recordSosl()

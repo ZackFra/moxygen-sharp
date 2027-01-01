@@ -54,7 +54,7 @@ public class QueryRows : List<SObject>
     }
 }
 
-public class Database
+public partial class Database
 {
     public static QueryRows query(string query) => queryWithBinds(query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE);
     public static QueryRows query(string query, Apex.System.System.AccessLevel accessLevel) => queryWithBinds(query, new Map<string, object>(), accessLevel);
@@ -76,6 +76,7 @@ public class Database
         if (LocalDatabase.AggregateHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         var rows = LocalDatabase.AggregateHandler(query, binds ?? new Map<string, object>()) ?? new List<AggregateResult>();
         Limits.recordQuery(rows.size());
+        Limits.RecordAggregate();
         return rows;
     }
 
@@ -517,7 +518,7 @@ public class Database
         public QueryLocator(string query) { Query = query; }
         public QueryLocator(string query, Func<List<SObject>> source) { Query = query; this.source = source; }
         public string getQuery() => Query;
-        public List<SObject> records() => source == null ? Database.query(Query) : source();
+        public List<SObject> records() => Limits.RecordLocator(source == null ? Database.query(Query) : source());
         public QueryLocatorIterator iterator() => new(records());
     }
 
@@ -596,25 +597,7 @@ public class Database
         }
     }
 
-    public static List<DeleteResult> emptyRecycleBin(List<ID> ids)
-    {
-        var results = new List<DeleteResult>();
-        foreach (var id in ids ?? new List<ID>())
-        {
-            results.add(new DeleteResult { id = id, success = true });
-        }
-
-        return results;
-    }
-    public static DeleteResult emptyRecycleBin(SObject record) => emptyRecycleBin(new List<ID> { record?.Id }).get(0);
-    public static List<DeleteResult> emptyRecycleBin(List<SObject> records)
-    {
-        var ids = new List<ID>();
-        foreach (var record in records ?? new List<SObject>()) ids.add(record?.Id);
-        return emptyRecycleBin(ids);
-    }
-
-    public class LeadConvert
+    public partial class LeadConvert
     {
         private ID leadId;
         private string convertedStatus;
@@ -625,12 +608,12 @@ public class Database
         public string getConvertedStatus() => convertedStatus;
         public void setDoNotCreateOpportunity(bool value) => doNotCreateOpportunity = value;
         public bool isDoNotCreateOpportunity() => doNotCreateOpportunity;
-        public void setAccountId(ID value) { }
-        public void setContactId(ID value) { }
-        public void setOwnerId(ID value) { }
+        public void setAccountId(ID value) => accountId = value;
+        public void setContactId(ID value) => contactId = value;
+        public void setOwnerId(ID value) => ownerId = value;
     }
 
-    public class LeadConvertResult
+    public partial class LeadConvertResult
     {
         public bool success { get; set; } = true;
         public bool isSuccess() => success;
@@ -651,22 +634,33 @@ public class Database
         foreach (var request in requests ?? new List<LeadConvert>())
         {
             var lead = LocalDatabase.GetById(request?.getLeadId());
-            var account = SchemaCatalog.NewSObject("Account");
-            account.Name = lead?.get("Company") as string ?? lead?.Name ?? "Converted";
-            insert(account);
-            var contact = SchemaCatalog.NewSObject("Contact");
-            contact.put("LastName", lead?.get("LastName") ?? lead?.Name ?? "Converted");
-            contact.put("AccountId", account.Id);
-            insert(contact);
+            var account = request?.ExistingAccount() ?? SchemaCatalog.NewSObject("Account");
+            if (account.Id == null)
+            {
+                account.Name = lead?.get("Company") as string ?? lead?.Name ?? "Converted";
+                request?.ApplyOwner(account);
+                insert(account);
+            }
+            var contact = request?.ExistingContact() ?? SchemaCatalog.NewSObject("Contact");
+            if (contact.Id == null)
+            {
+                contact.put("LastName", lead?.get("LastName") ?? lead?.Name ?? "Converted");
+                contact.put("AccountId", account.Id);
+                request?.ApplyOwner(contact);
+                insert(contact);
+            }
             ID opportunityId = null;
             if (request == null || !request.isDoNotCreateOpportunity())
             {
-                var opportunity = SchemaCatalog.NewSObject("Opportunity");
-                opportunity.Name = account.Name;
+                var opportunity = request?.ExistingOpportunity() ?? SchemaCatalog.NewSObject("Opportunity");
+                if (opportunity.Id == null) {
+                opportunity.Name = request?.getOpportunityName() ?? account.Name;
+                request?.ApplyOwner(opportunity);
                 opportunity.put("StageName", "Prospecting");
                 opportunity.put("CloseDate", Date.today().addDays(30));
                 opportunity.put("AccountId", account.Id);
                 insert(opportunity);
+                }
                 opportunityId = opportunity.Id;
             }
 
@@ -766,7 +760,7 @@ public class Database
 
     private static void RunBatch(object batch, int scope, ID jobId)
     {
-        AsyncRuntime.Run(AsyncJobKind.Batch, () =>
+        AsyncRuntime.Run(AsyncJobKind.Batch, () => CorpusApiRuntime.RunBatch(batch, jobId, () =>
         {
             var context = new JobContext(jobId);
             var start = batch.GetType().GetMethod("start")?.Invoke(batch, new object[] { context });
@@ -801,7 +795,7 @@ public class Database
             }
 
             batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
-        });
+        }));
     }
 
     private static List<SaveResult> InsertActivities(List<SObject> records, bool allOrNone)

@@ -29,10 +29,10 @@ public partial class Schema
     public static SchemaSObject Task => new("Task");
     public static SchemaSObject Event => new("Event");
 
-    public class PicklistEntry
+    public partial class PicklistEntry
     {
-        private readonly string value;
-        private readonly string label;
+        public string value { get; }
+        public string label { get; }
         private readonly bool active;
         private readonly bool defaultValue;
         private readonly string validFor;
@@ -121,7 +121,7 @@ public class SObjectField
     public override string ToString() => describe.getName();
 }
 
-public class DescribeSObjectResult
+public partial class DescribeSObjectResult
 {
     public DescribeSObjectResult(SObjectType token, string name, string keyPrefix, FieldDef[] fields, ChildRelationshipDef[] children, bool isCustom)
     {

@@ -61,7 +61,7 @@ public static class StatusCode
     public const string INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST = "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST";
 }
 
-public class QueryException : Exception
+public partial class QueryException : Exception
 {
     public QueryException() { }
     public QueryException(string message) : base(message) { }

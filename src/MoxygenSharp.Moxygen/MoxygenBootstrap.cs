@@ -165,6 +165,7 @@ public static class MoxygenBootstrap
 
         initialized = true;
         DataCompatBridge.Install(PrepareQuery);
+        CorpusApiBridge.Install();
         if (!metadataSeeded)
         {
             CustomMetadataStore.Seed();

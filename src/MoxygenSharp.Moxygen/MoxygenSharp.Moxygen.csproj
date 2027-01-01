@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="MoxygenBootstrap.cs" />
+    <Compile Include="CorpusApiBridge.cs" />
     <None Include="..\..\apex\moxygen\staticresources\*.json" CopyToOutputDirectory="PreserveNewest" Link="staticresources\%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="TranspileMoxygenApex" BeforeTargets="CoreCompile">

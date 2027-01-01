@@ -14,7 +14,7 @@ internal static class StandardSchema
     {
         using var stream = typeof(StandardSchema).Assembly.GetManifestResourceStream("SchemaCatalog.source");
         using var reader = new StreamReader(stream);
-        var source = reader.ReadToEnd();
+        var source = reader.ReadToEnd() + CorpusApiSupport.GeneratedSchemaSource();
         foreach (Match match in Regex.Matches(source, @"RegisterStandard\(""(\w+)"""))
         {
             Names[match.Groups[1].Value] = match.Groups[1].Value;

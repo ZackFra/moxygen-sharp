@@ -35,6 +35,7 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
+        apexCode = CorpusApiSupport.Preprocess(apexCode, ns);
         apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(apexCode, ns));
         return DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
@@ -128,6 +129,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenValidationRules.cs"), ValidationRuleSupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenApprovalProcesses.cs"), ApprovalProcessSupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenFlows.cs"), FlowSupport.Emit(roots));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenFieldSets.cs"), CorpusApiSupport.EmitFieldSets(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         LanguageCompatSupport.Postprocess(results, csharpDir, ns);
@@ -578,8 +580,8 @@ public static class ApexTranspiler
         "Matcher", "Schema", "UserInfo", "Test", "System", "Database", "JSON", "Math", "Limits"
     };
 
-    private static readonly string[] StandardTypeNames =
-    {
+    private static readonly string[] StandardTypeNames = CorpusApiSupport.WithGenerated(
+    new[] {
         "Account", "Contact", "Opportunity", "Lead", "Case", "User", "Organization", "Task", "Event",
         "Campaign", "Product2", "Pricebook2", "PricebookEntry", "OpportunityLineItem", "ContentDocumentLink",
         "Order", "OrderItem", "CaseComment", "Note", "FeedItem", "Asset", "Contract", "RecordType", "Profile",
@@ -593,7 +595,7 @@ public static class ApexTranspiler
         "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder",
         "ApexClass", "ApexTrigger", "ApexPage", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours", "Holiday",
         "ProcessDefinition", "ProcessNode", "ProcessInstance", "ProcessInstanceStep", "ProcessInstanceWorkitem", "ProcessInstanceHistory"
-    };
+    });
 
     private static string MakeTopLevelTypesPublic(string code)
     {
