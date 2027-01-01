@@ -68,6 +68,7 @@ public class Opportunity : SObject
     public Date CloseDate { get => get("CloseDate") as Date; set => put("CloseDate", value); }
     public decimal? Amount { get => get("Amount") == null ? null : Convert.ToDecimal(get("Amount")); set => put("Amount", value); }
     public decimal? Probability { get => get("Probability") == null ? null : Convert.ToDecimal(get("Probability")); set => put("Probability", value); }
+    public ID Pricebook2Id { get => get("Pricebook2Id") as ID; set => put("Pricebook2Id", value); }
     public SObject Account => getSObject("Account");
 }
 
@@ -154,8 +155,57 @@ public class Event : SObject
     public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
 }
 public class Campaign : SObject { public Campaign() : base("Campaign") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Campaign"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
-public class Product2 : SObject { public Product2() : base("Product2") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Product2"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
-public class Pricebook2 : SObject { public Pricebook2() : base("Pricebook2") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Pricebook2"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Product2 : SObject
+{
+    public Product2() : base("Product2") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Product2");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
+    public string ProductCode { get => get("ProductCode") as string; set => put("ProductCode", value); }
+}
+public class Pricebook2 : SObject
+{
+    public Pricebook2() : base("Pricebook2") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Pricebook2");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
+    public bool? IsStandard { get => get("IsStandard") as bool?; set => put("IsStandard", value); }
+}
+public class PricebookEntry : SObject
+{
+    public PricebookEntry() : base("PricebookEntry") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("PricebookEntry");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID Pricebook2Id { get => get("Pricebook2Id") as ID; set => put("Pricebook2Id", value); }
+    public ID Product2Id { get => get("Product2Id") as ID; set => put("Product2Id", value); }
+    public decimal? UnitPrice { get => get("UnitPrice") == null ? null : Convert.ToDecimal(get("UnitPrice")); set => put("UnitPrice", value); }
+    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
+    public bool? UseStandardPrice { get => get("UseStandardPrice") as bool?; set => put("UseStandardPrice", value); }
+}
+public class OpportunityLineItem : SObject
+{
+    public OpportunityLineItem() : base("OpportunityLineItem") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("OpportunityLineItem");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID OpportunityId { get => get("OpportunityId") as ID; set => put("OpportunityId", value); }
+    public ID PricebookEntryId { get => get("PricebookEntryId") as ID; set => put("PricebookEntryId", value); }
+    public ID Product2Id { get => get("Product2Id") as ID; set => put("Product2Id", value); }
+    public decimal? Quantity { get => get("Quantity") == null ? null : Convert.ToDecimal(get("Quantity")); set => put("Quantity", value); }
+    public decimal? UnitPrice { get => get("UnitPrice") == null ? null : Convert.ToDecimal(get("UnitPrice")); set => put("UnitPrice", value); }
+    public decimal? TotalPrice { get => get("TotalPrice") == null ? null : Convert.ToDecimal(get("TotalPrice")); set => put("TotalPrice", value); }
+}
+public class ContentDocumentLink : SObject
+{
+    public ContentDocumentLink() : base("ContentDocumentLink") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContentDocumentLink");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID ContentDocumentId { get => get("ContentDocumentId") as ID; set => put("ContentDocumentId", value); }
+    public ID LinkedEntityId { get => get("LinkedEntityId") as ID; set => put("LinkedEntityId", value); }
+    public string ShareType { get => get("ShareType") as string; set => put("ShareType", value); }
+    public string Visibility { get => get("Visibility") as string; set => put("Visibility", value); }
+}
 public class Order : SObject { public Order() : base("Order") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Order"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public class Asset : SObject { public Asset() : base("Asset") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Asset"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public class Contract : SObject { public Contract() : base("Contract") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Contract"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }

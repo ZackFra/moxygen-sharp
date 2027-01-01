@@ -297,5 +297,28 @@ private class CoverageDeskTest {
         CoverageStub stub = (CoverageStub) Test.createStub(CoverageStub.class, new CoverageStubProvider());
         Assert.areEqual('pong desk', stub.ping('desk'), 'stub reply');
     }
+
+    @IsTest
+    static void pricebookLinesAndFileLinks() {
+        Account account = CoverageDesk.createAccount('Lines');
+        Product2 product = new Product2(Name = 'Widget', IsActive = true, ProductCode = 'W1');
+        insert product;
+        Pricebook2 book = new Pricebook2(Name = 'Coverage Book', IsActive = true);
+        insert book;
+        PricebookEntry entry = new PricebookEntry(Pricebook2Id = book.Id, Product2Id = product.Id, UnitPrice = 25, IsActive = true);
+        insert entry;
+        Opportunity opportunity = new Opportunity(Name = 'Lines Deal', StageName = 'Prospecting', CloseDate = Date.today(), AccountId = account.Id, Pricebook2Id = book.Id);
+        insert opportunity;
+        OpportunityLineItem line = new OpportunityLineItem(OpportunityId = opportunity.Id, PricebookEntryId = entry.Id, Quantity = 2, UnitPrice = 25);
+        insert line;
+        OpportunityLineItem stored = [SELECT Quantity, UnitPrice FROM OpportunityLineItem WHERE Id = :line.Id];
+        Assert.areEqual(2, stored.Quantity, 'line quantity');
+        Assert.areEqual(25, stored.UnitPrice, 'line price');
+        ContentDocument document = new ContentDocument(Title = 'Quote');
+        insert document;
+        ContentDocumentLink link = new ContentDocumentLink(ContentDocumentId = document.Id, LinkedEntityId = account.Id, ShareType = 'V');
+        insert link;
+        Assert.areEqual(1, [SELECT Id FROM ContentDocumentLink WHERE LinkedEntityId = :account.Id].size(), 'file link');
+    }
 }
 
