@@ -59,6 +59,7 @@ public static class MoxygenBootstrap
         Test.FixedSearchResults = null;
         CustomPermissionRuntime.Reset();
         Approval.ResetLocks();
+        ApexPages.ResetState();
         metadataSeeded = false;
         Initialize();
     }
