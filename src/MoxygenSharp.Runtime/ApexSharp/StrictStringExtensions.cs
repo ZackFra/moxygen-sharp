@@ -95,6 +95,4 @@ public static class StrictStringExtensions
     public static string unescapeJava(this string value) => global::Apex.ApexSharp.Extensions.StringExtensions.unescapeJava(Check(value));
     public static string escapeUnicode(this string value) => global::Apex.ApexSharp.Extensions.StringExtensions.escapeUnicode(Check(value));
     public static string unescapeUnicode(this string value) => global::Apex.ApexSharp.Extensions.StringExtensions.unescapeUnicode(Check(value));
-    public static string rightPad(this string value, int length) => global::Apex.System.StringExtensions.rightPad(Check(value), length);
-    public static string rightPad(this string value, int length, string pad) => global::Apex.System.StringExtensions.rightPad(Check(value), length, pad);
 }
