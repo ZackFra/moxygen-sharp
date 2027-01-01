@@ -302,12 +302,12 @@ public static class TriggerDispatcher
         {
             if (record?.Id == null)
             {
-                snapshot.add(record?.clone(true, true, true, false));
+                snapshot.add(record?.CopyRecord());
                 continue;
             }
 
             var stored = LocalDatabase.GetById(record.Id);
-            snapshot.add(stored == null ? record.clone(true, true, true, false) : stored.clone(true, true, true, false));
+            snapshot.add(stored == null ? record.CopyRecord() : stored.CopyRecord());
         }
 
         return snapshot;

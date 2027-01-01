@@ -16,7 +16,7 @@ public enum SoapType
     LONG, Long = LONG, BASE64BINARY, ADDRESS, LOCATION
 }
 
-public class Schema
+public partial class Schema
 {
     public static Map<string, SObjectType> getGlobalDescribe() => SchemaCatalog.GlobalDescribe();
     public static SchemaSObject Account => new("Account");
@@ -68,7 +68,7 @@ public sealed class SchemaSObject
     private SObjectField Field(string fieldName) => token.getDescribe().fields.getMap().get(fieldName);
 }
 
-public class SObjectType
+public partial class SObjectType
 {
     private readonly string name;
     private readonly string keyPrefix;
@@ -459,7 +459,7 @@ public partial class DescribeFieldResult
     }
 }
 
-public class ChildRelationship
+public partial class ChildRelationship
 {
     private readonly ChildRelationshipDef def;
     public ChildRelationship(ChildRelationshipDef def, SObjectType parent) { this.def = def; }

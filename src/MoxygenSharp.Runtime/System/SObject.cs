@@ -281,27 +281,6 @@ public partial class SObject
     public bool isSet(string fieldName) => fields.ContainsKey(fieldName);
     public void clear() => fields.Clear();
 
-    public dynamic clone()
-    {
-        return clone(false, true, false, false);
-    }
-
-    public dynamic clone(bool preserveId, bool isDeepClone, bool preserveReadonlyTimestamps, bool preserveAutonumber)
-    {
-        var copy = SchemaCatalog.NewSObject(ApiName);
-        foreach (var pair in fields)
-        {
-            if (!preserveId && string.Equals(pair.Key, "Id", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            copy.put(pair.Key, pair.Value);
-        }
-
-        return copy;
-    }
-
     public override string ToString() => ApiName + ":" + (Id?.ToString() ?? "null");
     public string toString() => ToString();
 }
