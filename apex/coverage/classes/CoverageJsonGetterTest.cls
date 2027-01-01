@@ -152,7 +152,7 @@ private class CoverageJsonGetterTest {
         Assert.isTrue(parser.hasCurrentToken(), 'boolean token is current');
         parser.clearCurrentToken();
         Assert.isFalse(parser.hasCurrentToken(), 'cleared token is gone');
-        Assert.areEqual(JSONToken.NOT_AVAILABLE, parser.getCurrentToken(), 'cleared current token');
+        Assert.areEqual(null, parser.getCurrentToken(), 'cleared current token');
         Assert.areEqual(null, parser.getText(), 'cleared text');
         Assert.areEqual(JSONToken.VALUE_TRUE, parser.getLastClearedToken(), 'last cleared token');
         Assert.areEqual(JSONToken.END_OBJECT, parser.nextToken(), 'next token after clear');

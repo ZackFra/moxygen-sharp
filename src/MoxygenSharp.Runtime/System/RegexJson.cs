@@ -42,7 +42,8 @@ public class Matcher
 public enum JSONToken
 {
     NOT_AVAILABLE, START_OBJECT, END_OBJECT, START_ARRAY, END_ARRAY, FIELD_NAME,
-    VALUE_STRING, VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT, VALUE_TRUE, VALUE_FALSE, VALUE_NULL
+    VALUE_STRING, VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT, VALUE_TRUE, VALUE_FALSE, VALUE_NULL,
+    VALUE_EMBEDDED_OBJECT
 }
 
 public class JSONParser
@@ -134,8 +135,8 @@ public class JSONParser
         index = FindValueEnd(index);
     }
 
-    public JSONToken getCurrentToken() =>
-        hasCurrentToken() ? tokens[index].Token : JSONToken.NOT_AVAILABLE;
+    public JSONToken? getCurrentToken() =>
+        hasCurrentToken() ? tokens[index].Token : null;
     public string getText() => hasCurrentToken() ? tokens[index].Text : null;
     public string getCurrentName()
     {
@@ -152,15 +153,77 @@ public class JSONParser
         return null;
     }
 
-    public int getIntegerValue() => int.Parse(getText() ?? "0");
-    public decimal getDecimalValue() => decimal.Parse(getText() ?? "0", global::System.Globalization.CultureInfo.InvariantCulture);
-    public bool getBooleanValue() => bool.Parse(getText() ?? "false");
-    public double getDoubleValue() => double.Parse(getText() ?? "0", global::System.Globalization.CultureInfo.InvariantCulture);
-    public long getLongValue() => long.Parse(getText() ?? "0", global::System.Globalization.CultureInfo.InvariantCulture);
+    public int getIntegerValue()
+    {
+        RequireToken("Integer", JSONToken.VALUE_NUMBER_INT);
+        try
+        {
+            return int.Parse(getText(), NumberStyles.Integer, CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex)
+        {
+            throw new JSONException("Current JSON token is not an Integer", ex);
+        }
+    }
+
+    public decimal getDecimalValue()
+    {
+        RequireNumericToken("Decimal", JSONToken.VALUE_NUMBER_INT, JSONToken.VALUE_NUMBER_FLOAT);
+        try
+        {
+            return decimal.Parse(getText(), CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex)
+        {
+            throw new JSONException("Current JSON token is not a Decimal", ex);
+        }
+    }
+
+    public bool getBooleanValue()
+    {
+        var token = RequireCurrentToken("Boolean");
+        if (token == JSONToken.VALUE_TRUE)
+        {
+            return true;
+        }
+
+        if (token == JSONToken.VALUE_FALSE)
+        {
+            return false;
+        }
+
+        throw new JSONException("Current token (" + token + ") not of boolean type");
+    }
+
+    public double getDoubleValue()
+    {
+        RequireToken("Double", JSONToken.VALUE_NUMBER_FLOAT);
+        try
+        {
+            return double.Parse(getText(), CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex)
+        {
+            throw new JSONException("Current JSON token is not a Double", ex);
+        }
+    }
+
+    public long getLongValue()
+    {
+        RequireToken("Long", JSONToken.VALUE_NUMBER_INT);
+        try
+        {
+            return long.Parse(getText(), NumberStyles.Integer, CultureInfo.InvariantCulture);
+        }
+        catch (Exception ex)
+        {
+            throw new JSONException("Current JSON token is not a Long", ex);
+        }
+    }
 
     public Blob getBlobValue()
     {
-        var text = RequireCurrentText("Blob");
+        var text = RequireStringText("Blob");
         try
         {
             return new Blob(Convert.FromBase64String(text));
@@ -173,7 +236,7 @@ public class JSONParser
 
     public Date getDateValue()
     {
-        var text = RequireCurrentText("Date");
+        var text = RequireStringText("Date");
         try
         {
             return Date.valueOf(text);
@@ -186,7 +249,7 @@ public class JSONParser
 
     public Datetime getDatetimeValue()
     {
-        var text = RequireCurrentText("Datetime");
+        var text = RequireStringText("Datetime");
         try
         {
             return Datetime.valueOfGmt(text);
@@ -199,7 +262,7 @@ public class JSONParser
 
     public Time getTimeValue()
     {
-        var text = RequireCurrentText("Time");
+        var text = RequireStringText("Time");
         try
         {
             return ParseJsonTime(text);
@@ -212,7 +275,7 @@ public class JSONParser
 
     public ID getIdValue()
     {
-        var text = RequireCurrentText("ID");
+        var text = RequireStringText("ID");
         try
         {
             return ID.valueOf(text);
@@ -238,13 +301,42 @@ public class JSONParser
 
     public bool hasCurrentToken() => !currentCleared && index >= 0 && index < tokens.Count;
 
-    private string RequireCurrentText(string typeName)
+    private JSONToken RequireCurrentToken(string typeName)
     {
         if (!hasCurrentToken())
         {
             throw new JSONException("No current JSON token to read as " + typeName);
         }
 
+        return tokens[index].Token;
+    }
+
+    private void RequireToken(string typeName, JSONToken expected)
+    {
+        var token = RequireCurrentToken(typeName);
+        if (token != expected)
+        {
+            throw new JSONException("Current token (" + token + ") is not " + expected);
+        }
+    }
+
+    private void RequireNumericToken(string typeName, params JSONToken[] expected)
+    {
+        var token = RequireCurrentToken(typeName);
+        foreach (var candidate in expected)
+        {
+            if (token == candidate)
+            {
+                return;
+            }
+        }
+
+        throw new JSONException("Current token (" + token + ") not numeric, can not use numeric value accessors");
+    }
+
+    private string RequireStringText(string typeName)
+    {
+        RequireToken(typeName, JSONToken.VALUE_STRING);
         return getText() ?? string.Empty;
     }
 
