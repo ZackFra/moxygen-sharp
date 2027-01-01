@@ -59,7 +59,9 @@ private class CoverageStdlibTest {
         Assert.areEqual(15, Datetime.parseGmt('2024-01-15 08:30:00').day(), 'datetime parse gmt');
         Assert.isTrue(stamp.compareTo(stamp.addDays(1)) < 0, 'datetime compare');
         Assert.areEqual('Standard', UserInfo.getUserType(), 'user type');
-        Assert.areEqual(null, UserInfo.getUserRoleId(), 'role');
+        Id roleId = UserInfo.getUserRoleId();
+        UserRole role = [SELECT Id FROM UserRole WHERE Id = :roleId LIMIT 1];
+        Assert.areEqual(roleId, role.Id, 'role');
         Assert.isTrue(UserInfo.isCurrentUserLicensed('ignored'), 'licensed');
         Assert.areEqual('Theme4d', UserInfo.getUiThemeDisplayed(), 'ui theme');
         Assert.isFalse(System.isBatch(), 'not batch');

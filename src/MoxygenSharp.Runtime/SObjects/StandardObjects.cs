@@ -153,6 +153,9 @@ public class User : SObject
     public string EmailEncodingKey { get => get("EmailEncodingKey") as string; set => put("EmailEncodingKey", value); }
     public string LanguageLocaleKey { get => get("LanguageLocaleKey") as string; set => put("LanguageLocaleKey", value); }
     public ID ProfileId { get => get("ProfileId") as ID; set => put("ProfileId", value); }
+    public ID UserRoleId { get => get("UserRoleId") as ID; set => put("UserRoleId", value); }
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
 }
 
 public class Organization : SObject
