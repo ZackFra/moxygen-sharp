@@ -26,6 +26,7 @@ public sealed class CustomField
 public sealed class CustomObject
 {
     public string Name { get; init; }
+    public string CustomSettingsType { get; set; }
     public List<CustomField> Fields { get; } = new();
 }
 
@@ -52,6 +53,12 @@ public static class CustomObjectSupport
             {
                 var name = Path.GetFileName(meta).Replace(".object-meta.xml", "", StringComparison.OrdinalIgnoreCase);
                 var custom = Get(objects, name);
+                var settingsType = ReadCustomSettingsType(meta);
+                if (!string.IsNullOrWhiteSpace(settingsType))
+                {
+                    custom.CustomSettingsType = settingsType;
+                }
+
                 var folder = Path.GetDirectoryName(meta);
                 var fieldsDir = Path.Combine(folder ?? root, "fields");
                 if (!Directory.Exists(fieldsDir))
@@ -96,6 +103,18 @@ public static class CustomObjectSupport
 
         foreach (var custom in objects.Values)
         {
+            if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase)
+                && custom.Fields.All(existing => !string.Equals(existing.Name, "SetupOwnerId", StringComparison.OrdinalIgnoreCase)))
+            {
+                custom.Fields.Add(new CustomField
+                {
+                    Name = "SetupOwnerId",
+                    Type = "Lookup",
+                    ReferenceTo = "User,Profile,Organization",
+                    RelationshipName = "SetupOwner"
+                });
+            }
+
             foreach (var field in custom.Fields)
             {
                 ResolveSummaryType(objects, custom, field);
@@ -188,6 +207,13 @@ public static class CustomObjectSupport
                 builder.AppendLine("    public string Label { get => get(\"Label\") as string; set => put(\"Label\", value); }");
                 builder.AppendLine("    public static " + custom.Name + " getInstance(string developerName) => First(developerName);");
             }
+            else if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase))
+            {
+                builder.AppendLine("    public static " + custom.Name + " getInstance() => (" + custom.Name + ") CustomSettingRuntime.GetInstance(\"" + custom.Name + "\");");
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string owner) => (" + custom.Name + ") CustomSettingRuntime.GetInstance(\"" + custom.Name + "\", owner);");
+                builder.AppendLine("    public static " + custom.Name + " getOrgDefaults() => (" + custom.Name + ") CustomSettingRuntime.GetOrgDefaults(\"" + custom.Name + "\");");
+                builder.AppendLine("    public static " + custom.Name + " getValues(string owner) => (" + custom.Name + ") CustomSettingRuntime.GetValues(\"" + custom.Name + "\", owner);");
+            }
             else
             {
                 builder.AppendLine("    public static " + custom.Name + " getInstance() => getOrgDefaults();");
@@ -264,6 +290,13 @@ public static class CustomObjectSupport
         }
 
         return custom;
+    }
+
+    private static string ReadCustomSettingsType(string path)
+    {
+        var document = XDocument.Load(path);
+        var ns = document.Root?.Name.Namespace ?? XNamespace.None;
+        return document.Root?.Element(ns + "customSettingsType")?.Value;
     }
 
     private static CustomField ReadField(string path)
