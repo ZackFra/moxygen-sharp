@@ -4,6 +4,7 @@ public static class LocalDatabase
 {
     public static Func<string, Map<string, object>, List<SObject>> QueryHandler { get; set; }
     public static Func<string, Map<string, object>, int> CountHandler { get; set; }
+    public static Func<string, Map<string, object>, List<AggregateResult>> AggregateHandler { get; set; }
     public static Func<List<SObject>, bool, List<Database.SaveResult>> InsertHandler { get; set; }
     public static Func<List<SObject>, bool, List<Database.SaveResult>> UpdateHandler { get; set; }
     public static Func<List<SObject>, bool, List<Database.UpsertResult>> UpsertHandler { get; set; }
@@ -58,6 +59,16 @@ public class Database
         var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
         Limits.recordQuery(rows.size());
         return new QueryRows(rows);
+    }
+
+    public static List<AggregateResult> aggregateQuery(string query) => aggregateQueryWithBinds(query, new Map<string, object>());
+
+    public static List<AggregateResult> aggregateQueryWithBinds(string query, Map<string, object> binds)
+    {
+        if (LocalDatabase.AggregateHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
+        var rows = LocalDatabase.AggregateHandler(query, binds ?? new Map<string, object>()) ?? new List<AggregateResult>();
+        Limits.recordQuery(rows.size());
+        return rows;
     }
 
     public static int countQuery(string query)

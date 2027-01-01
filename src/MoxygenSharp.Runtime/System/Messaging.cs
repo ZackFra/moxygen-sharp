@@ -73,6 +73,19 @@ public class Messaging
         public string getMessage() => null;
     }
 
+    public class EmailFileAttachment
+    {
+        private string fileName;
+        private Blob body;
+        private string contentType;
+        public void setFileName(string value) => fileName = value;
+        public string getFileName() => fileName;
+        public void setBody(Blob value) => body = value;
+        public Blob getBody() => body;
+        public void setContentType(string value) => contentType = value;
+        public string getContentType() => contentType;
+    }
+
     public class SingleEmailMessage
     {
         private string subject;
@@ -93,6 +106,9 @@ public class Messaging
         public void setTargetObjectId(ID value) => targetObjectId = value?.ToString();
         public void setTargetObjectId(string value) => targetObjectId = value;
         public string getTargetObjectId() => targetObjectId;
+        public void setFileAttachments(EmailFileAttachment[] attachments) => fileAttachments = attachments ?? Array.Empty<EmailFileAttachment>();
+        public EmailFileAttachment[] getFileAttachments() => fileAttachments;
+        private EmailFileAttachment[] fileAttachments = Array.Empty<EmailFileAttachment>();
         public void setSaveAsActivity(bool value) { }
         public void setUseSignature(bool value) { }
         public void setSenderDisplayName(string value) { }

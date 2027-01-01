@@ -871,6 +871,7 @@ public static class ApexTranspiler
         var rewritten = RewriteCode(sb.ToString(), csharp);
         rewritten = Regex.Replace(rewritten, @"COUNT\(\)\s*FROM", "COUNT() FROM", RegexOptions.IgnoreCase);
         rewritten = Regex.Replace(rewritten, @"Soql\.query<\w+>\(@""(SELECT\s+COUNT\(\)[^""]*)""", "Soql.countQuery(@\"$1\"", RegexOptions.IgnoreCase);
+        rewritten = Regex.Replace(rewritten, @"Soql\.query<\w+>\(@""((?:SELECT)[^""]*\b(?:COUNT|SUM|AVG|MIN|MAX)\s*\([^""]*)""", "Soql.queryAggregate(@\"$1\"", RegexOptions.IgnoreCase);
         rewritten = rewritten.Replace("override string toString()", "string toString()");
         rewritten = FixApexProperties(rewritten);
         rewritten = FixPropertySetterAssignments(rewritten);

@@ -273,4 +273,29 @@ private class CoverageDeskTest {
         RestContext.response.statusCode = 201;
         Assert.areEqual(201, RestContext.response.statusCode, 'rest status');
     }
+
+    @IsTest
+    static void aggregatesDocumentsAndXml() {
+        Account account = CoverageDesk.createAccount('Totals');
+        account.RecordTypeId = '012000000000000AAA';
+        List<AggregateResult> totals = [SELECT COUNT(Id) total FROM Account WHERE Name = 'Totals Triggered'];
+        Assert.areEqual(1, totals.size(), 'aggregate rows');
+        Assert.areEqual(1, totals[0].get('total'), 'aggregate count');
+        ContentVersion version = new ContentVersion(Title = 'Doc', PathOnClient = 'Doc.txt', VersionData = Blob.valueOf('hi'));
+        insert version;
+        Assert.isNotNull(version.Id, 'content version');
+        Assert.areEqual('ContentDocument', ContentDocument.SObjectType.getDescribe().getName(), 'content document');
+        Dom.Document doc = new Dom.Document();
+        doc.load('<root><child>x</child></root>');
+        Assert.areEqual('x', doc.getRootElement().getChildElement('child', null).getText(), 'xml text');
+        Messaging.EmailFileAttachment attach = new Messaging.EmailFileAttachment();
+        attach.setFileName('a.txt');
+        attach.setBody(Blob.valueOf('hi'));
+        Assert.areEqual('a.txt', attach.getFileName(), 'email attachment');
+        Continuation chain = new Continuation(40);
+        Assert.areEqual('callout-1', chain.addHttpRequest(new HttpRequest()), 'continuation');
+        CoverageStub stub = (CoverageStub) Test.createStub(CoverageStub.class, new CoverageStubProvider());
+        Assert.areEqual('pong desk', stub.ping('desk'), 'stub reply');
+    }
 }
+

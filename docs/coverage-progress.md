@@ -1,0 +1,41 @@
+# Coverage progress
+
+This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
+
+## Landed on master
+
+PR #3 merged as `e3cf9f7` (`Merge pull request #3 from ZackFra/cursor/moxygen-coverage-3b68`). Base before that merge was `8084a40`.
+
+| Commit | What it added |
+| --- | --- |
+| `6424f4a` | Triggers, custom objects, HTTP mocks, queueable, batch, savepoints |
+| `4dceaac` | `@future`, scheduled jobs, email capture, standard fields, `Test.setCreatedDate` |
+| `7fcf1c3` | SOSL `FIND`, custom-setting accessors, schema field tokens, `PageReference`, `JSON.serializePretty` |
+| `c1cc203` | `@TestSetup`, custom metadata, custom labels, platform events, `JSONParser`, decimal helpers, managed-IV crypto, `Test.loadData` |
+| `d577be9` | External-id upsert, picklist describes, `clone`, approval submit, `SelectOption`, standard controller |
+| `6fefcae` | `undelete`, lead conversion, attachments, Visualforce `Page` references, `RestContext` |
+
+Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
+
+## In progress on `cursor/moxygen-aggregates-stubs-3b68`
+
+- Aggregate SOQL (`COUNT`/`SUM`/`AVG`/`MIN`/`MAX`) runs through Moxygen `aggregateQuery` and returns `AggregateResult` rows. `COUNT()` still uses `countQuery`.
+- `SObject.RecordTypeId` and schema `RecordTypeId`.
+- `ContentDocument`, `Messaging.EmailFileAttachment`, `Dom.Document`, and a local `Continuation`.
+- `Test.createStub` with `StubProvider` for interfaces.
+- Coverage suite: 25 Apex tests.
+
+## Still missing or partial
+
+- Formula and roll-up fields
+- Sharing, field-level security, and `WITH USER_MODE` enforcement (`WITH USER_MODE` is stripped so queries still run)
+- Governor-limit enforcement; CPU and heap stay at 0
+- Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual
+- Record types beyond storing `RecordTypeId`
+- Real approval processes, flows beyond a no-op interview, and ConnectApi
+- Lead conversion does not mark `IsConverted` because Moxygen rejects unknown Lead fields on update
+- Named credentials, `InstallHandler`, and Visualforce beyond page references and DOM parsing
+
+## Next slice
+
+Probe compile failures for remaining standard objects and platform APIs, then add the ones that unblock ordinary org Apex.

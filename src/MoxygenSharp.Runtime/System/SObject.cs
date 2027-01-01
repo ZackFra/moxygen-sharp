@@ -59,6 +59,12 @@ public class SObject
         set => put("OwnerId", value);
     }
 
+    public ID RecordTypeId
+    {
+        get => get("RecordTypeId") as ID;
+        set => put("RecordTypeId", value);
+    }
+
     public SObject Owner => getSObject("Owner");
 
     public string Name { get => get("Name") as string; set => put("Name", value); }

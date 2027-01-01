@@ -161,6 +161,8 @@ public static class Test
     public static void setFixedSearchResults(ID[] ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids);
     public static List<SObject> loadData(SObjectType type, string resourceName) => StaticDataLoader.Load(type, resourceName);
     public static ID getStandardPricebookId() => ID.valueOf("01s000000000001");
+    public static object createStub(Type type, StubProvider provider) => StubFactory.Create(type?.clr(), provider);
+    public static object createStub(global::System.Type type, StubProvider provider) => StubFactory.Create(type, provider);
     public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
     public static void setMock(global::System.Type interfaceType, object mock)
     {

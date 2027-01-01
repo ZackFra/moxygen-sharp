@@ -60,6 +60,30 @@ public static class MoxygenBootstrap
                 ? MockDatabase.query(query)
                 : MockDatabase.queryWithBinds(query, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
         };
+        LocalDatabase.AggregateHandler = (query, binds) =>
+        {
+            PrepareQuery(query);
+            binds = NormalizeBinds(binds);
+            var aggregates = binds == null || binds.size() == 0
+                ? MockDatabase.aggregateQuery(query)
+                : MockDatabase.aggregateQueryWithBinds(query, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
+            var results = new List<AggregateResult>();
+            foreach (var aggregate in aggregates ?? new List<Aggregate>())
+            {
+                var result = new AggregateResult();
+                if (aggregate?.data != null)
+                {
+                    foreach (var field in aggregate.data)
+                    {
+                        result.put(field.Key, field.Value);
+                    }
+                }
+
+                results.add(result);
+            }
+
+            return results;
+        };
         LocalDatabase.CountHandler = (query, binds) =>
         {
             PrepareQuery(query);
