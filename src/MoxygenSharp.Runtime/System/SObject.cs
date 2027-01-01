@@ -66,6 +66,7 @@ public class SObject
     }
 
     public SObject Owner => getSObject("Owner");
+    public RecordType RecordType => getSObject("RecordType") as RecordType;
 
     public string Name { get => get("Name") as string; set => put("Name", value); }
     public string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }

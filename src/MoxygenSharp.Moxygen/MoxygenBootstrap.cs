@@ -120,7 +120,17 @@ public static class MoxygenBootstrap
         LocalDatabase.UpsertHandler = (records, allOrNone) => MockDatabase.doUpsert(records, null, allOrNone);
         LocalDatabase.DeleteHandler = (records, allOrNone) => MockDatabase.doDelete(records, allOrNone);
         LocalDatabase.UndeleteHandler = (records, allOrNone) => MockDatabase.doUndelete(records, allOrNone);
-        LocalDatabase.GetByIdHandler = id => DataStore.getById(id);
+        LocalDatabase.GetByIdHandler = id =>
+        {
+            // Formula and relationship reads load RecordType by id without a
+            // RecordType query, so seed those setup rows before the lookup.
+            if (id != null && id.ToString().StartsWith("012", StringComparison.Ordinal))
+            {
+                SeedRecordTypes();
+            }
+
+            return DataStore.getById(id);
+        };
         LocalDatabase.SetSavepointHandler = CaptureSavepoint;
         LocalDatabase.RollbackHandler = RestoreSavepoint;
         LocalDatabase.SeedStandardPricebookHandler = SeedStandardPricebook;
