@@ -27,11 +27,13 @@ PR #4 merged as `9ce3378` (`Merge pull request #4 from ZackFra/cursor/moxygen-ag
 - `Test.createStub` with `StubProvider` for interfaces.
 - Coverage suite after that merge: 25 Apex tests.
 
-## Open on PR #5 (`cursor/moxygen-line-items-3b68`)
+## Landed after PR #4
+
+PR #5 merged as `d409cb5` (`Merge pull request #5 from ZackFra/cursor/moxygen-line-items-3b68`).
 
 - `Product2`, `Pricebook2`, `PricebookEntry`, `OpportunityLineItem`, and `ContentDocumentLink`.
 - `Opportunity.Pricebook2Id`.
-- Coverage suite: 26 Apex tests.
+- Coverage suite after that merge: 26 Apex tests.
 
 ## Still missing or partial
 
@@ -44,7 +46,7 @@ PR #4 merged as `9ce3378` (`Merge pull request #4 from ZackFra/cursor/moxygen-ag
 - Lead conversion does not mark `IsConverted` because Moxygen rejects unknown Lead fields on update
 - Named credentials, `InstallHandler`, and Visualforce beyond page references and DOM parsing
 
-## In progress on `cursor/moxygen-pricebook-seed-3b68`
+## Open on `cursor/moxygen-pricebook-seed-3b68`
 
 - `Test.getStandardPricebookId` creates the standard price book on first use, so Moxygen tests that count every stored record stay unchanged.
 - Master record type describe maps.
