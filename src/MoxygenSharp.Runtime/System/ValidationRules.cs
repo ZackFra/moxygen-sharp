@@ -1,0 +1,227 @@
+namespace Apex.System;
+
+public static class ValidationRuleRuntime
+{
+    public const string StatusCode = "FIELD_CUSTOM_VALIDATION_EXCEPTION";
+
+    private static readonly Dictionary<string, List<Rule>> Rules = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed class Rule
+    {
+        public string ObjectName;
+        public string Name;
+        public string Condition;
+        public string Message;
+        public string DisplayField;
+        public FormulaDefinition Definition;
+    }
+
+    public static void Register(string objectName, string name, bool active, string condition, string message, string displayField)
+    {
+        if (string.IsNullOrWhiteSpace(objectName))
+        {
+            return;
+        }
+
+        if (!Rules.TryGetValue(objectName, out var rules))
+        {
+            rules = new List<Rule>();
+            Rules[objectName] = rules;
+        }
+
+        rules.RemoveAll(rule => string.Equals(rule.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (active)
+        {
+            rules.add(new Rule { ObjectName = objectName, Name = name, Condition = condition, Message = message ?? string.Empty, DisplayField = displayField });
+        }
+    }
+
+    internal static bool HasRules(List<SObject> records) =>
+        Rules.Count > 0 && records != null && records.Any(record => For(record) != null);
+
+    private static List<Rule> For(SObject record) =>
+        record?.ApiName != null && Rules.TryGetValue(record.ApiName, out var rules) && rules.Count > 0 ? rules : null;
+
+    // Captures prior values before triggers run, then validates between the
+    // before-triggers and the save.
+    internal sealed class Batch
+    {
+        private readonly List<SObject> records;
+        private readonly string operation;
+        private readonly bool[] inserting;
+        private readonly SObject[] prior;
+        private readonly HashSet<int> rejected = new();
+
+        public Batch(List<SObject> records, string operation)
+        {
+            this.records = records;
+            this.operation = operation;
+            inserting = new bool[records.Count];
+            prior = new SObject[records.Count];
+            for (var i = 0; i < records.Count; i++)
+            {
+                var record = records[i];
+                inserting[i] = operation == "insert" || (operation == "upsert" && record?.Id == null);
+                if (!inserting[i] && record?.Id != null && For(record) != null)
+                {
+                    SObject stored = null;
+                    try
+                    {
+                        stored = LocalDatabase.GetById(record.Id);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+
+                    prior[i] = stored == null ? null : (SObject)stored.clone(true, true, true, false);
+                }
+            }
+        }
+
+        public List<T> Save<T>(List<SObject> batch, bool allOrNone, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new()
+        {
+            var failures = new List<Database.Error>[batch.Count];
+            var exception = new DmlException();
+            string firstMessage = null;
+            for (var i = 0; i < batch.Count; i++)
+            {
+                var errors = Evaluate(i);
+                if (errors.Count == 0)
+                {
+                    continue;
+                }
+
+                failures[i] = errors;
+                rejected.Add(i);
+                if (allOrNone)
+                {
+                    var id = inserting[i] ? null : batch[i].Id?.ToString();
+                    exception.AddDmlError(i, id, errors[0]);
+                    firstMessage ??= Capitalize(operation) + " failed. First exception on row " + i +
+                        (id == null ? string.Empty : " with id " + id) + "; first error: " + StatusCode + ", " +
+                        errors[0].message + ": [" + string.Join(", ", errors[0].getFields()) + "]";
+                }
+            }
+
+            if (firstMessage != null)
+            {
+                exception.setMessage(firstMessage);
+                throw exception;
+            }
+
+            if (rejected.Count == 0)
+            {
+                return handler(batch, allOrNone);
+            }
+
+            var accepted = Accepted(batch);
+            var saved = accepted.Count == 0 ? new List<T>() : handler(accepted, allOrNone);
+            var results = new List<T>();
+            var cursor = 0;
+            for (var i = 0; i < batch.Count; i++)
+            {
+                results.add(failures[i] != null ? new T { success = false, errors = failures[i] } : saved[cursor++]);
+            }
+
+            return results;
+        }
+
+        public List<SObject> Accepted(List<SObject> list) =>
+            list == null || rejected.Count == 0 ? list : new List<SObject>(list.Where((_, i) => !rejected.Contains(i)));
+
+        public List<SObject> AcceptedSubset(List<SObject> subset) =>
+            rejected.Count == 0 ? subset : new List<SObject>(subset.Where(record => !rejected.Any(i => ReferenceEquals(records[i], record))));
+
+        private List<Database.Error> Evaluate(int index)
+        {
+            var errors = new List<Database.Error>();
+            var record = records[index];
+            var rules = For(record);
+            if (rules == null || record.hasErrors())
+            {
+                return errors;
+            }
+
+            SObject current;
+            if (inserting[index])
+            {
+                if (record.Id != null)
+                {
+                    return errors;
+                }
+
+                current = Merge(record, null);
+            }
+            else
+            {
+                if (prior[index] == null)
+                {
+                    return errors;
+                }
+
+                current = Merge(record, prior[index]);
+            }
+
+            foreach (var rule in rules)
+            {
+                rule.Definition ??= FormulaRuntime.CompileValidation(record.ApiName, rule.Name, rule.Condition);
+                if (FormulaRuntime.ValidationFails(rule.Definition, current, prior[index]))
+                {
+                    var error = new Database.Error { message = rule.Message, statusCode = StatusCode };
+                    if (!string.IsNullOrWhiteSpace(rule.DisplayField))
+                    {
+                        error.AddField(rule.DisplayField);
+                    }
+
+                    errors.add(error);
+                }
+            }
+
+            return errors;
+        }
+
+        private static SObject Merge(SObject incoming, SObject stored)
+        {
+            var merged = stored == null ? SchemaCatalog.NewSObject(incoming.ApiName) : (SObject)stored.clone(true, true, true, false);
+            var fields = incoming.getSObjectType()?.getDescribe()?.fields?.getMap();
+            foreach (var pair in incoming.getPopulatedFieldsAsMap())
+            {
+                var describe = fields?.get(pair.Key)?.getDescribe();
+                if (stored != null && describe != null && !describe.isUpdateable())
+                {
+                    continue;
+                }
+
+                merged.put(pair.Key, pair.Value);
+            }
+
+            if (stored == null)
+            {
+                // System fields are populated before custom validation runs.
+                var now = Datetime.now();
+                var user = UserInfo.getUserId();
+                Default(merged, "CreatedDate", now);
+                Default(merged, "LastModifiedDate", now);
+                Default(merged, "SystemModstamp", now);
+                Default(merged, "CreatedById", user);
+                Default(merged, "LastModifiedById", user);
+                if (fields?.get("OwnerId") != null)
+                {
+                    Default(merged, "OwnerId", user);
+                }
+            }
+
+            return merged;
+        }
+
+        private static void Default(SObject record, string field, object value)
+        {
+            if (record.GetStoredField(field) == null)
+            {
+                record.put(field, value);
+            }
+        }
+
+        private static string Capitalize(string value) => char.ToUpperInvariant(value[0]) + value.Substring(1);
+    }
+}
