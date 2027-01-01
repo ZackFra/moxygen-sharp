@@ -13,6 +13,7 @@ public static class MoxygenBootstrap
     private static bool initialized;
     private static bool staticResourcesLoaded;
     private static bool organizationLoaded;
+    private static bool profileLoaded;
     private static bool metadataSeeded;
     private static bool apexClassesLoaded;
     private static bool apexTriggersLoaded;
@@ -26,6 +27,7 @@ public static class MoxygenBootstrap
         initialized = false;
         staticResourcesLoaded = false;
         organizationLoaded = false;
+        profileLoaded = false;
         apexClassesLoaded = false;
         apexTriggersLoaded = false;
         apexPagesLoaded = false;
@@ -210,6 +212,11 @@ public static class MoxygenBootstrap
         if (query != null && query.Contains("Organization", StringComparison.OrdinalIgnoreCase))
         {
             LoadOrganization();
+        }
+
+        if (query != null && query.Contains("Profile", StringComparison.OrdinalIgnoreCase))
+        {
+            LoadProfile();
         }
 
         if (query != null && (query.Contains("ApexClass", StringComparison.OrdinalIgnoreCase) ||
@@ -649,8 +656,23 @@ public static class MoxygenBootstrap
         organization.Id = ID.valueOf("00D000000000001");
         organization.put("Name", "Moxygen Sharp");
         organization.FiscalYearStartMonth = 1;
-        MockDatabase.doMockInsert(organization);
+        UpsertSetupRecord(organization);
         organizationLoaded = true;
+    }
+
+    private static void LoadProfile()
+    {
+        if (profileLoaded)
+        {
+            return;
+        }
+
+        var profile = new Profile();
+        profile.Id = ID.valueOf("00e000000000001");
+        profile.Name = "System Administrator";
+        profile.DeveloperName = "System_Administrator";
+        UpsertSetupRecord(profile);
+        profileLoaded = true;
     }
 
     private static Map<string, object> NormalizeBinds(Map<string, object> binds)

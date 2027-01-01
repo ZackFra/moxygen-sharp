@@ -20,4 +20,51 @@ private class CoverageFormulaGlobalTest {
         Assert.areEqual(UserInfo.getFirstName(), found.get('UserFirstName__c'), 'dynamic user formula read');
         Assert.areEqual(Label.CoverageGreeting, found.get('LabelGreeting__c'), 'dynamic label formula read');
     }
+
+    @IsTest
+    static void organizationProfileAndRoleGlobalsEvaluate() {
+        CoverageFormula__c record = new CoverageFormula__c();
+        record.Name = 'Setup Globals';
+        insert record;
+
+        Organization org = [SELECT Id, Name, FiscalYearStartMonth FROM Organization LIMIT 1];
+        Id profileId = UserInfo.getProfileId();
+        Profile profile = [SELECT Id, Name FROM Profile WHERE Id = :profileId LIMIT 1];
+
+        Assert.areEqual(org.Name, record.OrgName__c, 'in-memory organization name');
+        Assert.areEqual(profile.Name, record.ProfileName__c, 'in-memory profile name');
+
+        CoverageFormula__c found = [SELECT OrgName__c, OrgId__c, OrgFiscalMonth__c, LowerOrgName__c, ProfileName__c, ProfileId__c, LowerProfileName__c, UserRoleName__c, UserRoleId__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        Assert.areEqual(org.Name, found.OrgName__c, 'organization name');
+        Assert.areEqual(UserInfo.getOrganizationId().to15(), found.OrgId__c, 'organization id');
+        Assert.areEqual(org.FiscalYearStartMonth, found.OrgFiscalMonth__c, 'organization fiscal month');
+        Assert.areEqual(org.Name, found.LowerOrgName__c, 'lowercase organization global');
+        Assert.areEqual(profile.Name, found.ProfileName__c, 'profile name');
+        Assert.areEqual(UserInfo.getProfileId().to15(), found.ProfileId__c, 'profile id');
+        Assert.areEqual(profile.Name, found.LowerProfileName__c, 'lowercase profile global');
+        Assert.areEqual(null, found.UserRoleName__c, 'blank role name stays blank');
+        Assert.areEqual(null, found.UserRoleId__c, 'blank role id stays blank');
+        Assert.areEqual(org.Name, found.get('OrgName__c'), 'dynamic organization formula read');
+        Assert.areEqual(profile.Name, found.get('ProfileName__c'), 'dynamic profile formula read');
+        Assert.areEqual(null, found.get('UserRoleName__c'), 'dynamic blank role formula read');
+    }
+
+    @IsTest
+    static void todayAndNowUseTheRuntimeClock() {
+        CoverageFormula__c record = new CoverageFormula__c();
+        record.Name = 'Clock';
+        insert record;
+
+        Datetime before = Datetime.now();
+        CoverageFormula__c found = [SELECT TodayDate__c, TomorrowDate__c, LowerTodayDate__c, NowStamp__c, LowerNowStamp__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        Datetime after = Datetime.now();
+
+        Assert.areEqual(Date.today(), found.TodayDate__c, 'today matches the runtime date');
+        Assert.areEqual(Date.today().addDays(1), found.TomorrowDate__c, 'today plus one day');
+        Assert.areEqual(Date.today(), found.LowerTodayDate__c, 'lowercase today');
+        Assert.areEqual(Date.today(), record.TodayDate__c, 'in-memory today');
+        Assert.isNotNull(found.NowStamp__c, 'now is present');
+        Assert.isTrue(found.NowStamp__c >= before && found.NowStamp__c <= after, 'now matches the runtime datetime');
+        Assert.isTrue(found.LowerNowStamp__c >= before && found.LowerNowStamp__c <= after, 'lowercase now matches the runtime datetime');
+    }
 }

@@ -265,9 +265,7 @@ public static class FormulaRuntime
             {
                 ["type"] = "object",
                 ["sobject"] = globalName,
-                ["properties"] = string.Equals(globalName, "$User", StringComparison.Ordinal)
-                    ? UserFieldTypes()
-                    : new Dictionary<string, object>(StringComparer.Ordinal)
+                ["properties"] = GlobalFieldTypes(globalName)
             };
             types[globalName] = globalType;
         }
@@ -290,8 +288,43 @@ public static class FormulaRuntime
             return;
         }
 
-        var labelName = CanonicalLabelName(member);
-        properties[labelName] = new Dictionary<string, object> { ["type"] = "string" };
+        if (string.Equals(globalName, "$Label", StringComparison.Ordinal))
+        {
+            var labelName = CanonicalLabelName(member);
+            properties[labelName] = new Dictionary<string, object> { ["type"] = "string" };
+            return;
+        }
+
+        var globalField = CanonicalGlobalField(globalName, member);
+        if (!properties.ContainsKey(globalField))
+        {
+            properties[globalField] = GlobalMemberType(globalName, globalField);
+        }
+    }
+
+    private static Dictionary<string, object> GlobalFieldTypes(string globalName)
+    {
+        if (string.Equals(globalName, "$User", StringComparison.Ordinal))
+        {
+            return UserFieldTypes();
+        }
+
+        return TryGlobalSObject(globalName, out var objectName)
+            ? FieldTypes(objectName)
+            : new Dictionary<string, object>(StringComparer.Ordinal);
+    }
+
+    private static Dictionary<string, object> GlobalMemberType(string globalName, string fieldName)
+    {
+        if (!TryGlobalSObject(globalName, out var objectName))
+        {
+            return new Dictionary<string, object> { ["type"] = "string" };
+        }
+
+        var describe = FieldDescribe(objectName, fieldName);
+        return describe == null
+            ? new Dictionary<string, object> { ["type"] = "string" }
+            : FieldType(describe);
     }
 
     private static Dictionary<string, object> UserFieldTypes()
@@ -454,7 +487,7 @@ public static class FormulaRuntime
     {
         return new Dictionary<string, object>
         {
-            ["formula"] = definition.Formula,
+            ["formula"] = ApplyRuntimeClock(definition.Formula),
             ["blankAsZero"] = definition.TreatBlanksAsZero,
             ["returnType"] = ReturnType(definition.ResultType),
             ["scale"] = ScaleOption(definition.Scale),
@@ -561,7 +594,12 @@ public static class FormulaRuntime
             return;
         }
 
-        if (!context.TryGetValue(globalName, out var existing) || existing is not Dictionary<string, object> nested)
+        if (context.TryGetValue(globalName, out var existing) && existing == null)
+        {
+            return;
+        }
+
+        if (existing is not Dictionary<string, object> nested)
         {
             nested = new Dictionary<string, object>(StringComparer.Ordinal);
             context[globalName] = nested;
@@ -577,8 +615,36 @@ public static class FormulaRuntime
             return;
         }
 
-        var labelName = CanonicalLabelName(member);
-        nested[labelName] = CurrentLabelValue(labelName);
+        if (string.Equals(globalName, "$Label", StringComparison.Ordinal))
+        {
+            var labelName = CanonicalLabelName(member);
+            nested[labelName] = CurrentLabelValue(labelName);
+            return;
+        }
+
+        var globalField = CanonicalGlobalField(globalName, member);
+        var record = LoadGlobalRecord(globalName);
+        if (record == null)
+        {
+            var fallback = FallbackGlobalValue(globalName, globalField);
+            if (fallback == null && string.Equals(globalName, "$UserRole", StringComparison.Ordinal))
+            {
+                context[globalName] = null;
+                return;
+            }
+
+            var fallbackDescribe = TryGlobalSObject(globalName, out var fallbackObject)
+                ? FieldDescribe(fallbackObject, globalField)
+                : null;
+            nested[globalField] = ContextValue(fallback, fallbackDescribe?.getType() ?? DisplayType.STRING);
+            return;
+        }
+
+        var globalDescribe = FieldDescribe(record.ApiName, globalField);
+        var globalRaw = globalDescribe?.isCalculated() == true
+            ? FormulaRuntime.Read(record, globalDescribe.getName())
+            : record.GetStoredField(globalDescribe?.getName() ?? globalField) ?? record.get(globalField);
+        nested[globalField] = ContextValue(globalRaw, globalDescribe?.getType() ?? DisplayType.STRING);
     }
 
     private static object ContextValue(object raw, DisplayType type)
@@ -747,6 +813,13 @@ public static class FormulaRuntime
                 else if (afterDot && string.Equals(pathObject, "$Label", StringComparison.Ordinal))
                 {
                     output.Append(CanonicalLabelName(identifier));
+                    pathObject = objectName;
+                    pathTargets = new[] { objectName };
+                    afterDot = false;
+                }
+                else if (afterDot && TryGlobalSObject(pathObject, out _))
+                {
+                    output.Append(CanonicalGlobalField(pathObject, identifier));
                     pathObject = objectName;
                     pathTargets = new[] { objectName };
                     afterDot = false;
@@ -972,7 +1045,60 @@ public static class FormulaRuntime
             return true;
         }
 
+        if (string.Equals(identifier, "$Organization", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$Organization";
+            return true;
+        }
+
+        if (string.Equals(identifier, "$Profile", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$Profile";
+            return true;
+        }
+
+        if (string.Equals(identifier, "$UserRole", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$UserRole";
+            return true;
+        }
+
         return false;
+    }
+
+    private static bool TryGlobalSObject(string globalName, out string objectName)
+    {
+        objectName = null;
+        if (string.Equals(globalName, "$Organization", StringComparison.OrdinalIgnoreCase))
+        {
+            objectName = "Organization";
+            return true;
+        }
+
+        if (string.Equals(globalName, "$Profile", StringComparison.OrdinalIgnoreCase))
+        {
+            objectName = "Profile";
+            return true;
+        }
+
+        if (string.Equals(globalName, "$UserRole", StringComparison.OrdinalIgnoreCase))
+        {
+            objectName = "UserRole";
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string CanonicalGlobalField(string globalName, string identifier)
+    {
+        if (!TryGlobalSObject(globalName, out var objectName))
+        {
+            return identifier;
+        }
+
+        var describe = FieldDescribe(objectName, identifier);
+        return describe?.getName() ?? identifier;
     }
 
     private static string CanonicalUserField(string identifier)
@@ -1089,6 +1215,224 @@ public static class FormulaRuntime
 
     private static object CurrentLabelValue(string labelName) =>
         TryFindLabel(labelName, out _, out var value) ? value : null;
+
+    private static SObject LoadGlobalRecord(string globalName)
+    {
+        if (string.Equals(globalName, "$Organization", StringComparison.Ordinal))
+        {
+            var organizationId = UserInfo.getOrganizationId();
+            var stored = SafeGetById(organizationId);
+            if (stored != null)
+            {
+                return stored;
+            }
+
+            QueryGlobalRecord("SELECT Id FROM Organization LIMIT 1");
+            return SafeGetById(organizationId);
+        }
+
+        if (string.Equals(globalName, "$Profile", StringComparison.Ordinal))
+        {
+            var profileId = UserInfo.getProfileId();
+            var stored = SafeGetById(profileId);
+            if (stored != null)
+            {
+                return stored;
+            }
+
+            QueryGlobalRecord("SELECT Id FROM Profile LIMIT 1");
+            return SafeGetById(profileId);
+        }
+
+        if (string.Equals(globalName, "$UserRole", StringComparison.Ordinal))
+        {
+            var roleId = UserInfo.getUserRoleId();
+            if (roleId == null)
+            {
+                return null;
+            }
+
+            return SafeGetById(roleId) ?? QueryGlobalRecord("SELECT Id FROM UserRole WHERE Id = '" + roleId + "'");
+        }
+
+        return null;
+    }
+
+    private static SObject SafeGetById(ID id)
+    {
+        if (id == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return LocalDatabase.GetById(id);
+        }
+        catch (global::System.Exception)
+        {
+            return null;
+        }
+    }
+
+    private static SObject QueryGlobalRecord(string query)
+    {
+        if (LocalDatabase.QueryHandler == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var rows = LocalDatabase.QueryHandler(query, new Map<string, object>());
+            return rows == null || rows.Count == 0 ? null : rows[0];
+        }
+        catch (global::System.Exception)
+        {
+            return null;
+        }
+    }
+
+    private static object FallbackGlobalValue(string globalName, string fieldName)
+    {
+        if (string.Equals(globalName, "$Organization", StringComparison.Ordinal))
+        {
+            if (string.Equals(fieldName, "Id", StringComparison.OrdinalIgnoreCase))
+            {
+                return UserInfo.getOrganizationId();
+            }
+
+            if (string.Equals(fieldName, "Name", StringComparison.OrdinalIgnoreCase))
+            {
+                return UserInfo.getOrganizationName();
+            }
+        }
+
+        if (string.Equals(globalName, "$Profile", StringComparison.Ordinal)
+            && string.Equals(fieldName, "Id", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getProfileId();
+        }
+
+        if (string.Equals(globalName, "$UserRole", StringComparison.Ordinal)
+            && string.Equals(fieldName, "Id", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getUserRoleId();
+        }
+
+        return null;
+    }
+
+    // Compile keeps TODAY()/NOW() as sformula functions. Evaluation rewrites them
+    // to DATEVALUE/DATETIMEVALUE literals from the same runtime clock Date.today()
+    // and Datetime.now() already use, so a cached formula definition cannot freeze
+    // the host JavaScript clock.
+    private static string ApplyRuntimeClock(string formula)
+    {
+        if (string.IsNullOrEmpty(formula))
+        {
+            return formula;
+        }
+
+        var output = new global::System.Text.StringBuilder(formula.Length);
+        var index = 0;
+        while (index < formula.Length)
+        {
+            var current = formula[index];
+            if (current == '"' || current == '\'')
+            {
+                output.Append(current);
+                index++;
+                while (index < formula.Length)
+                {
+                    output.Append(formula[index]);
+                    if (formula[index] == '\\' && index + 1 < formula.Length)
+                    {
+                        index++;
+                        output.Append(formula[index]);
+                        index++;
+                        continue;
+                    }
+
+                    if (formula[index] == current)
+                    {
+                        index++;
+                        break;
+                    }
+
+                    index++;
+                }
+
+                continue;
+            }
+
+            if (current == '/' && index + 1 < formula.Length && formula[index + 1] == '*')
+            {
+                output.Append(current);
+                index++;
+                while (index < formula.Length)
+                {
+                    output.Append(formula[index]);
+                    if (formula[index] == '*' && index + 1 < formula.Length && formula[index + 1] == '/')
+                    {
+                        index++;
+                        output.Append(formula[index]);
+                        index++;
+                        break;
+                    }
+
+                    index++;
+                }
+
+                continue;
+            }
+
+            if (IsFormulaIdentifierStart(current))
+            {
+                var start = index;
+                index++;
+                while (index < formula.Length && IsFormulaIdentifierPart(formula[index]))
+                {
+                    index++;
+                }
+
+                var identifier = formula.Substring(start, index - start);
+                var lookahead = index;
+                while (lookahead < formula.Length && char.IsWhiteSpace(formula[lookahead]))
+                {
+                    lookahead++;
+                }
+
+                if (lookahead < formula.Length && formula[lookahead] == '('
+                    && (string.Equals(identifier, "TODAY", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(identifier, "NOW", StringComparison.OrdinalIgnoreCase)))
+                {
+                    lookahead++;
+                    while (lookahead < formula.Length && char.IsWhiteSpace(formula[lookahead]))
+                    {
+                        lookahead++;
+                    }
+
+                    if (lookahead < formula.Length && formula[lookahead] == ')')
+                    {
+                        output.Append(string.Equals(identifier, "TODAY", StringComparison.OrdinalIgnoreCase)
+                            ? "DATEVALUE(\"" + Date.today().format() + "\")"
+                            : "DATETIMEVALUE(\"" + Datetime.now().formatGmt("yyyy-MM-dd HH:mm:ss") + "\")");
+                        index = lookahead + 1;
+                        continue;
+                    }
+                }
+
+                output.Append(identifier);
+                continue;
+            }
+
+            output.Append(current);
+            index++;
+        }
+
+        return output.ToString();
+    }
 
     private static bool TryFindLabel(string identifier, out string canonical, out string value)
     {

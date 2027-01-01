@@ -5,7 +5,42 @@ public sealed class Date : IComparable<Date>
     private readonly global::System.DateTime value;
     public Date(global::System.DateTime value) { this.value = value.Date; }
 
-    public static Date today() => new(global::System.DateTime.Today);
+    public static Date today()
+    {
+        var utc = global::System.DateTime.UtcNow;
+        var zoneId = UserInfo.getTimeZone()?.getID();
+        if (!string.IsNullOrWhiteSpace(zoneId))
+        {
+            try
+            {
+                var zone = FindTimeZone(zoneId);
+                var local = global::System.TimeZoneInfo.ConvertTimeFromUtc(global::System.DateTime.SpecifyKind(utc, global::System.DateTimeKind.Utc), zone);
+                return new Date(local);
+            }
+            catch (global::System.Exception)
+            {
+            }
+        }
+
+        return new Date(global::System.DateTime.Today);
+    }
+
+    private static global::System.TimeZoneInfo FindTimeZone(string zoneId)
+    {
+        try
+        {
+            return global::System.TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        }
+        catch (global::System.TimeZoneNotFoundException)
+        {
+            if (global::System.TimeZoneInfo.TryConvertIanaIdToWindowsId(zoneId, out var windowsId))
+            {
+                return global::System.TimeZoneInfo.FindSystemTimeZoneById(windowsId);
+            }
+
+            throw;
+        }
+    }
     public static Date newInstance(int year, int month, int day) => new(new global::System.DateTime(year, month, day));
     public static Date valueOf(string value) => new(global::System.DateTime.Parse(value.Substring(0, 10)));
     public static Date valueOf(object value) => value is Date d ? d : value is Datetime dt ? dt.date() : valueOf(Convert.ToString(value));
