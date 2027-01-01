@@ -490,7 +490,7 @@ internal static partial class CovarianceSupport
         }
 
         public bool IsRecord(string t) =>
-            !Types.ContainsKey(t) && (Runtime.Value.SObjects.Contains(t) || Regex.IsMatch(t, @"^\w+__(c|mdt|e|b|x|kav|ka|Share|History|Feed|ChangeEvent)$"));
+            !Types.ContainsKey(t) && (Runtime.Value.SObjects.Contains(t) || CatalogSchemaSupport.IsGenerated(t) || Regex.IsMatch(t, @"^\w+__(c|mdt|e|b|x|kav|ka|Share|History|Feed|ChangeEvent)$"));
 
         public bool Widens(string from, string to)
         {
@@ -519,6 +519,7 @@ internal static partial class CovarianceSupport
         {
             if (IsSeq(to, "Iterable") && (IsSeq(from, "List") || IsSeq(from, "Set") || IsSeq(from, "Iterable")))
                 return Args(from)[0] != Args(to)[0] && Widens(Args(from)[0], Args(to)[0]);
+            if (IsSeq(to, "Iterator") && IsSeq(from, "Iterator")) return Args(from)[0] != Args(to)[0] && Widens(Args(from)[0], Args(to)[0]);
             if (!IsColl(from) || !IsColl(to) || Head(from) != Head(to)) return false;
             var a = Args(from);
             var b = Args(to);
@@ -562,8 +563,8 @@ internal static partial class CovarianceSupport
     private static string Head(string t) { var g = t?.IndexOf('<') ?? -1; return g > 0 ? t.Substring(0, g) : t; }
     private static bool IsColl(string t) => t != null && (t.StartsWith("List<", StringComparison.Ordinal) || t.StartsWith("Map<", StringComparison.Ordinal)) && t.EndsWith(">");
     private static bool IsSeq(string t, string head) => t != null && t.StartsWith(head + "<", StringComparison.Ordinal) && t.EndsWith(">");
-    private static bool IsTarget(string t) => IsColl(t) || IsSeq(t, "Iterable");
-    private static bool IsSource(string t) => IsColl(t) || IsSeq(t, "Set") || IsSeq(t, "Iterable");
+    private static bool IsTarget(string t) => IsColl(t) || IsSeq(t, "Iterable") || IsSeq(t, "Iterator");
+    private static bool IsSource(string t) => IsColl(t) || IsSeq(t, "Set") || IsSeq(t, "Iterable") || IsSeq(t, "Iterator");
     private static List<string> Args(string t)
     {
         var g = t.IndexOf('<');
@@ -572,7 +573,7 @@ internal static partial class CovarianceSupport
     }
 
     private static string Spell(string canon) =>
-        Regex.Replace(canon, @"(?<![\w.:])(List|Map|Set|Iterable|SObject|ID|Date|Datetime|Time|Blob|Type|Exception)(?![\w.])", Rt + "$1");
+        Regex.Replace(canon, @"(?<![\w.:])(List|Map|Set|Iterable|Iterator|SObject|ID|Date|Datetime|Time|Blob|Type|Exception)(?![\w.])", Rt + "$1");
 
     // ---------- entry ----------
 
@@ -646,6 +647,7 @@ internal static partial class CovarianceSupport
     private const string Gen = @"(?:(?:global::)?Apex\.System\.)?(?:List|Map)<(?:[\w.?\s,:]|<(?<d>)|>(?<-d>))+>(?(d)(?!))";
     private static readonly Regex LocalRx = new(@"(?<![\w.@:])(?<type>[A-Za-z_][\w.:]*(?:<(?:[\w.?\s,:]|<(?<d>)|>(?<-d>))+>(?(d)(?!)))?\??)\s+(?<name>@?[A-Za-z_]\w*)\s*(?==(?![=>])|;|,|\)|\bin\b)");
     private static readonly Regex CastRx = new(@"\(\s*(?<type>" + Gen + @")\s*\)");
+    private static readonly Regex IterCastRx = new(@"\(\s*(?<type>(?:(?:global::)?Apex\.System\.)?Iterator<(?:[\w.?\s,:]|<(?<d>)|>(?<-d>))+>(?(d)(?!)))\s*\)");
     private static readonly Regex IsRx = new(@"(?<=[\w)\]\s])is\s+(?<type>" + Gen + @")");
     private static readonly Regex CallRx = new(@"(?<![\w@])(?<name>@?[A-Za-z_]\w*)\s*\(");
     private static readonly Regex AssignRx = new(@"(?<![\w@])(?<lhs>(?:this\s*\.\s*)?@?[A-Za-z_]\w*(?:\s*\.\s*@?[A-Za-z_]\w*)*)\s*(?<op>\?\?)?=(?![=>])");
@@ -722,6 +724,20 @@ internal static partial class CovarianceSupport
                 if (Infer(a, e) == target) continue;
                 wraps.Add((s, e, Cov + "Cast<" + Spell(target) + ">(", a - s, ")"));
             }
+
+            if (text.Contains("Iterator<"))
+                foreach (Match x in IterCastRx.Matches(text))
+                {
+                    var s = from + x.Index;
+                    var before = At(m, Prev(m, s - 1));
+                    if ((Id(before) && WordBefore(m, s) is not ("return" or "in" or "else")) || before is ']') continue;
+                    var a = Next(m, s + x.Length);
+                    var e = OperandEnd(a);
+                    if (e <= a) continue;
+                    var target = w.Canon(x.Groups["type"].Value, t);
+                    if (Infer(a, e) == target) continue;
+                    wraps.Add((s, e, Cov + "UpIterator<" + Spell(Args(target)[0]) + ">(", a - s, ")"));
+                }
 
             foreach (Match x in IsRx.Matches(text))
             {
@@ -818,6 +834,12 @@ internal static partial class CovarianceSupport
                     var targets = cands.Select(c => w.Canon(c.Params[i].Type, c.Owner)).ToList();
                     if (!targets.Any(IsTarget)) continue;
                     var src = Infer(args[i].Start, args[i].End);
+                    if (src != null && AsyncCompatSupport.IteratorInterfaces is { Count: > 0 } ifs && w.Types.TryGetValue(src, out var sd) && sd.Kind == "interface" && ifs.ContainsKey(sd.Name) && !targets.Contains(src) && !targets.Contains("object") && targets.FirstOrDefault(x => IsSeq(x, "Iterator")) is { } it)
+                    {
+                        Convert(args[i].Start, args[i].End, it);
+                        continue;
+                    }
+
                     if (!IsSource(src)) continue;
                     if (targets.Contains(src)) continue;
                     var exactIterable = "Iterable<" + Args(src)[0] + ">";
@@ -830,6 +852,14 @@ internal static partial class CovarianceSupport
                             wraps.Add((s0, e0, "((" + Spell(exactIterable) + ")(", 0, "))"));
                         }
 
+                        continue;
+                    }
+
+                    if (IsSeq(src, "Iterator"))
+                    {
+                        if (targets.Contains("object")) continue;
+                        var up = targets.Where(x => w.CanUp(src, x)).Distinct().ToList();
+                        if (up.Count == 1) Convert(args[i].Start, args[i].End, up[0]);
                         continue;
                     }
 
@@ -950,6 +980,18 @@ internal static partial class CovarianceSupport
             }
 
             var src = Infer(a, b);
+            if (src == null && target == "List<ID>" && m[b - 1] == ')')
+            {
+                var o = FindOpen(m, b - 1);
+                if (o > a && Regex.IsMatch(m.Substring(a, o - a), @"^[\w.\s\[\]()]+\.\s*apexSplit\s*$")) src = "List<string>";
+            }
+
+            if (src != null && IsSeq(target, "Iterator") && AsyncCompatSupport.IteratorInterfaces is { Count: > 0 } ifaces && w.Types.TryGetValue(src, out var sd) && sd.Kind == "interface" && ifaces.ContainsKey(sd.Name))
+            {
+                wraps.Add((a, b, Cov + "UpIterator<" + Spell(Args(target)[0]) + ">(", 0, ")"));
+                return;
+            }
+
             if (IsSeq(src, "Map") && IsSeq(target, "Map") && src != target)
             {
                 var (from, want) = (Args(src), Args(target));
@@ -961,7 +1003,8 @@ internal static partial class CovarianceSupport
             }
 
             if (src == target || !w.CanUp(src, target)) return;
-            if (IsSeq(target, "Iterable")) wraps.Add((a, b, Cov + "UpIterable<" + Spell(Args(target)[0]) + ">(", 0, ")"));
+            if (IsSeq(target, "Iterator")) wraps.Add((a, b, Cov + "UpIterator<" + Spell(Args(target)[0]) + ">(", 0, ")"));
+            else if (IsSeq(target, "Iterable")) wraps.Add((a, b, Cov + "UpIterable<" + Spell(Args(target)[0]) + ">(", 0, ")"));
             else wraps.Add((a, b, Cov + "Up<" + Spell(target) + ">(", 0, ")"));
         }
 
@@ -1078,7 +1121,7 @@ internal static partial class CovarianceSupport
                     var p = Prev(m, o - 1);
                     if (At(m, p) == '>' ) { var g = GenericOpen(m, p); if (g < 0) return -1; i = g - 1; continue; }
                     if (At(m, p) is ')' or ']') { i = p; continue; }
-                    if (Id(At(m, p)) && WordBefore(m, o) is not ("return" or "in" or "else" or "case" or "is")) { i = p; continue; }
+                    if (Id(At(m, p)) && WordBefore(m, o) is not ("return" or "in" or "else" or "case" or "is" or "if" or "while")) { i = p; continue; }
                     return start;
                 }
 
@@ -1143,6 +1186,11 @@ internal static partial class CovarianceSupport
                 if (type == null) continue;
                 var exact = same.Where(c => w.Canon(c.Params[k].Type, c.Owner) == type).ToList();
                 if (exact.Count > 0) same = exact;
+                else if (w.Types.ContainsKey(type))
+                {
+                    var fits = same.Where(c => w.Canon(c.Params[k].Type, c.Owner) is var want && (!w.Types.ContainsKey(want ?? "") || w.Widens(type, want))).ToList();
+                    if (fits.Count > 0) same = fits;
+                }
             }
 
             return Single(w, same, argc);
@@ -1155,7 +1203,12 @@ internal static partial class CovarianceSupport
             if (b <= a) return null;
             string cur;
             var i = a;
-            if (m[i] == '(')
+            if (m[i] == '\u0001')
+            {
+                while (i < b && m[i] == '\u0001') i++;
+                cur = "string";
+            }
+            else if (m[i] == '(')
             {
                 var c = SourceScanner.FindClose(m, i);
                 if (c < 0 || c >= b) return null;
@@ -1257,6 +1310,7 @@ internal static partial class CovarianceSupport
 
                 if (cur == "EventBus.ChangeEventHeader" && HeaderLists.Contains(name)) { cur = "List<string>"; continue; }
                 if (!call) return null;
+                if (cur == "string" && name is "apexSplit" or "split") { cur = "List<string>"; continue; }
                 var head = Head(cur);
                 var ga = cur.Contains('<') && cur.EndsWith(">") ? Args(cur) : null;
                 if (ga == null) return null;
@@ -1269,6 +1323,8 @@ internal static partial class CovarianceSupport
                     ("Map", "keySet") => "Set<" + ga[0] + ">",
                     ("Map", "clone" or "deepClone") => cur,
                     ("Set", "clone") => cur,
+                    ("List" or "Set" or "Iterable", "iterator") => "Iterator<" + ga[0] + ">",
+                    ("Iterator", "next") => ga[0],
                     _ => null
                 };
             }

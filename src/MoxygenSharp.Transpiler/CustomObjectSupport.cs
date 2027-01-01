@@ -106,6 +106,9 @@ public static partial class CustomObjectSupport
             }
         }
 
+        CatalogSchemaSupport.MergeCustom(objects, null);
+        CatalogSchemaSupport.Include(objects.Values.Concat(standard));
+
         // Fields declared in metadata are not objects, even where `Obj__c.Field__c.getDescribe()` looks like a type.
         var declaredFields = new HashSet<string>(objects.Values.Concat(standard).SelectMany(o => o.Fields).Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
         foreach (var source in apexSources)

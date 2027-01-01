@@ -26,6 +26,7 @@ public static partial class ApexBoxing
 
     public static int Compare(Date a, Date b) => a < b ? -1 : a > b ? 1 : 0;
     public static int Compare(Datetime a, Datetime b) => a < b ? -1 : a > b ? 1 : 0;
+    public static int Compare(Time a, Time b) => a < b ? -1 : a > b ? 1 : 0;
     public static int Compare(string a, string b) => string.CompareOrdinal(a, b);
     public static int Compare(ApexDecimal a, ApexDecimal b) => a < b ? -1 : a > b ? 1 : 0;
 
@@ -1351,7 +1352,7 @@ public static partial class ApexValueExtensions
     public static bool equals(this ApexBoolean value, object other) => ApexBoolean.V(value).Equals(ApexBoxing.Unbox(other));
 }
 
-public static class ApexMath
+public static partial class ApexMath
 {
     public static long roundToLong(double value) => Math.roundToLong(value);
     public static long roundToLong(decimal value) => Math.roundToLong(value);

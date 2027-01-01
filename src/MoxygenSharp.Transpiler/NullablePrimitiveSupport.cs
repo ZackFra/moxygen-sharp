@@ -392,6 +392,8 @@ internal static class NullablePrimitiveSupport
                 if (!names.Contains(name)) continue;
                 var before = WordBefore(masked, m.Index);
                 if (before != null && before is not ("new" or "return" or "else")) continue;
+                var prev = SourceScanner.PrevNonSpace(masked, m.Index - 1);
+                if (prev > 0 && masked[prev] == '>' && masked[prev - 1] != '=') continue;
                 var open = m.Index + m.Length - 1;
                 var close = SourceScanner.FindClose(masked, open);
                 if (close < 0) continue;
@@ -483,6 +485,11 @@ internal static class NullablePrimitiveSupport
             var before = WordBefore(masked, m.Index);
             // Iterator<T>.hasNext is a virtual runtime method and keeps its plain return type.
             if (m.Groups[1].Value == "bool" && before == "override" && Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(40, masked.Length - m.Index - m.Length)), @"^\s+hasNext\s*\(")) continue;
+            if (m.Groups[1].Value == "bool" && AsyncCompatSupport.IteratorInterfaces is { Count: > 0 } iterIfaces && Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(40, masked.Length - m.Index - m.Length)), @"^\s+hasNext\s*\(\s*\)\s*;"))
+            {
+                var decl = Regex.Matches(masked.Substring(0, m.Index), @"\binterface\s+(\w+)").LastOrDefault();
+                if (decl != null && iterIfaces.ContainsKey(decl.Groups[1].Value)) continue;
+            }
             if (before is "is" or "as" or "case" or "const") continue;
             var b = SourceScanner.PrevNonSpace(masked, m.Index - 1);
             if (b >= 5 && masked.Substring(b - 5, 6) == "typeof" && !m.Groups[2].Success) continue;

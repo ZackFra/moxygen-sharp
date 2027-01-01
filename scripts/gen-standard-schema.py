@@ -50,13 +50,30 @@ SUPPLEMENT = {
     'Location': ('131', True, 'Name:STRING LocationType:PICKLIST Description:TEXTAREA ExternalReference:STRING IsInventoryLocation:BOOLEAN IsMobile:BOOLEAN ConstructionStartDate:DATE ConstructionEndDate:DATE OpenDate:DATE CloseDate:DATE PossessionDate:DATE RemodelStartDate:DATE RemodelEndDate:DATE TimeZone:PICKLIST Latitude:DOUBLE Longitude:DOUBLE LocationLevel:INTEGER ParentLocationId:REFERENCE>Location RootLocationId:REFERENCE>Location VisitorAddressId:REFERENCE>Address'),
     'Address': ('130', False, 'Name:STRING ParentId:REFERENCE>Location LocationType:PICKLIST AddressType:PICKLIST Street:TEXTAREA City:STRING State:STRING PostalCode:STRING Country:STRING StateCode:PICKLIST CountryCode:PICKLIST Latitude:DOUBLE Longitude:DOUBLE GeocodeAccuracy:PICKLIST Description:TEXTAREA DrivingDirections:TEXTAREA TimeZone:PICKLIST'),
     'NamedCredential': ('0XA', False, 'DeveloperName:STRING MasterLabel:STRING NamespacePrefix:STRING Language:PICKLIST Endpoint:URL PrincipalType:PICKLIST CalloutOptionsGenerateAuthorizationHeader:BOOLEAN CalloutOptionsAllowMergeFieldsInHeader:BOOLEAN CalloutOptionsAllowMergeFieldsInBody:BOOLEAN'),
+    'FiscalYearSettings': ('022', False, 'Name:STRING Description:STRING StartDate:DATE EndDate:DATE IsStandardYear:BOOLEAN PeriodId:REFERENCE>Period PeriodLabelScheme:PICKLIST PeriodPrefix:PICKLIST QuarterLabelScheme:PICKLIST QuarterPrefix:PICKLIST WeekLabelScheme:PICKLIST WeekStartDay:INTEGER YearType:PICKLIST'),
+    'Period': ('026', False, 'FiscalYearSettingsId:REFERENCE>FiscalYearSettings Type:PICKLIST StartDate:DATE EndDate:DATE IsForecastPeriod:BOOLEAN QuarterLabel:PICKLIST PeriodLabel:PICKLIST Number:INTEGER FullyQualifiedLabel:STRING'),
+    'UserPermissionAccess': ('0up', False, 'LastCacheUpdate:DATETIME PermissionsViewSetup:BOOLEAN PermissionsViewAllData:BOOLEAN PermissionsModifyAllData:BOOLEAN PermissionsApiEnabled:BOOLEAN PermissionsAuthorApex:BOOLEAN PermissionsCustomizeApplication:BOOLEAN PermissionsManageUsers:BOOLEAN PermissionsEditTask:BOOLEAN PermissionsEditEvent:BOOLEAN PermissionsEditOppLineUnitPrice:BOOLEAN PermissionsTransferAnyEntity:BOOLEAN PermissionsTransferAnyCase:BOOLEAN PermissionsTransferAnyLead:BOOLEAN PermissionsConvertLeads:BOOLEAN PermissionsImportLeads:BOOLEAN PermissionsExportReport:BOOLEAN PermissionsRunReports:BOOLEAN PermissionsManageReportsInPubFolders:BOOLEAN PermissionsEditPublicReports:BOOLEAN PermissionsEditPublicFilters:BOOLEAN PermissionsEditPublicTemplates:BOOLEAN PermissionsCreateCustomizeReports:BOOLEAN PermissionsCreateCustomizeDashboards:BOOLEAN PermissionsCreateCustomizeFilters:BOOLEAN PermissionsViewAllUsers:BOOLEAN PermissionsViewRoles:BOOLEAN PermissionsViewAllCustomSettings:BOOLEAN PermissionsViewEventLogFiles:BOOLEAN PermissionsViewHelpLink:BOOLEAN PermissionsViewGlobalHeader:BOOLEAN PermissionsViewDeveloperName:BOOLEAN PermissionsManageAuthProviders:BOOLEAN PermissionsManageCustomPermissions:BOOLEAN PermissionsManageDashbdsInPubFolders:BOOLEAN PermissionsManageDataCategories:BOOLEAN PermissionsManageInternalUsers:BOOLEAN PermissionsManageIpAddresses:BOOLEAN PermissionsManageLoginAccessPolicies:BOOLEAN PermissionsManagePasswordPolicies:BOOLEAN PermissionsManageProfilesPermissionsets:BOOLEAN PermissionsManageRoles:BOOLEAN PermissionsManageSharing:BOOLEAN PermissionsManageSandboxes:BOOLEAN PermissionsManageTranslation:BOOLEAN PermissionsManageContentPermissions:BOOLEAN PermissionsManageContentTypes:BOOLEAN PermissionsManageBusinessHourHolidays:BOOLEAN PermissionsManageCallCenters:BOOLEAN PermissionsManageCases:BOOLEAN PermissionsManageCategories:BOOLEAN PermissionsManageCertificates:BOOLEAN PermissionsManageCssUsers:BOOLEAN PermissionsManageCustomReportTypes:BOOLEAN PermissionsManageDataIntegrations:BOOLEAN PermissionsManageDynamicDashboards:BOOLEAN PermissionsManageEmailClientConfig:BOOLEAN PermissionsManageEntitlements:BOOLEAN PermissionsManageInteraction:BOOLEAN PermissionsManageLeads:BOOLEAN PermissionsManageMobile:BOOLEAN PermissionsManageNetworks:BOOLEAN PermissionsManagePackageLicenses:BOOLEAN PermissionsManagePartners:BOOLEAN PermissionsManageQuotas:BOOLEAN PermissionsManageRemoteAccess:BOOLEAN PermissionsManageSolutions:BOOLEAN PermissionsManageSynonyms:BOOLEAN PermissionsModifyMetadata:BOOLEAN PermissionsAssignPermissionSets:BOOLEAN PermissionsResetPasswords:BOOLEAN PermissionsPasswordNeverExpires:BOOLEAN PermissionsBulkApiHardDelete:BOOLEAN PermissionsCanInsertFeedSystemFields:BOOLEAN PermissionsChatterInternalUser:BOOLEAN PermissionsCreateWorkspaces:BOOLEAN PermissionsEmailMass:BOOLEAN PermissionsEmailSingle:BOOLEAN PermissionsInstallPackaging:BOOLEAN PermissionsLightningExperienceUser:BOOLEAN PermissionsUseTeamReassignWizards:BOOLEAN PermissionsViewPublicDashboards:BOOLEAN PermissionsViewPublicReports:BOOLEAN PermissionsActivateContract:BOOLEAN PermissionsActivitiesAccess:BOOLEAN PermissionsCanApproveFeedPost:BOOLEAN PermissionsEditActivatedOrders:BOOLEAN PermissionsEditBrandTemplates:BOOLEAN PermissionsEditCaseComments:BOOLEAN PermissionsEditHtmlTemplates:BOOLEAN PermissionsEditMyDashboards:BOOLEAN PermissionsEditMyReports:BOOLEAN PermissionsEditReadonlyFields:BOOLEAN PermissionsEnableNotifications:BOOLEAN PermissionsFreezeUsers:BOOLEAN PermissionsIsSsoEnabled:BOOLEAN PermissionsNewReportBuilder:BOOLEAN PermissionsScheduleReports:BOOLEAN PermissionsSendAnnouncementEmails:BOOLEAN PermissionsSendSitRequests:BOOLEAN PermissionsShareInternalArticles:BOOLEAN PermissionsViewAllForecasts:BOOLEAN PermissionsViewContent:BOOLEAN PermissionsViewCustomerSentiment:BOOLEAN PermissionsViewDataCategories:BOOLEAN PermissionsViewMyTeamsDashboards:BOOLEAN PermissionsViewPlatformEvents:BOOLEAN'),
+    'WorkOrderLineItem': ('1WL', False, 'LineItemNumber:STRING WorkOrderId:REFERENCE>WorkOrder ParentWorkOrderLineItemId:REFERENCE>WorkOrderLineItem RootWorkOrderLineItemId:REFERENCE>WorkOrderLineItem Description:TEXTAREA StartDate:DATETIME EndDate:DATETIME Subject:STRING Status:PICKLIST StatusCategory:PICKLIST Priority:PICKLIST IsClosed:BOOLEAN AssetId:REFERENCE>Asset OrderId:REFERENCE>Order PricebookEntryId:REFERENCE>PricebookEntry Product2Id:REFERENCE>Product2 Quantity:DOUBLE UnitPrice:CURRENCY Discount:PERCENT ListPrice:CURRENCY Subtotal:CURRENCY TotalPrice:CURRENCY Duration:DOUBLE DurationType:PICKLIST DurationInMinutes:DOUBLE MinimumCrewSize:INTEGER RecommendedCrewSize:INTEGER Street:TEXTAREA City:STRING State:STRING PostalCode:STRING Country:STRING Latitude:DOUBLE Longitude:DOUBLE GeocodeAccuracy:PICKLIST LastViewedDate:DATETIME LastReferencedDate:DATETIME'),
+    'AuthProvider': ('0SO', False, 'ProviderType:PICKLIST FriendlyName:STRING DeveloperName:STRING RegistrationHandlerId:REFERENCE>ApexClass ExecutionUserId:REFERENCE>User ConsumerKey:STRING ConsumerSecret:STRING ErrorUrl:STRING AuthorizeUrl:STRING TokenUrl:STRING UserInfoUrl:STRING DefaultScopes:STRING IdTokenIssuer:STRING PluginId:REFERENCE>ApexClass CustomMetadataTypeRecord:STRING LogoutUrl:STRING SsoKickoffUrl:STRING LinkKickoffUrl:STRING OauthKickoffUrl:STRING'),
+    'ThirdPartyAccountLink': ('0Jr', False, 'ThirdPartyAccountLinkKey:STRING UserId:REFERENCE>User SsoProviderId:REFERENCE>AuthProvider Handle:STRING RemoteIdentifier:STRING Provider:STRING SsoProviderName:STRING IsNotSsoUsable:BOOLEAN'),
+    'SamlSsoConfig': ('0LE', False, 'DeveloperName:STRING MasterLabel:STRING NamespacePrefix:STRING Language:PICKLIST Version:PICKLIST Issuer:STRING AttributeName:STRING AttributeNameIdFormat:STRING Audience:STRING IdentityMapping:PICKLIST IdentityLocation:PICKLIST SamlJitHandlerId:REFERENCE>ApexClass ExecutionUserId:REFERENCE>User LoginUrl:STRING LogoutUrl:STRING ErrorUrl:STRING ValidationCert:STRING RequestSignatureMethod:PICKLIST SingleLogoutUrl:STRING SingleLogoutBinding:PICKLIST'),
     'NavigationLinkSet': ('0Lm', False, 'DeveloperName:STRING MasterLabel:STRING NamespacePrefix:STRING NetworkId:ID'),
     'NavigationMenuItem': ('0mi', False, 'Label:STRING Target:STRING Type:PICKLIST DefaultListViewId:REFERENCE>ListView AccessRestriction:PICKLIST ParentId:REFERENCE>NavigationMenuItem Position:INTEGER Status:PICKLIST TargetPrefs:PICKLIST NavigationLinkSetId:REFERENCE>NavigationLinkSet'),
+}
+# Fields added at generation time to objects that already exist.
+SUPPLEMENT_FIELDS = {
+    'Account': 'IsPersonAccount:BOOLEAN PersonContactId:REFERENCE>Contact PersonEmail:EMAIL PersonTitle:STRING PersonDepartment:STRING PersonBirthdate:DATE PersonMobilePhone:PHONE PersonHomePhone:PHONE PersonOtherPhone:PHONE PersonAssistantName:STRING PersonAssistantPhone:PHONE PersonLeadSource:PICKLIST PersonHasOptedOutOfEmail:BOOLEAN PersonHasOptedOutOfFax:BOOLEAN PersonDoNotCall:BOOLEAN PersonMailingStreet:TEXTAREA PersonMailingCity:STRING PersonMailingState:STRING PersonMailingPostalCode:STRING PersonMailingCountry:STRING PersonOtherStreet:TEXTAREA PersonOtherCity:STRING PersonOtherState:STRING PersonOtherPostalCode:STRING PersonOtherCountry:STRING',
+    'Contact': 'IsPersonAccount:BOOLEAN',
+    'RecordType': 'IsPersonType:BOOLEAN',
+    'WorkOrder': 'WorkOrderNumber:STRING Description:TEXTAREA Priority:PICKLIST StatusCategory:PICKLIST IsClosed:BOOLEAN ContactId:REFERENCE>Contact CaseId:REFERENCE>Case AssetId:REFERENCE>Asset ParentWorkOrderId:REFERENCE>WorkOrder RootWorkOrderId:REFERENCE>WorkOrder Pricebook2Id:REFERENCE>Pricebook2 StartDate:DATETIME EndDate:DATETIME Duration:DOUBLE DurationType:PICKLIST DurationInMinutes:DOUBLE LineItemCount:INTEGER Subtotal:CURRENCY TotalPrice:CURRENCY GrandTotal:CURRENCY Discount:PERCENT Tax:CURRENCY Street:TEXTAREA City:STRING State:STRING PostalCode:STRING Country:STRING',
 }
 # These sObjects share a name with a System type, so their C# classes are renamed.
 CLR = {'Location': 'LocationSObject', 'Address': 'AddressSObject'}
 clr_name = lambda o: CLR.get(o, o)
-SUPPLEMENT_CHILDREN = [['AiJobRun', 'AiJobRunItems', 'AiJobRunItem', 'AiJobRunId']]
+SUPPLEMENT_CHILDREN = [['AiJobRun', 'AiJobRunItems', 'AiJobRunItem', 'AiJobRunId'],
+                       ['FiscalYearSettings', 'Periods', 'Period', 'FiscalYearSettingsId'],
+                       ['WorkOrder', 'WorkOrderLineItems', 'WorkOrderLineItem', 'WorkOrderId'],
+                       ['WorkOrder', 'ChildWorkOrders', 'WorkOrder', 'ParentWorkOrderId']]
 PICKLISTS = {'Account.Rating': ['Hot', 'Warm', 'Cold'], 'Lead.Rating': ['Hot', 'Warm', 'Cold']}
 CHANGE_EVENTS = 'Account Contact Opportunity Lead Case Campaign ContactPointAddress ContactPointEmail ContactPointPhone Individual'.split()
 
@@ -112,7 +129,7 @@ ALIASES = {'Contact.Birthdate': ['BirthDate'], 'Event.ActivityDateTime': ['Activ
            'Account.Tradestyle': ['TradeStyle'], 'EmailMessage.ToIds': ['toIds'], 'Organization.IsSandbox': ['isSandbox'],
            'Organization.IsReadOnly': ['isReadOnly'], 'Organization.InstanceName': ['instanceName'],
            'Organization.NamespacePrefix': ['namespacePrefix'], 'PermissionSetGroup.Status': ['status'],
-           'QueueSobject.SobjectType': ['SObjectType']
+           'QueueSobject.SobjectType': ['SObjectType'], 'Account.PersonEmail': ['personEmail']
 }
 
 
@@ -309,13 +326,20 @@ def accessor(f, t, name=None):
 def generate():
     data = json.load(open(os.path.join(DATA, 'schema.json')))
     objects, children = data['objects'], data['children']
-    for o, (prefix, owner, spec) in SUPPLEMENT.items():
+    def spec_fields(spec):
         fields = {}
         for item in spec.split():
             f, t = item.split(':')
             t, _, r = t.partition('>')
             fields[f] = [t, r or None]
-        objects.setdefault(o, {'prefix': prefix, 'new': True, 'owner': owner, 'fields': fields})
+        return fields
+
+    for o, (prefix, owner, spec) in SUPPLEMENT.items():
+        objects.setdefault(o, {'prefix': prefix, 'new': True, 'owner': owner, 'fields': spec_fields(spec)})
+    for o, spec in SUPPLEMENT_FIELDS.items():
+        target = objects.setdefault(o, {'fields': {}})['fields']
+        for f, v in spec_fields(spec).items():
+            target.setdefault(f, v)
     children = children + SUPPLEMENT_CHILDREN
     existing, appr, have = existing_schema()
     members = existing_members()
@@ -374,7 +398,7 @@ def generate():
         for rel, c in kids:
             if c in classes:
                 add(rel, f'    public Apex.System.List<Apex.SObjects.{c}> {rel} => StandardCustomFieldAccess.Children<Apex.SObjects.{c}>(this, "{rel}");')
-        for pre in ('', 'Billing', 'Shipping', 'Mailing', 'Other', 'Additional', 'QuoteTo'):
+        for pre in ('', 'Billing', 'Shipping', 'Mailing', 'Other', 'Additional', 'QuoteTo', 'PersonMailing', 'PersonOther'):
             if pre + 'Street' in fields and pre + 'City' in fields:
                 add(pre + 'Address', f'    public Apex.System.Address {pre}Address => Apex.System.Address.FromRecord(this, "{pre}");')
         return lines

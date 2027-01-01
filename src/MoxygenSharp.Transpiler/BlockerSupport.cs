@@ -228,7 +228,7 @@ internal static partial class CovarianceSupport
             var renamed = name + "_field";
             var roots = new HashSet<TypeDecl>(owners.Select(o => o.Root));
             bool Owns(TypeDecl t) => t != null && w.Chain(t).Any(owners.Contains);
-            foreach (var t in w.All.Where(t => t.Kind == "class" && roots.Contains(t.Root)))
+            foreach (var t in w.All.Where(t => t.Kind == "class" && (roots.Contains(t.Root) || t.File.Code.Contains(name))))
             {
                 var f = t.File;
                 var m = f.Mask;
@@ -263,14 +263,14 @@ internal static partial class CovarianceSupport
                                 }
 
                                 type ??= FieldHere(w, t, recv)?.Type;
-                                hit = type != null && Owns(w.Find(type, t));
+                                hit = type != null ? Owns(w.Find(type, t)) : recv.Length > 0 && Owns(w.Find(recv, t));
                             }
 
                             if (hit) f.Edits.Add((at, x.Length, renamed));
                             continue;
                         }
 
-                        if (!mine || shadowed || locals.Any(l => l.Name == name && l.At <= at)) continue;
+                        if (!mine || shadowed || locals.Any(l => l.Name == name && l.At <= at && l.At > mem.Body)) continue;
                         if (IsNamedArg(m, from, at, x.Length)) continue;
                         f.Edits.Add((at, x.Length, renamed));
                     }

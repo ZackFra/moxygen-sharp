@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "objects": {
+    "CoverageEditionThing": {
+      "keyPrefix": "9zz",
+      "fields": {
+        "Name": "string",
+        "Score": { "type": "double" },
+        "Stage": { "type": "picklist", "picklistValues": ["Alpha", "Beta"] },
+        "AccountId": { "type": "reference", "referenceTo": ["Account"] }
+      }
+    },
+    "pkg__Gadget__c": {
+      "fields": {
+        "pkg__Weight__c": { "type": "double" },
+        "pkg__Active__c": { "type": "boolean" },
+        "pkg__Owner__c": { "type": "reference", "referenceTo": ["Account"] }
+      }
+    },
+    "Account": {
+      "fields": { "pkg__Tier__c": { "type": "int" } },
+      "childRelationships": [
+        { "relationshipName": "pkg__Gadgets__r", "childSObject": "pkg__Gadget__c", "field": "pkg__Owner__c" }
+      ]
+    }
+  }
+}

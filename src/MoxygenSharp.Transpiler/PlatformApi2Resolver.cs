@@ -23,6 +23,35 @@ internal static partial class NameResolutionSupport
         rt.Top["Search"] = search;
     }
 
+    // Catalog objects generated for this project, and catalog fields added to built-in ones.
+    private static void AddCatalogTypes(World w)
+    {
+        foreach (var o in CatalogSchemaSupport.All)
+        {
+            TypeSym t;
+            if (o.Builtin)
+            {
+                if (o.Members.Count == 0 || !w.Top.TryGetValue(o.Clr, out var shared)) continue;
+                t = new TypeSym { Name = shared.Name, Emit = shared.Emit, Kind = shared.Kind, IsSObject = shared.IsSObject, Open = shared.Open };
+                t.Bases.AddRange(shared.Bases);
+                foreach (var kv in shared.Fields) t.Fields[kv.Key] = kv.Value;
+                foreach (var kv in shared.Methods) t.Methods[kv.Key] = kv.Value;
+                foreach (var kv in shared.Nested) t.Nested[kv.Key] = kv.Value;
+            }
+            else
+            {
+                if (w.Top.ContainsKey(o.Clr)) continue;
+                t = new TypeSym { Name = o.Clr, IsSObject = true };
+                t.Bases.Add("SObject");
+                t.Add(false, "SObjectType", "SObjectType", true);
+                t.Add(true, "getSObjectType", "SObjectType", true);
+            }
+            foreach (var m in o.Members.Values)
+                if (!t.Fields.ContainsKey(m.Name)) t.Add(false, m.Name, MapType(m.Clr), false);
+            w.Top[o.Clr] = t;
+        }
+    }
+
     internal static void ExtendProject(IEnumerable<CustomObject> custom, IEnumerable<string> scripts)
     {
         var w = project;
@@ -260,6 +289,22 @@ internal static partial class NameResolutionSupport
                     var h = i - 1;
                     while (Id(h) && T(h - 1) == ".") h -= 2;
                     if (T(i) == "<" && (Is(h - 1, "new") || vals.TryGetValue(i - 1, out var g) && g.IsType)) continue;
+                    if (T(i) == ">")
+                    {
+                        var gs = i;
+                        while (gs > 0 && gs > i - 80 && (Id(gs) || T(gs) is "." or "," or ">" or "<"))
+                        {
+                            if (T(gs) == "<" && GenericEnd(gs) == i)
+                            {
+                                var k = gs - 1;
+                                while (Id(k) && T(k - 1) == ".") k -= 2;
+                                if (Is(k - 1, "new") || Is(k - 1, "instanceof") || vals.TryGetValue(gs - 1, out var gt) && gt.IsType) gs = -2;
+                                break;
+                            }
+                            gs--;
+                        }
+                        if (gs == -2) continue;
+                    }
                     if (T(i) == "<" && T(b + 1) is "," or ">" && GenericEnd(i) is var ge and > 0 && (T(ge + 1) is "(" or "{" or "." || Id(ge + 1))) continue;
                 }
                 var ids = left == "ID" || right == "ID";

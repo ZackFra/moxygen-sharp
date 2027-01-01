@@ -221,7 +221,7 @@ public static partial class StaticDataLoader
     }
 }
 
-public static class Site
+public static partial class Site
 {
     public static string getName() => "local";
     public static string getDomain() => "moxygen-sharp.local";
@@ -256,15 +256,15 @@ public static partial class Network
     public static PageReference communitiesLanding() => new PageReference("");
 }
 
-public static class FeatureManagement
+public static partial class FeatureManagement
 {
     public static bool checkPermission(string name) => CustomPermissionRuntime.Has(name);
-    public static int checkPackageIntegerValue(string name) => 0;
+    public static int checkPackageIntegerValue(string name) => IntValue(name);
 }
 
-public static class Auth
+public static partial class Auth
 {
-    public static class AuthToken
+    public static partial class AuthToken
     {
         public static string getAccessToken(string authProviderId, string providerName) => "local-token";
     }
@@ -325,8 +325,16 @@ public class Continuation
     public string continuationMethod { get; set; }
     public object state { get; set; }
     public Continuation(int timeout) { this.timeout = timeout; }
-    public string addHttpRequest(HttpRequest request) => "callout-1";
-    public HttpResponse getResponse(string label) => new();
+    internal static readonly Dictionary<string, HttpResponse> Responses = new();
+    private readonly Map<string, HttpRequest> requests = new();
+    public string addHttpRequest(HttpRequest request)
+    {
+        var label = "callout-" + (requests.size() + 1);
+        requests.put(label, request);
+        return label;
+    }
+    public Map<string, HttpRequest> getRequests() => requests;
+    public static HttpResponse getResponse(string label) => label != null && Responses.TryGetValue(label, out var r) ? r : new();
 }
 
 public static class LabelCatalog

@@ -66,7 +66,7 @@ public partial class SObject
     }
 
     public SObject Owner { get => getSObject("Owner"); set => AssignParent("Owner", value); }
-    public RecordType RecordType => getSObject("RecordType") as RecordType;
+    public RecordType RecordType { get => getSObject("RecordType") as RecordType; set => AssignParent("RecordType", value); }
 
     public string Name { get => get("Name") as string; set => put("Name", value); }
     public string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
@@ -267,6 +267,8 @@ public partial class SObject
     }
 
     public void putSObject(string relationshipName, SObject value) => parents[relationshipName] = value;
+    public SObject getSObject(SObjectField field) => getSObject(field.getDescribe().getRelationshipName());
+    public void putSObject(SObjectField field, SObject value) => putSObject(field.getDescribe().getRelationshipName(), value);
 
     public List<SObject> getSObjects(string relationshipName)
     {

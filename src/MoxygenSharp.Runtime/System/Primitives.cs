@@ -286,6 +286,7 @@ public static partial class Test
     public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
     public static void setMock(global::System.Type interfaceType, object mock)
     {
+        if (mock is WebServiceMock soap) SoapMock = soap;
         if (mock is HttpCalloutMock callout)
         {
             CalloutMock = callout;
@@ -330,6 +331,13 @@ public partial class Type
 
         if (index.TryGetValue(simple, out var match))
         {
+            if (!typeof(SObject).IsAssignableFrom(match) && SchemaCatalog.IsRegistered(simple) &&
+                (match.Assembly == typeof(Type).Assembly ? match.IsAbstract && match.IsSealed : match.IsNested || name.StartsWith("Schema.", StringComparison.OrdinalIgnoreCase)))
+            {
+                var record = SchemaCatalog.NewSObject(simple);
+                return new Type(record.GetType(), record.ApiName);
+            }
+
             return new Type(match, match.Name);
         }
 

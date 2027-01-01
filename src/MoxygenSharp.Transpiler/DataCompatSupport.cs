@@ -279,7 +279,7 @@ internal static class DataCompatSupport
         }
 
         if (type == null || type is "ID" or "Object" or "Type" || !Regex.IsMatch(type, @"^[A-Z]\w*$")) return null;
-        return type is "SObject" or "AggregateResult" || type.EndsWith("__c") || type.EndsWith("__mdt") || StandardObjects.Contains(type) ? type : null;
+        return type is "SObject" or "AggregateResult" || type.EndsWith("__c") || type.EndsWith("__mdt") || StandardObjects.Contains(type) || CatalogSchemaSupport.IsGenerated(type) ? type : null;
     }
 
     private static readonly HashSet<string> StandardObjects = new(typeof(ApexTranspiler)

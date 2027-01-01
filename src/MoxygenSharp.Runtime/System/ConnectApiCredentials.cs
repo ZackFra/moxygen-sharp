@@ -259,7 +259,7 @@ public class FollowingPage
     public string previousPageUrl { get; set; }
     public int total { get; set; }
 }
-public static class ChatterUsers
+public static partial class ChatterUsers
 {
     public static FollowingPage getFollowings(string communityId, string userId)
     {

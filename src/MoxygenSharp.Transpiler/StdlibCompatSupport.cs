@@ -154,7 +154,9 @@ internal static partial class LanguageCompatSupport
             if (left >= op.Index || right <= op.Index + op.Length) continue;
             var l = m.Substring(left, op.Index - left).Trim();
             var r = m.Substring(op.Index + op.Length, right - op.Index - op.Length).Trim();
-            if (l.Length == 0 || r.Length == 0 || OrderOp.IsMatch(l) || OrderOp.IsMatch(r)) continue;
+            if (l.Length == 0 || r.Length == 0) continue;
+            const string castCall = @"ApexCast\.To<(\w+)>\(";
+            if (OrderOp.IsMatch(Regex.Replace(l, castCall, "(")) || OrderOp.IsMatch(Regex.Replace(r, castCall, "("))) continue;
             if (Regex.IsMatch(l, @"^-?\d") || (!IsStringOperand(l, m, op.Index, symbols) && !IsStringOperand(r, m, op.Index, symbols))) continue;
             var fn = op.Value switch { "<" => "Lt", "<=" => "Le", ">" => "Gt", _ => "Ge" };
             var call = $"{Rt}ApexStringOrder.{fn}({code.Substring(left, op.Index - left).Trim()}, {code.Substring(op.Index + op.Length, right - op.Index - op.Length).Trim()})";
@@ -183,7 +185,7 @@ internal static partial class LanguageCompatSupport
     private static bool IsStringOperand(string e, string m, int at, Symbols symbols)
     {
         if (e.StartsWith('\u0001')) return Regex.IsMatch(e, "^\u0001+(?:\\s*\\+.*)?$");
-        if (Regex.IsMatch(e, @"^\(\s*string\s*\)") || Regex.IsMatch(e, @"^(?:String|string)\s*\.\s*(?:valueOf|join|format)\s*\(")) return true;
+        if (Regex.IsMatch(e, @"^(?:global::Apex\.System\.)?ApexCast\.To<string>\(") || Regex.IsMatch(e, @"^\(\s*string\s*\)") || Regex.IsMatch(e, @"^(?:String|string)\s*\.\s*(?:valueOf|join|format)\s*\(")) return true;
         var call = Regex.Match(e, @"^[\w.\u0001]+\.(\w+)\s*\([^()]*\)$");
         if (call.Success) return StringMethods.Contains(call.Groups[1].Value);
         var path = Regex.Match(e, @"^(?:(?<recv>@?\w+)\s*\.\s*)?(?<name>@?\w+)$");

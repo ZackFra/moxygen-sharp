@@ -228,6 +228,17 @@ internal sealed class DataWeaveSubset
     {
         for (var i = 0; i < s.Length;)
         {
+            if (s[i] == '/' && toks.Count > 0 && toks[^1] is ("id", "matches" or "match"))
+            {
+                var re = Regex.Match(s.Substring(i), @"^/((?:\\.|[^/\\\n])+)/");
+                if (re.Success)
+                {
+                    toks.Add(("re", re.Groups[1].Value));
+                    i += re.Length;
+                    continue;
+                }
+            }
+
             var m = Lexer.Match(s, i);
             if (!m.Success) throw new DataWeaveScriptException("Unsupported DataWeave syntax near: " + s.Substring(i, Clr.Math.Min(20, s.Length - i)));
             i += m.Length;
@@ -236,14 +247,14 @@ internal sealed class DataWeaveSubset
         }
     }
 
-    private string Peek(int o = 0) => pos + o < toks.Count && toks[pos + o].Kind != "str" ? toks[pos + o].Text : "";
+    private string Peek(int o = 0) => pos + o < toks.Count && toks[pos + o].Kind is not ("str" or "re") ? toks[pos + o].Text : "";
     private bool Eat(string t) { if (Peek() != t) return false; pos++; return true; }
     private void Need(string t) { if (!Eat(t)) throw Error(); }
     private DataWeaveScriptException Error() => new("Unsupported or invalid DataWeave expression near: " + (pos < toks.Count ? toks[pos].Text : "end of script"));
 
     private static readonly string[][] Levels =
     {
-        new[] { "default" }, new[] { "map", "filter", "mapObject" }, new[] { "or" }, new[] { "and" }, new[] { "==", "!=", "<", ">", "<=", ">=" },
+        new[] { "default", "orElse" }, new[] { "map", "filter", "mapObject" }, new[] { "or" }, new[] { "and" }, new[] { "==", "!=", "<", ">", "<=", ">=", "matches" },
         new[] { "++" }, new[] { "+", "-" }, new[] { "*", "/" }, new[] { ">>" }
     };
 
@@ -255,50 +266,81 @@ internal sealed class DataWeaveSubset
             return s => c(s) is true ? a(s) : b(s);
         }
 
+        if (Peek() == "(" && IsLambdaHead())
+        {
+            var fn = LambdaArg();
+            return s => fn(s);
+        }
+
         var e = Binary(0);
         while (Eat("as"))
         {
             var type = toks[pos++].Text;
-            string cls = null, format = null;
+            Func<Scope, object> cls = null, format = null;
             if (Eat("{"))
             {
                 while (!Eat("}"))
                 {
                     var key = toks[pos++].Text.Trim('"', '\'');
                     Need(":");
-                    var v = Text(Expr()(new Scope()));
+                    var v = Expr();
                     if (key == "class") cls = v; else if (key == "format") format = v;
                     Eat(",");
                 }
             }
 
             var inner = e;
-            e = s => Coerce(inner(s), type, cls, format);
+            e = s => Coerce(inner(s), type, cls == null ? null : Text(cls(s)), format == null ? null : Text(format(s)));
         }
 
         if (Eat("match"))
         {
             Need("{");
             var subject = e;
-            var cases = new global::System.Collections.Generic.List<(Func<Scope, object> When, Func<Scope, object> Then)>();
+            var cases = new global::System.Collections.Generic.List<(Func<Scope, object> When, Func<Scope, object> Then, bool Pattern)>();
             Func<Scope, object> otherwise = null;
             while (!Eat("}"))
             {
                 if (Eat("else")) { Need("->"); otherwise = Expr(); continue; }
                 Need("case");
+                var pattern = Eat("matches");
                 var when = Binary(2);
                 Need("->");
-                cases.Add((when, Expr()));
+                cases.Add((when, Expr(), pattern));
             }
             e = s =>
             {
                 var v = subject(s);
-                foreach (var (when, then) in cases) if (Equals(v, when(s))) return then(s);
-                return otherwise != null ? otherwise(s) : throw new DataWeaveScriptException("No match for: " + Text(v));
+                foreach (var (when, then, pattern) in cases)
+                {
+                    var expected = when(s);
+                    if (pattern)
+                    {
+                        var hit = FullMatch(v, expected);
+                        if (hit != null) return then(Bind(s, hit.Groups.Cast<Group>().Select(g => (object)g.Value).ToList()));
+                    }
+                    else if (Equals(v, expected)) return then(s);
+                }
+
+                return otherwise != null ? otherwise(Bind(s, v)) : throw new DataWeaveScriptException("No match for: " + Text(v));
             };
         }
 
         return e;
+    }
+
+    private static Scope Bind(Scope outer, object value)
+    {
+        var scope = new Scope { Outer = outer };
+        scope.Vars["$"] = value;
+        return scope;
+    }
+
+    private static Match FullMatch(object value, object pattern)
+    {
+        if (value is not string text) return null;
+        var hit = Regex.Match(text, "^(?:" + Text(pattern) + ")$");
+        return hit.Success ? hit : null;
     }
 
     private Func<Scope, object> Binary(int level)
@@ -419,6 +461,7 @@ internal sealed class DataWeaveSubset
         if (pos >= toks.Count) throw Error();
         var (kind, text) = toks[pos++];
         if (kind == "str") { var lit = Regex.Unescape(text.Substring(1, text.Length - 2)); return _ => lit; }
+        if (kind == "re") return _ => text;
         if (kind == "num") { var n = decimal.Parse(text, CultureInfo.InvariantCulture); return _ => n; }
         if (kind == "id")
         {
@@ -504,6 +547,8 @@ internal sealed class DataWeaveSubset
     private static object Function(string name, object[] a) => name switch
     {
         "log" => a[^1],
+        "appendIfMissing" => a[0] == null ? null : Text(a[0]).EndsWith(Text(a[1]), StringComparison.Ordinal) ? Text(a[0]) : Text(a[0]) + Text(a[1]),
+        "try" => Try((Lambda)a[0]),
         "pluralize" => Pluralize(Text(a[0])),
         "upper" => Text(a[0]).ToUpperInvariant(),
         "lower" => Text(a[0]).ToLowerInvariant(),
@@ -516,6 +561,24 @@ internal sealed class DataWeaveSubset
         _ => throw new DataWeaveScriptException("Unsupported DataWeave function: " + name)
     };
 
+    private static object Try(Lambda fn)
+    {
+        var result = new DwObj();
+        try
+        {
+            var value = fn.Call();
+            result["success"] = true;
+            result["result"] = value;
+        }
+        catch (Clr.Exception e)
+        {
+            result["success"] = false;
+            result["error"] = new DwObj { ["message"] = e.Message };
+        }
+
+        return result;
+    }
+
     private static object Apply(string op, object l, Func<Scope, object> rhs, Scope s)
     {
         switch (op)
@@ -523,12 +586,14 @@ internal sealed class DataWeaveSubset
             case "or": return l is true || rhs(s) is true;
             case "and": return l is true && rhs(s) is true;
             case "default": return l ?? rhs(s);
+            case "orElse": return Select(l, "success") is true ? Select(l, "result") : rhs(s);
         }
 
         var r = rhs(s);
         switch (op)
         {
             case ">>": return l;
+            case "matches": return FullMatch(l, r) != null;
             case "==": return Equals(l, r);
             case "!=": return !Equals(l, r);
             case "<": return Cmp(l, r) < 0;
@@ -567,8 +632,18 @@ internal sealed class DataWeaveSubset
                     ? new Datetime(global::System.DateTime.SpecifyKind(dt, DateTimeKind.Utc)).format(format.Replace("uuuu", "yyyy"), "GMT") : Text(v);
             case "Number": return Num(v);
             case "Boolean": return v is bool ? v : bool.Parse(Text(v));
-            case "Date": return Date.valueOf(Text(v));
-            case "DateTime": return Datetime.valueOf(Text(v));
+            case "Date":
+                if (v is string day && !DateTime.TryParseExact(day, format ?? "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                    throw new DataWeaveScriptException("Cannot coerce String (" + day + ") to Date");
+                return Date.valueOf(Text(v));
+            case "DateTime":
+                if (v is string stamp && Regex.IsMatch(stamp, @"^\d{4}-\d{2}-\d{2}T") && DateTime.TryParse(stamp, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var utc))
+                    return new Datetime(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
+                return Datetime.valueOf(Text(v));
+            case "Time":
+            case "LocalTime":
+                var time = TimeSpan.Parse(Text(v).TrimEnd('Z'), CultureInfo.InvariantCulture);
+                return new Time(time.Hours, time.Minutes, time.Seconds, time.Milliseconds);
             case "Array": return v;
             case "Object":
                 if (cls == null) return v;

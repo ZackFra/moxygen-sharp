@@ -24,6 +24,7 @@ public static partial class TriggerDispatcher
         if (operation != "insert") CheckDuplicateIds(records);
 
         var relevant = operation == "upsert" ? HasRelevant(records, "insert") || HasRelevant(records, "update") : HasRelevant(records, operation);
+        relevant = relevant || HasRollupTriggers(records);
         if (!relevant) return Save(records, allOrNone, operation, handler);
 
         var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
@@ -79,6 +80,7 @@ public static partial class TriggerDispatcher
             foreach (var row in active)
             {
                 row.Old = row.Operation is "update" or "delete" ? SnapshotOld(row.Record) : null;
+                ApplyRollupPrior(row);
             }
 
             FirePhase(active, "before");
@@ -91,8 +93,16 @@ public static partial class TriggerDispatcher
             for (var i = 0; i < ready.Length; i++) ready[i].Result = saved[i];
 
             var succeeded = ready.Where(r => r.Record != null && r.Result != null && r.Result.isSuccess()).ToArray();
+            var rollups = RecalculateRollups(succeeded);
             FirePhase(succeeded, "after");
-            if (!CollectErrors(succeeded, allOrNone, operation)) return;
+            var rejected = CollectErrors(succeeded, allOrNone, operation);
+            if (!rejected)
+            {
+                FireRollupUpdates(rollups, allOrNone);
+                rejected = CollectErrors(succeeded, allOrNone, operation);
+            }
+
+            if (!rejected) return;
 
             // Salesforce rolls back the chunk and retries the rows that passed.
             Rollback(savepoint);

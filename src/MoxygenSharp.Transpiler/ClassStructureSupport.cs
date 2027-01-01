@@ -404,6 +404,9 @@ internal static class ClassStructureSupport
         public HashSet<string> KeywordMethods = new(StringComparer.Ordinal);
         public List<Collision> Collisions = new();
         public Dictionary<string, string> Bases = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> Types = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> SelfMethods = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, HashSet<string>> SelfOwners = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> ExternalAssigned = new(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -435,11 +438,18 @@ internal static class ClassStructureSupport
 
         foreach (var t in all.Where(t => t.Kind != "enum"))
         {
+            p.Types.Add(t.Name);
             if (t.Bases.Count > 0) p.Bases.TryAdd(t.Name, Simple(t.Bases[0]));
             foreach (var mem in t.Members)
             {
                 if (mem.Name == null || mem.IsCtor) continue;
                 if (MemberKeywords.Contains(mem.Name)) (mem.IsMethod ? p.KeywordMethods : p.KeywordFields).Add(mem.Name);
+                if (mem.IsMethod && t.Kind == "class" && mem.Name == t.Name && !mem.Type.Equals(mem.Name, StringComparison.Ordinal))
+                {
+                    p.SelfMethods.Add(mem.Name);
+                    if (!p.SelfOwners.TryGetValue(mem.Name, out var owners)) p.SelfOwners[mem.Name] = owners = new(StringComparer.OrdinalIgnoreCase);
+                    owners.Add(t.Name);
+                }
                 if (mem.IsMethod || t.Kind != "class") continue;
                 var nested = t.Nested.FirstOrDefault(n => n.Name.Equals(mem.Name, StringComparison.OrdinalIgnoreCase));
                 var self = t.Outer != null && t.Name == mem.Name;
@@ -491,6 +501,8 @@ internal static class ClassStructureSupport
         var f = new Src(null, apex, true);
         StripLocalFinal(f);
         f.Flush(true);
+        RenameSelfMethods(f, p);
+        f.Flush(true);
         RenameKeywords(f, p);
         f.Flush(true);
         RenameCollisions(f, p);
@@ -502,12 +514,12 @@ internal static class ClassStructureSupport
     private static IEnumerable<(TypeDecl Type, Member Member)> Bodies(Src f) =>
         f.Types.SelectMany(t => t.Members.Where(x => x.Body >= 0).Select(x => (t, x)));
 
-    private static readonly Regex LocalFinalRx = new(@"(?<![\w.@])final\s+(?=[A-Za-z_])", I);
+    private static readonly Regex LocalFinalRx = new(@"(?<![\w.@])(?:final|transient)\s+(?=[A-Za-z_])", I);
 
     // `final` on a local only constrains the Apex compiler.
     private static void StripLocalFinal(Src f)
     {
-        if (f.Code.IndexOf("final", StringComparison.OrdinalIgnoreCase) < 0) return;
+        if (f.Code.IndexOf("final", StringComparison.OrdinalIgnoreCase) < 0 && f.Code.IndexOf("transient", StringComparison.OrdinalIgnoreCase) < 0) return;
         foreach (var (_, mem) in Bodies(f))
         {
             foreach (Match x in LocalFinalRx.Matches(f.Mask.Substring(mem.Body, mem.BodyEnd - mem.Body)))
@@ -566,20 +578,21 @@ internal static class ClassStructureSupport
                 var after = At(m, Next(m, x.Index + w.Length));
                 var before = At(m, Prev(m, x.Index - 1));
                 var call = after == '(';
-                if (declared.Contains(x.Index)) { f.Edits.Add((x.Index, w.Length, w + KeywordSuffix)); continue; }
+                var suffix = call && isField && isMethod ? "_m" : KeywordSuffix;
+                if (declared.Contains(x.Index)) { f.Edits.Add((x.Index, w.Length, w + suffix)); continue; }
                 if (call ? !isMethod : !isField) continue;
                 if (InQuery(m, queries, x.Index)) continue;
                 if (before == '.')
                 {
                     if (w == "new") continue;
-                    f.Edits.Add((x.Index, w.Length, w + KeywordSuffix));
+                    f.Edits.Add((x.Index, w.Length, w + suffix));
                     continue;
                 }
 
                 if (!(call ? ownMethods.Contains(w) : ownFields.Contains(w)) && !inherited) continue;
                 // `insert as user` and other keyword uses are followed by another word.
                 if (Id(after) && !WordAt(m, Next(m, x.Index + w.Length)).Equals("instanceof", StringComparison.OrdinalIgnoreCase)) continue;
-                f.Edits.Add((x.Index, w.Length, w + KeywordSuffix));
+                f.Edits.Add((x.Index, w.Length, w + suffix));
             }
         }
 
@@ -604,6 +617,61 @@ internal static class ClassStructureSupport
             }
         }
     }
+
+    // C# forbids a method named like its class.
+    private static void RenameSelfMethods(Src f, Project p)
+    {
+        foreach (var name in p.SelfMethods)
+        {
+            if (f.Code.IndexOf(name, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            var owners = new HashSet<string>(p.SelfOwners[name], StringComparer.OrdinalIgnoreCase);
+            var grew = true;
+            while (grew)
+            {
+                grew = false;
+                foreach (var kv in p.Bases) if (owners.Contains(kv.Value) && owners.Add(kv.Key)) grew = true;
+            }
+
+            var m = f.Mask;
+            var ctors = f.Types.SelectMany(t => t.Members).Where(x => x.IsCtor).Select(x => x.NameAt).ToHashSet();
+            var queries = Queries(m);
+            foreach (Match x in Regex.Matches(m, @"(?<![\w@])" + Regex.Escape(name) + @"(?=\s*\()", I))
+            {
+                if (ctors.Contains(x.Index) || InQuery(m, queries, x.Index)) continue;
+                var b = Prev(m, x.Index - 1);
+                if (At(m, b) == '.')
+                {
+                    var recv = WordBefore(m, b);
+                    var start = Prev(m, b - 1) - recv.Length + 1;
+                    while (start > 0 && (Id(m[start - 1]) || m[start - 1] == '.')) start--;
+                    if (WordBefore(m, start).Equals("new", StringComparison.OrdinalIgnoreCase)) continue;
+                    // Static calls on runtime types such as Messaging.sendEmail keep their name.
+                    if (!owners.Contains(recv) && recv is not ("this" or "super") && IsRuntimeMethod(name)) continue;
+                    if (recv.Length > 0 && !owners.Contains(recv) && !p.Types.Contains(recv) && Runtime.Value.Types.Keys.Any(k => k.Equals(recv, StringComparison.OrdinalIgnoreCase)) && char.IsUpper(recv[0])) continue;
+                }
+                else
+                {
+                    if (WordBefore(m, x.Index).Equals("new", StringComparison.OrdinalIgnoreCase)) continue;
+                    var visible = false;
+                    for (var t = Innermost(f, x.Index); t != null && !visible; t = t.Outer) visible = owners.Contains(t.Name);
+                    if (!visible) continue;
+                }
+
+                f.Edits.Add((x.Index + x.Length, 0, "_m"));
+            }
+        }
+    }
+
+    private static readonly HashSet<string> RuntimeMethods = new(StringComparer.Ordinal)
+    {
+        "iterator", "hasNext", "next", "newInstance", "size", "isEmpty", "clone", "add", "addAll", "remove", "clear", "contains",
+        "containsKey", "keySet", "values", "put", "putAll", "sort", "indexOf", "equals", "hashCode", "toString", "valueOf",
+        "getName", "getLabel", "getDescribe", "getType", "getValue", "getMessage", "format", "split", "trim", "substring",
+        "length", "replace", "execute", "start", "finish", "call", "compareTo", "getSObjectType", "getSObject", "putSObject"
+    };
+
+    // Methods that share a name with runtime methods keep it, so calls on runtime receivers still bind.
+    public static bool IsRuntimeMethod(string name) => RuntimeMethods.Contains(name);
 
     private static bool IsTypeUse(string m, int at, int len, TypeDecl scope)
     {
@@ -1305,6 +1373,7 @@ internal static class ClassStructureSupport
             {
                 var d = Find(x.Value, scope);
                 if (d == null) return x.Value;
+                if (d.Runtime && Runtime.Value.SObjects.Contains(d.Name)) return "global::Apex.SObjects." + d.Name;
                 return d.Runtime ? Rt + d.Name : d.Qualified;
             });
     }
@@ -1334,9 +1403,15 @@ internal static class ClassStructureSupport
         if (File.Exists(custom))
             foreach (Match c in Regex.Matches(File.ReadAllText(custom), @"class (\w+) : SObject")) w.SObjects.Add(c.Groups[1].Value);
 
+        foreach (var generated in CatalogSchemaSupport.GeneratedNames) w.SObjects.Add(generated);
+
         QualifyBases(w);
+        QualifyInheritedNested(w);
         UnshadowRuntimeTypes(w);
         FixExceptions(w);
+        DeclareMissingAbstracts(w);
+        foreach (var f in files) f.Flush();
+        w = Rebuild(w, files);
         FixOverrides(w);
         foreach (var f in files) f.Flush();
         w = Rebuild(w, files);
@@ -1390,6 +1465,38 @@ internal static class ClassStructureSupport
             var from = t.NameAt + t.Name.Length;
             foreach (Match x in Regex.Matches(t.Header.Substring(from - t.Start), @"(?<![\w.:])[A-Za-z_]\w*"))
                 if (t.Nested.Any(n => n.Name == x.Value)) t.File.Edits.Add((from + x.Index, 0, t.Qualified + "."));
+        }
+    }
+
+    // A subclass sees the nested types declared beside its base class.
+    private static void QualifyInheritedNested(World w)
+    {
+        foreach (var t in w.All.Where(t => t.Kind == "class" && t.Bases.Count > 0))
+        {
+            var inherited = new Dictionary<string, TypeDecl>();
+            foreach (var b in w.Chain(t).Skip(1))
+                for (var o = b.Outer; o != null; o = o.Outer)
+                    if (o.Root != t.Root)
+                        foreach (var n in o.Nested)
+                            if (w.Find(n.Name, t) is var hit && (hit == null || hit.Runtime) && !t.Members.Any(x => x.Name == n.Name)) inherited.TryAdd(n.Name, n);
+            if (inherited.Count == 0) continue;
+            var m = t.File.Mask;
+            foreach (Match x in Regex.Matches(m.Substring(t.Open, t.Close - t.Open), @"(?<![\w.@:])[A-Za-z_]\w*"))
+            {
+                if (!inherited.TryGetValue(x.Value, out var n)) continue;
+                var at = t.Open + x.Index;
+                if (At(m, Prev(m, at - 1)) == '.') continue;
+                var next = Next(m, at + x.Length);
+                var a = At(m, next);
+                // `Database.SaveResult` in a subclass of an inner `Database` still means the runtime type.
+                if (a == '.' && Runtime.Value.Types.ContainsKey(n.Name))
+                {
+                    var inner = WordAt(m, Next(m, next + 1));
+                    if (!n.Nested.Any(k => k.Name == inner) && !n.Members.Any(k => k.Name == inner)) continue;
+                }
+
+                if (a == '.' || IsTypeUse(m, at, x.Length, t)) t.File.Edits.Add((at, 0, n.Outer.Qualified + "."));
+            }
         }
     }
 
@@ -1464,6 +1571,13 @@ internal static class ClassStructureSupport
             foreach (var mem in Methods(t))
             {
                 if (mem.Has("static")) continue;
+                // Older Apex implements abstract methods without the override keyword.
+                if (!mem.Has("override") && !mem.Has("virtual") && mem.Body >= 0 && mem.Name != "toString" &&
+                    chain.Skip(1).SelectMany(Methods).FirstOrDefault(x => x.Name == mem.Name && x.Params.Count == mem.Params.Count && S(x) == S(mem)) is { } abs && abs.Has("abstract") && !abs.Has("override"))
+                {
+                    mem.Owner.File.Edits.Add((mem.TypeAt, 0, "override "));
+                    mem.Mods.Add(("override", -1));
+                }
                 var isToString = mem.Name == "toString" && mem.Params.Count == 0;
                 if (!mem.Has("override") && !isToString) continue;
                 Member parent = null, root = null;
@@ -1487,6 +1601,12 @@ internal static class ClassStructureSupport
                 {
                     root.Owner.File.Edits.Add((root.TypeAt, 0, "virtual "));
                     root.Mods.Add(("virtual", -1));
+                }
+
+                if (mem.Name == "start" && mem.Params.Count == 1 && parent.Type == "object" && mem.Type != "object" && mem.Params[0].Type.EndsWith("BatchableContext"))
+                {
+                    mem.Owner.File.Edits.Add((mem.TypeAt, mem.TypeLen, "object"));
+                    mem.Type = "object";
                 }
 
                 var want = w.Canon(parent.Type, parent.Owner);
@@ -1558,6 +1678,44 @@ internal static class ClassStructureSupport
         }
 
         return $"{Rt}ApexStructure.Convert<{toText}>({expr})";
+    }
+
+    // An abstract Apex class may leave interface methods to its subclasses.
+    private static void DeclareMissingAbstracts(World w)
+    {
+        foreach (var t in w.All.Where(t => t.Kind == "class" && t.Bases.Count > 0 && Regex.IsMatch(t.Header, @"\babstract\b")))
+        {
+            var chain = w.Chain(t);
+            var top = chain[^1];
+            if (top.Bases.Count > 0 && w.Find(top.Bases[0], top.Outer ?? top) is var first && (first == null || first.Runtime && first.Kind != "interface")) continue;
+            var impls = chain.SelectMany(Methods).ToList();
+            var inherited = chain.Count > 1 ? w.Interfaces(chain[1], false) : new List<TypeDecl>();
+            var subs = w.All.Where(d => d != t && d.Kind == "class" && w.Chain(d).Contains(t)).ToList();
+            var done = new HashSet<string>();
+            var sb = new StringBuilder();
+            foreach (var iface in w.Interfaces(t, true))
+            {
+                if (iface.Runtime || inherited.Contains(iface)) continue;
+                foreach (var req in Methods(iface))
+                {
+                    if (req.Has("static") || req.Body >= 0 || impls.Any(x => x.Name == req.Name && x.Params.Count == req.Params.Count)) continue;
+                    if (!done.Add(Sig(w, req))) continue;
+                    var hits = subs.SelectMany(Methods).Where(x => x.Name == req.Name && x.Params.Count == req.Params.Count && !x.Has("static") && x.Body >= 0).ToList();
+                    if (hits.Count == 0 || hits.Any(x => Sig(w, x) != Sig(w, req))) continue;
+                    var ret = w.Qualify(req.Type, iface);
+                    var decl = string.Join(", ", req.Params.Select((p, i) => $"{w.Qualify(p.Type, iface)} __a{i}"));
+                    sb.Append($"\npublic abstract {ret} {req.Name}({decl});");
+                    foreach (var h in hits)
+                    {
+                        if (w.Canon(h.Type, h.Owner) != w.Canon(req.Type, iface)) h.Owner.File.Edits.Add((h.TypeAt, h.TypeLen, ret));
+                        if (h.Has("virtual")) h.Owner.File.Edits.Add((h.ModAt("virtual"), 7, ""));
+                        SetAccess(h, "public");
+                    }
+                }
+            }
+
+            if (sb.Length > 0) t.File.Edits.Add((t.Close, 0, sb.Append('\n').ToString()));
+        }
     }
 
     private static void BridgeInterfaces(World w)

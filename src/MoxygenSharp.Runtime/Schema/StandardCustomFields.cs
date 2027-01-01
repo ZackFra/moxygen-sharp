@@ -11,7 +11,7 @@ public static partial class SchemaCatalog
     // Mutates the existing describe so tokens captured earlier stay valid.
     public static void RegisterStandardCustomFields(string apiName, FieldDef[] fields)
     {
-        if (string.IsNullOrWhiteSpace(apiName) || fields == null || !Types.TryGetValue(apiName, out var type))
+        if (string.IsNullOrWhiteSpace(apiName) || fields == null || !Contains(apiName) || !Types.TryGetValue(apiName, out var type))
         {
             return;
         }
@@ -25,6 +25,7 @@ public static partial class SchemaCatalog
         ExtendedStandardObjects.Add(type.ToString());
         FieldConstraints.Invalidate(type.ToString());
         LinkCustomChildRelationships();
+        RollupRuntime.Index(type.ToString(), map.Values.Select(f => f.getDescribe().Definition));
     }
 }
 

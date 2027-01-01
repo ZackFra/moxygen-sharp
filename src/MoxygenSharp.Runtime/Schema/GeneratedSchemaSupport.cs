@@ -99,7 +99,7 @@ public static partial class SchemaCatalog
         }
     }
 
-    internal static IEnumerable<SObjectType> AllTypes() => Types.Values.ToArray();
+    internal static IEnumerable<SObjectType> AllTypes() => Dormant.Count == 0 ? Types.Values.ToArray() : Types.Where(p => !Dormant.Contains(p.Key)).Select(p => p.Value).ToArray();
 }
 
 public partial class DescribeFieldResult

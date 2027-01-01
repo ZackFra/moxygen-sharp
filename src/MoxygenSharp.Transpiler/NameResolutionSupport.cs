@@ -543,6 +543,7 @@ internal static partial class NameResolutionSupport
                 w.Top[c.Name] = t;
             }
 
+            AddCatalogTypes(w);
             var decls = new List<(string, List<Decl>)>();
             foreach (var src in sources)
             {
@@ -1466,7 +1467,7 @@ internal static partial class NameResolutionSupport
             if (type == null) return i + 1;
             var outer = Id(i + 2) ? Unhidden(type, member, call) : null;
             if (outer != null) return UseHidden(i, outer);
-            if (!type.User && type.Name != s && !call && !Dot(i + 3) && w.Member(type, member, false) == null && !type.IsSObject && type.Name is not ("Label" or "Page" or "SObjectType"))
+            if (!type.User && type.Name != s && !call && !Dot(i + 3) && !Eq(member, "class") && w.Member(type, member, false) == null && !type.IsSObject && type.Name is not ("Label" or "Page" or "SObjectType"))
                 return i + 1;
             return UseType(i, type);
         }
@@ -1525,7 +1526,7 @@ internal static partial class NameResolutionSupport
                 if (RowCause(i, type) is var rc and > 0) return rc;
                 if (!Eq(f, "class"))
                 {
-                    if (!(StandardTokens.Contains(type.Name) || TokenRx.IsMatch(type.Name)))
+                    if (!(StandardTokens.Contains(type.Name) || CatalogSchemaSupport.IsGenerated(type.Name) || TokenRx.IsMatch(type.Name)))
                     {
                         edits.Remove(t[i].At);
                         Put(t[i].At, t[i + 2].At + t[i + 2].Len, $"SchemaCatalog.GetType('{type.Name}').getDescribe().fields.getMap().get('{f}')");

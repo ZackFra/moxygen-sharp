@@ -10,6 +10,8 @@ internal static class AsyncCompatSupport
     private static readonly Regex IteratorBase = new(@"^(?:global::)?(?:Apex\.System\.)?Iterator<");
     private static readonly Regex Member = new(@"(?m)(?<=^|[;{}\s])public\s+(?<type>[\w<>\[\],\.\? ]+?)\s+(?<name>hasNext|next)\s*\(\s*\)");
 
+    [ThreadStatic] public static Dictionary<string, string> IteratorInterfaces;
+
     public static string Preprocess(string apex, string ns)
     {
         if (ns == "Moxygen" || apex == null || !Qualifier.IsMatch(apex)) return apex;
@@ -22,7 +24,61 @@ internal static class AsyncCompatSupport
     {
         if (ns == "Moxygen") return;
         var sources = Directory.GetFiles(dir, "*.cs").ToDictionary(f => f, File.ReadAllText);
+        IteratorInterfaces = new();
         if (!sources.Values.Any(s => s.Contains("Iterator<"))) return;
+        // A C# interface cannot extend the Iterator class: its members move into the interface
+        // and its implementers derive from Iterator directly.
+        var extending = new Dictionary<string, string>();
+        var ifaceRx = new Regex(@"\binterface\s+(?<name>\w+)\s*:\s*(?<bases>[^{]+?)(?=\s*\{)");
+        foreach (var file in sources.Keys.ToList())
+        {
+            var code = sources[file];
+            if (!code.Contains("Iterator<")) continue;
+            var masked = SourceScanner.Mask(code, true);
+            var edits = new List<(int, int, string)>();
+            foreach (Match header in ifaceRx.Matches(masked))
+            {
+                var bases = SourceScanner.SplitArgs(header.Groups["bases"].Value, true);
+                var iterator = bases.FirstOrDefault(b => IteratorBase.IsMatch(b));
+                if (iterator == null) continue;
+                var open = masked.IndexOf('{', header.Index + header.Length);
+                var close = SourceScanner.FindClose(masked, open);
+                if (close < 0) continue;
+                extending[header.Groups["name"].Value] = iterator;
+                bases.Remove(iterator);
+                var colon = masked.IndexOf(':', header.Index);
+                edits.Add((colon, open - colon, bases.Count > 0 ? ": " + string.Join(", ", bases) + " " : " "));
+                var body = masked.Substring(open, close - open);
+                var add = "";
+                if (!Regex.IsMatch(body, @"\bhasNext\s*\(")) add += " bool hasNext();";
+                if (!Regex.IsMatch(body, @"\bnext\s*\(")) add += " " + iterator.Substring(iterator.IndexOf('<') + 1).TrimEnd('>') + " next();";
+                if (add.Length > 0) edits.Add((open + 1, 0, add));
+            }
+
+            if (edits.Count > 0) File.WriteAllText(file, sources[file] = SourceScanner.Apply(code, edits));
+        }
+
+        if (extending.Count > 0)
+            foreach (var file in sources.Keys.ToList())
+            {
+                var code = sources[file];
+                if (!extending.Keys.Any(code.Contains)) continue;
+                var masked = SourceScanner.Mask(code, true);
+                var edits = new List<(int, int, string)>();
+                foreach (Match header in Header.Matches(masked))
+                {
+                    var group = header.Groups["bases"];
+                    var bases = SourceScanner.SplitArgs(group.Value, true);
+                    if (bases.Any(b => IteratorBase.IsMatch(b))) continue;
+                    var hit = bases.Select(b => b.Substring(b.LastIndexOf('.') + 1)).FirstOrDefault(extending.ContainsKey);
+                    if (hit != null) edits.Add((group.Index + group.Length, 0, ", " + extending[hit]));
+                }
+
+                if (edits.Count > 0) File.WriteAllText(file, sources[file] = SourceScanner.Apply(code, edits));
+            }
+
+        IteratorInterfaces = extending;
+
         var classes = sources.Values.SelectMany(s => Regex.Matches(s, @"\bclass\s+(\w+)").Select(m => m.Groups[1].Value)).ToHashSet();
         foreach (var (file, code) in sources)
         {

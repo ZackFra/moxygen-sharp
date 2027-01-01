@@ -4,6 +4,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 {
     public List() { }
     internal bool Untyped;
+    public List(int size) : base(new T[size]) { }
     public List(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
     public List(global::System.Collections.Generic.List<T> items) : base(items ?? new global::System.Collections.Generic.List<T>()) { }
     public List(Set<T> items) : base(items ?? Enumerable.Empty<T>()) { }

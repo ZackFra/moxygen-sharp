@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|wide] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
+# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|wide|wide2] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
 # Fetches pinned, permissively licensed Apex projects into a cache outside the repository,
 # runs `moxygen-sharp check` on each, and prints a table plus the top error clusters.
 # --run executes each project's tests with `moxygen-sharp check-run`, after dropping files
@@ -10,6 +10,8 @@
 # printed nor stored. Its reports go under <cache>/blind.
 # --set wide uses the larger set listed in scripts/corpus-wide.txt and writes its reports
 # under <cache>/wide.
+# --set wide2 uses a second, disjoint set listed in scripts/corpus-wide2.txt and writes its
+# reports under <cache>/wide2.
 # Not part of CI.
 #
 # Environment:
@@ -47,14 +49,15 @@ validation_projects=(
   "ChuckJonas/apex-rest-route|6fc9127fb06a325cde1f6e95f7bd2a992b820e8f|MIT|force-app"
 )
 
-# Blind set: one project per author, each well under 300 tests.
+# Blind set: one project per author, each well under 300 tests. Every project is self-contained:
+# its tests and source-format metadata live in the chosen directory, with no external packages.
 blind_projects=(
   "SFDO-Community/Summit-Events-App|00c091b00597390c20dc5074580360c05a7be2e6|BSD-3-Clause|force-app"
-  "forcedotcom/quiz-host-app|5c9ac2a3f9619d3f8ce55772a011701f8cdbe2e8|CC0-1.0|src"
+  "laserburst/apexlib|2e954056e6cfffe2b6b918d43c1bc3b8f8f8f676|Apache-2.0|force-app"
   "OumArbani/PSLab|1e32434c037ce7f1a9d569b9f1e47a99dc751afc|MIT|force-app"
   "SalesforceFoundation/OutboundFundsModule|8acc96b477ee6978c90123b96408737068946b35|BSD-3-Clause|force-app"
   "google/evolve-forms|9c1aac80477fdee5163ed9663ea70a377dec1d9a|Apache-2.0|evolve-forms"
-  "SalesforceLabs/EnhancedLightningGrid|dedec53c99b22305b33eb287bd03c6697d299a11|BSD-3-Clause|."
+  "ondutysoftwaresolutions/oddatatable|c24b062245fa149c6bda6a683684baf9af9fe2a3|MIT|force-app"
   "appero-com/MyTriggers|0002cc4dba30ceeef622e88d50aba8774d877358|MIT|MyTriggers"
   "IlyaMatsuev/Apex-GraphQL-Client|b29350eb842e73a9cd69aac0ddd4736c48a6eec6|MIT|src"
   "apexfarm/ApexTestKit|607e6577c9c83d0dc874af83d1c67b2962508dcc|Apache-2.0|apex-test-kit"
@@ -63,7 +66,7 @@ blind_projects=(
   "open-force/jsonparse|69da320c172da34d4112835509184a31ce500f80|MIT|."
 )
 
-usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|wide] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
+usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|wide|wide2] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
 
 top=25
 list=0
@@ -91,12 +94,12 @@ case "$corpus_set" in
   default) ;;
   validation) projects=("${validation_projects[@]}"); out_dir=/validation ;;
   blind) projects=("${blind_projects[@]}"); out_dir=/blind; top=0 ;;
-  wide)
+  wide|wide2)
     projects=()
     while IFS= read -r entry; do
       case "$entry" in ''|'#'*) ;; *) projects+=("$entry") ;; esac
-    done < "$root/scripts/corpus-wide.txt"
-    out_dir=/wide ;;
+    done < "$root/scripts/corpus-$corpus_set.txt"
+    out_dir="/$corpus_set" ;;
   *) usage ;;
 esac
 
@@ -185,6 +188,7 @@ redact() {
 }
 
 status=0
+[ "$corpus_set" != blind ] || rm -f "$cache$out_dir/revision" "$cache$out_dir/run-summary.json"
 names=()
 running=0
 for entry in "${selected[@]}"; do
@@ -213,6 +217,11 @@ done
 [ ${#reports[@]} -gt 0 ] || { echo "No reports were produced" >&2; exit 1; }
 
 if [ "$corpus_set" = blind ]; then
+  # Record which build produced these totals so that stale results are recognizable.
+  revision="$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)"
+  [ -z "$(git -C "$root" status --porcelain --untracked-files=no 2>/dev/null)" ] || revision="$revision-dirty"
+  echo "$revision" > "$cache$out_dir/revision"
+  echo "Revision: $revision"
   for report in "${reports[@]}"; do redact "$report"; done
 fi
 

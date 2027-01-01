@@ -58,6 +58,10 @@ dotnet run --project src/MoxygenSharp.Cli -- test apex/coverage
 
 `scripts/org-check.sh [dir]` validates the same probes as `scripts/probe.sh` against a Salesforce org using check-only deploys, then compares the results with a local run. Set `SF_INSTANCE` and `SF_ACCESS_TOKEN`, or `SF_TARGET_ORG` to go through the `sf` CLI. `--dry-run` only builds packages, `--resume` continues an interrupted run, and `--local-report` reuses a `probe.sh` report. See `--help` for all options. Offline tests: `python3 -B -m unittest discover -s tests/org_check`.
 
+## Standard objects
+
+A built-in catalog covers standard Salesforce objects. See [docs/standard-schema.md](docs/standard-schema.md) for per-project schema files and `scripts/export-schema.py`.
+
 ## Layout
 
 - `src/MoxygenSharp.Runtime` — Apex runtime used by generated C#

@@ -10,7 +10,7 @@ public partial class Exception : global::System.Exception
     public Exception(string message, global::System.Exception inner) : base(message, inner) { _apexMessage = message; ExceptionOrigin.Capture(this); }
 
     public override string Message => _apexMessage ?? base.Message;
-    public string getMessage() => Message;
+    public virtual string getMessage() => Message;
     public void setMessage(string message) { _apexMessage = message; }
 }
 

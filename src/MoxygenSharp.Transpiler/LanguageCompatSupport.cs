@@ -234,8 +234,21 @@ internal static partial class LanguageCompatSupport
     private static string MoveInstanceInitializers(string apex, string m, TypeDecl type, List<(int, int, string)> edits)
     {
         var methods = type.Members.Where(x => x.IsMethod && x.Name != null && !string.IsNullOrEmpty(x.Type)).ToLookup(x => x.Name, StringComparer.OrdinalIgnoreCase);
+        var fields = type.Members.Where(x => !x.IsMethod && x.Name != null && !x.Has("static")).Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool UsesInstance(string expr)
         {
+            if (fields.Count > 0)
+                foreach (Match v in Regex.Matches(expr, @"(?<![\w.@])([A-Za-z_]\w*)(?![\w])(?!\s*(?:\(|<(?![\s\d])))"))
+                {
+                    if (!fields.Contains(v.Groups[1].Value)) continue;
+                    var lead = expr.Substring(0, v.Index).TrimEnd();
+                    var tail = expr.Substring(v.Index + v.Length).TrimStart();
+                    if (Regex.IsMatch(lead, @"\b(new|instanceof)$", RegexOptions.IgnoreCase) || lead.EndsWith('<') || tail.StartsWith('>')) continue;
+                    if (Regex.IsMatch(tail, @"^=(?![=>])")) continue;
+                    if (lead.EndsWith('(') && tail.StartsWith(')') && tail.Length > 1 && Regex.IsMatch(tail, @"^\)\s*[\w(']")) continue;
+                    return true;
+                }
+
             if (Regex.IsMatch(expr, @"(?<![\w.])this\s*\.", RegexOptions.IgnoreCase)) return true;
             foreach (Match c in Regex.Matches(expr, @"(?<![\w.])(?<!\bnew\s+)([A-Za-z_]\w*)\s*\(", RegexOptions.IgnoreCase))
             {
@@ -254,7 +267,25 @@ internal static partial class LanguageCompatSupport
             var eq = f.Header.IndexOf('=');
             if (eq < 0) continue;
             var expr = f.Header.Substring(eq + 1);
-            if (SourceScanner.SplitArgs(f.Header, false).Count != 1) continue;
+            if (SourceScanner.SplitArgs(f.Header, false).Count != 1)
+            {
+                var parts = SourceScanner.SplitArgs(f.Name + " =" + apex.Substring(f.Start + eq + 1, f.End - f.Start - eq - 1), false);
+                var maskedParts = parts.Select(x => SourceScanner.Mask(x, false)).ToList();
+                if (!maskedParts.All(x => Regex.IsMatch(x, @"^\w+\s*=")) || !maskedParts.Any(x => UsesInstance(x.Substring(x.IndexOf('=') + 1)))) continue;
+                moved ??= new StringBuilder();
+                foreach (var part in parts)
+                {
+                    var cut = part.IndexOf('=');
+                    var pn = part.Substring(0, cut).Trim();
+                    movedNames.Add(pn);
+                    moved.Append($" this.{pn} = {part.Substring(cut + 1).Trim()};");
+                }
+
+                var from0 = f.Start + eq;
+                edits.Add((from0, f.End - from0, ", " + string.Join(", ", parts.Skip(1).Select(x => x.Substring(0, x.IndexOf('=')).Trim()))));
+                continue;
+            }
+
             if (!UsesInstance(expr) && !movedNames.Any(n => Regex.IsMatch(expr, @"(?<![\w.])" + Regex.Escape(n) + @"\b", RegexOptions.IgnoreCase))) continue;
             moved ??= new StringBuilder();
             movedNames.Add(f.Name);

@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public sealed class Date : IComparable<Date>
+public sealed partial class Date : IComparable<Date>
 {
     private readonly global::System.DateTime value;
     public Date(global::System.DateTime value) { this.value = value.Date; }
@@ -106,7 +106,7 @@ public sealed class Date : IComparable<Date>
     public override int GetHashCode() => value.GetHashCode();
 }
 
-public sealed class Time
+public sealed partial class Time
 {
     public int Hour { get; }
     public int Minute { get; }

@@ -101,6 +101,8 @@ public partial class HttpResponse
     public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
 
+public interface HTTPCalloutMock : HttpCalloutMock { }
+
 public interface HttpCalloutMock
 {
     HttpResponse respond(HttpRequest request);

@@ -192,6 +192,18 @@ public static partial class ApexCovariance
         return list;
     }
 
+    // Iterator<X> viewed as Iterator<Y>.
+    public static Iterator<T> UpIterator<T>(object value)
+    {
+        if (value == null) return null;
+        if (value is Iterator<T> same) return same;
+        var type = value.GetType();
+        var more = type.GetMethod("hasNext", global::System.Type.EmptyTypes);
+        var take = type.GetMethod("next", global::System.Type.EmptyTypes);
+        if (more == null || take == null) throw new TypeException($"Invalid conversion from runtime type {RuntimeName(value)} to {Name(typeof(Iterator<T>))}");
+        return new CustomIterator<T>(() => (bool)more.Invoke(value, null), () => (T)Loose(take.Invoke(value, null), typeof(T)));
+    }
+
     // Explicit (List<X>) or (Map<K, V>) cast.
     public static T Cast<T>(object value) where T : class
     {

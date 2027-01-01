@@ -77,7 +77,7 @@ public static class SetupMetadata
 }
 
 // The Apex Metadata namespace. C# forbids a nested type named like its container.
-public static class Metadata
+public static partial class Metadata
 {
     public enum MetadataType { CustomMetadata, Layout }
     public enum DeployStatus { Canceled, Canceling, Failed, Finalizing, FinalizingFailed, InProgress, Pending, Succeeded, SucceededPartial }
@@ -86,20 +86,37 @@ public static class Metadata
     public enum PlatformActionTypeEnum { ActionLink, CustomButton, InvocableAction, ProductivityAction, QuickAction, StandardButton }
     public enum PlatformActionListContextEnum { Assistant, BannerPhotoAction, Chatter, Dockable, FeedElement, Flexipage, Global, ListView, ListViewDefinition, ListViewRecord, Lookup, MetadataExplorer, MruList, MruRow, ObjectHomeChart, Photo, Record, RecordEdit, RelatedList, RelatedListRecord }
 
-    public abstract class MetadataComponent { public string fullName { get; set; } }
+    public abstract class MetadataComponent { public string FullName { get => fullName; set => fullName = value; } public string fullName { get; set; } }
 
     public class CustomMetadata : MetadataComponent
     {
+        public string Label { get => label; set => label = value; }
         public string label { get; set; }
         public string description { get; set; }
         public bool protected_x { get; set; }
         public List<CustomMetadataValue> values { get; set; } = new();
     }
 
-    public class CustomMetadataValue { public string field { get; set; } public object value { get; set; } }
+    public class CustomMetadataValue { public string Field { get => field; set => field = value; } public object Value { get => value; set => this.value = value; } public string field { get; set; } public object value { get; set; } }
 
     public class Layout : MetadataComponent
     {
+        public bool emailDefault { get; set; }
+        public bool headersPersonalToIndividual { get; set; }
+        public List<string> multilineLayoutFields { get; set; } = new();
+        public QuickActionList quickActionList { get; set; }
+        public RelatedContent relatedContent { get; set; }
+        public List<string> relatedObjects { get; set; } = new();
+        public bool runAssignmentRulesDefault { get; set; }
+        public bool showEmailCheckbox { get; set; }
+        public bool showHighlightsPanel { get; set; }
+        public bool showInteractionLogPanel { get; set; }
+        public bool showKnowledgeComponent { get; set; }
+        public bool showRunAssignmentRulesCheckbox { get; set; }
+        public bool showSolutionSection { get; set; }
+        public bool showSubmitAndAttachButton { get; set; }
+        public SummaryLayout summaryLayout { get; set; }
+        public MiniLayout miniLayout { get; set; }
         public List<string> customButtons { get; set; } = new();
         public List<string> excludeButtons { get; set; } = new();
         public List<LayoutSection> layoutSections { get; set; } = new();
@@ -109,6 +126,7 @@ public static class Metadata
 
     public class LayoutSection
     {
+        public LayoutSectionStyle style { get; set; }
         public string label { get; set; }
         public bool customLabel { get; set; }
         public bool detailHeading { get; set; }
@@ -117,7 +135,7 @@ public static class Metadata
     }
 
     public class LayoutColumn { public string reserved { get; set; } public List<LayoutItem> layoutItems { get; set; } = new(); }
-    public class LayoutItem { public string field { get; set; } public string customLabel { get; set; } public bool emptySpace { get; set; } }
+    public class LayoutItem { public UiBehavior behavior { get; set; } public string page_x { get; set; } public int height { get; set; } public int width { get; set; } public bool showLabel { get; set; } public bool showScrollbars { get; set; } public string scontrol { get; set; } public string component { get; set; } public string field { get; set; } public string customLabel { get; set; } public bool emptySpace { get; set; } }
 
     public class PlatformActionList
     {
@@ -155,6 +173,15 @@ public static class Metadata
 
     public class DeployResult
     {
+        public bool ignoreWarnings { get; set; }
+        public Datetime lastModifiedDate { get; set; }
+        public int numberTestErrors { get; set; }
+        public int numberTestsCompleted { get; set; }
+        public int numberTestsTotal { get; set; }
+        public bool rollbackOnError { get; set; }
+        public bool runTestsEnabled { get; set; }
+        public Datetime startDate { get; set; }
+        public string stateDetail { get; set; }
         public ID id { get; set; }
         public bool success { get; set; }
         public bool done { get; set; }
@@ -180,6 +207,14 @@ public static class Metadata
 
     public class DeployMessage
     {
+        public bool changed { get; set; }
+        public int columnNumber { get; set; }
+        public bool created { get; set; }
+        public Datetime createdDate { get; set; }
+        public bool deleted { get; set; }
+        public ID id { get; set; }
+        public int lineNumber { get; set; }
+        public DeployProblemType problemType { get; set; }
         public string fullName { get; set; }
         public string fileName { get; set; }
         public string componentType { get; set; }
@@ -222,6 +257,7 @@ public static class Metadata
         }
 
         private static List<string> Texts(XElement e, string name) => new(SetupMetadata.All(e, name).Select(c => c.Value.Trim()));
+        private static int Num(XElement e, string name) => int.TryParse(SetupMetadata.Text(e, name), out var n) ? n : 0;
         private static bool Flag(XElement e, string name) => SetupMetadata.Text(e, name) == "true";
         private static T Pick<T>(string text) where T : struct => Enum.TryParse<T>(text, true, out var v) || Enum.TryParse<T>(text + "_x", true, out v) ? v : default;
 
@@ -229,11 +265,23 @@ public static class Metadata
         {
             var x = entry.Xml;
             var layout = new Layout { fullName = entry.Name, customButtons = Texts(x, "customButtons"), excludeButtons = Texts(x, "excludeButtons") };
+            layout.emailDefault = Flag(x, "emailDefault");
+            layout.relatedObjects = Texts(x, "relatedObjects");
+            layout.runAssignmentRulesDefault = Flag(x, "runAssignmentRulesDefault");
+            layout.showEmailCheckbox = Flag(x, "showEmailCheckbox");
+            layout.showHighlightsPanel = Flag(x, "showHighlightsPanel");
+            layout.showInteractionLogPanel = Flag(x, "showInteractionLogPanel");
+            layout.showRunAssignmentRulesCheckbox = Flag(x, "showRunAssignmentRulesCheckbox");
+            layout.showSubmitAndAttachButton = Flag(x, "showSubmitAndAttachButton");
+            if (SetupMetadata.All(x, "quickActionList").FirstOrDefault() is { } quick)
+                layout.quickActionList = new QuickActionList { quickActionListItems = new(SetupMetadata.All(quick, "quickActionListItems").Select(q => new QuickActionListItem { quickActionName = SetupMetadata.Text(q, "quickActionName") })) };
+            if (SetupMetadata.All(x, "miniLayout").FirstOrDefault() is { } mini)
+                layout.miniLayout = new MiniLayout { fields = Texts(mini, "fields") };
             foreach (var s in SetupMetadata.All(x, "layoutSections"))
             {
-                var section = new LayoutSection { label = SetupMetadata.Text(s, "label"), customLabel = Flag(s, "customLabel"), detailHeading = Flag(s, "detailHeading"), editHeading = Flag(s, "editHeading") };
+                var section = new LayoutSection { label = SetupMetadata.Text(s, "label"), customLabel = Flag(s, "customLabel"), detailHeading = Flag(s, "detailHeading"), editHeading = Flag(s, "editHeading"), style = Pick<LayoutSectionStyle>(SetupMetadata.Text(s, "style")) };
                 foreach (var c in SetupMetadata.All(s, "layoutColumns"))
-                    section.layoutColumns.add(new LayoutColumn { reserved = SetupMetadata.Text(c, "reserved"), layoutItems = new(SetupMetadata.All(c, "layoutItems").Select(i => new LayoutItem { field = SetupMetadata.Text(i, "field"), customLabel = SetupMetadata.Text(i, "customLabel"), emptySpace = Flag(i, "emptySpace") })) });
+                    section.layoutColumns.add(new LayoutColumn { reserved = SetupMetadata.Text(c, "reserved"), layoutItems = new(SetupMetadata.All(c, "layoutItems").Select(i => new LayoutItem { field = SetupMetadata.Text(i, "field"), customLabel = SetupMetadata.Text(i, "customLabel"), emptySpace = Flag(i, "emptySpace"), behavior = Pick<UiBehavior>(SetupMetadata.Text(i, "behavior")), page_x = SetupMetadata.Text(i, "page"), height = Num(i, "height"), width = Num(i, "width"), showLabel = Flag(i, "showLabel"), showScrollbars = Flag(i, "showScrollbars"), scontrol = SetupMetadata.Text(i, "scontrol"), component = SetupMetadata.Text(i, "component") })) });
                 layout.layoutSections.add(section);
             }
             if (SetupMetadata.All(x, "platformActionList").FirstOrDefault() is { } actions)

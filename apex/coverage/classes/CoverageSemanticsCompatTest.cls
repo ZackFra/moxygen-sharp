@@ -77,6 +77,8 @@ private class CoverageSemanticsCompatTest {
         Assert.areEqual(0, new Account().Opportunities.size());
         TriggerOperation op = Trigger.operationType;
         Assert.isNull(op);
+        Assert.isTrue(Trigger.operationType == null);
+        Assert.isFalse(Trigger.operationType != null && op == null);
         Assert.areEqual(2, new Set<Loose>{ new Loose(), new Loose() }.size());
     }
 

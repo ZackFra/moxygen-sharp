@@ -81,6 +81,7 @@ internal sealed partial class StandardFieldRewriter
         foreach (var c in customObjects) known[c.Name] = c.Name;
         var rewriter = new StandardFieldRewriter(new(), new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase), known);
         foreach (var pair in StandardRels) rewriter.rels[pair.Key] = new Dictionary<string, Rel>(pair.Value, StringComparer.OrdinalIgnoreCase);
+        rewriter.AddCatalogRels();
 
         string TypeOf(string reference)
         {
@@ -88,7 +89,7 @@ internal sealed partial class StandardFieldRewriter
             if (string.IsNullOrEmpty(target) || target.Contains(',')) return null;
             if (known.TryGetValue(target, out var custom)) return custom;
             var standard = StandardSchema.Canonical(target);
-            return standard != null && Declared.ContainsKey(standard) ? standard : null;
+            return standard != null && (Declared.ContainsKey(standard) || CatalogSchemaSupport.IsGenerated(standard)) ? standard : null;
         }
 
         foreach (var owner in customObjects.Concat(extended))
@@ -151,7 +152,7 @@ internal sealed partial class StandardFieldRewriter
         return SourceScanner.Apply(code, edits);
     }
 
-    private bool IsRecord(string type) => type != null && !classes.ContainsKey(type) && (customTypes.ContainsKey(type) || (Declared.ContainsKey(type) && StandardSchema.Canonical(type) == type));
+    private bool IsRecord(string type) => type != null && !classes.ContainsKey(type) && (customTypes.ContainsKey(type) || CatalogSchemaSupport.IsGenerated(type) || (Declared.ContainsKey(type) && StandardSchema.Canonical(type) == type));
 
     private Rel FindRel(string type, string name)
     {
@@ -161,7 +162,7 @@ internal sealed partial class StandardFieldRewriter
     }
 
     private string DeclaredType(string type, string name) =>
-        Declared.TryGetValue(type, out var map) && map.TryGetValue(name, out var declared) ? declared : null;
+        Declared.TryGetValue(type, out var map) && map.TryGetValue(name, out var declared) ? declared : CatalogSchemaSupport.ByClr(type) is { Builtin: false } o && o.Members.TryGetValue(name, out var m) ? m.Clr : null;
 
     private bool HasMember(string type, string name) =>
         BaseMembers.Contains(name) || DeclaredType(type, name) != null || (customFields.TryGetValue(type, out var f) && f.Contains(name));
@@ -283,7 +284,7 @@ internal sealed partial class StandardFieldRewriter
                 type = rel.Target;
                 continue;
             }
-            if (member is "IsDeleted" or "ApiName" or "MoxygenFields" or "CreatedBy" or "LastModifiedBy" or "RecordType") return false;
+            if (member is "IsDeleted" or "ApiName" or "MoxygenFields" or "MoxygenCatalog" or "CreatedBy" or "LastModifiedBy" or "RecordType") return false;
             if (!HasMember(type, member)) return false;
             var declared = DeclaredType(type, member);
             if (declared != null && (declared.StartsWith("List") || declared == "SObject" || IsRecord(declared) || declared is "bool" or "int" or "decimal" or "double")) return false;
@@ -296,6 +297,7 @@ internal sealed partial class StandardFieldRewriter
     private bool NeedsTyping(string target, string member)
     {
         if (member is "MoxygenFields") return false;
+        if (member is "MoxygenCatalog") return true;
         if (BaseMembers.Contains(member)) return false;
         return HasMember(target, member) || FindRel(target, member) != null;
     }

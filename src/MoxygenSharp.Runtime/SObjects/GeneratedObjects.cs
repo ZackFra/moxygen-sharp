@@ -44,7 +44,34 @@ public partial class Account
     public string ShippingCountryCode { get => GeneratedFieldAccess.Text(get("ShippingCountryCode")); set => put("ShippingCountryCode", value); }
     public string ShippingStateCode { get => GeneratedFieldAccess.Text(get("ShippingStateCode")); set => put("ShippingStateCode", value); }
     public string NameLocal { get => GeneratedFieldAccess.Text(get("NameLocal")); set => put("NameLocal", value); }
+    public bool? IsPersonAccount { get => GeneratedFieldAccess.Flag(get("IsPersonAccount")); set => put("IsPersonAccount", value); }
+    public ID PersonContactId { get => GeneratedFieldAccess.Ref(get("PersonContactId")); set => put("PersonContactId", value); }
+    public string PersonEmail { get => GeneratedFieldAccess.Text(get("PersonEmail")); set => put("PersonEmail", value); }
+    public string personEmail { get => GeneratedFieldAccess.Text(get("PersonEmail")); set => put("PersonEmail", value); }
+    public string PersonTitle { get => GeneratedFieldAccess.Text(get("PersonTitle")); set => put("PersonTitle", value); }
+    public string PersonDepartment { get => GeneratedFieldAccess.Text(get("PersonDepartment")); set => put("PersonDepartment", value); }
+    public Date PersonBirthdate { get => GeneratedFieldAccess.Day(get("PersonBirthdate")); set => put("PersonBirthdate", value); }
+    public string PersonMobilePhone { get => GeneratedFieldAccess.Text(get("PersonMobilePhone")); set => put("PersonMobilePhone", value); }
+    public string PersonHomePhone { get => GeneratedFieldAccess.Text(get("PersonHomePhone")); set => put("PersonHomePhone", value); }
+    public string PersonOtherPhone { get => GeneratedFieldAccess.Text(get("PersonOtherPhone")); set => put("PersonOtherPhone", value); }
+    public string PersonAssistantName { get => GeneratedFieldAccess.Text(get("PersonAssistantName")); set => put("PersonAssistantName", value); }
+    public string PersonAssistantPhone { get => GeneratedFieldAccess.Text(get("PersonAssistantPhone")); set => put("PersonAssistantPhone", value); }
+    public string PersonLeadSource { get => GeneratedFieldAccess.Text(get("PersonLeadSource")); set => put("PersonLeadSource", value); }
+    public bool? PersonHasOptedOutOfEmail { get => GeneratedFieldAccess.Flag(get("PersonHasOptedOutOfEmail")); set => put("PersonHasOptedOutOfEmail", value); }
+    public bool? PersonHasOptedOutOfFax { get => GeneratedFieldAccess.Flag(get("PersonHasOptedOutOfFax")); set => put("PersonHasOptedOutOfFax", value); }
+    public bool? PersonDoNotCall { get => GeneratedFieldAccess.Flag(get("PersonDoNotCall")); set => put("PersonDoNotCall", value); }
+    public string PersonMailingStreet { get => GeneratedFieldAccess.Text(get("PersonMailingStreet")); set => put("PersonMailingStreet", value); }
+    public string PersonMailingCity { get => GeneratedFieldAccess.Text(get("PersonMailingCity")); set => put("PersonMailingCity", value); }
+    public string PersonMailingState { get => GeneratedFieldAccess.Text(get("PersonMailingState")); set => put("PersonMailingState", value); }
+    public string PersonMailingPostalCode { get => GeneratedFieldAccess.Text(get("PersonMailingPostalCode")); set => put("PersonMailingPostalCode", value); }
+    public string PersonMailingCountry { get => GeneratedFieldAccess.Text(get("PersonMailingCountry")); set => put("PersonMailingCountry", value); }
+    public string PersonOtherStreet { get => GeneratedFieldAccess.Text(get("PersonOtherStreet")); set => put("PersonOtherStreet", value); }
+    public string PersonOtherCity { get => GeneratedFieldAccess.Text(get("PersonOtherCity")); set => put("PersonOtherCity", value); }
+    public string PersonOtherState { get => GeneratedFieldAccess.Text(get("PersonOtherState")); set => put("PersonOtherState", value); }
+    public string PersonOtherPostalCode { get => GeneratedFieldAccess.Text(get("PersonOtherPostalCode")); set => put("PersonOtherPostalCode", value); }
+    public string PersonOtherCountry { get => GeneratedFieldAccess.Text(get("PersonOtherCountry")); set => put("PersonOtherCountry", value); }
     public Apex.SObjects.Account MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "MasterRecord"); set => AssignParent("MasterRecord", value); }
+    public Apex.SObjects.Contact PersonContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "PersonContact"); set => AssignParent("PersonContact", value); }
     public Apex.System.List<Apex.SObjects.Case> Cases => StandardCustomFieldAccess.Children<Apex.SObjects.Case>(this, "Cases");
     public Apex.System.List<Apex.SObjects.Event> Events => StandardCustomFieldAccess.Children<Apex.SObjects.Event>(this, "Events");
     public Apex.System.List<Apex.SObjects.Account> ChildAccounts => StandardCustomFieldAccess.Children<Apex.SObjects.Account>(this, "ChildAccounts");
@@ -80,6 +107,8 @@ public partial class Account
     public Apex.System.List<Apex.SObjects.ServiceAppointment> ServiceAppointmentAccount => StandardCustomFieldAccess.Children<Apex.SObjects.ServiceAppointment>(this, "ServiceAppointmentAccount");
     public Apex.System.List<Apex.SObjects.ServiceAppointment> ServiceAppointments => StandardCustomFieldAccess.Children<Apex.SObjects.ServiceAppointment>(this, "ServiceAppointments");
     public Apex.System.List<Apex.SObjects.User> Users => StandardCustomFieldAccess.Children<Apex.SObjects.User>(this, "Users");
+    public Apex.System.Address PersonMailingAddress => Apex.System.Address.FromRecord(this, "PersonMailing");
+    public Apex.System.Address PersonOtherAddress => Apex.System.Address.FromRecord(this, "PersonOther");
 }
 
 public partial class Contact
@@ -137,6 +166,7 @@ public partial class Contact
     public Datetime LastCUUpdateDate { get => GeneratedFieldAccess.Stamp(get("LastCUUpdateDate")); set => put("LastCUUpdateDate", value); }
     public string FirstNameLocal { get => GeneratedFieldAccess.Text(get("FirstNameLocal")); set => put("FirstNameLocal", value); }
     public string LastNameLocal { get => GeneratedFieldAccess.Text(get("LastNameLocal")); set => put("LastNameLocal", value); }
+    public bool? IsPersonAccount { get => GeneratedFieldAccess.Flag(get("IsPersonAccount")); set => put("IsPersonAccount", value); }
     public Apex.SObjects.Contact MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "MasterRecord"); set => AssignParent("MasterRecord", value); }
     public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => AssignParent("Individual", value); }
     public Apex.SObjects.Contact ReportsTo { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ReportsTo"); set => AssignParent("ReportsTo", value); }
@@ -942,6 +972,11 @@ public partial class Contract
     public Apex.System.Address ShippingAddress => Apex.System.Address.FromRecord(this, "Shipping");
 }
 
+public partial class RecordType
+{
+    public bool? IsPersonType { get => GeneratedFieldAccess.Flag(get("IsPersonType")); set => put("IsPersonType", value); }
+}
+
 public partial class Profile
 {
     public ID UserLicenseId { get => GeneratedFieldAccess.Ref(get("UserLicenseId")); set => put("UserLicenseId", value); }
@@ -1490,6 +1525,7 @@ public partial class WorkOrder
     public Apex.System.List<Apex.SObjects.ServiceAppointment> ServiceAppointments => StandardCustomFieldAccess.Children<Apex.SObjects.ServiceAppointment>(this, "ServiceAppointments");
     public Apex.System.List<Apex.SObjects.WorkOrder> ChildWorkOrders => StandardCustomFieldAccess.Children<Apex.SObjects.WorkOrder>(this, "ChildWorkOrders");
     public Apex.System.List<Apex.SObjects.WorkOrder> DescendantWorkOrders => StandardCustomFieldAccess.Children<Apex.SObjects.WorkOrder>(this, "DescendantWorkOrders");
+    public Apex.System.List<Apex.SObjects.WorkOrderLineItem> WorkOrderLineItems => StandardCustomFieldAccess.Children<Apex.SObjects.WorkOrderLineItem>(this, "WorkOrderLineItems");
     public Apex.System.Address Address => Apex.System.Address.FromRecord(this, "");
 }
 
@@ -3641,6 +3677,280 @@ public partial class NamedCredential : SObject
     public bool? CalloutOptionsAllowMergeFieldsInBody { get => GeneratedFieldAccess.Flag(get("CalloutOptionsAllowMergeFieldsInBody")); set => put("CalloutOptionsAllowMergeFieldsInBody", value); }
 }
 
+public partial class FiscalYearSettings : SObject
+{
+    public FiscalYearSettings() : base("FiscalYearSettings") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("FiscalYearSettings");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public Date StartDate { get => GeneratedFieldAccess.Day(get("StartDate")); set => put("StartDate", value); }
+    public Date EndDate { get => GeneratedFieldAccess.Day(get("EndDate")); set => put("EndDate", value); }
+    public bool? IsStandardYear { get => GeneratedFieldAccess.Flag(get("IsStandardYear")); set => put("IsStandardYear", value); }
+    public ID PeriodId { get => GeneratedFieldAccess.Ref(get("PeriodId")); set => put("PeriodId", value); }
+    public string PeriodLabelScheme { get => GeneratedFieldAccess.Text(get("PeriodLabelScheme")); set => put("PeriodLabelScheme", value); }
+    public string PeriodPrefix { get => GeneratedFieldAccess.Text(get("PeriodPrefix")); set => put("PeriodPrefix", value); }
+    public string QuarterLabelScheme { get => GeneratedFieldAccess.Text(get("QuarterLabelScheme")); set => put("QuarterLabelScheme", value); }
+    public string QuarterPrefix { get => GeneratedFieldAccess.Text(get("QuarterPrefix")); set => put("QuarterPrefix", value); }
+    public string WeekLabelScheme { get => GeneratedFieldAccess.Text(get("WeekLabelScheme")); set => put("WeekLabelScheme", value); }
+    public int? WeekStartDay { get => GeneratedFieldAccess.Int(get("WeekStartDay")); set => put("WeekStartDay", value); }
+    public string YearType { get => GeneratedFieldAccess.Text(get("YearType")); set => put("YearType", value); }
+    public Apex.SObjects.Period Period { get => GeneratedFieldAccess.Parent<Apex.SObjects.Period>(this, "Period"); set => AssignParent("Period", value); }
+    public Apex.System.List<Apex.SObjects.Period> Periods => StandardCustomFieldAccess.Children<Apex.SObjects.Period>(this, "Periods");
+}
+
+public partial class Period : SObject
+{
+    public Period() : base("Period") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Period");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID FiscalYearSettingsId { get => GeneratedFieldAccess.Ref(get("FiscalYearSettingsId")); set => put("FiscalYearSettingsId", value); }
+    public Date StartDate { get => GeneratedFieldAccess.Day(get("StartDate")); set => put("StartDate", value); }
+    public Date EndDate { get => GeneratedFieldAccess.Day(get("EndDate")); set => put("EndDate", value); }
+    public bool? IsForecastPeriod { get => GeneratedFieldAccess.Flag(get("IsForecastPeriod")); set => put("IsForecastPeriod", value); }
+    public string QuarterLabel { get => GeneratedFieldAccess.Text(get("QuarterLabel")); set => put("QuarterLabel", value); }
+    public string PeriodLabel { get => GeneratedFieldAccess.Text(get("PeriodLabel")); set => put("PeriodLabel", value); }
+    public int? Number { get => GeneratedFieldAccess.Int(get("Number")); set => put("Number", value); }
+    public string FullyQualifiedLabel { get => GeneratedFieldAccess.Text(get("FullyQualifiedLabel")); set => put("FullyQualifiedLabel", value); }
+    public Apex.SObjects.FiscalYearSettings FiscalYearSettings { get => GeneratedFieldAccess.Parent<Apex.SObjects.FiscalYearSettings>(this, "FiscalYearSettings"); set => AssignParent("FiscalYearSettings", value); }
+}
+
+public partial class UserPermissionAccess : SObject
+{
+    public UserPermissionAccess() : base("UserPermissionAccess") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("UserPermissionAccess");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public Datetime LastCacheUpdate { get => GeneratedFieldAccess.Stamp(get("LastCacheUpdate")); set => put("LastCacheUpdate", value); }
+    public bool? PermissionsViewSetup { get => GeneratedFieldAccess.Flag(get("PermissionsViewSetup")); set => put("PermissionsViewSetup", value); }
+    public bool? PermissionsViewAllData { get => GeneratedFieldAccess.Flag(get("PermissionsViewAllData")); set => put("PermissionsViewAllData", value); }
+    public bool? PermissionsModifyAllData { get => GeneratedFieldAccess.Flag(get("PermissionsModifyAllData")); set => put("PermissionsModifyAllData", value); }
+    public bool? PermissionsApiEnabled { get => GeneratedFieldAccess.Flag(get("PermissionsApiEnabled")); set => put("PermissionsApiEnabled", value); }
+    public bool? PermissionsAuthorApex { get => GeneratedFieldAccess.Flag(get("PermissionsAuthorApex")); set => put("PermissionsAuthorApex", value); }
+    public bool? PermissionsCustomizeApplication { get => GeneratedFieldAccess.Flag(get("PermissionsCustomizeApplication")); set => put("PermissionsCustomizeApplication", value); }
+    public bool? PermissionsManageUsers { get => GeneratedFieldAccess.Flag(get("PermissionsManageUsers")); set => put("PermissionsManageUsers", value); }
+    public bool? PermissionsEditTask { get => GeneratedFieldAccess.Flag(get("PermissionsEditTask")); set => put("PermissionsEditTask", value); }
+    public bool? PermissionsEditEvent { get => GeneratedFieldAccess.Flag(get("PermissionsEditEvent")); set => put("PermissionsEditEvent", value); }
+    public bool? PermissionsEditOppLineUnitPrice { get => GeneratedFieldAccess.Flag(get("PermissionsEditOppLineUnitPrice")); set => put("PermissionsEditOppLineUnitPrice", value); }
+    public bool? PermissionsTransferAnyEntity { get => GeneratedFieldAccess.Flag(get("PermissionsTransferAnyEntity")); set => put("PermissionsTransferAnyEntity", value); }
+    public bool? PermissionsTransferAnyCase { get => GeneratedFieldAccess.Flag(get("PermissionsTransferAnyCase")); set => put("PermissionsTransferAnyCase", value); }
+    public bool? PermissionsTransferAnyLead { get => GeneratedFieldAccess.Flag(get("PermissionsTransferAnyLead")); set => put("PermissionsTransferAnyLead", value); }
+    public bool? PermissionsConvertLeads { get => GeneratedFieldAccess.Flag(get("PermissionsConvertLeads")); set => put("PermissionsConvertLeads", value); }
+    public bool? PermissionsImportLeads { get => GeneratedFieldAccess.Flag(get("PermissionsImportLeads")); set => put("PermissionsImportLeads", value); }
+    public bool? PermissionsExportReport { get => GeneratedFieldAccess.Flag(get("PermissionsExportReport")); set => put("PermissionsExportReport", value); }
+    public bool? PermissionsRunReports { get => GeneratedFieldAccess.Flag(get("PermissionsRunReports")); set => put("PermissionsRunReports", value); }
+    public bool? PermissionsManageReportsInPubFolders { get => GeneratedFieldAccess.Flag(get("PermissionsManageReportsInPubFolders")); set => put("PermissionsManageReportsInPubFolders", value); }
+    public bool? PermissionsEditPublicReports { get => GeneratedFieldAccess.Flag(get("PermissionsEditPublicReports")); set => put("PermissionsEditPublicReports", value); }
+    public bool? PermissionsEditPublicFilters { get => GeneratedFieldAccess.Flag(get("PermissionsEditPublicFilters")); set => put("PermissionsEditPublicFilters", value); }
+    public bool? PermissionsEditPublicTemplates { get => GeneratedFieldAccess.Flag(get("PermissionsEditPublicTemplates")); set => put("PermissionsEditPublicTemplates", value); }
+    public bool? PermissionsCreateCustomizeReports { get => GeneratedFieldAccess.Flag(get("PermissionsCreateCustomizeReports")); set => put("PermissionsCreateCustomizeReports", value); }
+    public bool? PermissionsCreateCustomizeDashboards { get => GeneratedFieldAccess.Flag(get("PermissionsCreateCustomizeDashboards")); set => put("PermissionsCreateCustomizeDashboards", value); }
+    public bool? PermissionsCreateCustomizeFilters { get => GeneratedFieldAccess.Flag(get("PermissionsCreateCustomizeFilters")); set => put("PermissionsCreateCustomizeFilters", value); }
+    public bool? PermissionsViewAllUsers { get => GeneratedFieldAccess.Flag(get("PermissionsViewAllUsers")); set => put("PermissionsViewAllUsers", value); }
+    public bool? PermissionsViewRoles { get => GeneratedFieldAccess.Flag(get("PermissionsViewRoles")); set => put("PermissionsViewRoles", value); }
+    public bool? PermissionsViewAllCustomSettings { get => GeneratedFieldAccess.Flag(get("PermissionsViewAllCustomSettings")); set => put("PermissionsViewAllCustomSettings", value); }
+    public bool? PermissionsViewEventLogFiles { get => GeneratedFieldAccess.Flag(get("PermissionsViewEventLogFiles")); set => put("PermissionsViewEventLogFiles", value); }
+    public bool? PermissionsViewHelpLink { get => GeneratedFieldAccess.Flag(get("PermissionsViewHelpLink")); set => put("PermissionsViewHelpLink", value); }
+    public bool? PermissionsViewGlobalHeader { get => GeneratedFieldAccess.Flag(get("PermissionsViewGlobalHeader")); set => put("PermissionsViewGlobalHeader", value); }
+    public bool? PermissionsViewDeveloperName { get => GeneratedFieldAccess.Flag(get("PermissionsViewDeveloperName")); set => put("PermissionsViewDeveloperName", value); }
+    public bool? PermissionsManageAuthProviders { get => GeneratedFieldAccess.Flag(get("PermissionsManageAuthProviders")); set => put("PermissionsManageAuthProviders", value); }
+    public bool? PermissionsManageCustomPermissions { get => GeneratedFieldAccess.Flag(get("PermissionsManageCustomPermissions")); set => put("PermissionsManageCustomPermissions", value); }
+    public bool? PermissionsManageDashbdsInPubFolders { get => GeneratedFieldAccess.Flag(get("PermissionsManageDashbdsInPubFolders")); set => put("PermissionsManageDashbdsInPubFolders", value); }
+    public bool? PermissionsManageDataCategories { get => GeneratedFieldAccess.Flag(get("PermissionsManageDataCategories")); set => put("PermissionsManageDataCategories", value); }
+    public bool? PermissionsManageInternalUsers { get => GeneratedFieldAccess.Flag(get("PermissionsManageInternalUsers")); set => put("PermissionsManageInternalUsers", value); }
+    public bool? PermissionsManageIpAddresses { get => GeneratedFieldAccess.Flag(get("PermissionsManageIpAddresses")); set => put("PermissionsManageIpAddresses", value); }
+    public bool? PermissionsManageLoginAccessPolicies { get => GeneratedFieldAccess.Flag(get("PermissionsManageLoginAccessPolicies")); set => put("PermissionsManageLoginAccessPolicies", value); }
+    public bool? PermissionsManagePasswordPolicies { get => GeneratedFieldAccess.Flag(get("PermissionsManagePasswordPolicies")); set => put("PermissionsManagePasswordPolicies", value); }
+    public bool? PermissionsManageProfilesPermissionsets { get => GeneratedFieldAccess.Flag(get("PermissionsManageProfilesPermissionsets")); set => put("PermissionsManageProfilesPermissionsets", value); }
+    public bool? PermissionsManageRoles { get => GeneratedFieldAccess.Flag(get("PermissionsManageRoles")); set => put("PermissionsManageRoles", value); }
+    public bool? PermissionsManageSharing { get => GeneratedFieldAccess.Flag(get("PermissionsManageSharing")); set => put("PermissionsManageSharing", value); }
+    public bool? PermissionsManageSandboxes { get => GeneratedFieldAccess.Flag(get("PermissionsManageSandboxes")); set => put("PermissionsManageSandboxes", value); }
+    public bool? PermissionsManageTranslation { get => GeneratedFieldAccess.Flag(get("PermissionsManageTranslation")); set => put("PermissionsManageTranslation", value); }
+    public bool? PermissionsManageContentPermissions { get => GeneratedFieldAccess.Flag(get("PermissionsManageContentPermissions")); set => put("PermissionsManageContentPermissions", value); }
+    public bool? PermissionsManageContentTypes { get => GeneratedFieldAccess.Flag(get("PermissionsManageContentTypes")); set => put("PermissionsManageContentTypes", value); }
+    public bool? PermissionsManageBusinessHourHolidays { get => GeneratedFieldAccess.Flag(get("PermissionsManageBusinessHourHolidays")); set => put("PermissionsManageBusinessHourHolidays", value); }
+    public bool? PermissionsManageCallCenters { get => GeneratedFieldAccess.Flag(get("PermissionsManageCallCenters")); set => put("PermissionsManageCallCenters", value); }
+    public bool? PermissionsManageCases { get => GeneratedFieldAccess.Flag(get("PermissionsManageCases")); set => put("PermissionsManageCases", value); }
+    public bool? PermissionsManageCategories { get => GeneratedFieldAccess.Flag(get("PermissionsManageCategories")); set => put("PermissionsManageCategories", value); }
+    public bool? PermissionsManageCertificates { get => GeneratedFieldAccess.Flag(get("PermissionsManageCertificates")); set => put("PermissionsManageCertificates", value); }
+    public bool? PermissionsManageCssUsers { get => GeneratedFieldAccess.Flag(get("PermissionsManageCssUsers")); set => put("PermissionsManageCssUsers", value); }
+    public bool? PermissionsManageCustomReportTypes { get => GeneratedFieldAccess.Flag(get("PermissionsManageCustomReportTypes")); set => put("PermissionsManageCustomReportTypes", value); }
+    public bool? PermissionsManageDataIntegrations { get => GeneratedFieldAccess.Flag(get("PermissionsManageDataIntegrations")); set => put("PermissionsManageDataIntegrations", value); }
+    public bool? PermissionsManageDynamicDashboards { get => GeneratedFieldAccess.Flag(get("PermissionsManageDynamicDashboards")); set => put("PermissionsManageDynamicDashboards", value); }
+    public bool? PermissionsManageEmailClientConfig { get => GeneratedFieldAccess.Flag(get("PermissionsManageEmailClientConfig")); set => put("PermissionsManageEmailClientConfig", value); }
+    public bool? PermissionsManageEntitlements { get => GeneratedFieldAccess.Flag(get("PermissionsManageEntitlements")); set => put("PermissionsManageEntitlements", value); }
+    public bool? PermissionsManageInteraction { get => GeneratedFieldAccess.Flag(get("PermissionsManageInteraction")); set => put("PermissionsManageInteraction", value); }
+    public bool? PermissionsManageLeads { get => GeneratedFieldAccess.Flag(get("PermissionsManageLeads")); set => put("PermissionsManageLeads", value); }
+    public bool? PermissionsManageMobile { get => GeneratedFieldAccess.Flag(get("PermissionsManageMobile")); set => put("PermissionsManageMobile", value); }
+    public bool? PermissionsManageNetworks { get => GeneratedFieldAccess.Flag(get("PermissionsManageNetworks")); set => put("PermissionsManageNetworks", value); }
+    public bool? PermissionsManagePackageLicenses { get => GeneratedFieldAccess.Flag(get("PermissionsManagePackageLicenses")); set => put("PermissionsManagePackageLicenses", value); }
+    public bool? PermissionsManagePartners { get => GeneratedFieldAccess.Flag(get("PermissionsManagePartners")); set => put("PermissionsManagePartners", value); }
+    public bool? PermissionsManageQuotas { get => GeneratedFieldAccess.Flag(get("PermissionsManageQuotas")); set => put("PermissionsManageQuotas", value); }
+    public bool? PermissionsManageRemoteAccess { get => GeneratedFieldAccess.Flag(get("PermissionsManageRemoteAccess")); set => put("PermissionsManageRemoteAccess", value); }
+    public bool? PermissionsManageSolutions { get => GeneratedFieldAccess.Flag(get("PermissionsManageSolutions")); set => put("PermissionsManageSolutions", value); }
+    public bool? PermissionsManageSynonyms { get => GeneratedFieldAccess.Flag(get("PermissionsManageSynonyms")); set => put("PermissionsManageSynonyms", value); }
+    public bool? PermissionsModifyMetadata { get => GeneratedFieldAccess.Flag(get("PermissionsModifyMetadata")); set => put("PermissionsModifyMetadata", value); }
+    public bool? PermissionsAssignPermissionSets { get => GeneratedFieldAccess.Flag(get("PermissionsAssignPermissionSets")); set => put("PermissionsAssignPermissionSets", value); }
+    public bool? PermissionsResetPasswords { get => GeneratedFieldAccess.Flag(get("PermissionsResetPasswords")); set => put("PermissionsResetPasswords", value); }
+    public bool? PermissionsPasswordNeverExpires { get => GeneratedFieldAccess.Flag(get("PermissionsPasswordNeverExpires")); set => put("PermissionsPasswordNeverExpires", value); }
+    public bool? PermissionsBulkApiHardDelete { get => GeneratedFieldAccess.Flag(get("PermissionsBulkApiHardDelete")); set => put("PermissionsBulkApiHardDelete", value); }
+    public bool? PermissionsCanInsertFeedSystemFields { get => GeneratedFieldAccess.Flag(get("PermissionsCanInsertFeedSystemFields")); set => put("PermissionsCanInsertFeedSystemFields", value); }
+    public bool? PermissionsChatterInternalUser { get => GeneratedFieldAccess.Flag(get("PermissionsChatterInternalUser")); set => put("PermissionsChatterInternalUser", value); }
+    public bool? PermissionsCreateWorkspaces { get => GeneratedFieldAccess.Flag(get("PermissionsCreateWorkspaces")); set => put("PermissionsCreateWorkspaces", value); }
+    public bool? PermissionsEmailMass { get => GeneratedFieldAccess.Flag(get("PermissionsEmailMass")); set => put("PermissionsEmailMass", value); }
+    public bool? PermissionsEmailSingle { get => GeneratedFieldAccess.Flag(get("PermissionsEmailSingle")); set => put("PermissionsEmailSingle", value); }
+    public bool? PermissionsInstallPackaging { get => GeneratedFieldAccess.Flag(get("PermissionsInstallPackaging")); set => put("PermissionsInstallPackaging", value); }
+    public bool? PermissionsLightningExperienceUser { get => GeneratedFieldAccess.Flag(get("PermissionsLightningExperienceUser")); set => put("PermissionsLightningExperienceUser", value); }
+    public bool? PermissionsUseTeamReassignWizards { get => GeneratedFieldAccess.Flag(get("PermissionsUseTeamReassignWizards")); set => put("PermissionsUseTeamReassignWizards", value); }
+    public bool? PermissionsViewPublicDashboards { get => GeneratedFieldAccess.Flag(get("PermissionsViewPublicDashboards")); set => put("PermissionsViewPublicDashboards", value); }
+    public bool? PermissionsViewPublicReports { get => GeneratedFieldAccess.Flag(get("PermissionsViewPublicReports")); set => put("PermissionsViewPublicReports", value); }
+    public bool? PermissionsActivateContract { get => GeneratedFieldAccess.Flag(get("PermissionsActivateContract")); set => put("PermissionsActivateContract", value); }
+    public bool? PermissionsActivitiesAccess { get => GeneratedFieldAccess.Flag(get("PermissionsActivitiesAccess")); set => put("PermissionsActivitiesAccess", value); }
+    public bool? PermissionsCanApproveFeedPost { get => GeneratedFieldAccess.Flag(get("PermissionsCanApproveFeedPost")); set => put("PermissionsCanApproveFeedPost", value); }
+    public bool? PermissionsEditActivatedOrders { get => GeneratedFieldAccess.Flag(get("PermissionsEditActivatedOrders")); set => put("PermissionsEditActivatedOrders", value); }
+    public bool? PermissionsEditBrandTemplates { get => GeneratedFieldAccess.Flag(get("PermissionsEditBrandTemplates")); set => put("PermissionsEditBrandTemplates", value); }
+    public bool? PermissionsEditCaseComments { get => GeneratedFieldAccess.Flag(get("PermissionsEditCaseComments")); set => put("PermissionsEditCaseComments", value); }
+    public bool? PermissionsEditHtmlTemplates { get => GeneratedFieldAccess.Flag(get("PermissionsEditHtmlTemplates")); set => put("PermissionsEditHtmlTemplates", value); }
+    public bool? PermissionsEditMyDashboards { get => GeneratedFieldAccess.Flag(get("PermissionsEditMyDashboards")); set => put("PermissionsEditMyDashboards", value); }
+    public bool? PermissionsEditMyReports { get => GeneratedFieldAccess.Flag(get("PermissionsEditMyReports")); set => put("PermissionsEditMyReports", value); }
+    public bool? PermissionsEditReadonlyFields { get => GeneratedFieldAccess.Flag(get("PermissionsEditReadonlyFields")); set => put("PermissionsEditReadonlyFields", value); }
+    public bool? PermissionsEnableNotifications { get => GeneratedFieldAccess.Flag(get("PermissionsEnableNotifications")); set => put("PermissionsEnableNotifications", value); }
+    public bool? PermissionsFreezeUsers { get => GeneratedFieldAccess.Flag(get("PermissionsFreezeUsers")); set => put("PermissionsFreezeUsers", value); }
+    public bool? PermissionsIsSsoEnabled { get => GeneratedFieldAccess.Flag(get("PermissionsIsSsoEnabled")); set => put("PermissionsIsSsoEnabled", value); }
+    public bool? PermissionsNewReportBuilder { get => GeneratedFieldAccess.Flag(get("PermissionsNewReportBuilder")); set => put("PermissionsNewReportBuilder", value); }
+    public bool? PermissionsScheduleReports { get => GeneratedFieldAccess.Flag(get("PermissionsScheduleReports")); set => put("PermissionsScheduleReports", value); }
+    public bool? PermissionsSendAnnouncementEmails { get => GeneratedFieldAccess.Flag(get("PermissionsSendAnnouncementEmails")); set => put("PermissionsSendAnnouncementEmails", value); }
+    public bool? PermissionsSendSitRequests { get => GeneratedFieldAccess.Flag(get("PermissionsSendSitRequests")); set => put("PermissionsSendSitRequests", value); }
+    public bool? PermissionsShareInternalArticles { get => GeneratedFieldAccess.Flag(get("PermissionsShareInternalArticles")); set => put("PermissionsShareInternalArticles", value); }
+    public bool? PermissionsViewAllForecasts { get => GeneratedFieldAccess.Flag(get("PermissionsViewAllForecasts")); set => put("PermissionsViewAllForecasts", value); }
+    public bool? PermissionsViewContent { get => GeneratedFieldAccess.Flag(get("PermissionsViewContent")); set => put("PermissionsViewContent", value); }
+    public bool? PermissionsViewCustomerSentiment { get => GeneratedFieldAccess.Flag(get("PermissionsViewCustomerSentiment")); set => put("PermissionsViewCustomerSentiment", value); }
+    public bool? PermissionsViewDataCategories { get => GeneratedFieldAccess.Flag(get("PermissionsViewDataCategories")); set => put("PermissionsViewDataCategories", value); }
+    public bool? PermissionsViewMyTeamsDashboards { get => GeneratedFieldAccess.Flag(get("PermissionsViewMyTeamsDashboards")); set => put("PermissionsViewMyTeamsDashboards", value); }
+    public bool? PermissionsViewPlatformEvents { get => GeneratedFieldAccess.Flag(get("PermissionsViewPlatformEvents")); set => put("PermissionsViewPlatformEvents", value); }
+}
+
+public partial class WorkOrderLineItem : SObject
+{
+    public WorkOrderLineItem() : base("WorkOrderLineItem") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("WorkOrderLineItem");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string LineItemNumber { get => GeneratedFieldAccess.Text(get("LineItemNumber")); set => put("LineItemNumber", value); }
+    public ID WorkOrderId { get => GeneratedFieldAccess.Ref(get("WorkOrderId")); set => put("WorkOrderId", value); }
+    public ID ParentWorkOrderLineItemId { get => GeneratedFieldAccess.Ref(get("ParentWorkOrderLineItemId")); set => put("ParentWorkOrderLineItemId", value); }
+    public ID RootWorkOrderLineItemId { get => GeneratedFieldAccess.Ref(get("RootWorkOrderLineItemId")); set => put("RootWorkOrderLineItemId", value); }
+    public Datetime StartDate { get => GeneratedFieldAccess.Stamp(get("StartDate")); set => put("StartDate", value); }
+    public Datetime EndDate { get => GeneratedFieldAccess.Stamp(get("EndDate")); set => put("EndDate", value); }
+    public string StatusCategory { get => GeneratedFieldAccess.Text(get("StatusCategory")); set => put("StatusCategory", value); }
+    public string Priority { get => GeneratedFieldAccess.Text(get("Priority")); set => put("Priority", value); }
+    public bool? IsClosed { get => GeneratedFieldAccess.Flag(get("IsClosed")); set => put("IsClosed", value); }
+    public ID AssetId { get => GeneratedFieldAccess.Ref(get("AssetId")); set => put("AssetId", value); }
+    public ID OrderId { get => GeneratedFieldAccess.Ref(get("OrderId")); set => put("OrderId", value); }
+    public ID PricebookEntryId { get => GeneratedFieldAccess.Ref(get("PricebookEntryId")); set => put("PricebookEntryId", value); }
+    public ID Product2Id { get => GeneratedFieldAccess.Ref(get("Product2Id")); set => put("Product2Id", value); }
+    public decimal? Quantity { get => GeneratedFieldAccess.Number(get("Quantity")); set => put("Quantity", value); }
+    public decimal? UnitPrice { get => GeneratedFieldAccess.Number(get("UnitPrice")); set => put("UnitPrice", value); }
+    public decimal? Discount { get => GeneratedFieldAccess.Number(get("Discount")); set => put("Discount", value); }
+    public decimal? ListPrice { get => GeneratedFieldAccess.Number(get("ListPrice")); set => put("ListPrice", value); }
+    public decimal? Subtotal { get => GeneratedFieldAccess.Number(get("Subtotal")); set => put("Subtotal", value); }
+    public decimal? TotalPrice { get => GeneratedFieldAccess.Number(get("TotalPrice")); set => put("TotalPrice", value); }
+    public decimal? Duration { get => GeneratedFieldAccess.Number(get("Duration")); set => put("Duration", value); }
+    public string DurationType { get => GeneratedFieldAccess.Text(get("DurationType")); set => put("DurationType", value); }
+    public decimal? DurationInMinutes { get => GeneratedFieldAccess.Number(get("DurationInMinutes")); set => put("DurationInMinutes", value); }
+    public int? MinimumCrewSize { get => GeneratedFieldAccess.Int(get("MinimumCrewSize")); set => put("MinimumCrewSize", value); }
+    public int? RecommendedCrewSize { get => GeneratedFieldAccess.Int(get("RecommendedCrewSize")); set => put("RecommendedCrewSize", value); }
+    public string Street { get => GeneratedFieldAccess.Text(get("Street")); set => put("Street", value); }
+    public string City { get => GeneratedFieldAccess.Text(get("City")); set => put("City", value); }
+    public string State { get => GeneratedFieldAccess.Text(get("State")); set => put("State", value); }
+    public string PostalCode { get => GeneratedFieldAccess.Text(get("PostalCode")); set => put("PostalCode", value); }
+    public string Country { get => GeneratedFieldAccess.Text(get("Country")); set => put("Country", value); }
+    public decimal? Latitude { get => GeneratedFieldAccess.Number(get("Latitude")); set => put("Latitude", value); }
+    public decimal? Longitude { get => GeneratedFieldAccess.Number(get("Longitude")); set => put("Longitude", value); }
+    public string GeocodeAccuracy { get => GeneratedFieldAccess.Text(get("GeocodeAccuracy")); set => put("GeocodeAccuracy", value); }
+    public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
+    public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
+    public Apex.SObjects.WorkOrder WorkOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrder>(this, "WorkOrder"); set => AssignParent("WorkOrder", value); }
+    public Apex.SObjects.WorkOrderLineItem ParentWorkOrderLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrderLineItem>(this, "ParentWorkOrderLineItem"); set => AssignParent("ParentWorkOrderLineItem", value); }
+    public Apex.SObjects.WorkOrderLineItem RootWorkOrderLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrderLineItem>(this, "RootWorkOrderLineItem"); set => AssignParent("RootWorkOrderLineItem", value); }
+    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => AssignParent("Asset", value); }
+    public Apex.SObjects.Order Order { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "Order"); set => AssignParent("Order", value); }
+    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => AssignParent("PricebookEntry", value); }
+    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => AssignParent("Product2", value); }
+    public Apex.System.Address Address => Apex.System.Address.FromRecord(this, "");
+}
+
+public partial class AuthProvider : SObject
+{
+    public AuthProvider() : base("AuthProvider") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("AuthProvider");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string ProviderType { get => GeneratedFieldAccess.Text(get("ProviderType")); set => put("ProviderType", value); }
+    public string FriendlyName { get => GeneratedFieldAccess.Text(get("FriendlyName")); set => put("FriendlyName", value); }
+    public string DeveloperName { get => GeneratedFieldAccess.Text(get("DeveloperName")); set => put("DeveloperName", value); }
+    public ID RegistrationHandlerId { get => GeneratedFieldAccess.Ref(get("RegistrationHandlerId")); set => put("RegistrationHandlerId", value); }
+    public ID ExecutionUserId { get => GeneratedFieldAccess.Ref(get("ExecutionUserId")); set => put("ExecutionUserId", value); }
+    public string ConsumerKey { get => GeneratedFieldAccess.Text(get("ConsumerKey")); set => put("ConsumerKey", value); }
+    public string ConsumerSecret { get => GeneratedFieldAccess.Text(get("ConsumerSecret")); set => put("ConsumerSecret", value); }
+    public string ErrorUrl { get => GeneratedFieldAccess.Text(get("ErrorUrl")); set => put("ErrorUrl", value); }
+    public string AuthorizeUrl { get => GeneratedFieldAccess.Text(get("AuthorizeUrl")); set => put("AuthorizeUrl", value); }
+    public string TokenUrl { get => GeneratedFieldAccess.Text(get("TokenUrl")); set => put("TokenUrl", value); }
+    public string UserInfoUrl { get => GeneratedFieldAccess.Text(get("UserInfoUrl")); set => put("UserInfoUrl", value); }
+    public string DefaultScopes { get => GeneratedFieldAccess.Text(get("DefaultScopes")); set => put("DefaultScopes", value); }
+    public string IdTokenIssuer { get => GeneratedFieldAccess.Text(get("IdTokenIssuer")); set => put("IdTokenIssuer", value); }
+    public ID PluginId { get => GeneratedFieldAccess.Ref(get("PluginId")); set => put("PluginId", value); }
+    public string CustomMetadataTypeRecord { get => GeneratedFieldAccess.Text(get("CustomMetadataTypeRecord")); set => put("CustomMetadataTypeRecord", value); }
+    public string LogoutUrl { get => GeneratedFieldAccess.Text(get("LogoutUrl")); set => put("LogoutUrl", value); }
+    public string SsoKickoffUrl { get => GeneratedFieldAccess.Text(get("SsoKickoffUrl")); set => put("SsoKickoffUrl", value); }
+    public string LinkKickoffUrl { get => GeneratedFieldAccess.Text(get("LinkKickoffUrl")); set => put("LinkKickoffUrl", value); }
+    public string OauthKickoffUrl { get => GeneratedFieldAccess.Text(get("OauthKickoffUrl")); set => put("OauthKickoffUrl", value); }
+    public Apex.SObjects.ApexClass RegistrationHandler { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "RegistrationHandler"); set => AssignParent("RegistrationHandler", value); }
+    public Apex.SObjects.User ExecutionUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ExecutionUser"); set => AssignParent("ExecutionUser", value); }
+    public Apex.SObjects.ApexClass Plugin { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "Plugin"); set => AssignParent("Plugin", value); }
+}
+
+public partial class ThirdPartyAccountLink : SObject
+{
+    public ThirdPartyAccountLink() : base("ThirdPartyAccountLink") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ThirdPartyAccountLink");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string ThirdPartyAccountLinkKey { get => GeneratedFieldAccess.Text(get("ThirdPartyAccountLinkKey")); set => put("ThirdPartyAccountLinkKey", value); }
+    public ID UserId { get => GeneratedFieldAccess.Ref(get("UserId")); set => put("UserId", value); }
+    public ID SsoProviderId { get => GeneratedFieldAccess.Ref(get("SsoProviderId")); set => put("SsoProviderId", value); }
+    public string Handle { get => GeneratedFieldAccess.Text(get("Handle")); set => put("Handle", value); }
+    public string RemoteIdentifier { get => GeneratedFieldAccess.Text(get("RemoteIdentifier")); set => put("RemoteIdentifier", value); }
+    public string Provider { get => GeneratedFieldAccess.Text(get("Provider")); set => put("Provider", value); }
+    public string SsoProviderName { get => GeneratedFieldAccess.Text(get("SsoProviderName")); set => put("SsoProviderName", value); }
+    public bool? IsNotSsoUsable { get => GeneratedFieldAccess.Flag(get("IsNotSsoUsable")); set => put("IsNotSsoUsable", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
+    public Apex.SObjects.AuthProvider SsoProvider { get => GeneratedFieldAccess.Parent<Apex.SObjects.AuthProvider>(this, "SsoProvider"); set => AssignParent("SsoProvider", value); }
+}
+
+public partial class SamlSsoConfig : SObject
+{
+    public SamlSsoConfig() : base("SamlSsoConfig") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("SamlSsoConfig");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string DeveloperName { get => GeneratedFieldAccess.Text(get("DeveloperName")); set => put("DeveloperName", value); }
+    public string MasterLabel { get => GeneratedFieldAccess.Text(get("MasterLabel")); set => put("MasterLabel", value); }
+    public string NamespacePrefix { get => GeneratedFieldAccess.Text(get("NamespacePrefix")); set => put("NamespacePrefix", value); }
+    public string Language { get => GeneratedFieldAccess.Text(get("Language")); set => put("Language", value); }
+    public string Version { get => GeneratedFieldAccess.Text(get("Version")); set => put("Version", value); }
+    public string Issuer { get => GeneratedFieldAccess.Text(get("Issuer")); set => put("Issuer", value); }
+    public string AttributeName { get => GeneratedFieldAccess.Text(get("AttributeName")); set => put("AttributeName", value); }
+    public string AttributeNameIdFormat { get => GeneratedFieldAccess.Text(get("AttributeNameIdFormat")); set => put("AttributeNameIdFormat", value); }
+    public string Audience { get => GeneratedFieldAccess.Text(get("Audience")); set => put("Audience", value); }
+    public string IdentityMapping { get => GeneratedFieldAccess.Text(get("IdentityMapping")); set => put("IdentityMapping", value); }
+    public string IdentityLocation { get => GeneratedFieldAccess.Text(get("IdentityLocation")); set => put("IdentityLocation", value); }
+    public ID SamlJitHandlerId { get => GeneratedFieldAccess.Ref(get("SamlJitHandlerId")); set => put("SamlJitHandlerId", value); }
+    public ID ExecutionUserId { get => GeneratedFieldAccess.Ref(get("ExecutionUserId")); set => put("ExecutionUserId", value); }
+    public string LoginUrl { get => GeneratedFieldAccess.Text(get("LoginUrl")); set => put("LoginUrl", value); }
+    public string LogoutUrl { get => GeneratedFieldAccess.Text(get("LogoutUrl")); set => put("LogoutUrl", value); }
+    public string ErrorUrl { get => GeneratedFieldAccess.Text(get("ErrorUrl")); set => put("ErrorUrl", value); }
+    public string ValidationCert { get => GeneratedFieldAccess.Text(get("ValidationCert")); set => put("ValidationCert", value); }
+    public string RequestSignatureMethod { get => GeneratedFieldAccess.Text(get("RequestSignatureMethod")); set => put("RequestSignatureMethod", value); }
+    public string SingleLogoutUrl { get => GeneratedFieldAccess.Text(get("SingleLogoutUrl")); set => put("SingleLogoutUrl", value); }
+    public string SingleLogoutBinding { get => GeneratedFieldAccess.Text(get("SingleLogoutBinding")); set => put("SingleLogoutBinding", value); }
+    public Apex.SObjects.ApexClass SamlJitHandler { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "SamlJitHandler"); set => AssignParent("SamlJitHandler", value); }
+    public Apex.SObjects.User ExecutionUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ExecutionUser"); set => AssignParent("ExecutionUser", value); }
+}
+
 public partial class NavigationLinkSet : SObject
 {
     public NavigationLinkSet() : base("NavigationLinkSet") { }
@@ -3727,6 +4037,32 @@ public partial class AccountChangeEvent : SObject
     public string ShippingCountryCode { get => GeneratedFieldAccess.Text(get("ShippingCountryCode")); set => put("ShippingCountryCode", value); }
     public string ShippingStateCode { get => GeneratedFieldAccess.Text(get("ShippingStateCode")); set => put("ShippingStateCode", value); }
     public string NameLocal { get => GeneratedFieldAccess.Text(get("NameLocal")); set => put("NameLocal", value); }
+    public bool? IsPersonAccount { get => GeneratedFieldAccess.Flag(get("IsPersonAccount")); set => put("IsPersonAccount", value); }
+    public ID PersonContactId { get => GeneratedFieldAccess.Ref(get("PersonContactId")); set => put("PersonContactId", value); }
+    public string PersonEmail { get => GeneratedFieldAccess.Text(get("PersonEmail")); set => put("PersonEmail", value); }
+    public string personEmail { get => GeneratedFieldAccess.Text(get("PersonEmail")); set => put("PersonEmail", value); }
+    public string PersonTitle { get => GeneratedFieldAccess.Text(get("PersonTitle")); set => put("PersonTitle", value); }
+    public string PersonDepartment { get => GeneratedFieldAccess.Text(get("PersonDepartment")); set => put("PersonDepartment", value); }
+    public Date PersonBirthdate { get => GeneratedFieldAccess.Day(get("PersonBirthdate")); set => put("PersonBirthdate", value); }
+    public string PersonMobilePhone { get => GeneratedFieldAccess.Text(get("PersonMobilePhone")); set => put("PersonMobilePhone", value); }
+    public string PersonHomePhone { get => GeneratedFieldAccess.Text(get("PersonHomePhone")); set => put("PersonHomePhone", value); }
+    public string PersonOtherPhone { get => GeneratedFieldAccess.Text(get("PersonOtherPhone")); set => put("PersonOtherPhone", value); }
+    public string PersonAssistantName { get => GeneratedFieldAccess.Text(get("PersonAssistantName")); set => put("PersonAssistantName", value); }
+    public string PersonAssistantPhone { get => GeneratedFieldAccess.Text(get("PersonAssistantPhone")); set => put("PersonAssistantPhone", value); }
+    public string PersonLeadSource { get => GeneratedFieldAccess.Text(get("PersonLeadSource")); set => put("PersonLeadSource", value); }
+    public bool? PersonHasOptedOutOfEmail { get => GeneratedFieldAccess.Flag(get("PersonHasOptedOutOfEmail")); set => put("PersonHasOptedOutOfEmail", value); }
+    public bool? PersonHasOptedOutOfFax { get => GeneratedFieldAccess.Flag(get("PersonHasOptedOutOfFax")); set => put("PersonHasOptedOutOfFax", value); }
+    public bool? PersonDoNotCall { get => GeneratedFieldAccess.Flag(get("PersonDoNotCall")); set => put("PersonDoNotCall", value); }
+    public string PersonMailingStreet { get => GeneratedFieldAccess.Text(get("PersonMailingStreet")); set => put("PersonMailingStreet", value); }
+    public string PersonMailingCity { get => GeneratedFieldAccess.Text(get("PersonMailingCity")); set => put("PersonMailingCity", value); }
+    public string PersonMailingState { get => GeneratedFieldAccess.Text(get("PersonMailingState")); set => put("PersonMailingState", value); }
+    public string PersonMailingPostalCode { get => GeneratedFieldAccess.Text(get("PersonMailingPostalCode")); set => put("PersonMailingPostalCode", value); }
+    public string PersonMailingCountry { get => GeneratedFieldAccess.Text(get("PersonMailingCountry")); set => put("PersonMailingCountry", value); }
+    public string PersonOtherStreet { get => GeneratedFieldAccess.Text(get("PersonOtherStreet")); set => put("PersonOtherStreet", value); }
+    public string PersonOtherCity { get => GeneratedFieldAccess.Text(get("PersonOtherCity")); set => put("PersonOtherCity", value); }
+    public string PersonOtherState { get => GeneratedFieldAccess.Text(get("PersonOtherState")); set => put("PersonOtherState", value); }
+    public string PersonOtherPostalCode { get => GeneratedFieldAccess.Text(get("PersonOtherPostalCode")); set => put("PersonOtherPostalCode", value); }
+    public string PersonOtherCountry { get => GeneratedFieldAccess.Text(get("PersonOtherCountry")); set => put("PersonOtherCountry", value); }
 }
 
 public partial class ContactChangeEvent : SObject
@@ -3793,6 +4129,7 @@ public partial class ContactChangeEvent : SObject
     public Datetime LastCUUpdateDate { get => GeneratedFieldAccess.Stamp(get("LastCUUpdateDate")); set => put("LastCUUpdateDate", value); }
     public string FirstNameLocal { get => GeneratedFieldAccess.Text(get("FirstNameLocal")); set => put("FirstNameLocal", value); }
     public string LastNameLocal { get => GeneratedFieldAccess.Text(get("LastNameLocal")); set => put("LastNameLocal", value); }
+    public bool? IsPersonAccount { get => GeneratedFieldAccess.Flag(get("IsPersonAccount")); set => put("IsPersonAccount", value); }
 }
 
 public partial class OpportunityChangeEvent : SObject

@@ -101,13 +101,14 @@ public static partial class SchemaCatalog
         var map = new Map<string, SObjectType>();
         foreach (var pair in Types)
         {
+            if (Dormant.Count > 0 && Dormant.Contains(pair.Key)) continue;
             map.put(pair.Key, pair.Value);
         }
 
         return map;
     }
 
-    public static bool Contains(string apiName) => !string.IsNullOrWhiteSpace(apiName) && Types.ContainsKey(apiName);
+    public static bool Contains(string apiName) => !string.IsNullOrWhiteSpace(apiName) && ((Types.ContainsKey(apiName) && Dormant.Count == 0) || Materialize(apiName));
 
     public static SObjectType GetType(string apiName)
     {
@@ -117,10 +118,14 @@ public static partial class SchemaCatalog
         }
 
         if (apiName is "LocationSObject" or "AddressSObject") apiName = apiName.Substring(0, apiName.Length - 7);
+        if (Aliases.Count > 0 && Aliases.TryGetValue(apiName, out var aliased)) apiName = aliased;
         if (Types.TryGetValue(apiName, out var type))
         {
+            if (Dormant.Count > 0) Wake(apiName);
             return type;
         }
+
+        if (Materialize(apiName)) return Types[apiName];
 
         RegisterCustom(apiName);
         return Types[apiName];
@@ -128,6 +133,8 @@ public static partial class SchemaCatalog
 
     public static SObject NewSObject(string apiName)
     {
+        if (Aliases.Count > 0 && apiName != null && Aliases.TryGetValue(apiName, out var aliased)) apiName = aliased;
+        if (apiName != null && !Types.ContainsKey(apiName)) Materialize(apiName);
         var canonical = Types.Keys.FirstOrDefault(k => string.Equals(k, apiName, StringComparison.OrdinalIgnoreCase)) ?? apiName;
         if (Factories.TryGetValue(canonical, out var factory))
         {
@@ -372,6 +379,7 @@ public static partial class SchemaCatalog
         var type = new SObjectType(name, prefix, fields, children, isCustom);
         Types[name] = type;
         PrefixToName[prefix] = name;
+        RollupRuntime.Index(name, fields);
     }
 
     private static FieldDef[] CommonFields(string objectName) => new[]

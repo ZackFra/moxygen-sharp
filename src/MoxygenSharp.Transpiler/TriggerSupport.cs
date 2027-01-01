@@ -33,6 +33,14 @@ public static class TriggerSupport
         }
 
         var body = source.Substring(open + 1, close - open - 1);
+        if (Regex.IsMatch(body, @"\b(private|public|static|final)\b", RegexOptions.IgnoreCase))
+        {
+            var masked = SourceScanner.Mask(body, false);
+            body = SourceScanner.Apply(body, Regex.Matches(masked, @"(?<![\w.])(?:(?:private|public|static|final)\s+)+(?=[A-Za-z_][\w.]*(?:\s*<[^;{}()]*>)?\s+[A-Za-z_]\w*\s*[=;])", RegexOptions.IgnoreCase)
+                .Where(x => { var b = SourceScanner.PrevNonSpace(masked, x.Index - 1); return b < 0 || masked[b] is ';' or '{' or '}'; })
+                .Select(x => (x.Index, x.Length, "")).ToList());
+        }
+
         var events = match.Groups[3].Value
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(value => Regex.Replace(value, @"\s+", " ").Trim().ToLowerInvariant())

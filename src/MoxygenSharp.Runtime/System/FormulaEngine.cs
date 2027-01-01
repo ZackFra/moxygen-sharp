@@ -48,6 +48,8 @@ public static partial class FormulaRuntime
             return null;
         }
 
+        if (record.MissingParent) return null;
+
         if (RollupRuntime.IsRollup(record.ApiName, fieldName))
         {
             return RollupRuntime.Read(record, fieldName);
@@ -2211,7 +2213,7 @@ public static partial class FormulaRuntime
 
     private static string CanonicalTypeName(string identifier)
     {
-        if (string.IsNullOrWhiteSpace(identifier) || !SchemaCatalog.Contains(identifier))
+        if (string.IsNullOrWhiteSpace(identifier) || !SchemaCatalog.IsRegistered(identifier))
         {
             return null;
         }

@@ -7,7 +7,6 @@ namespace MoxygenSharp.Transpiler;
 // generated MoxygenFields() accessors.
 internal sealed partial class StandardFieldRewriter
 {
-    private const string Access = "MoxygenFields().";
     private const string TypePattern = @"[A-Za-z_][\w\.]*(?:<[\w\.<>,\s\?]+>)?\??";
     private static readonly Regex AccessPattern = new(@"(\??)\s*\.\s*([A-Za-z]\w*__[cCrR])\b(?!\s*\()", RegexOptions.Compiled);
     private static readonly Regex Declaration = new(@"(?<![\w\.])(" + TypePattern + @")\s+(@?\w+)\s*(?==(?!=)|;|,|\)|\{|\bin\b)", RegexOptions.Compiled);
@@ -36,7 +35,7 @@ internal sealed partial class StandardFieldRewriter
 
     public void Rewrite(IReadOnlyList<string> files)
     {
-        var sources = files.ToDictionary(file => file, File.ReadAllText);
+        var sources = files.Distinct().ToDictionary(file => file, File.ReadAllText);
         foreach (var code in sources.Values)
         {
             Index(SourceScanner.Mask(code, true));
@@ -226,7 +225,7 @@ internal sealed partial class StandardFieldRewriter
         foreach (Match match in Initializer.Matches(masked))
         {
             if (match.Index < at) continue;
-            var owner = StandardSchema.Canonical(match.Groups[1].Value);
+            var owner = strict ? match.Groups[1].Value : StandardSchema.Canonical(match.Groups[1].Value);
             if (owner == null || !members.TryGetValue(owner, out var map)) continue;
             var open = match.Index + match.Length - 1;
             var close = SourceScanner.FindClose(masked, open);

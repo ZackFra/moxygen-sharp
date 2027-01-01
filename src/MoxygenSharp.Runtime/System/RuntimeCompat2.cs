@@ -186,9 +186,16 @@ public static partial class RelationshipAccess
 {
     // Reading a field through a null relationship yields null in Apex.
     public static T Through<T>(SObject record, string relationship) where T : SObject =>
-        Parent<T>(record, relationship) ?? (T)Activator.CreateInstance(typeof(T));
+        Parent<T>(record, relationship) ?? Missing<T>();
 
-    public static T Through<T>(T parent) where T : SObject => parent ?? (T)Activator.CreateInstance(typeof(T));
+    public static T Through<T>(T parent) where T : SObject => parent ?? Missing<T>();
+
+    private static T Missing<T>() where T : SObject
+    {
+        var record = (T)Activator.CreateInstance(typeof(T));
+        record.MissingParent = true;
+        return record;
+    }
 
     public static T MxThrough<T>(this SObject record, string relationship) where T : SObject => Through<T>(record, relationship);
 

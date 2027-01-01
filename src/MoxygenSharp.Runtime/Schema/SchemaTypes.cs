@@ -126,9 +126,9 @@ public partial class DescribeSObjectResult
     public DescribeSObjectResult(SObjectType token, string name, string keyPrefix, FieldDef[] fields, ChildRelationshipDef[] children, bool isCustom)
     {
         this.token = token;
-        this.name = name;
-        this.keyPrefix = keyPrefix;
-        this.custom = isCustom;
+        objectName = name;
+        prefix = keyPrefix;
+        customFlag = isCustom;
         var fieldMap = new Map<string, SObjectField>(StringComparer.OrdinalIgnoreCase);
         foreach (var field in fields)
         {
@@ -140,13 +140,16 @@ public partial class DescribeSObjectResult
     }
 
     private readonly SObjectType token;
-    private readonly string name;
-    private readonly string keyPrefix;
-    private readonly bool custom;
+    public string name => objectName;
+    public string keyPrefix => prefix;
+    public bool custom => customFlag;
+    private readonly string objectName;
+    private readonly string prefix;
+    private readonly bool customFlag;
     public FieldMapView fields { get; }
     private readonly List<ChildRelationship> children;
 
-    public string getName() => name;
+    public string getName() => objectName;
     public string getLabel() => ObjectMetadata.For(name)?.Label ?? name;
     public bool isCustomSetting() => !string.IsNullOrWhiteSpace(SchemaCatalog.GetCustomSettingsType(name));
     public string getPluralLabel() => getLabelPlural();
@@ -453,7 +456,7 @@ public partial class DescribeFieldResult
         var list = new List<SObjectType>();
         if (field.Name == "TargetObjectId" && field.ObjectName is "ProcessInstance" or "ProcessInstanceHistory")
         {
-            foreach (var name in SchemaCatalog.ApprovalTargetNames()) list.add(SchemaCatalog.GetType(name));
+            foreach (var name in SchemaCatalog.ApprovalTargetNames()) list.add(SchemaCatalog.GetReferenced(name));
             return list;
         }
 
@@ -474,11 +477,11 @@ public partial class ChildRelationship
     private readonly ChildRelationshipDef def;
     public ChildRelationship(ChildRelationshipDef def, SObjectType parent) { this.def = def; }
     public string getRelationshipName() => def.RelationshipName;
-    public SObjectType getChildSObject() => SchemaCatalog.GetType(def.ChildObject);
+    public SObjectType getChildSObject() => SchemaCatalog.GetReferenced(def.ChildObject);
     public SObjectField getField() => getChildSObject().getDescribe().fields.getMap().get(def.FieldName);
 }
 
-public class RecordTypeInfo
+public partial class RecordTypeInfo
 {
     private readonly RecordTypeDef info;
 
