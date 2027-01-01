@@ -301,6 +301,17 @@ public static class FormulaRuntime
             return;
         }
 
+        if (IsSyntheticGlobal(globalName))
+        {
+            var syntheticField = CanonicalSyntheticGlobalField(globalName, member);
+            if (!properties.ContainsKey(syntheticField))
+            {
+                properties[syntheticField] = GlobalMemberType(globalName, syntheticField);
+            }
+
+            return;
+        }
+
         var globalField = CanonicalGlobalField(globalName, member);
         if (!properties.ContainsKey(globalField))
         {
@@ -315,7 +326,8 @@ public static class FormulaRuntime
             return UserFieldTypes();
         }
 
-        if (string.Equals(globalName, "$Setup", StringComparison.Ordinal))
+        if (string.Equals(globalName, "$Setup", StringComparison.Ordinal)
+            || IsSyntheticGlobal(globalName))
         {
             return new Dictionary<string, object>(StringComparer.Ordinal);
         }
@@ -327,6 +339,17 @@ public static class FormulaRuntime
 
     private static Dictionary<string, object> GlobalMemberType(string globalName, string fieldName)
     {
+        if (string.Equals(globalName, "$System", StringComparison.Ordinal)
+            && string.Equals(fieldName, "OriginDateTime", StringComparison.Ordinal))
+        {
+            return new Dictionary<string, object> { ["type"] = "datetime" };
+        }
+
+        if (string.Equals(globalName, "$Permission", StringComparison.Ordinal))
+        {
+            return new Dictionary<string, object> { ["type"] = "boolean" };
+        }
+
         if (!TryGlobalSObject(globalName, out var objectName))
         {
             return new Dictionary<string, object> { ["type"] = "string" };
@@ -647,6 +670,13 @@ public static class FormulaRuntime
             return;
         }
 
+        if (IsSyntheticGlobal(globalName))
+        {
+            var syntheticField = CanonicalSyntheticGlobalField(globalName, member);
+            nested[syntheticField] = ContextValue(SyntheticGlobalValue(globalName, syntheticField), SyntheticGlobalDisplayType(globalName, syntheticField));
+            return;
+        }
+
         var globalField = CanonicalGlobalField(globalName, member);
         var record = LoadGlobalRecord(globalName);
         if (record == null)
@@ -853,6 +883,13 @@ public static class FormulaRuntime
                     output.Append(settingName);
                     pathObject = settingName;
                     pathTargets = new[] { settingName };
+                    afterDot = false;
+                }
+                else if (afterDot && IsSyntheticGlobal(pathObject))
+                {
+                    output.Append(CanonicalSyntheticGlobalField(pathObject, identifier));
+                    pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
                 else if (afterDot && TryGlobalSObject(pathObject, out _))
@@ -1114,7 +1151,177 @@ public static class FormulaRuntime
             return true;
         }
 
+        if (string.Equals(identifier, "$Api", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$Api";
+            return true;
+        }
+
+        if (string.Equals(identifier, "$System", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$System";
+            return true;
+        }
+
+        if (string.Equals(identifier, "$Permission", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$Permission";
+            return true;
+        }
+
         return false;
+    }
+
+    private static bool IsSyntheticGlobal(string globalName) =>
+        string.Equals(globalName, "$Api", StringComparison.Ordinal)
+        || string.Equals(globalName, "$System", StringComparison.Ordinal)
+        || string.Equals(globalName, "$Permission", StringComparison.Ordinal);
+
+    private static string CanonicalSyntheticGlobalField(string globalName, string identifier)
+    {
+        if (string.Equals(globalName, "$Api", StringComparison.Ordinal))
+        {
+            return CanonicalApiField(identifier);
+        }
+
+        if (string.Equals(globalName, "$System", StringComparison.Ordinal)
+            && string.Equals(identifier, "OriginDateTime", StringComparison.OrdinalIgnoreCase))
+        {
+            return "OriginDateTime";
+        }
+
+        return identifier;
+    }
+
+    private static string CanonicalApiField(string identifier)
+    {
+        if (string.Equals(identifier, "Session_ID", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Session_ID";
+        }
+
+        if (TryApiServerUrl(identifier, out var kind, out var versionCode))
+        {
+            return kind + "_" + versionCode;
+        }
+
+        return identifier;
+    }
+
+    // Salesforce encodes the SOAP API version in the merge-field suffix:
+    // $Api.Enterprise_Server_URL_140 is version 14.0 and $Api.Partner_Server_URL_90 is version 9.0.
+    private static bool TryApiServerUrl(string identifier, out string kind, out string versionCode)
+    {
+        kind = null;
+        versionCode = null;
+        if (string.IsNullOrWhiteSpace(identifier))
+        {
+            return false;
+        }
+
+        const string enterprise = "Enterprise_Server_URL_";
+        const string partner = "Partner_Server_URL_";
+        string prefix = null;
+        if (identifier.StartsWith(enterprise, StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = enterprise;
+            kind = "Enterprise_Server_URL";
+        }
+        else if (identifier.StartsWith(partner, StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = partner;
+            kind = "Partner_Server_URL";
+        }
+
+        if (prefix == null)
+        {
+            return false;
+        }
+
+        versionCode = identifier.Substring(prefix.Length);
+        if (versionCode.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var character in versionCode)
+        {
+            if (!char.IsDigit(character))
+            {
+                kind = null;
+                versionCode = null;
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static DisplayType SyntheticGlobalDisplayType(string globalName, string fieldName)
+    {
+        if (string.Equals(globalName, "$System", StringComparison.Ordinal)
+            && string.Equals(fieldName, "OriginDateTime", StringComparison.Ordinal))
+        {
+            return DisplayType.DATETIME;
+        }
+
+        if (string.Equals(globalName, "$Permission", StringComparison.Ordinal))
+        {
+            return DisplayType.BOOLEAN;
+        }
+
+        return DisplayType.STRING;
+    }
+
+    private static object SyntheticGlobalValue(string globalName, string fieldName)
+    {
+        if (string.Equals(globalName, "$System", StringComparison.Ordinal)
+            && string.Equals(fieldName, "OriginDateTime", StringComparison.Ordinal))
+        {
+            return Datetime.newInstanceGmt(1900, 1, 1, 0, 0, 0);
+        }
+
+        if (string.Equals(globalName, "$Api", StringComparison.Ordinal))
+        {
+            return CurrentApiValue(fieldName);
+        }
+
+        if (string.Equals(globalName, "$Permission", StringComparison.Ordinal))
+        {
+            return CustomPermissionRuntime.Has(fieldName);
+        }
+
+        return null;
+    }
+
+    private static object CurrentApiValue(string fieldName)
+    {
+        if (string.Equals(fieldName, "Session_ID", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getSessionId();
+        }
+
+        if (!TryApiServerUrl(fieldName, out var kind, out var versionCode)
+            || !TryApiVersion(versionCode, out var version))
+        {
+            return null;
+        }
+
+        var soapKind = string.Equals(kind, "Enterprise_Server_URL", StringComparison.Ordinal) ? "c" : "u";
+        var organizationId = UserInfo.getOrganizationId()?.ToString() ?? "00D000000000001";
+        return "https://local.moxygen.sharp/services/Soap/" + soapKind + "/" + version + "/" + organizationId;
+    }
+
+    private static bool TryApiVersion(string versionCode, out string version)
+    {
+        version = null;
+        if (!int.TryParse(versionCode, NumberStyles.None, CultureInfo.InvariantCulture, out var encoded) || encoded <= 0)
+        {
+            return false;
+        }
+
+        version = (encoded / 10).ToString(CultureInfo.InvariantCulture) + "." + (encoded % 10).ToString(CultureInfo.InvariantCulture);
+        return true;
     }
 
     private static bool TryGlobalSObject(string globalName, out string objectName)

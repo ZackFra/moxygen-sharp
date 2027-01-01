@@ -163,6 +163,26 @@ public static class UserInfo
     public static string getUiThemeDisplayed() => "Theme4d";
 }
 
+// Local assignment store for $Permission. Unassigned custom permissions
+// evaluate as false. Names are matched case-insensitively.
+public static class CustomPermissionRuntime
+{
+    private static readonly HashSet<string> Assigned = new(StringComparer.OrdinalIgnoreCase);
+
+    public static bool Has(string name) =>
+        !string.IsNullOrWhiteSpace(name) && Assigned.Contains(name);
+
+    public static void Assign(string name)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            Assigned.Add(name);
+        }
+    }
+
+    public static void Reset() => Assigned.Clear();
+}
+
 public class TimeZone
 {
     private readonly string id;
@@ -209,6 +229,11 @@ public static class Test
     {
         handler?.onInstall(new LocalInstallContext(version, version != null, isPush));
     }
+
+    // Salesforce tests assign a custom permission by inserting SetupEntityAccess
+    // and PermissionSetAssignment rows. This runtime has no CustomPermission or
+    // SetupEntityAccess store, so tests use this local hook instead.
+    public static void assignCustomPermission(string name) => CustomPermissionRuntime.Assign(name);
 }
 
 public class Type

@@ -110,4 +110,43 @@ private class CoverageFormulaGlobalTest {
         CoverageFormula__c updated = [SELECT SetupFlag__c FROM CoverageFormula__c WHERE Id = :record.Id];
         Assert.areEqual('Off', updated.SetupFlag__c, 'setup follows updated hierarchy setting');
     }
+
+    @IsTest
+    static void apiSystemAndPermissionGlobalsEvaluate() {
+        CoverageFormula__c record = new CoverageFormula__c();
+        record.Name = 'Api System Permission';
+        insert record;
+
+        Datetime origin = Datetime.newInstanceGmt(1900, 1, 1, 0, 0, 0);
+        String partnerUrl = 'https://local.moxygen.sharp/services/Soap/u/9.0/' + UserInfo.getOrganizationId();
+
+        Assert.areEqual(origin, record.OriginDateTime__c, 'in-memory origin datetime');
+        Assert.areEqual(UserInfo.getSessionId(), record.ApiSessionId__c, 'in-memory session id');
+        Assert.areEqual(false, record.PermissionMissing__c, 'in-memory missing custom permission is false');
+        Assert.areEqual(false, record.PermissionAssigned__c, 'in-memory unassigned custom permission is false');
+
+        CoverageFormula__c found = [SELECT OriginDateTime__c, LowerOriginDateTime__c, ApiSessionId__c, LowerApiSessionId__c, ApiPartnerUrl90__c, PermissionMissing__c, PermissionAssigned__c, LowerPermissionAssigned__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        Assert.areEqual(origin, found.OriginDateTime__c, 'system origin datetime');
+        Assert.areEqual(origin, found.LowerOriginDateTime__c, 'lowercase system origin datetime');
+        Assert.areEqual(1900, found.OriginDateTime__c.yearGmt(), 'origin datetime year');
+        Assert.areEqual(1, found.OriginDateTime__c.monthGmt(), 'origin datetime month');
+        Assert.areEqual(1, found.OriginDateTime__c.dayGmt(), 'origin datetime day');
+        Assert.areEqual(UserInfo.getSessionId(), found.ApiSessionId__c, 'api session id');
+        Assert.areEqual('local-session', found.ApiSessionId__c, 'session id matches the local runtime session');
+        Assert.areEqual(UserInfo.getSessionId(), found.LowerApiSessionId__c, 'lowercase api session id');
+        Assert.areEqual(partnerUrl, found.ApiPartnerUrl90__c, 'partner server url version 9.0');
+        Assert.areEqual(false, found.PermissionMissing__c, 'missing custom permission is false');
+        Assert.areEqual(false, found.PermissionAssigned__c, 'unassigned custom permission is false');
+        Assert.areEqual(origin, found.get('OriginDateTime__c'), 'dynamic origin datetime formula read');
+        Assert.areEqual(UserInfo.getSessionId(), found.get('ApiSessionId__c'), 'dynamic session id formula read');
+        Assert.areEqual(false, found.get('PermissionAssigned__c'), 'dynamic unassigned permission formula read');
+
+        Test.assignCustomPermission('CoverageAccess');
+
+        CoverageFormula__c assigned = [SELECT PermissionMissing__c, PermissionAssigned__c, LowerPermissionAssigned__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        Assert.areEqual(true, assigned.PermissionAssigned__c, 'assigned custom permission is true');
+        Assert.areEqual(true, assigned.LowerPermissionAssigned__c, 'lowercase assigned custom permission is true');
+        Assert.areEqual(false, assigned.PermissionMissing__c, 'other custom permissions stay false');
+        Assert.areEqual(true, assigned.get('PermissionAssigned__c'), 'dynamic assigned permission formula read');
+    }
 }
