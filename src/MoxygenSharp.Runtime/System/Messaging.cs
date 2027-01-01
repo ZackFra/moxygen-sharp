@@ -57,6 +57,34 @@ public class Messaging
         return rendered;
     }
 
+    public static List<RenderEmailTemplateBodyResult> renderEmailTemplate(string whoId, string whatId, List<string> bodies)
+    {
+        var results = new List<RenderEmailTemplateBodyResult>();
+        var items = bodies ?? new List<string>();
+        if (items.size() == 0)
+        {
+            return results;
+        }
+
+        var who = LoadRecord(ParseId(whoId));
+        var what = LoadRecord(ParseId(whatId));
+        var rows = (who != null ? 1 : 0) + (what != null ? 1 : 0);
+        foreach (var body in items)
+        {
+            // Salesforce counts one SOQL query per supplied body.
+            Limits.recordQuery(rows);
+            var result = new RenderEmailTemplateBodyResult();
+            result.success = true;
+            result.mergedBody = RenderMergeFields(body, who, what);
+            results.add(result);
+        }
+
+        return results;
+    }
+
+    public static List<RenderEmailTemplateBodyResult> renderEmailTemplate(string whoId, string whatId, string[] bodies) =>
+        renderEmailTemplate(whoId, whatId, CopyBodies(bodies));
+
     public static SendEmailResult[] sendEmail(SingleEmailMessage[] messages) => sendEmail(messages, true);
 
     public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages) => sendEmail(messages, true);
@@ -168,6 +196,28 @@ public class Messaging
         public string getStatusCode() => statusCode;
         public string getTargetObjectId() => targetObjectId;
         public List<string> getFields() => new();
+    }
+
+    public class RenderEmailTemplateBodyResult
+    {
+        public bool success { get; set; }
+        public string mergedBody { get; set; }
+        public List<RenderEmailTemplateError> errors { get; set; } = new();
+        public bool getSuccess() => success;
+        public string getMergedBody() => mergedBody;
+        public List<RenderEmailTemplateError> getErrors() => errors ?? new List<RenderEmailTemplateError>();
+    }
+
+    public class RenderEmailTemplateError
+    {
+        public string fieldName { get; set; }
+        public string message { get; set; }
+        public int offset { get; set; } = -1;
+        public string statusCode { get; set; }
+        public string getFieldName() => fieldName;
+        public string getMessage() => message;
+        public int getOffset() => offset;
+        public string getStatusCode() => statusCode;
     }
 
     public class EmailFileAttachment
@@ -870,6 +920,20 @@ public class Messaging
             // Moxygen DataStore.getById throws when that SObject type has no rows yet.
             return null;
         }
+    }
+
+    private static List<string> CopyBodies(string[] bodies)
+    {
+        var copy = new List<string>();
+        if (bodies != null)
+        {
+            foreach (var body in bodies)
+            {
+                copy.add(body);
+            }
+        }
+
+        return copy;
     }
 
     private static ID ParseId(string value)
