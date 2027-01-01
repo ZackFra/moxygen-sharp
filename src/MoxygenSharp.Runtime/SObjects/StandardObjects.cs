@@ -464,7 +464,20 @@ public class EmailTemplate : SObject
     public new string Name { get => get("Name") as string; set => put("Name", value); }
     public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
     public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
-    public string Body { get => get("Body") as string; set => put("Body", value); }
+    public string Body
+    {
+        get
+        {
+            var value = get("Body");
+            if (value is Apex.System.Blob blob)
+            {
+                return blob.toString();
+            }
+
+            return value as string ?? value?.ToString();
+        }
+        set => put("Body", value);
+    }
 }
 public class Quote : SObject
 {

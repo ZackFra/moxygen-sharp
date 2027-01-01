@@ -1,3 +1,5 @@
+using global::System.Text.RegularExpressions;
+
 namespace Apex.System;
 
 public class Messaging
@@ -14,17 +16,43 @@ public class Messaging
     }
 
     private static readonly List<SingleEmailMessage> Sent = new();
+    private static readonly List<MassEmailMessage> SentMass = new();
+    private static readonly Regex MergeFieldPattern = new(@"\{!\s*([^}]+?)\s*\}", RegexOptions.CultureInvariant);
 
     public static List<SingleEmailMessage> sentEmails() => new(Sent);
 
-    public static void reset() => Sent.clear();
+    public static List<MassEmailMessage> sentMassEmails() => new(SentMass);
+
+    public static void reset()
+    {
+        Sent.clear();
+        SentMass.clear();
+    }
+
+    public static SingleEmailMessage renderStoredEmailTemplate(string templateId, string whoId, string whatId) =>
+        renderStoredEmailTemplate(ParseId(templateId), ParseId(whoId), ParseId(whatId));
 
     public static SingleEmailMessage renderStoredEmailTemplate(ID templateId, ID whoId, ID whatId)
     {
+        var template = LoadEmailTemplate(templateId);
+        var who = LoadRecord(whoId);
+        var what = LoadRecord(whatId);
+        Limits.recordQuery(1 + (who != null ? 1 : 0) + (what != null ? 1 : 0));
+
         var rendered = new SingleEmailMessage();
-        rendered.setSubject("Template");
-        rendered.setHtmlBody(string.Empty);
-        rendered.setPlainTextBody(string.Empty);
+        rendered.setTemplateId(templateId);
+        rendered.setTargetObjectId(whoId);
+        rendered.setWhatId(whatId);
+        if (!string.IsNullOrEmpty(template.Name))
+        {
+            rendered.setTemplateName(template.Name);
+        }
+
+        var subject = RenderMergeFields(FieldText(template, "Subject"), who, what);
+        var body = RenderMergeFields(FieldText(template, "Body"), who, what);
+        rendered.setSubject(subject);
+        rendered.setPlainTextBody(body);
+        rendered.setHtmlBody(LooksLikeHtml(body) ? body : string.Empty);
         return rendered;
     }
 
@@ -53,7 +81,42 @@ public class Messaging
         {
             foreach (var message in messages)
             {
+                ApplyTemplateIfNeeded(message);
                 Sent.add(message);
+                results.add(new SendEmailResult { success = true });
+            }
+        }
+
+        return results.ToArray();
+    }
+
+    public static SendEmailResult[] sendEmail(MassEmailMessage[] messages) => sendEmail(messages, true);
+
+    public static SendEmailResult[] sendEmail(List<MassEmailMessage> messages) => sendEmail(messages, true);
+
+    public static SendEmailResult[] sendEmail(MassEmailMessage[] messages, bool allOrNothing)
+    {
+        var list = new List<MassEmailMessage>();
+        if (messages != null)
+        {
+            foreach (var message in messages)
+            {
+                list.add(message);
+            }
+        }
+
+        return sendEmail(list, allOrNothing);
+    }
+
+    public static SendEmailResult[] sendEmail(List<MassEmailMessage> messages, bool allOrNothing)
+    {
+        var results = new List<SendEmailResult>();
+        if (messages != null)
+        {
+            foreach (var message in messages)
+            {
+                CaptureMassEmail(message);
+                SentMass.add(message);
                 results.add(new SendEmailResult { success = true });
             }
         }
@@ -237,4 +300,328 @@ public class Messaging
             return copy;
         }
     }
+
+    public class MassEmailMessage
+    {
+        private string description;
+        private string templateId;
+        private List<ID> targetObjectIds = new();
+        private List<ID> whatIds = new();
+        private bool saveAsActivity = true;
+        private bool useSignature = true;
+        private string senderDisplayName;
+        private string replyTo;
+
+        public void setDescription(string value) => description = value;
+        public string getDescription() => description;
+        public void setTemplateId(ID value) => templateId = value?.ToString();
+        public void setTemplateId(string value) => templateId = value;
+        public string getTemplateId() => templateId;
+        public void setTargetObjectIds(ID[] values) => targetObjectIds = CopyIds(values);
+        public void setTargetObjectIds(List<ID> values) => targetObjectIds = CopyIds(values);
+        public void setTargetObjectIds(string[] values) => targetObjectIds = CopyIds(values);
+        public void setTargetObjectIds(List<string> values) => targetObjectIds = CopyIds(values);
+        public List<ID> getTargetObjectIds() => targetObjectIds;
+        public void setWhatIds(ID[] values) => whatIds = CopyIds(values);
+        public void setWhatIds(List<ID> values) => whatIds = CopyIds(values);
+        public void setWhatIds(string[] values) => whatIds = CopyIds(values);
+        public void setWhatIds(List<string> values) => whatIds = CopyIds(values);
+        public List<ID> getWhatIds() => whatIds;
+        public void setSaveAsActivity(bool value) => saveAsActivity = value;
+        public bool getSaveAsActivity() => saveAsActivity;
+        public void setUseSignature(bool value) => useSignature = value;
+        public bool getUseSignature() => useSignature;
+        public void setSenderDisplayName(string value) => senderDisplayName = value;
+        public string getSenderDisplayName() => senderDisplayName;
+        public void setReplyTo(string value) => replyTo = value;
+        public string getReplyTo() => replyTo;
+
+        private static List<ID> CopyIds(IEnumerable<ID> values)
+        {
+            var copy = new List<ID>();
+            if (values != null)
+            {
+                foreach (var value in values)
+                {
+                    copy.add(value);
+                }
+            }
+
+            return copy;
+        }
+
+        private static List<ID> CopyIds(IEnumerable<string> values)
+        {
+            var copy = new List<ID>();
+            if (values != null)
+            {
+                foreach (var value in values)
+                {
+                    copy.add(value);
+                }
+            }
+
+            return copy;
+        }
+    }
+
+    private static void ApplyTemplateIfNeeded(SingleEmailMessage message)
+    {
+        if (message == null)
+        {
+            return;
+        }
+
+        var templateId = ParseId(message.getTemplateId());
+        if (templateId == null)
+        {
+            return;
+        }
+
+        var needsSubject = string.IsNullOrEmpty(message.getSubject());
+        var needsPlain = string.IsNullOrEmpty(message.getPlainTextBody());
+        var needsHtml = string.IsNullOrEmpty(message.getHtmlBody());
+        if (!needsSubject && !needsPlain && !needsHtml)
+        {
+            return;
+        }
+
+        SingleEmailMessage rendered;
+        try
+        {
+            rendered = renderStoredEmailTemplate(templateId, ParseId(message.getTargetObjectId()), ParseId(message.getWhatId()));
+        }
+        catch (QueryException)
+        {
+            return;
+        }
+
+        if (needsSubject)
+        {
+            message.setSubject(rendered.getSubject());
+        }
+
+        if (needsPlain)
+        {
+            message.setPlainTextBody(rendered.getPlainTextBody());
+        }
+
+        if (needsHtml)
+        {
+            message.setHtmlBody(rendered.getHtmlBody());
+        }
+
+        if (string.IsNullOrEmpty(message.getTemplateName()) && !string.IsNullOrEmpty(rendered.getTemplateName()))
+        {
+            message.setTemplateName(rendered.getTemplateName());
+        }
+    }
+
+    private static void CaptureMassEmail(MassEmailMessage message)
+    {
+        if (message == null)
+        {
+            return;
+        }
+
+        var templateId = ParseId(message.getTemplateId());
+        var targets = message.getTargetObjectIds() ?? new List<ID>();
+        var whatIds = message.getWhatIds() ?? new List<ID>();
+        for (var i = 0; i < targets.size(); i++)
+        {
+            var whoId = targets[i];
+            var whatId = i < whatIds.size() ? whatIds[i] : null;
+            var rendered = templateId == null
+                ? new SingleEmailMessage()
+                : renderStoredEmailTemplate(templateId, whoId, whatId);
+            rendered.setTargetObjectId(whoId);
+            rendered.setWhatId(whatId);
+            rendered.setSaveAsActivity(message.getSaveAsActivity());
+            rendered.setUseSignature(message.getUseSignature());
+            rendered.setSenderDisplayName(message.getSenderDisplayName());
+            rendered.setReplyTo(message.getReplyTo());
+            Sent.add(rendered);
+        }
+    }
+
+    private static SObject LoadEmailTemplate(ID templateId)
+    {
+        if (templateId == null)
+        {
+            throw new QueryException("Email template id is required");
+        }
+
+        var template = SafeGetById(templateId);
+        if (template == null || !string.Equals(template.ApiName, "EmailTemplate", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new QueryException("List has no rows for assignment to SObject");
+        }
+
+        return template;
+    }
+
+    private static SObject LoadRecord(ID id) => SafeGetById(id);
+
+    private static SObject SafeGetById(ID id)
+    {
+        if (id == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return LocalDatabase.GetById(id);
+        }
+        catch (global::System.Exception)
+        {
+            // Moxygen DataStore.getById throws when that SObject type has no rows yet.
+            return null;
+        }
+    }
+
+    private static ID ParseId(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        return ID.valueOf(value);
+    }
+
+    private static string FieldText(SObject record, string fieldName)
+    {
+        var value = record?.get(fieldName);
+        return FormatMergeValue(value);
+    }
+
+    private static string RenderMergeFields(string content, SObject who, SObject what)
+    {
+        if (string.IsNullOrEmpty(content))
+        {
+            return content ?? string.Empty;
+        }
+
+        return MergeFieldPattern.Replace(content, match =>
+        {
+            var expression = match.Groups[1].Value.Trim();
+            var comma = expression.IndexOf(',');
+            if (comma >= 0)
+            {
+                expression = expression.Substring(0, comma).Trim();
+            }
+
+            return ResolveMergeField(expression, who, what);
+        });
+    }
+
+    private static string ResolveMergeField(string expression, SObject who, SObject what)
+    {
+        if (string.IsNullOrWhiteSpace(expression))
+        {
+            return string.Empty;
+        }
+
+        var parts = expression.Split('.');
+        if (parts.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var root = parts[0];
+        SObject record = null;
+        var fieldStart = 1;
+        if (string.Equals(root, "recipient", StringComparison.OrdinalIgnoreCase))
+        {
+            record = who;
+        }
+        else if (string.Equals(root, "relatedTo", StringComparison.OrdinalIgnoreCase))
+        {
+            record = what;
+        }
+        else if (who != null && string.Equals(who.ApiName, root, StringComparison.OrdinalIgnoreCase))
+        {
+            record = who;
+        }
+        else if (what != null && string.Equals(what.ApiName, root, StringComparison.OrdinalIgnoreCase))
+        {
+            record = what;
+        }
+        else if (who != null)
+        {
+            record = who.getSObject(root);
+            fieldStart = 1;
+            if (record != null)
+            {
+                return FormatMergeValue(ReadPath(record, parts, fieldStart));
+            }
+        }
+
+        if (record == null && what != null)
+        {
+            record = what.getSObject(root);
+            if (record != null)
+            {
+                return FormatMergeValue(ReadPath(record, parts, 1));
+            }
+        }
+
+        if (record == null)
+        {
+            // Salesforce classic templates render unresolved merge fields as blank.
+            return string.Empty;
+        }
+
+        return FormatMergeValue(ReadPath(record, parts, fieldStart));
+    }
+
+    private static object ReadPath(SObject record, string[] parts, int start)
+    {
+        if (record == null)
+        {
+            return null;
+        }
+
+        if (start >= parts.Length)
+        {
+            return record.get("Name") ?? record.Id;
+        }
+
+        object current = record;
+        for (var i = start; i < parts.Length; i++)
+        {
+            if (current is not SObject currentRecord)
+            {
+                return null;
+            }
+
+            if (i == parts.Length - 1)
+            {
+                return currentRecord.get(parts[i]);
+            }
+
+            current = currentRecord.getSObject(parts[i]);
+        }
+
+        return current;
+    }
+
+    private static string FormatMergeValue(object value)
+    {
+        if (value == null)
+        {
+            return string.Empty;
+        }
+
+        if (value is Blob blob)
+        {
+            return blob.toString();
+        }
+
+        return Convert.ToString(value) ?? string.Empty;
+    }
+
+    private static bool LooksLikeHtml(string value) =>
+        !string.IsNullOrEmpty(value) && value.IndexOf('<') >= 0 && value.IndexOf('>') > value.IndexOf('<');
 }
