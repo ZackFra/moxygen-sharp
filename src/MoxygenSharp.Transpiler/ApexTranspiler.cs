@@ -49,8 +49,8 @@ public static class ApexTranspiler
         }
 
         var roots = SourceRoots(apexDir).ToList();
-        var classFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.cls", SearchOption.AllDirectories)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
-        var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+        var classFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.cls", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+        var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
         var apexSources = classFiles.Concat(triggerFiles).Select(File.ReadAllText).ToList();
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
         RegisterCanonicalTypes(StandardTypeNames);

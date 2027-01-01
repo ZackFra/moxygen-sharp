@@ -47,6 +47,8 @@ public static class ClassStubSupport
 
     public static string Rewrite(string apex, string csharp)
     {
+        if (csharp.Contains("[global::Apex.System.MoxygenStubbableAttribute(")) return csharp;
+
         // The documented provider form qualifies the interface with System.
         csharp = Regex.Replace(csharp, @"(?<=[:,]\s*)(?:Apex\.)?System\.StubProvider\b", "global::Apex.System.StubProvider");
         var source = Scan(Mask(apex, apex: true), apex: true).FirstOrDefault(t => !t.Nested);
