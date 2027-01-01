@@ -1816,14 +1816,20 @@ public static class FormulaRuntime
         return describe?.getName() ?? identifier;
     }
 
-    // Hierarchy custom settings are stored as ordinary custom-object rows.
-    // The schema catalog does not record customSettingsType or SetupOwnerId, so
-    // $Setup reads those stored rows and prefers user, profile, then org owners
+    // $Setup reads hierarchy custom settings only. Salesforce documents $Setup
+    // as a hierarchy custom setting merge field, and formula fields cannot use
+    // list custom settings. Ordinary custom objects are ignored even when a
+    // stored row exists. Hierarchy rows still merge user, profile, then org
     // when SetupOwnerId or Name identifies them. A single unlabeled org row,
     // which is how coverage currently stores CoverageSetting__c, is used as-is.
     private static SObject LoadSetupRecord(string settingName)
     {
         if (string.IsNullOrWhiteSpace(settingName) || SchemaCatalog.GetType(settingName) == null)
+        {
+            return null;
+        }
+
+        if (!SchemaCatalog.IsHierarchyCustomSetting(settingName))
         {
             return null;
         }

@@ -127,6 +127,33 @@ private class CoverageFormulaGlobalTest {
     }
 
     @IsTest
+    static void setupIgnoresOrdinaryCustomObjectAndListSetting() {
+        Invoice__c invoice = new Invoice__c();
+        invoice.Name = 'Stored Invoice';
+        invoice.Status__c = 'Open';
+        insert invoice;
+
+        CoverageListSetting__c listSetting = new CoverageListSetting__c();
+        listSetting.Name = 'North';
+        listSetting.Value__c = 'Alpha';
+        insert listSetting;
+
+        CoverageFormula__c record = new CoverageFormula__c();
+        record.Name = 'Setup Ignore';
+        insert record;
+
+        Assert.areEqual(null, record.SetupInvoiceName__c, 'in-memory setup ignores an ordinary custom object');
+        Assert.areEqual(null, record.SetupListValue__c, 'in-memory setup ignores a list custom setting');
+
+        CoverageFormula__c found = [SELECT SetupInvoiceName__c, SetupListValue__c FROM CoverageFormula__c WHERE Id = :record.Id];
+        Assert.areEqual(null, found.SetupInvoiceName__c, 'setup ignores a stored ordinary custom object');
+        Assert.areEqual(null, found.SetupListValue__c, 'setup ignores a stored list custom setting');
+        Invoice__c storedInvoice = [SELECT Name FROM Invoice__c WHERE Id = :invoice.Id];
+        Assert.areEqual('Stored Invoice', storedInvoice.Name, 'ordinary custom object row is stored');
+        Assert.areEqual('Alpha', CoverageListSetting__c.getInstance('North').Value__c, 'list custom setting row is stored');
+    }
+
+    @IsTest
     static void apiSystemAndPermissionGlobalsEvaluate() {
         CoverageFormula__c record = new CoverageFormula__c();
         record.Name = 'Api System Permission';

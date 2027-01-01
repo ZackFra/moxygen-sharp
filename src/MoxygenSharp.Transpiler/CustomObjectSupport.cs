@@ -175,7 +175,7 @@ public static class CustomObjectSupport
                 ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) +
                 ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") +
                 ", " + Quote(field.SummaryFilters) + ")"));
-            builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "());");
+            builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "(), " + Quote(custom.CustomSettingsType) + ");");
             prefix++;
         }
 
@@ -217,46 +217,57 @@ public static class CustomObjectSupport
                 builder.AppendLine("    public static " + custom.Name + " getOrgDefaults() => (" + custom.Name + ") CustomSettingRuntime.GetOrgDefaults(\"" + custom.Name + "\");");
                 builder.AppendLine("    public static " + custom.Name + " getValues(string owner) => (" + custom.Name + ") CustomSettingRuntime.GetValues(\"" + custom.Name + "\", owner);");
             }
-            else
+            else if (string.Equals(custom.CustomSettingsType, "List", StringComparison.OrdinalIgnoreCase))
             {
-                builder.AppendLine("    public static " + custom.Name + " getInstance() => getOrgDefaults();");
-                builder.AppendLine("    public static " + custom.Name + " getOrgDefaults() => First(null);");
-                builder.AppendLine("    public static " + custom.Name + " getValues(string owner) => First(owner);");
-                builder.AppendLine("    public static " + custom.Name + " getInstance(string owner) => First(owner);");
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string dataSetName) => (" + custom.Name + ") CustomSettingRuntime.GetListValue(\"" + custom.Name + "\", dataSetName);");
+                builder.AppendLine("    public static " + custom.Name + " getValues(string dataSetName) => (" + custom.Name + ") CustomSettingRuntime.GetListValue(\"" + custom.Name + "\", dataSetName);");
+                builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
+                builder.AppendLine("    {");
+                builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
+                builder.AppendLine("        foreach (var pair in CustomSettingRuntime.GetListAll(\"" + custom.Name + "\"))");
+                builder.AppendLine("        {");
+                builder.AppendLine("            all.put(pair.Key, pair.Value as " + custom.Name + ");");
+                builder.AppendLine("        }");
+                builder.AppendLine("        return all;");
+                builder.AppendLine("    }");
             }
-            builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
-            builder.AppendLine("    {");
-            builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
-            builder.AppendLine("        foreach (var row in Database.query(\"SELECT Id, Name FROM " + custom.Name + "\"))");
-            builder.AppendLine("        {");
-            builder.AppendLine("            var typed = row as " + custom.Name + " ?? new " + custom.Name + "();");
-            builder.AppendLine("            if (row is not " + custom.Name + ") { foreach (var field in row.getPopulatedFieldsAsMap()) typed.put(field.Key, field.Value); }");
-            builder.AppendLine("            all.put(typed.Name, typed);");
-            builder.AppendLine("        }");
-            builder.AppendLine("        return all;");
-            builder.AppendLine("    }");
-            builder.AppendLine("    private static " + custom.Name + " First(string name)");
-            builder.AppendLine("    {");
-            builder.AppendLine("        var query = \"SELECT Id, Name\" + FieldList() + \" FROM " + custom.Name + "\";");
-            builder.AppendLine("        if (!string.IsNullOrEmpty(name)) query += \" WHERE " + (metadata ? "DeveloperName" : "Name") + " = '\" + name.Replace(\"'\", \"\\\\'\") + \"'\";");
-            builder.AppendLine("        query += \" LIMIT 1\";");
-            builder.AppendLine("        var rows = Database.query(query);");
-            builder.AppendLine("        if (rows.size() == 0) return new " + custom.Name + "();");
-            builder.AppendLine("        if (rows[0] is " + custom.Name + " typed) return typed;");
-            builder.AppendLine("        var copy = new " + custom.Name + "();");
-            builder.AppendLine("        foreach (var field in rows[0].getPopulatedFieldsAsMap()) copy.put(field.Key, field.Value);");
-            builder.AppendLine("        return copy;");
-            builder.AppendLine("    }");
-            builder.AppendLine("    private static string FieldList()");
-            builder.AppendLine("    {");
-            builder.AppendLine("        var fields = SchemaCatalog.GetType(\"" + custom.Name + "\").getDescribe().fields.getMap();");
-            builder.AppendLine("        var names = new List<string>();");
-            builder.AppendLine("        foreach (var field in fields.keySet())");
-            builder.AppendLine("        {");
-            builder.AppendLine("            if (!string.Equals(field, \"Id\", StringComparison.OrdinalIgnoreCase) && !string.Equals(field, \"Name\", StringComparison.OrdinalIgnoreCase)) names.add(field);");
-            builder.AppendLine("        }");
-            builder.AppendLine("        return names.size() == 0 ? string.Empty : \", \" + string.Join(\", \", names);");
-            builder.AppendLine("    }");
+
+            if (metadata)
+            {
+                builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
+                builder.AppendLine("    {");
+                builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
+                builder.AppendLine("        foreach (var row in Database.query(\"SELECT Id, Name FROM " + custom.Name + "\"))");
+                builder.AppendLine("        {");
+                builder.AppendLine("            var typed = row as " + custom.Name + " ?? new " + custom.Name + "();");
+                builder.AppendLine("            if (row is not " + custom.Name + ") { foreach (var field in row.getPopulatedFieldsAsMap()) typed.put(field.Key, field.Value); }");
+                builder.AppendLine("            all.put(typed.Name, typed);");
+                builder.AppendLine("        }");
+                builder.AppendLine("        return all;");
+                builder.AppendLine("    }");
+                builder.AppendLine("    private static " + custom.Name + " First(string name)");
+                builder.AppendLine("    {");
+                builder.AppendLine("        var query = \"SELECT Id, Name\" + FieldList() + \" FROM " + custom.Name + "\";");
+                builder.AppendLine("        if (!string.IsNullOrEmpty(name)) query += \" WHERE DeveloperName = '\" + name.Replace(\"'\", \"\\\\'\") + \"'\";");
+                builder.AppendLine("        query += \" LIMIT 1\";");
+                builder.AppendLine("        var rows = Database.query(query);");
+                builder.AppendLine("        if (rows.size() == 0) return new " + custom.Name + "();");
+                builder.AppendLine("        if (rows[0] is " + custom.Name + " typed) return typed;");
+                builder.AppendLine("        var copy = new " + custom.Name + "();");
+                builder.AppendLine("        foreach (var field in rows[0].getPopulatedFieldsAsMap()) copy.put(field.Key, field.Value);");
+                builder.AppendLine("        return copy;");
+                builder.AppendLine("    }");
+                builder.AppendLine("    private static string FieldList()");
+                builder.AppendLine("    {");
+                builder.AppendLine("        var fields = SchemaCatalog.GetType(\"" + custom.Name + "\").getDescribe().fields.getMap();");
+                builder.AppendLine("        var names = new List<string>();");
+                builder.AppendLine("        foreach (var field in fields.keySet())");
+                builder.AppendLine("        {");
+                builder.AppendLine("            if (!string.Equals(field, \"Id\", StringComparison.OrdinalIgnoreCase) && !string.Equals(field, \"Name\", StringComparison.OrdinalIgnoreCase)) names.add(field);");
+                builder.AppendLine("        }");
+                builder.AppendLine("        return names.size() == 0 ? string.Empty : \", \" + string.Join(\", \", names);");
+                builder.AppendLine("    }");
+            }
             foreach (var field in custom.Fields)
             {
                 if (string.Equals(field.Name, custom.Name, StringComparison.OrdinalIgnoreCase))
