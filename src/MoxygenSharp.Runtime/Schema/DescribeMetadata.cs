@@ -174,8 +174,10 @@ public partial class DescribeFieldResult
         return field.Nillable && !meta.Required && !field.MasterDetail && !meta.AutoNumber && field.Type != DisplayType.BOOLEAN;
     }
 
-    public bool isCreateable() => field.Createable && !isCalculated() && !isAutoNumber() && !IsId;
-    public bool isUpdateable() => field.Updateable && isCreateable();
+    internal bool SchemaCreateable => field.Createable && !isCalculated() && !isAutoNumber() && !IsId;
+    internal bool SchemaUpdateable => field.Updateable && SchemaCreateable;
+    public bool isCreateable() => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
+    public bool isUpdateable() => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
     public bool isFilterable() => !IsLongText;
     public bool isSortable() => !IsLongText && !(Metadata != null && field.Type == DisplayType.MULTIPICKLIST);
     public bool isAggregatable() => !IsLongText && field.Type is not (DisplayType.BASE64 or DisplayType.ENCRYPTEDSTRING);

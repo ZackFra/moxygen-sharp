@@ -22,7 +22,8 @@ public static partial class Soql
     public static Database.QueryLocator queryLocator(Apex.System.System.AccessLevel accessLevel, string soql, params object[] parameters)
     {
         var original = soql;
-        soql = StripAccessClauses(soql);
+        soql = SecurityEnforcement.Prepare(soql, accessLevel);
+        accessLevel = Apex.System.System.AccessLevel.SYSTEM_MODE;
         var binds = BuildBinds(ref soql, parameters);
         return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, accessLevel));
     }

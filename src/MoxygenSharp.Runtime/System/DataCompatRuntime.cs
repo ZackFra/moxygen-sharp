@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Apex.System;
 
 // Salesforce data semantics layered over the Moxygen store for user DML and SOQL.
-public static class DataCompatRuntime
+public static partial class DataCompatRuntime
 {
     // Store access supplied by the Moxygen bootstrap.
     public static Func<IEnumerable<KeyValuePair<string, IEnumerable<SObject>>>> StoreHandler { get; set; }

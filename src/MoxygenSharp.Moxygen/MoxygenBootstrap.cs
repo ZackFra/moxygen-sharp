@@ -58,6 +58,7 @@ public static class MoxygenBootstrap
         Messaging.reset();
         Test.FixedSearchResults = null;
         CustomPermissionRuntime.Reset();
+        SecurityRuntime.Reset();
         Approval.ResetLocks();
         ApexPages.ResetState();
         metadataSeeded = false;
@@ -144,7 +145,7 @@ public static class MoxygenBootstrap
         {
             if (string.Equals(name, "User", StringComparison.OrdinalIgnoreCase))
             {
-                if (userLoaded && FindStoredRecord(User.SObjectType, UserInfo.getUserId()) == null)
+                if (userLoaded && FindStoredRecord(User.SObjectType, SecurityRuntime.DefaultUserId) == null)
                 {
                     userLoaded = false;
                 }
@@ -165,6 +166,14 @@ public static class MoxygenBootstrap
 
         initialized = true;
         DataCompatBridge.Install(PrepareQuery);
+        LocalDatabase.QueryHandler = SecurityRuntime.Engine(LocalDatabase.QueryHandler);
+        LocalDatabase.CountHandler = SecurityRuntime.Engine(LocalDatabase.CountHandler);
+        LocalDatabase.AggregateHandler = SecurityRuntime.Engine(LocalDatabase.AggregateHandler);
+        LocalDatabase.InsertHandler = SecurityRuntime.Engine(LocalDatabase.InsertHandler);
+        LocalDatabase.UpdateHandler = SecurityRuntime.Engine(LocalDatabase.UpdateHandler);
+        LocalDatabase.UpsertHandler = SecurityRuntime.Engine(LocalDatabase.UpsertHandler);
+        LocalDatabase.DeleteHandler = SecurityRuntime.Engine(LocalDatabase.DeleteHandler);
+        LocalDatabase.UndeleteHandler = SecurityRuntime.Engine(LocalDatabase.UndeleteHandler);
         if (!metadataSeeded)
         {
             CustomMetadataStore.Seed();
@@ -255,6 +264,7 @@ public static class MoxygenBootstrap
 
     private static void PrepareQuery(string query)
     {
+        if (SecurityRuntime.PrepareQuery(query)) LoadProfile();
         if (query != null && query.Contains("Process", StringComparison.OrdinalIgnoreCase))
         {
             ApprovalRuntime.Seed();
@@ -858,7 +868,7 @@ public static class MoxygenBootstrap
         }
 
         var role = new UserRole();
-        role.Id = UserInfo.getUserRoleId();
+        role.Id = SecurityRuntime.DefaultRoleId;
         role.Name = "CEO";
         role.DeveloperName = "CEO";
         UpsertSetupRecord(role);
@@ -875,31 +885,31 @@ public static class MoxygenBootstrap
             return;
         }
 
-        var existing = FindStoredRecord(User.SObjectType, UserInfo.getUserId());
+        var existing = FindStoredRecord(User.SObjectType, SecurityRuntime.DefaultUserId);
         if (existing == null)
         {
             var user = new User();
-            user.Id = UserInfo.getUserId();
-            user.FirstName = UserInfo.getFirstName();
-            user.LastName = UserInfo.getLastName();
-            user.Name = UserInfo.getName();
-            user.Username = UserInfo.getUserName();
-            user.Email = UserInfo.getUserEmail();
+            user.Id = SecurityRuntime.DefaultUserId;
+            user.FirstName = "Local";
+            user.LastName = "User";
+            user.Name = "Local User";
+            user.Username = "local@moxygen.sharp";
+            user.Email = "local@moxygen.sharp";
             user.Alias = "local";
             user.IsActive = true;
-            user.ProfileId = UserInfo.getProfileId();
-            user.UserRoleId = UserInfo.getUserRoleId();
-            user.TimeZoneSidKey = UserInfo.getTimeZone()?.getID();
-            user.LocaleSidKey = UserInfo.getLocale();
-            user.LanguageLocaleKey = UserInfo.getLanguage();
+            user.ProfileId = SecurityRuntime.AdminProfileId;
+            user.UserRoleId = SecurityRuntime.DefaultRoleId;
+            user.TimeZoneSidKey = "America/Los_Angeles";
+            user.LocaleSidKey = "en_US";
+            user.LanguageLocaleKey = "en_US";
             UpsertSetupRecord(user);
         }
         else
         {
-            existing.put("UserRoleId", UserInfo.getUserRoleId());
+            existing.put("UserRoleId", SecurityRuntime.DefaultRoleId);
             if (existing.get("ProfileId") == null)
             {
-                existing.put("ProfileId", UserInfo.getProfileId());
+                existing.put("ProfileId", SecurityRuntime.AdminProfileId);
             }
         }
 
@@ -908,8 +918,8 @@ public static class MoxygenBootstrap
 
     private static void AssignCurrentUserRole()
     {
-        var user = FindStoredRecord(User.SObjectType, UserInfo.getUserId());
-        user?.put("UserRoleId", UserInfo.getUserRoleId());
+        var user = FindStoredRecord(User.SObjectType, SecurityRuntime.DefaultUserId);
+        user?.put("UserRoleId", SecurityRuntime.DefaultRoleId);
     }
 
     private static SObject FindStoredRecord(SObjectType sot, ID id)
