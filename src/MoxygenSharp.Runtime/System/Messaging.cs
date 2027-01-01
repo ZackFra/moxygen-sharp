@@ -28,6 +28,14 @@ public class Messaging
     private const int SingleEmailToLimit = 100;
     private const int SingleEmailCcLimit = 25;
     private const int SingleEmailBccLimit = 25;
+    // Apex and SOAP docs cap each of toAddresses, ccAddresses, and bccAddresses
+    // at 4,000 bytes and do not name an encoding. Salesforce string fields are
+    // stored as Unicode and Blob.valueOf uses UTF-8, so this runtime measures
+    // UTF-8 bytes. EmailMessage stores those recipient lists as a
+    // semicolon-separated string, so the serialized address list includes the
+    // ';' separators. A field of exactly 4,000 bytes still sends.
+    private const int SingleEmailAddressFieldByteLimit = 4000;
+    private const string SingleEmailAddressSeparator = ";";
     private const int DailySingleEmailLimit = 5000;
     private static int massEmailRecipientsUsed;
     private static global::System.DateTime? massEmailDayUtc;
@@ -978,6 +986,12 @@ public class Messaging
             return MassEmailFailure("LIMIT_EXCEEDED", "Too many recipients.");
         }
 
+        var byteFailure = EvaluateSingleEmailAddressBytes(message);
+        if (byteFailure != null)
+        {
+            return byteFailure;
+        }
+
         var billable = CountBillableSingleRecipients(message);
         if (singleEmailRecipientsUsed + pendingBillable + billable > DailySingleEmailLimit)
         {
@@ -1013,6 +1027,47 @@ public class Messaging
     }
 
     private static int AddressCount(List<string> addresses) => addresses?.size() ?? 0;
+
+    private static SendEmailResult EvaluateSingleEmailAddressBytes(SingleEmailMessage message)
+    {
+        if (AddressFieldUtf8Bytes(message?.getToAddresses()) > SingleEmailAddressFieldByteLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "The toAddresses field exceeds 4,000 bytes.");
+        }
+
+        if (AddressFieldUtf8Bytes(message?.getCcAddresses()) > SingleEmailAddressFieldByteLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "The ccAddresses field exceeds 4,000 bytes.");
+        }
+
+        if (AddressFieldUtf8Bytes(message?.getBccAddresses()) > SingleEmailAddressFieldByteLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "The bccAddresses field exceeds 4,000 bytes.");
+        }
+
+        return null;
+    }
+
+    private static int AddressFieldUtf8Bytes(List<string> addresses)
+    {
+        if (addresses == null || addresses.size() == 0)
+        {
+            return 0;
+        }
+
+        var serialized = new global::System.Text.StringBuilder();
+        for (var i = 0; i < addresses.size(); i++)
+        {
+            if (i > 0)
+            {
+                serialized.Append(SingleEmailAddressSeparator);
+            }
+
+            serialized.Append(addresses[i] ?? string.Empty);
+        }
+
+        return global::System.Text.Encoding.UTF8.GetByteCount(serialized.ToString());
+    }
 
     private static SendEmailResult EvaluateMassEmailLimits(MassEmailMessage message, int pendingBillable)
     {
