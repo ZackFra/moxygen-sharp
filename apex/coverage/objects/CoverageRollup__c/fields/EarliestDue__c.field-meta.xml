@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>EarliestDue__c</fullName>
+    <label>Earliest Due</label>
+    <summarizedField>CoverageRollupLine__c.Due__c</summarizedField>
+    <summaryForeignKey>CoverageRollupLine__c.Parent__c</summaryForeignKey>
+    <summaryOperation>min</summaryOperation>
+    <type>Summary</type>
+</CustomField>

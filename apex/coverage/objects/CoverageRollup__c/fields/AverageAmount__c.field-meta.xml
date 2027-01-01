@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>AverageAmount__c</fullName>
+    <label>Average Amount</label>
+    <type>Number</type>
+    <precision>18</precision>
+    <scale>2</scale>
+    <formula>IF(LineCount__c = 0, 0, AmountSum__c / LineCount__c)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+</CustomField>

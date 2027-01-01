@@ -45,6 +45,11 @@ public static class FormulaRuntime
             return null;
         }
 
+        if (RollupRuntime.IsRollup(record.ApiName, fieldName))
+        {
+            return RollupRuntime.Read(record, fieldName);
+        }
+
         var definition = Definition(record.ApiName, fieldName);
         if (definition == null)
         {
@@ -102,6 +107,12 @@ public static class FormulaRuntime
             var describe = fields.get(name)?.getDescribe();
             if (describe?.isCalculated() != true)
             {
+                continue;
+            }
+
+            if (describe.IsRollup())
+            {
+                row.put(describe.getName(), RollupRuntime.Read(source, describe.getName()));
                 continue;
             }
 
@@ -186,7 +197,7 @@ public static class FormulaRuntime
     private static FormulaDefinition Definition(string objectName, string fieldName)
     {
         var describe = Describe(objectName, fieldName);
-        if (describe?.isCalculated() != true)
+        if (describe?.isCalculated() != true || describe.IsRollup())
         {
             return null;
         }
