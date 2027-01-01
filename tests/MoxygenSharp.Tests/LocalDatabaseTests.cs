@@ -40,6 +40,17 @@ public class LocalDatabaseTests
         NUnit.Framework.Assert.That(csharp, Does.Contain("Soql.query<Account>"));
     }
 
+    [Test]
+    public void TranspilesDoubleLiteralsWithoutDecimalSuffix()
+    {
+        var apex = "public class DoubleLiteralProbe { public static Double twice(Double value) { return value + value; } public static void run() { Double d = 3.6; Decimal amount = 3.6; twice(3.6); } }";
+        var csharp = ApexTranspiler.ConvertToCSharp(apex, "UserApex");
+        NUnit.Framework.Assert.That(csharp, Does.Contain("double d = 3.6;"));
+        NUnit.Framework.Assert.That(csharp, Does.Contain("decimal amount = 3.6m;"));
+        NUnit.Framework.Assert.That(csharp, Does.Contain("twice(3.6)"));
+        NUnit.Framework.Assert.That(csharp, Does.Not.Contain("double d = 3.6m"));
+    }
+
     private static string FindRepoRoot()
     {
         var directory = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);

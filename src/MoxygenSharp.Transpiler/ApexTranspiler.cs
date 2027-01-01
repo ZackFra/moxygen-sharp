@@ -114,6 +114,7 @@ public static class ApexTranspiler
         }
 
         FixGeneratedDirectory(csharpDir);
+        RewriteGeneratedDoubleLiterals(csharpDir);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects, roots) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));
@@ -888,6 +889,7 @@ public static class ApexTranspiler
             rewritten = rewritten.Replace("using Apex.System;", "using Apex.SObjects;\n    using Apex.System;");
         }
 
+        rewritten = RewriteDoubleNumericLiterals(rewritten);
         return rewritten;
     }
 
@@ -1933,4 +1935,363 @@ public static class ApexTranspiler
 
         return text.Length;
     }
+
+    private static readonly Regex ApexDoubleSuffixRegex = new(@"(\d*\.\d+)[mM]?[dD]\b", RegexOptions.Compiled);
+    private static readonly Regex FloatingLiteralSuffixRegex = new(@"(\d*\.\d+)[mMdD]\b", RegexOptions.Compiled);
+    private static readonly HashSet<string> DoubleCallKeywords = new(StringComparer.Ordinal)
+    {
+        "if", "while", "for", "foreach", "switch", "catch", "using", "lock", "return", "typeof", "sizeof", "nameof", "default"
+    };
+
+    private sealed class DoubleLiteralContext
+    {
+        public HashSet<string> DoubleNames { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, List<string[]>> Methods { get; } = new(StringComparer.Ordinal);
+    }
+
+    private static void RewriteGeneratedDoubleLiterals(string csharpDir)
+    {
+        var files = Directory.GetFiles(csharpDir, "*.cs");
+        if (files.Length == 0)
+        {
+            return;
+        }
+
+        var context = new DoubleLiteralContext();
+        SeedRuntimeDoubleMethods(context);
+        foreach (var file in files)
+        {
+            CollectDoubleLiteralContext(File.ReadAllText(file), context);
+        }
+
+        foreach (var file in files)
+        {
+            var original = File.ReadAllText(file);
+            var rewritten = RewriteDoubleNumericLiterals(original, context);
+            if (!string.Equals(original, rewritten, StringComparison.Ordinal))
+            {
+                File.WriteAllText(file, rewritten);
+            }
+        }
+    }
+
+    private static string RewriteDoubleNumericLiterals(string code, DoubleLiteralContext shared = null)
+    {
+        var masked = MaskStrings(code, out var strings);
+        masked = ApexDoubleSuffixRegex.Replace(masked, "$1m");
+        var context = shared ?? new DoubleLiteralContext();
+        if (shared == null)
+        {
+            SeedRuntimeDoubleMethods(context);
+        }
+
+        CollectDoubleLiteralContext(masked, context);
+        masked = RewriteDoubleAssignments(masked, context);
+        masked = RewriteDoubleReturns(masked);
+        masked = RewriteDoubleMethodArguments(masked, context);
+        masked = RewriteDoubleOperandLiterals(masked, context);
+        masked = RewriteDoubleCollectionLiterals(masked);
+        return UnmaskStrings(masked, strings);
+    }
+
+    private static void SeedRuntimeDoubleMethods(DoubleLiteralContext context)
+    {
+        AddDoubleMethod(context, "floor", "double");
+        AddDoubleMethod(context, "ceil", "double");
+        AddDoubleMethod(context, "round", "double");
+        AddDoubleMethod(context, "mod", "double", "double");
+        AddDoubleMethod(context, "abs", "double");
+        AddDoubleMethod(context, "abs", "decimal");
+        AddDoubleMethod(context, "abs", "int");
+        AddDoubleMethod(context, "max", "double", "double");
+        AddDoubleMethod(context, "min", "double", "double");
+        AddDoubleMethod(context, "max", "decimal", "decimal");
+        AddDoubleMethod(context, "min", "decimal", "decimal");
+        AddDoubleMethod(context, "max", "int", "int");
+        AddDoubleMethod(context, "min", "int", "int");
+        AddDoubleMethod(context, "mod", "int", "int");
+    }
+
+    private static void CollectDoubleLiteralContext(string code, DoubleLiteralContext context)
+    {
+        foreach (Match match in Regex.Matches(code, @"\bdouble\??\s+(\w+)"))
+        {
+            context.DoubleNames.Add(match.Groups[1].Value);
+        }
+
+        foreach (Match match in Regex.Matches(code, @"\b(?:public|private|protected|internal|static|override|virtual|async|\s)+(?<ret>[\w.<>,\?\[\]]+)\s+(?<name>\w+)\s*\((?<args>[^)]*)\)"))
+        {
+            var name = match.Groups["name"].Value;
+            if (name is "if" or "while" or "for" or "foreach" or "switch" or "catch" or "using")
+            {
+                continue;
+            }
+
+            AddDoubleMethod(context, name, ParseParameterTypes(match.Groups["args"].Value));
+        }
+
+        foreach (Match match in Regex.Matches(code, @"\b(?:public|private|protected|internal)\s+(?<name>\w+)\s*\((?<args>[^)]*)\)"))
+        {
+            AddDoubleMethod(context, match.Groups["name"].Value, ParseParameterTypes(match.Groups["args"].Value));
+        }
+    }
+
+    private static void AddDoubleMethod(DoubleLiteralContext context, string name, params string[] parameterTypes)
+    {
+        if (!context.Methods.TryGetValue(name, out var overloads))
+        {
+            overloads = new List<string[]>();
+            context.Methods[name] = overloads;
+        }
+
+        overloads.Add(parameterTypes);
+    }
+
+    private static string[] ParseParameterTypes(string args)
+    {
+        if (string.IsNullOrWhiteSpace(args))
+        {
+            return Array.Empty<string>();
+        }
+
+        return SplitArguments(args)
+            .Select(parameter =>
+            {
+                var parts = parameter.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                return parts.Length == 0 ? string.Empty : parts[0].TrimEnd('?');
+            })
+            .ToArray();
+    }
+
+    private static bool IsDoubleType(string typeName)
+    {
+        var trimmed = typeName.Trim().TrimEnd('?');
+        return trimmed is "double" or "Double";
+    }
+
+    private static string RewriteDoubleAssignments(string code, DoubleLiteralContext context)
+    {
+        code = Regex.Replace(
+            code,
+            @"\bdouble\??\s+\w+\s*=\s*[^;]+",
+            match => ToDoubleNumericLiterals(match.Value));
+
+        foreach (var name in context.DoubleNames)
+        {
+            code = Regex.Replace(
+                code,
+                $@"(?<![\w\.]){Regex.Escape(name)}\s*(?:\+=|-=|\*=|/=|=(?!=))\s*[^;]+",
+                match => ToDoubleNumericLiterals(match.Value));
+            code = Regex.Replace(
+                code,
+                $@"\bthis\.{Regex.Escape(name)}\s*(?:\+=|-=|\*=|/=|=(?!=))\s*[^;]+",
+                match => ToDoubleNumericLiterals(match.Value));
+        }
+
+        return code;
+    }
+
+    private static string RewriteDoubleReturns(string code)
+    {
+        var matches = Regex.Matches(code, @"\bdouble\??\s+\w+\s*\([^)]*\)\s*\{");
+        if (matches.Count == 0)
+        {
+            return code;
+        }
+
+        var builder = new StringBuilder(code);
+        foreach (Match match in matches.Cast<Match>().Reverse())
+        {
+            var openBrace = match.Index + match.Length - 1;
+            var closeBrace = FindMatchingBrace(code, openBrace);
+            if (closeBrace < 0)
+            {
+                continue;
+            }
+
+            var body = code.Substring(openBrace, closeBrace - openBrace + 1);
+            var rewritten = Regex.Replace(body, @"\breturn\s+[^;]+;", returnMatch => ToDoubleNumericLiterals(returnMatch.Value));
+            builder.Remove(openBrace, closeBrace - openBrace + 1);
+            builder.Insert(openBrace, rewritten);
+        }
+
+        return builder.ToString();
+    }
+
+    private static string RewriteDoubleMethodArguments(string code, DoubleLiteralContext context)
+    {
+        var output = new StringBuilder(code.Length);
+        for (var i = 0; i < code.Length; i++)
+        {
+            if (!IsIdentifierStart(code[i]))
+            {
+                output.Append(code[i]);
+                continue;
+            }
+
+            var start = i;
+            i++;
+            while (i < code.Length && IsIdentifierPart(code[i]))
+            {
+                i++;
+            }
+
+            var name = code.Substring(start, i - start);
+            var look = i;
+            while (look < code.Length && char.IsWhiteSpace(code[look]))
+            {
+                look++;
+            }
+
+            if (look >= code.Length || code[look] != '(' || DoubleCallKeywords.Contains(name))
+            {
+                output.Append(name);
+                i--;
+                continue;
+            }
+
+            var close = FindMatchingParen(code, look);
+            if (close < 0)
+            {
+                output.Append(name);
+                i--;
+                continue;
+            }
+
+            var argsText = code.Substring(look + 1, close - look - 1);
+            var args = SplitArguments(argsText);
+            for (var argIndex = 0; argIndex < args.Count; argIndex++)
+            {
+                args[argIndex] = RewriteDoubleMethodArguments(args[argIndex], context);
+                if (ShouldUseDoubleArgument(context, name, args.Count, argIndex))
+                {
+                    args[argIndex] = ToDoubleNumericLiterals(args[argIndex]);
+                }
+            }
+
+            output.Append(name);
+            output.Append(code, i, look - i + 1);
+            output.Append(string.Join(",", args));
+            output.Append(')');
+            i = close;
+        }
+
+        return output.ToString();
+    }
+
+    private static bool ShouldUseDoubleArgument(DoubleLiteralContext context, string methodName, int arity, int argIndex)
+    {
+        if (!context.Methods.TryGetValue(methodName, out var overloads) || overloads.Count == 0)
+        {
+            return false;
+        }
+
+        var matching = overloads.Where(item => item.Length == arity && argIndex < item.Length).ToList();
+        if (matching.Count == 0)
+        {
+            return false;
+        }
+
+        var sawDouble = false;
+        foreach (var parameterTypes in matching)
+        {
+            var typeName = parameterTypes[argIndex];
+            if (IsDoubleType(typeName))
+            {
+                sawDouble = true;
+                continue;
+            }
+
+            if (typeName is "decimal" or "Decimal" or "object" or "Object")
+            {
+                return false;
+            }
+        }
+
+        return sawDouble;
+    }
+
+    private static string RewriteDoubleOperandLiterals(string code, DoubleLiteralContext context)
+    {
+        foreach (var name in context.DoubleNames)
+        {
+            code = Regex.Replace(
+                code,
+                $@"(?<![\w\.]){Regex.Escape(name)}\s*(?:==|!=|<=|>=|<|>|\+|-|\*|/)\s*-?(?:\d*\.\d+)[mMdD]\b",
+                match => ToDoubleNumericLiterals(match.Value));
+            code = Regex.Replace(
+                code,
+                $@"-?(?:\d*\.\d+)[mMdD]\b\s*(?:==|!=|<=|>=|<|>|\+|-|\*|/)\s*{Regex.Escape(name)}\b",
+                match => ToDoubleNumericLiterals(match.Value));
+        }
+
+        return code;
+    }
+
+    private static string RewriteDoubleCollectionLiterals(string code)
+    {
+        code = Regex.Replace(
+            code,
+            @"new\s+List<double\??>\s*\{[^}]*\}",
+            match => ToDoubleNumericLiterals(match.Value));
+        code = Regex.Replace(
+            code,
+            @"new\s+Set<double\??>\s*\{[^}]*\}",
+            match => ToDoubleNumericLiterals(match.Value));
+        code = Regex.Replace(
+            code,
+            @"new\s+double\??\s*\[\s*\]\s*\{[^}]*\}",
+            match => ToDoubleNumericLiterals(match.Value));
+        return code;
+    }
+
+    private static string ToDoubleNumericLiterals(string expression)
+    {
+        return FloatingLiteralSuffixRegex.Replace(expression, "$1");
+    }
+
+    private static List<string> SplitArguments(string args)
+    {
+        var result = new List<string>();
+        if (string.IsNullOrWhiteSpace(args))
+        {
+            return result;
+        }
+
+        var start = 0;
+        var depth = 0;
+        var genericDepth = 0;
+        for (var i = 0; i < args.Length; i++)
+        {
+            var c = args[i];
+            if (c is '(' or '{' or '[')
+            {
+                depth++;
+            }
+            else if (c is ')' or '}' or ']')
+            {
+                depth--;
+            }
+            else if (c == '<' && i > 0 && IsIdentifierPart(args[i - 1]))
+            {
+                genericDepth++;
+            }
+            else if (c == '>' && genericDepth > 0)
+            {
+                genericDepth--;
+            }
+            else if (c == ',' && depth == 0 && genericDepth == 0)
+            {
+                result.Add(args.Substring(start, i - start));
+                start = i + 1;
+            }
+        }
+
+        result.Add(args.Substring(start));
+        return result;
+    }
+
+    private static bool IsIdentifierStart(char c) => char.IsLetter(c) || c == '_';
+
+    private static bool IsIdentifierPart(char c) => char.IsLetterOrDigit(c) || c == '_';
 }
