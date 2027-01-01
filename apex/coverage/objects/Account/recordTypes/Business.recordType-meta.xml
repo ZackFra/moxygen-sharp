@@ -4,4 +4,15 @@
     <active>true</active>
     <label>Business Account</label>
     <description>Coverage business accounts</description>
+    <picklistValues>
+        <picklist>Industry</picklist>
+        <values>
+            <fullName>Agriculture</fullName>
+            <default>true</default>
+        </values>
+        <values>
+            <fullName>Tech</fullName>
+            <default>false</default>
+        </values>
+    </picklistValues>
 </RecordType>

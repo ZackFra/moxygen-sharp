@@ -31,11 +31,20 @@ public class Schema
     {
         private readonly string value;
         private readonly string label;
-        public PicklistEntry(string value, string label) { this.value = value; this.label = label ?? value; }
+        private readonly bool active;
+        private readonly bool defaultValue;
+        public PicklistEntry(string value, string label) : this(value, label, true, false) { }
+        public PicklistEntry(string value, string label, bool active, bool defaultValue)
+        {
+            this.value = value;
+            this.label = label ?? value;
+            this.active = active;
+            this.defaultValue = defaultValue;
+        }
         public string getValue() => value;
         public string getLabel() => label;
-        public bool isActive() => true;
-        public bool isDefaultValue() => false;
+        public bool isActive() => active;
+        public bool isDefaultValue() => defaultValue;
     }
 }
 
@@ -280,9 +289,22 @@ public class DescribeFieldResult
     public List<Schema.PicklistEntry> getPicklistValues()
     {
         var values = new List<Schema.PicklistEntry>();
-        foreach (var value in field.PicklistValues ?? Array.Empty<string>())
+        var picklistValues = field.PicklistValues ?? Array.Empty<string>();
+        for (var i = 0; i < picklistValues.Length; i++)
         {
-            values.add(new Schema.PicklistEntry(value, value));
+            var active = field.PicklistActive == null || i >= field.PicklistActive.Length || field.PicklistActive[i];
+            if (!active)
+            {
+                continue;
+            }
+
+            var value = picklistValues[i];
+            var label = field.PicklistLabels != null && i < field.PicklistLabels.Length && !string.IsNullOrWhiteSpace(field.PicklistLabels[i])
+                ? field.PicklistLabels[i]
+                : value;
+            var isDefault = !string.IsNullOrWhiteSpace(field.PicklistDefault)
+                && string.Equals(value, field.PicklistDefault, StringComparison.OrdinalIgnoreCase);
+            values.add(new Schema.PicklistEntry(value, label, true, isDefault));
         }
 
         return values;

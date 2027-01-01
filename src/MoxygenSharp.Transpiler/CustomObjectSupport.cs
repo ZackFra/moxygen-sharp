@@ -11,6 +11,9 @@ public sealed class CustomField
     public string ReferenceTo { get; init; }
     public string RelationshipName { get; init; }
     public string[] PicklistValues { get; init; }
+    public string[] PicklistLabels { get; init; }
+    public string PicklistDefault { get; init; }
+    public bool[] PicklistActive { get; init; }
     public string Formula { get; init; }
     public bool TreatBlanksAsZero { get; init; }
     public int Scale { get; set; }
@@ -174,7 +177,8 @@ public static class CustomObjectSupport
                 ", " + Quote(field.SummaryOperation) + ", " + Quote(field.SummaryForeignKey) + ", " + Quote(field.SummarizedField) +
                 ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) +
                 ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") +
-                ", " + Quote(field.SummaryFilters) + ")"));
+                ", " + Quote(field.SummaryFilters) + ", " + PicklistLiteral(field.PicklistLabels) +
+                ", " + Quote(field.PicklistDefault) + ", " + BoolLiteral(field.PicklistActive) + ")"));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "(), " + Quote(custom.CustomSettingsType) + ");");
             prefix++;
         }
@@ -364,11 +368,22 @@ public static class CustomObjectSupport
         var type = document.Root?.Element(ns + "type")?.Value ?? "Text";
         var reference = document.Root?.Element(ns + "referenceTo")?.Value;
         var relationship = document.Root?.Element(ns + "relationshipName")?.Value;
-        var picklist = document.Descendants(ns + "value")
-            .Select(value => value.Element(ns + "fullName")?.Value ?? value.Element(ns + "label")?.Value)
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+        var picklistEntries = document.Descendants(ns + "value")
+            .Select(value => new
+            {
+                Value = value.Element(ns + "fullName")?.Value ?? value.Element(ns + "label")?.Value,
+                Label = value.Element(ns + "label")?.Value,
+                Default = string.Equals(value.Element(ns + "default")?.Value, "true", StringComparison.OrdinalIgnoreCase),
+                Active = !string.Equals(value.Element(ns + "isActive")?.Value, "false", StringComparison.OrdinalIgnoreCase)
+            })
+            .Where(value => !string.IsNullOrWhiteSpace(value.Value))
+            .GroupBy(value => value.Value, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
             .ToArray();
+        var picklist = picklistEntries.Select(value => value.Value).ToArray();
+        var picklistLabels = picklistEntries.Select(value => string.IsNullOrWhiteSpace(value.Label) ? value.Value : value.Label).ToArray();
+        var picklistActive = picklistEntries.Select(value => value.Active).ToArray();
+        var picklistDefault = picklistEntries.FirstOrDefault(value => value.Default)?.Value;
         var formula = document.Root?.Element(ns + "formula")?.Value;
         var treatBlanks = document.Root?.Element(ns + "formulaTreatBlanksAs")?.Value;
         var scaleText = document.Root?.Element(ns + "scale")?.Value;
@@ -405,6 +420,9 @@ public static class CustomObjectSupport
             ReferenceTo = reference,
             RelationshipName = relationship,
             PicklistValues = picklist.Length == 0 ? null : picklist,
+            PicklistLabels = picklist.Length == 0 ? null : picklistLabels,
+            PicklistDefault = picklistDefault,
+            PicklistActive = picklist.Length == 0 ? null : picklistActive,
             Formula = string.IsNullOrWhiteSpace(formula) ? null : formula,
             TreatBlanksAsZero = string.Equals(treatBlanks, "BlankAsZero", StringComparison.OrdinalIgnoreCase),
             Scale = scale,
@@ -508,6 +526,12 @@ public static class CustomObjectSupport
     {
         if (values == null || values.Length == 0) return "null";
         return "new[] { " + string.Join(", ", values.Select(value => "\"" + value.Replace("\"", "\\\"") + "\"")) + " }";
+    }
+
+    private static string BoolLiteral(bool[] values)
+    {
+        if (values == null || values.Length == 0) return "null";
+        return "new[] { " + string.Join(", ", values.Select(value => value ? "true" : "false")) + " }";
     }
 
     private static string Literal(string value)

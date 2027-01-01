@@ -10,7 +10,7 @@ User Apex and Moxygen's Apex sources are transpiled to C#. SOQL and DML run agai
 2. Moxygen's Apex classes are transpiled into C# and compiled against a local Apex runtime.
 3. At startup, `MoxygenBootstrap` puts Moxygen in unit-test mode and registers that mock database as the local `Database` implementation.
 4. Your Apex is transpiled with the same ApexSharp pipeline. `insert`, `update`, `delete`, and `[SELECT ...]` calls execute against the in-memory store.
-5. `.trigger` files run on DML, custom objects are generated from metadata or Apex usage, and tests can use HTTP mocks, queueable, batch, future, and scheduled jobs, email capture, savepoints, SOSL, aggregate queries, price books, opportunity lines, orders, notes, custom settings, custom metadata, labels, custom permissions, `@TestSetup`, and platform events.
+5. `.trigger` files run on DML, custom objects are generated from metadata or Apex usage, and tests can use HTTP mocks, queueable, batch, future, and scheduled jobs, email capture, savepoints, SOSL, aggregate queries, price books, opportunity lines, orders, notes, custom settings, custom metadata, labels, custom permissions, record types, record-type picklist values, `@TestSetup`, and platform events.
 
 ## Requirements
 

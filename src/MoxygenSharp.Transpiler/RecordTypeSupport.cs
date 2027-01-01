@@ -1,7 +1,20 @@
+using System.Net;
 using System.Text;
 using System.Xml.Linq;
 
 namespace MoxygenSharp.Transpiler;
+
+public sealed class RecordTypePicklistValueMetadata
+{
+    public string Value { get; init; }
+    public bool Default { get; init; }
+}
+
+public sealed class RecordTypePicklistMetadata
+{
+    public string FieldName { get; init; }
+    public List<RecordTypePicklistValueMetadata> Values { get; } = new();
+}
 
 public sealed class RecordTypeMetadata
 {
@@ -10,6 +23,7 @@ public sealed class RecordTypeMetadata
     public string Label { get; init; }
     public bool Active { get; init; }
     public string Description { get; init; }
+    public List<RecordTypePicklistMetadata> Picklists { get; } = new();
 }
 
 public static class RecordTypeSupport
@@ -61,7 +75,8 @@ public static class RecordTypeSupport
                 Quote(row.DeveloperName) + ", " +
                 Quote(row.Label) + ", " +
                 (row.Active ? "true" : "false") + ", " +
-                Quote(row.Description) + ");");
+                Quote(row.Description) + ", " +
+                PicklistsLiteral(row.Picklists) + ");");
         }
 
         builder.AppendLine("    }");
@@ -98,7 +113,7 @@ public static class RecordTypeSupport
         var activeText = document.Root?.Element(ns + "active")?.Value;
         var active = !string.Equals(activeText, "false", StringComparison.OrdinalIgnoreCase);
         var description = document.Root?.Element(ns + "description")?.Value;
-        return new RecordTypeMetadata
+        var row = new RecordTypeMetadata
         {
             ObjectName = objectName,
             DeveloperName = developerName,
@@ -106,6 +121,62 @@ public static class RecordTypeSupport
             Active = active,
             Description = string.IsNullOrWhiteSpace(description) ? null : description
         };
+
+        foreach (var picklist in document.Root?.Elements(ns + "picklistValues") ?? Enumerable.Empty<XElement>())
+        {
+            var fieldName = picklist.Element(ns + "picklist")?.Value;
+            if (string.IsNullOrWhiteSpace(fieldName))
+            {
+                continue;
+            }
+
+            var assignment = new RecordTypePicklistMetadata { FieldName = fieldName.Trim() };
+            foreach (var value in picklist.Elements(ns + "values"))
+            {
+                var raw = value.Element(ns + "fullName")?.Value;
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    continue;
+                }
+
+                assignment.Values.Add(new RecordTypePicklistValueMetadata
+                {
+                    Value = DecodePicklistValue(raw.Trim()),
+                    Default = string.Equals(value.Element(ns + "default")?.Value, "true", StringComparison.OrdinalIgnoreCase)
+                });
+            }
+
+            row.Picklists.Add(assignment);
+        }
+
+        return row;
+    }
+
+    private static string DecodePicklistValue(string value)
+    {
+        try
+        {
+            return WebUtility.UrlDecode(value) ?? value;
+        }
+        catch (Exception)
+        {
+            return value;
+        }
+    }
+
+    private static string PicklistsLiteral(IReadOnlyList<RecordTypePicklistMetadata> picklists)
+    {
+        if (picklists == null || picklists.Count == 0)
+        {
+            return "null";
+        }
+
+        var fields = picklists.Select(picklist =>
+            "new RecordTypePicklistField(" + Quote(picklist.FieldName) + ", new RecordTypePicklistValue[] { " +
+            string.Join(", ", picklist.Values.Select(value =>
+                "new RecordTypePicklistValue(" + Quote(value.Value) + ", " + (value.Default ? "true" : "false") + ")")) +
+            " })");
+        return "new RecordTypePicklistField[] { " + string.Join(", ", fields) + " }";
     }
 
     private static string Quote(string value) =>
