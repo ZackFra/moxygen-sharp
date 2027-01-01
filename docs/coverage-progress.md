@@ -17,15 +17,17 @@ PR #3 merged as `e3cf9f7` (`Merge pull request #3 from ZackFra/cursor/moxygen-co
 
 Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
-## Open on PR #4 (`cursor/moxygen-aggregates-stubs-3b68`)
+## Landed after PR #3
+
+PR #4 merged as `9ce3378` (`Merge pull request #4 from ZackFra/cursor/moxygen-aggregates-stubs-3b68`).
 
 - Aggregate SOQL (`COUNT`/`SUM`/`AVG`/`MIN`/`MAX`) runs through Moxygen `aggregateQuery` and returns `AggregateResult` rows. `COUNT()` still uses `countQuery`.
 - `SObject.RecordTypeId` and schema `RecordTypeId`.
 - `ContentDocument`, `Messaging.EmailFileAttachment`, `Dom.Document`, and a local `Continuation`.
 - `Test.createStub` with `StubProvider` for interfaces.
-- Coverage suite: 25 Apex tests.
+- Coverage suite after that merge: 25 Apex tests.
 
-## In progress on `cursor/moxygen-line-items-3b68`
+## Open on PR #5 (`cursor/moxygen-line-items-3b68`)
 
 - `Product2`, `Pricebook2`, `PricebookEntry`, `OpportunityLineItem`, and `ContentDocumentLink`.
 - `Opportunity.Pricebook2Id`.
