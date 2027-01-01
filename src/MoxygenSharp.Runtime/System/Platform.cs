@@ -162,15 +162,3 @@ public static class EncodingUtil
     public static string convertToHex(Blob input) => Convert.ToHexString(input?.bytes() ?? Array.Empty<byte>()).ToLowerInvariant();
     public static Blob convertFromHex(string input) => Blob.valueOf(Convert.FromHexString(input ?? string.Empty));
 }
-
-public static class ApexPages
-{
-    public static void addMessage(object message) { }
-    public static bool hasMessages() => false;
-    public static PageReference currentPage() => CurrentPage ??= new PageReference("/apex/local");
-    public static PageReference CurrentPage { get; set; }
-    public class StandardController : Apex.System.StandardController
-    {
-        public StandardController(SObject record) : base(record) { }
-    }
-}

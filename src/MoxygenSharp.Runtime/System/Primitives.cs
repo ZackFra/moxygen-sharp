@@ -288,6 +288,8 @@ public static class Test
     public static bool isRunningTest() => Running;
     public static void startTest() { Limits.reset(); }
     public static void stopTest() { AsyncRuntime.Drain(); }
+    public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page;
+    public static void setCurrentPageReference(PageReference page) => setCurrentPage(page);
     public static void setCreatedDate(ID recordId, Datetime createdDate)
     {
         LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate);
