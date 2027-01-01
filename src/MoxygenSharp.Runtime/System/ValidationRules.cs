@@ -37,7 +37,7 @@ public static class ValidationRuleRuntime
     }
 
     internal static bool HasRules(List<SObject> records) =>
-        Rules.Count > 0 && records != null && records.Any(record => For(record) != null);
+        records != null && records.Any(record => For(record) != null || FieldConstraints.For(record) != null);
 
     private static List<Rule> For(SObject record) =>
         record?.ApiName != null && Rules.TryGetValue(record.ApiName, out var rules) && rules.Count > 0 ? rules : null;
@@ -51,6 +51,7 @@ public static class ValidationRuleRuntime
         private readonly bool[] inserting;
         private readonly SObject[] prior;
         private readonly HashSet<int> rejected = new();
+        private readonly FieldConstraints.Batch constraints = new();
 
         public Batch(List<SObject> records, string operation)
         {
@@ -62,7 +63,7 @@ public static class ValidationRuleRuntime
             {
                 var record = records[i];
                 inserting[i] = operation == "insert" || (operation == "upsert" && record?.Id == null);
-                if (!inserting[i] && record?.Id != null && For(record) != null)
+                if (!inserting[i] && record?.Id != null && (For(record) != null || FieldConstraints.For(record) != null))
                 {
                     SObject stored = null;
                     try
@@ -98,7 +99,7 @@ public static class ValidationRuleRuntime
                     var id = inserting[i] ? null : batch[i].Id?.ToString();
                     exception.AddDmlError(i, id, errors[0]);
                     firstMessage ??= Capitalize(operation) + " failed. First exception on row " + i +
-                        (id == null ? string.Empty : " with id " + id) + "; first error: " + StatusCode + ", " +
+                        (id == null ? string.Empty : " with id " + id) + "; first error: " + errors[0].statusCode + ", " +
                         errors[0].message + ": [" + string.Join(", ", errors[0].getFields()) + "]";
                 }
             }
@@ -107,6 +108,14 @@ public static class ValidationRuleRuntime
             {
                 exception.setMessage(firstMessage);
                 throw exception;
+            }
+
+            for (var i = 0; i < batch.Count; i++)
+            {
+                if (inserting[i] && !rejected.Contains(i) && batch[i] != null && batch[i].Id == null && !batch[i].hasErrors())
+                {
+                    FieldConstraints.AssignAutoNumbers(batch[i]);
+                }
             }
 
             if (rejected.Count == 0)
@@ -133,6 +142,35 @@ public static class ValidationRuleRuntime
             rejected.Count == 0 ? subset : new List<SObject>(subset.Where(record => !rejected.Any(i => ReferenceEquals(records[i], record))));
 
         private List<Database.Error> Evaluate(int index)
+        {
+            var errors = new List<Database.Error>();
+            var record = records[index];
+            if (record == null || record.hasErrors())
+            {
+                return errors;
+            }
+
+            if (FieldConstraints.For(record) != null && (inserting[index] ? record.Id == null : prior[index] != null))
+            {
+                errors = constraints.Check(record, prior[index]);
+                if (errors.Count > 0)
+                {
+                    return errors;
+                }
+
+                errors = EvaluateRules(index);
+                if (errors.Count == 0)
+                {
+                    constraints.Accept(record, prior[index]);
+                }
+
+                return errors;
+            }
+
+            return EvaluateRules(index);
+        }
+
+        private List<Database.Error> EvaluateRules(int index)
         {
             var errors = new List<Database.Error>();
             var record = records[index];

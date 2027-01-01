@@ -27,12 +27,14 @@ public sealed class CustomField
     public string SummaryFilterValue { get; init; }
     public string SummaryFilters { get; init; }
     public string ReturnType { get; set; }
+    public string DescribeMetadata { get; init; }
 }
 
 public sealed class CustomObject
 {
     public string Name { get; init; }
     public string CustomSettingsType { get; set; }
+    public string DescribeMetadata { get; set; }
     public List<CustomField> Fields { get; } = new();
 }
 
@@ -59,6 +61,7 @@ public static class CustomObjectSupport
             {
                 var name = Path.GetFileName(meta).Replace(".object-meta.xml", "", StringComparison.OrdinalIgnoreCase);
                 var custom = Get(objects, name);
+                custom.DescribeMetadata ??= DescribeMetadataSupport.ReadObject(meta);
                 var settingsType = ReadCustomSettingsType(meta);
                 if (!string.IsNullOrWhiteSpace(settingsType))
                 {
@@ -181,8 +184,14 @@ public static class CustomObjectSupport
                 ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") +
                 ", " + Quote(field.SummaryFilters) + ", " + PicklistLiteral(field.PicklistLabels) +
                 ", " + Quote(field.PicklistDefault) + ", " + BoolLiteral(field.PicklistActive) +
-                ", " + Quote(field.ControllingField) + ", " + PicklistLiteral(field.PicklistDependencyControllers) + ")"));
+                ", " + Quote(field.ControllingField) + ", " + PicklistLiteral(field.PicklistDependencyControllers) + ")" +
+                (field.DescribeMetadata == null ? "" : " { Metadata = FieldMetadata.Parse(" + DescribeMetadataSupport.Literal(field.DescribeMetadata) + ") }")));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "(), " + Quote(custom.CustomSettingsType) + ");");
+            if (custom.DescribeMetadata != null)
+            {
+                builder.AppendLine("        ObjectMetadata.Register(\"" + custom.Name + "\", " + DescribeMetadataSupport.Literal(custom.DescribeMetadata) + ");");
+            }
+
             prefix++;
         }
 
@@ -455,6 +464,7 @@ public static class CustomObjectSupport
         {
             Name = name,
             Type = type,
+            DescribeMetadata = DescribeMetadataSupport.ReadField(document.Root),
             ReferenceTo = reference,
             RelationshipName = relationship,
             PicklistValues = picklist.Length == 0 ? null : picklist,

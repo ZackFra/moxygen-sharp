@@ -32,6 +32,7 @@ public static class TriggerDispatcher
     public static void ResetContext()
     {
         Frames.Clear();
+        FieldConstraints.ResetAutoNumbers();
     }
 
     public static void Register(string name, string sobjectName, IEnumerable<string> events, Action body)
@@ -49,6 +50,7 @@ public static class TriggerDispatcher
     public static List<Database.SaveResult> Insert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.SaveResult>> handler)
     {
         RecordTypeRuntime.AssignInsertDefaults(records);
+        FieldConstraints.ApplyDefaults(records);
         return RunSave(records, allOrNone, "insert", handler, beforeNeedsOld: false, afterUsesNew: true);
     }
 
@@ -60,6 +62,7 @@ public static class TriggerDispatcher
     public static List<Database.UpsertResult> Upsert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UpsertResult>> handler)
     {
         RecordTypeRuntime.AssignInsertDefaultsForUpsert(records);
+        FieldConstraints.ApplyDefaults(records);
         var validation = ValidationRuleRuntime.HasRules(records) ? new ValidationRuleRuntime.Batch(records, "upsert") : null;
         if (validation != null)
         {

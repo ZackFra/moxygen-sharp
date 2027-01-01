@@ -51,6 +51,9 @@ public static class StatusCode
 {
     public const string FIELD_CUSTOM_VALIDATION_EXCEPTION = "FIELD_CUSTOM_VALIDATION_EXCEPTION";
     public const string REQUIRED_FIELD_MISSING = "REQUIRED_FIELD_MISSING";
+    public const string STRING_TOO_LONG = "STRING_TOO_LONG";
+    public const string DUPLICATE_VALUE = "DUPLICATE_VALUE";
+    public const string INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST = "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST";
 }
 
 public class QueryException : Exception
