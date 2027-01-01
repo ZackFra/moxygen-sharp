@@ -14,6 +14,8 @@ public sealed class CustomField
     public string[] PicklistLabels { get; init; }
     public string PicklistDefault { get; init; }
     public bool[] PicklistActive { get; init; }
+    public string ControllingField { get; init; }
+    public string[] PicklistDependencyControllers { get; init; }
     public string Formula { get; init; }
     public bool TreatBlanksAsZero { get; init; }
     public int Scale { get; set; }
@@ -178,7 +180,8 @@ public static class CustomObjectSupport
                 ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) +
                 ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") +
                 ", " + Quote(field.SummaryFilters) + ", " + PicklistLiteral(field.PicklistLabels) +
-                ", " + Quote(field.PicklistDefault) + ", " + BoolLiteral(field.PicklistActive) + ")"));
+                ", " + Quote(field.PicklistDefault) + ", " + BoolLiteral(field.PicklistActive) +
+                ", " + Quote(field.ControllingField) + ", " + PicklistLiteral(field.PicklistDependencyControllers) + ")"));
             builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "(), " + Quote(custom.CustomSettingsType) + ");");
             prefix++;
         }
@@ -384,6 +387,41 @@ public static class CustomObjectSupport
         var picklistLabels = picklistEntries.Select(value => string.IsNullOrWhiteSpace(value.Label) ? value.Value : value.Label).ToArray();
         var picklistActive = picklistEntries.Select(value => value.Active).ToArray();
         var picklistDefault = picklistEntries.FirstOrDefault(value => value.Default)?.Value;
+        var valueSet = document.Root?.Element(ns + "valueSet");
+        var controllingField = valueSet?.Element(ns + "controllingField")?.Value;
+        var dependencyMap = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var settings in valueSet?.Elements(ns + "valueSettings") ?? Enumerable.Empty<XElement>())
+        {
+            var valueName = settings.Element(ns + "valueName")?.Value;
+            if (string.IsNullOrWhiteSpace(valueName))
+            {
+                continue;
+            }
+
+            if (!dependencyMap.TryGetValue(valueName, out var controllers))
+            {
+                controllers = new List<string>();
+                dependencyMap[valueName] = controllers;
+            }
+
+            foreach (var controllingValue in settings.Elements(ns + "controllingFieldValue"))
+            {
+                var controlling = controllingValue.Value;
+                if (string.IsNullOrWhiteSpace(controlling)
+                    || controllers.Any(existing => string.Equals(existing, controlling, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                controllers.Add(controlling);
+            }
+        }
+
+        var picklistDependencyControllers = picklist.Length == 0 || string.IsNullOrWhiteSpace(controllingField)
+            ? null
+            : picklist.Select(value => dependencyMap.TryGetValue(value, out var controllers)
+                ? string.Join("\u001f", controllers)
+                : string.Empty).ToArray();
         var formula = document.Root?.Element(ns + "formula")?.Value;
         var treatBlanks = document.Root?.Element(ns + "formulaTreatBlanksAs")?.Value;
         var scaleText = document.Root?.Element(ns + "scale")?.Value;
@@ -423,6 +461,8 @@ public static class CustomObjectSupport
             PicklistLabels = picklist.Length == 0 ? null : picklistLabels,
             PicklistDefault = picklistDefault,
             PicklistActive = picklist.Length == 0 ? null : picklistActive,
+            ControllingField = string.IsNullOrWhiteSpace(controllingField) ? null : controllingField.Trim(),
+            PicklistDependencyControllers = picklistDependencyControllers,
             Formula = string.IsNullOrWhiteSpace(formula) ? null : formula,
             TreatBlanksAsZero = string.Equals(treatBlanks, "BlankAsZero", StringComparison.OrdinalIgnoreCase),
             Scale = scale,
