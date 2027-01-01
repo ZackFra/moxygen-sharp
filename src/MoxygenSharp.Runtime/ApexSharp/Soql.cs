@@ -38,6 +38,8 @@ public static class Soql
     public static void update<T>(Apex.System.List<T> records) where T : SObject => Database.update(ToSObjects(records));
     public static void delete<T>(T record) where T : SObject => Database.delete(record);
     public static void delete<T>(Apex.System.List<T> records) where T : SObject => Database.delete(ToSObjects(records));
+    public static void undelete<T>(T record) where T : SObject => Database.undelete(record, true);
+    public static void undelete<T>(Apex.System.List<T> records) where T : SObject => Database.undelete(ToSObjects(records), true);
     public static void upsert<T>(T record) where T : SObject => Database.upsert(record);
     public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(record, externalIdField);
     public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));

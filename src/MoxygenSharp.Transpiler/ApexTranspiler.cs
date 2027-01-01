@@ -878,6 +878,7 @@ public static class ApexTranspiler
         rewritten = FixBaseConstructorCalls(rewritten);
         rewritten = Regex.Replace(rewritten, @"\b(object|string|bool|int|decimal|Datetime|Date|ID|SObject|Intermediary|ParentRecordData|Exception)\s+(\w+)\s*;", "$1 $2 = default;");
         rewritten = Regex.Replace(rewritten, @"Soql\.upsert\((\w+)\s+([A-Za-z_][\w\.]*)\)", "Soql.upsert($1, \"$2\")");
+        rewritten = Regex.Replace(rewritten, @"(?m)^(\s*)undelete\s+(.+);", "$1Soql.undelete($2);");
         rewritten = RewriteNamedSObjectConstructors(rewritten);
         rewritten = RenameShadowingLocals(rewritten);
         rewritten = UsingSObjectsRegex.Replace(rewritten, "using Apex.SObjects;");
@@ -949,6 +950,7 @@ public static class ApexTranspiler
             chunk = chunk.Replace("=>", ",");
             chunk = Regex.Replace(chunk, @"\bSystem\.(AccessLevel|debug|now|today|assert|assertEquals|assertNotEquals|runAs)\b", "Apex.System.System.$1");
             chunk = Regex.Replace(chunk, @"\bSystem\.(Label|UUID|Url|RoundingMode|JSONParser|JSONToken|Request|Quiddity)\b", "$1");
+            chunk = Regex.Replace(chunk, @"\bPage\.([A-Za-z_][\w]*)\b", "Page.get(\"$1\")");
             chunk = chunk.Replace("System.Assert.", "Assert.");
             chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref)\b", "@$1");
             chunk = ApexSObjectRegex.Replace(chunk, "SObject");

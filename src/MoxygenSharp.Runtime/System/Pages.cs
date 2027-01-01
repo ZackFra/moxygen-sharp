@@ -30,4 +30,29 @@ public class PageReference
     public Map<string, string> getParameters() => parameters;
     public PageReference setRedirect(bool redirect) => this;
     public Blob getContent() => Blob.valueOf(string.Empty);
+    public Map<string, Cookie> getCookies() => cookies;
+    private readonly Map<string, Cookie> cookies = new();
+}
+
+public class Cookie
+{
+    private readonly string name;
+    private readonly string value;
+    public Cookie(string name, string value, string path, int maxAge, bool secure) { this.name = name; this.value = value; }
+    public string getName() => name;
+    public string getValue() => value;
+}
+
+public static class Page
+{
+    private static readonly Map<string, PageReference> Pages = new();
+    public static void Register(string name)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            Pages.put(name, new PageReference("/apex/" + name));
+        }
+    }
+
+    public static PageReference get(string name) => Pages.containsKey(name) ? Pages.get(name) : new PageReference("/apex/" + name);
 }

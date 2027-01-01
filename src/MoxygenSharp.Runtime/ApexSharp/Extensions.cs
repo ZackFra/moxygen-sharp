@@ -114,6 +114,16 @@ public static class StringExtensions
     public static bool isAllLowerCase(this string value) => !string.IsNullOrEmpty(value) && value.All(ch => !char.IsLetter(ch) || char.IsLower(ch));
     public static bool isAllUpperCase(this string value) => !string.IsNullOrEmpty(value) && value.All(ch => !char.IsLetter(ch) || char.IsUpper(ch));
     public static string stripHtmlTags(this string value) => value == null ? null : global::System.Text.RegularExpressions.Regex.Replace(value, "<[^>]*>", string.Empty);
+    public static string substringBetween(this string value, string open, string close)
+    {
+        if (value == null || open == null || close == null) return null;
+        var start = value.IndexOf(open, StringComparison.Ordinal);
+        if (start < 0) return null;
+        start += open.Length;
+        var end = value.IndexOf(close, start, StringComparison.Ordinal);
+        return end < 0 ? null : value.Substring(start, end - start);
+    }
+    public static string substringBetween(this string value, string token) => substringBetween(value, token, token);
     public static string difference(this string value, string other)
     {
         if (value == null) return other;
@@ -133,6 +143,8 @@ public static class PrimitiveExtensions
     public static decimal? setScale(this decimal? value, int scale) => value == null ? null : setScale(value.Value, scale);
     public static decimal setScale(this decimal value, int scale, RoundingMode mode) => decimal.Round(value, scale, ToMidpoint(mode, value));
     public static decimal? setScale(this decimal? value, int scale, RoundingMode mode) => value == null ? null : setScale(value.Value, scale, mode);
+    public static decimal divide(this decimal value, decimal divisor, int scale) => setScale(value / divisor, scale);
+    public static decimal? divide(this decimal? value, decimal divisor, int scale) => value == null ? null : divide(value.Value, divisor, scale);
     public static decimal round(this decimal value) => decimal.Round(value, 0, MidpointRounding.ToEven);
     public static decimal? round(this decimal? value) => value == null ? null : round(value.Value);
     public static decimal round(this decimal value, RoundingMode mode) => setScale(value, 0, mode);

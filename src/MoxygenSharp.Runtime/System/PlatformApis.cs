@@ -324,6 +324,59 @@ public static class Site
     public static bool isLoginEnabled() => false;
 }
 
+public class RestRequest
+{
+    public string requestURI { get; set; }
+    public string httpMethod { get; set; }
+    public Blob requestBody { get; set; }
+    public Map<string, string> @params { get; } = new();
+    public Map<string, string> headers { get; } = new();
+}
+
+public class RestResponse
+{
+    public int statusCode { get; set; }
+    public Blob responseBody { get; set; }
+    public Map<string, string> headers { get; } = new();
+}
+
+public static class RestContext
+{
+    public static RestRequest request { get; set; }
+    public static RestResponse response { get; set; }
+}
+
+public static class Network
+{
+    public static ID getNetworkId() => null;
+}
+
+public static class FeatureManagement
+{
+    public static bool checkPermission(string name) => true;
+    public static int checkPackageIntegerValue(string name) => 0;
+}
+
+public static class Auth
+{
+    public static class AuthToken
+    {
+        public static string getAccessToken(string authProviderId, string providerName) => "local-token";
+    }
+}
+
+public static class Flow
+{
+    public class Interview
+    {
+        private readonly Map<string, object> values;
+        public Interview(Map<string, object> values) { this.values = values ?? new Map<string, object>(); }
+        public static Interview createInterview(string name, Map<string, object> inputs) => new(inputs);
+        public void start() { }
+        public object getVariableValue(string name) => values.get(name);
+    }
+}
+
 public static class LabelCatalog
 {
     private static readonly Map<string, string> Values = new();

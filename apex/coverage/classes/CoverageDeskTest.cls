@@ -247,4 +247,30 @@ private class CoverageDeskTest {
         Assert.areEqual('A', new SelectOption('a', 'A').getLabel(), 'select option');
         Assert.areEqual(source.Id, new ApexPages.StandardController(source).getId(), 'standard controller');
     }
+
+    @IsTest
+    static void undeleteFilesAndLeadConvert() {
+        Account account = CoverageDesk.createAccount('Restore');
+        delete account;
+        undelete account;
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Id = :account.Id].size(), 'undeleted');
+        Attachment file = new Attachment(Name = 'note.txt', ParentId = account.Id, Body = Blob.valueOf('hi'));
+        insert file;
+        Assert.areEqual(1, [SELECT Id FROM Attachment WHERE ParentId = :account.Id].size(), 'attachment');
+        Lead lead = new Lead(LastName = 'Ng', Company = 'Desk');
+        insert lead;
+        Database.LeadConvert convert = new Database.LeadConvert();
+        convert.setLeadId(lead.Id);
+        convert.setConvertedStatus('Closed - Converted');
+        convert.setDoNotCreateOpportunity(true);
+        Database.LeadConvertResult converted = Database.convertLead(convert);
+        Assert.isTrue(converted.isSuccess(), 'lead converted');
+        Assert.isNotNull(converted.getAccountId(), 'account created');
+        Assert.areEqual('/apex/Home', Page.Home.getUrl(), 'visualforce page');
+        Assert.areEqual('mid', 'pre[mid]post'.substringBetween('[', ']'), 'between');
+        Assert.areEqual(1.50, (3.0).divide(2, 2), 'divide');
+        RestContext.response = new RestResponse();
+        RestContext.response.statusCode = 201;
+        Assert.areEqual(201, RestContext.response.statusCode, 'rest status');
+    }
 }

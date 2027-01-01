@@ -189,6 +189,24 @@ public class StaticResource : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("StaticResource");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
 }
+public class Attachment : SObject
+{
+    public Attachment() : base("Attachment") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Attachment");
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
+    public Blob Body { get => get("Body") as Blob; set => put("Body", value); }
+}
+
+public class ContentVersion : SObject
+{
+    public ContentVersion() : base("ContentVersion") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContentVersion");
+    public string Title { get => get("Title") as string; set => put("Title", value); }
+    public string PathOnClient { get => get("PathOnClient") as string; set => put("PathOnClient", value); }
+    public Blob VersionData { get => get("VersionData") as Blob; set => put("VersionData", value); }
+}
+
 public class QuickText : SObject
 {
     public QuickText() : base("QuickText") { }

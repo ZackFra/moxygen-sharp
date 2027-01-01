@@ -263,6 +263,94 @@ public class Database
         public string Query { get; }
         public QueryLocator(string query) { Query = query; }
         public List<SObject> records() => Database.query(Query);
+        public Iterator<SObject> iterator() => records().iterator();
+    }
+
+    public static List<DeleteResult> emptyRecycleBin(List<ID> ids)
+    {
+        var results = new List<DeleteResult>();
+        foreach (var id in ids ?? new List<ID>())
+        {
+            results.add(new DeleteResult { id = id, success = true });
+        }
+
+        return results;
+    }
+    public static DeleteResult emptyRecycleBin(SObject record) => emptyRecycleBin(new List<ID> { record?.Id }).get(0);
+    public static List<DeleteResult> emptyRecycleBin(List<SObject> records)
+    {
+        var ids = new List<ID>();
+        foreach (var record in records ?? new List<SObject>()) ids.add(record?.Id);
+        return emptyRecycleBin(ids);
+    }
+
+    public class LeadConvert
+    {
+        private ID leadId;
+        private string convertedStatus;
+        private bool doNotCreateOpportunity;
+        public void setLeadId(ID value) => leadId = value;
+        public ID getLeadId() => leadId;
+        public void setConvertedStatus(string value) => convertedStatus = value;
+        public string getConvertedStatus() => convertedStatus;
+        public void setDoNotCreateOpportunity(bool value) => doNotCreateOpportunity = value;
+        public bool isDoNotCreateOpportunity() => doNotCreateOpportunity;
+        public void setAccountId(ID value) { }
+        public void setContactId(ID value) { }
+        public void setOwnerId(ID value) { }
+    }
+
+    public class LeadConvertResult
+    {
+        public bool success { get; set; } = true;
+        public bool isSuccess() => success;
+        public ID getLeadId() => leadId;
+        public ID getAccountId() => accountId;
+        public ID getContactId() => contactId;
+        public ID getOpportunityId() => opportunityId;
+        public ID leadId { get; set; }
+        public ID accountId { get; set; }
+        public ID contactId { get; set; }
+        public ID opportunityId { get; set; }
+    }
+
+    public static LeadConvertResult convertLead(LeadConvert request) => convertLead(new List<LeadConvert> { request }, true).get(0);
+    public static List<LeadConvertResult> convertLead(List<LeadConvert> requests, bool allOrNone)
+    {
+        var results = new List<LeadConvertResult>();
+        foreach (var request in requests ?? new List<LeadConvert>())
+        {
+            var lead = LocalDatabase.GetById(request?.getLeadId());
+            var account = SchemaCatalog.NewSObject("Account");
+            account.Name = lead?.get("Company") as string ?? lead?.Name ?? "Converted";
+            insert(account);
+            var contact = SchemaCatalog.NewSObject("Contact");
+            contact.put("LastName", lead?.get("LastName") ?? lead?.Name ?? "Converted");
+            contact.put("AccountId", account.Id);
+            insert(contact);
+            ID opportunityId = null;
+            if (request == null || !request.isDoNotCreateOpportunity())
+            {
+                var opportunity = SchemaCatalog.NewSObject("Opportunity");
+                opportunity.Name = account.Name;
+                opportunity.put("StageName", "Prospecting");
+                opportunity.put("CloseDate", Date.today().addDays(30));
+                opportunity.put("AccountId", account.Id);
+                insert(opportunity);
+                opportunityId = opportunity.Id;
+            }
+
+            results.add(new LeadConvertResult
+            {
+                leadId = request?.getLeadId(),
+                accountId = account.Id,
+                contactId = contact.Id,
+                opportunityId = opportunityId,
+                success = true
+            });
+        }
+
+        return results;
     }
 
     public static QueryLocator getQueryLocator(string query) => new(query);

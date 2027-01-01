@@ -282,6 +282,7 @@ public class System
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => Database.executeBatch(batch, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    public static int hashCode(object value) => value == null ? 0 : value.GetHashCode();
 
     public static void debug(object value) => Console.WriteLine(value);
     public static void debug(LoggingLevel level, object value) => Console.WriteLine(value);
