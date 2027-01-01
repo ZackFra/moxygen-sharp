@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using MoxygenSharp.Moxygen;
 using MoxygenSharp.Transpiler;
 
@@ -198,34 +200,103 @@ static int RunTests(string apexDir, string[] args)
 {
     var ns = NamespaceFor(apexDir, args);
     var testsOnly = IsMoxygenClasses(apexDir) || args.Contains("--tests-only");
-    var work = Path.Combine(Path.GetTempPath(), "moxygen-sharp-" + Guid.NewGuid().ToString("N"));
-    var generated = Path.Combine(work, "generated");
-    Directory.CreateDirectory(generated);
-    var results = ApexTranspiler.ConvertDirectory(apexDir, generated, ns, includeTests: true);
-    var failed = results.Where(result => !result.Success).ToList();
-    if (failed.Count > 0)
-    {
-        foreach (var failure in failed)
-        {
-            Console.Error.WriteLine($"FAIL {failure.SourcePath}: {failure.Error}");
-        }
-
-        return 2;
-    }
-
-    if (testsOnly)
-    {
-        foreach (var file in Directory.GetFiles(generated, "*.cs"))
-        {
-            if (!Path.GetFileNameWithoutExtension(file).EndsWith("Test", StringComparison.OrdinalIgnoreCase))
-            {
-                File.Delete(file);
-            }
-        }
-    }
-
     var runtimeDll = typeof(Apex.System.SObject).Assembly.Location;
     var moxygenDll = typeof(MoxygenBootstrap).Assembly.Location;
+    var nunitDll = typeof(NUnit.Framework.TestAttribute).Assembly.Location;
+    var work = CacheDirectory("test", apexDir, ns, testsOnly, runtimeDll, moxygenDll, nunitDll);
+    var output = Path.Combine(work, "out");
+    var dll = Path.Combine(output, "UserApex.dll");
+    if (!File.Exists(dll))
+    {
+        if (Directory.Exists(work))
+        {
+            Directory.Delete(work, true);
+        }
+
+        var generated = Path.Combine(work, "generated");
+        Directory.CreateDirectory(generated);
+        var results = ApexTranspiler.ConvertDirectory(apexDir, generated, ns, includeTests: true);
+        var failed = results.Where(result => !result.Success).ToList();
+        if (failed.Count > 0)
+        {
+            foreach (var failure in failed)
+            {
+                Console.Error.WriteLine($"FAIL {failure.SourcePath}: {failure.Error}");
+            }
+
+            Directory.Delete(work, true);
+            return 2;
+        }
+
+        if (testsOnly)
+        {
+            foreach (var file in Directory.GetFiles(generated, "*.cs"))
+            {
+                if (!Path.GetFileNameWithoutExtension(file).EndsWith("Test", StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+
+        WriteUserApexProject(work, runtimeDll, moxygenDll, nunitDll);
+        File.WriteAllText(Path.Combine(work, "Program.cs"), """
+            using System;
+            using System.Linq;
+            using System.Reflection;
+            using Apex.ApexSharp.NUnit;
+            using MoxygenSharp.Moxygen;
+
+            var passed = 0;
+            var failed = 0;
+            foreach (var type in Assembly.GetExecutingAssembly().GetTypes().Where(type => type.GetCustomAttribute<TestFixtureAttribute>() != null).OrderBy(type => type.FullName))
+            {
+                foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(method => method.GetCustomAttribute<TestAttribute>() != null).OrderBy(method => method.Name))
+                {
+                    MoxygenBootstrap.Reset();
+                    try
+                    {
+                        object instance = method.IsStatic ? null : Activator.CreateInstance(type, nonPublic: true);
+                        foreach (var setup in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(candidate => candidate.GetCustomAttribute<NUnit.Framework.SetUpAttribute>() != null))
+                        {
+                            object setupInstance = setup.IsStatic ? null : instance ?? Activator.CreateInstance(type, nonPublic: true);
+                            setup.Invoke(setupInstance, null);
+                        }
+
+                        method.Invoke(instance, null);
+                        passed++;
+                        Console.WriteLine($"PASS {type.Name}.{method.Name}");
+                    }
+                    catch (Exception ex)
+                    {
+                        failed++;
+                        var message = ex is TargetInvocationException invocation ? invocation.InnerException?.Message ?? invocation.Message : ex.Message;
+                        Console.WriteLine($"FAIL {type.Name}.{method.Name}: {message}");
+                    }
+                }
+            }
+
+            Console.WriteLine($"{passed} passed, {failed} failed");
+            return failed == 0 && passed > 0 ? 0 : 1;
+            """);
+
+        var build = RunProcess("dotnet", $"build \"{Path.Combine(work, "UserApex.csproj")}\" -o \"{output}\" --nologo", work);
+        if (build != 0 || !File.Exists(dll))
+        {
+            if (Directory.Exists(work))
+            {
+                Directory.Delete(work, true);
+            }
+
+            return build == 0 ? 1 : build;
+        }
+    }
+
+    return RunProcess("dotnet", $"exec \"{dll}\"", Directory.GetCurrentDirectory());
+}
+
+static void WriteUserApexProject(string work, string runtimeDll, string moxygenDll, string nunitDll)
+{
     File.WriteAllText(Path.Combine(work, "UserApex.csproj"), $"""
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup>
@@ -242,57 +313,47 @@ static int RunTests(string apexDir, string[] args)
               <HintPath>{moxygenDll}</HintPath>
             </Reference>
             <Reference Include="nunit.framework">
-              <HintPath>{typeof(NUnit.Framework.TestAttribute).Assembly.Location}</HintPath>
+              <HintPath>{nunitDll}</HintPath>
             </Reference>
           </ItemGroup>
         </Project>
         """);
+}
 
-    File.WriteAllText(Path.Combine(work, "Program.cs"), """
-        using System;
-        using System.Linq;
-        using System.Reflection;
-        using Apex.ApexSharp.NUnit;
-        using MoxygenSharp.Moxygen;
+static string CacheDirectory(string kind, string apexDir, string ns, bool testsOnly, params string[] dlls)
+{
+    var builder = new StringBuilder();
+    builder.Append(kind).Append('\n').Append(ns).Append('\n').Append(testsOnly).Append('\n');
+    builder.Append(FileStamp(typeof(ApexTranspiler).Assembly.Location)).Append('\n');
+    builder.Append(FileStamp(typeof(Program).Assembly.Location)).Append('\n');
+    foreach (var dll in dlls)
+    {
+        builder.Append(FileStamp(dll)).Append('\n');
+    }
 
-        var passed = 0;
-        var failed = 0;
-        foreach (var type in Assembly.GetExecutingAssembly().GetTypes().Where(type => type.GetCustomAttribute<TestFixtureAttribute>() != null).OrderBy(type => type.FullName))
-        {
-            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(method => method.GetCustomAttribute<TestAttribute>() != null).OrderBy(method => method.Name))
-            {
-                MoxygenBootstrap.Reset();
-                try
-                {
-                    object instance = method.IsStatic ? null : Activator.CreateInstance(type, nonPublic: true);
-                    foreach (var setup in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(candidate => candidate.GetCustomAttribute<NUnit.Framework.SetUpAttribute>() != null))
-                    {
-                        object setupInstance = setup.IsStatic ? null : instance ?? Activator.CreateInstance(type, nonPublic: true);
-                        setup.Invoke(setupInstance, null);
-                    }
+    foreach (var file in Directory.GetFiles(apexDir, "*", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
+    {
+        builder.Append(Path.GetRelativePath(apexDir, file)).Append('\n').Append(FileStamp(file)).Append('\n');
+    }
 
-                    method.Invoke(instance, null);
-                    passed++;
-                    Console.WriteLine($"PASS {type.Name}.{method.Name}");
-                }
-                catch (Exception ex)
-                {
-                    failed++;
-                    var message = ex is TargetInvocationException invocation ? invocation.InnerException?.Message ?? invocation.Message : ex.Message;
-                    Console.WriteLine($"FAIL {type.Name}.{method.Name}: {message}");
-                }
-            }
-        }
+    var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()))).ToLowerInvariant();
+    return Path.Combine(Path.GetTempPath(), "moxygen-sharp-cli-cache", hash);
+}
 
-        Console.WriteLine($"{passed} passed, {failed} failed");
-        return failed == 0 && passed > 0 ? 0 : 1;
-        """);
+static string FileStamp(string path)
+{
+    using var stream = File.OpenRead(path);
+    return Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+}
 
-    var start = new ProcessStartInfo("dotnet", $"run --project \"{Path.Combine(work, "UserApex.csproj")}\" --nologo")
+static int RunProcess(string fileName, string arguments, string workingDirectory)
+{
+    var start = new ProcessStartInfo(fileName, arguments)
     {
         RedirectStandardOutput = true,
         RedirectStandardError = true,
-        UseShellExecute = false
+        UseShellExecute = false,
+        WorkingDirectory = workingDirectory
     };
     using var process = Process.Start(start);
     var stdout = process.StandardOutput.ReadToEnd();
@@ -303,7 +364,7 @@ static int RunTests(string apexDir, string[] args)
         Console.Write(stdout);
     }
 
-    if (process.ExitCode != 0)
+    if (process.ExitCode != 0 && !string.IsNullOrWhiteSpace(stderr))
     {
         Console.Error.Write(stderr);
     }
