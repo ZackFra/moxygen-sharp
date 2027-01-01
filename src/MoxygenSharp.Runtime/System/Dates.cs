@@ -36,6 +36,8 @@ public sealed class Date : IComparable<Date>
     public static bool operator <(Date left, Date right) => left?.value < right?.value;
     public static bool operator >=(Date left, Date right) => left?.value >= right?.value;
     public static bool operator <=(Date left, Date right) => left?.value <= right?.value;
+    public static Date operator +(Date left, int days) => left.addDays(days);
+    public static Date operator -(Date left, int days) => left.addDays(-days);
     public override bool Equals(object obj) => obj is Date other && value == other.value;
     public override int GetHashCode() => value.GetHashCode();
 }
@@ -72,7 +74,11 @@ public sealed class Datetime : IComparable<Datetime>
     private readonly global::System.DateTime value;
     public Datetime(global::System.DateTime value) { this.value = global::System.DateTime.SpecifyKind(value, global::System.DateTimeKind.Utc); }
 
-    public static Datetime now() => new(global::System.DateTime.UtcNow);
+    public static Datetime now()
+    {
+        var utc = global::System.DateTime.UtcNow;
+        return new(new global::System.DateTime(utc.Year, utc.Month, utc.Day, utc.Hour, utc.Minute, utc.Second, global::System.DateTimeKind.Utc));
+    }
     public static Datetime newInstance(long milliseconds) => new(global::System.DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime);
     public static Datetime newInstance(Date date, Time time) => newInstanceGmt(date, time);
     public static Datetime newInstanceGmt(Date date, Time time) =>

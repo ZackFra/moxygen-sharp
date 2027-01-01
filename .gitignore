@@ -8,3 +8,4 @@ TestResults/
 artifacts/
 **/generated/**/*.cs
 !**/generated/.gitkeep
+**/generated-tests/**/*.cs

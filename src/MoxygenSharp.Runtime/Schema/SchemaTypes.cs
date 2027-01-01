@@ -4,7 +4,7 @@ namespace Apex.System;
 
 public enum DisplayType
 {
-    STRING, BOOLEAN, INTEGER, DOUBLE, DATE, DATETIME, TIME, ID, REFERENCE, CURRENCY, PERCENT,
+    STRING, String = STRING, BOOLEAN, INTEGER, DOUBLE, DATE, DATETIME, TIME, ID, REFERENCE, CURRENCY, PERCENT,
     PICKLIST, MULTIPICKLIST, TEXTAREA, PHONE, EMAIL, URL, ENCRYPTEDSTRING, DATACATEGORYGROUPREFERENCE,
     BASE64, ANYTYPE, COMPLEXVALUE, ADDRESS, LOCATION, COMBOBOX, JSON, LONG
 }
@@ -17,6 +17,30 @@ public enum SoapType
 public class Schema
 {
     public static Map<string, SObjectType> getGlobalDescribe() => SchemaCatalog.GlobalDescribe();
+    public static SchemaSObject Account => new("Account");
+    public static SchemaSObject Contact => new("Contact");
+    public static SchemaSObject Opportunity => new("Opportunity");
+    public static SchemaSObject Lead => new("Lead");
+    public static SchemaSObject Case => new("Case");
+    public static SchemaSObject User => new("User");
+    public static SchemaSObject Organization => new("Organization");
+    public static SchemaSObject Task => new("Task");
+    public static SchemaSObject Event => new("Event");
+}
+
+public sealed class SchemaSObject
+{
+    private readonly SObjectType token;
+    public SchemaSObject(string name) { token = SchemaCatalog.GetType(name); }
+    public SObjectType SObjectType => token;
+    public SObjectType getSObjectType() => token;
+    public SObjectField Name => Field("Name");
+    public SObjectField OwnerId => Field("OwnerId");
+    public SObjectField ParentId => Field("ParentId");
+    public SObjectField NumberOfEmployees => Field("NumberOfEmployees");
+    public static implicit operator SObjectType(SchemaSObject value) => value?.token;
+
+    private SObjectField Field(string fieldName) => token.getDescribe().fields.getMap().get(fieldName);
 }
 
 public class SObjectType
@@ -143,7 +167,7 @@ public class DescribeFieldResult
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
     public string getRelationshipName() => field.RelationshipName;
     public SObjectType getSObjectType() => objectType;
-    public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64);
+    public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
     public bool isFilterable() => true;
     public bool isSortable() => true;
     public int getLength() => field.Type == DisplayType.STRING ? 255 : 0;
@@ -161,7 +185,10 @@ public class DescribeFieldResult
         var list = new List<SObjectType>();
         if (!string.IsNullOrEmpty(field.ReferenceTo))
         {
-            list.add(SchemaCatalog.GetType(field.ReferenceTo));
+            foreach (var name in field.ReferenceTo.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                list.add(SchemaCatalog.GetType(name));
+            }
         }
 
         return list;

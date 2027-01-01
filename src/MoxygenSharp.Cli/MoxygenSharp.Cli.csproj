@@ -8,6 +8,7 @@
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NUnit" Version="3.14.0" />
     <ProjectReference Include="..\MoxygenSharp.Runtime\MoxygenSharp.Runtime.csproj" />
     <ProjectReference Include="..\MoxygenSharp.Transpiler\MoxygenSharp.Transpiler.csproj" />
     <ProjectReference Include="..\MoxygenSharp.Moxygen\MoxygenSharp.Moxygen.csproj" />

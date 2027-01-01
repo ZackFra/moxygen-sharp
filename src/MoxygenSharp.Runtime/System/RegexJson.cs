@@ -50,11 +50,7 @@ public static class JSON
         var instance = apexType.newInstance();
         if (instance is SObject sobj && untyped is Map<string, object> map)
         {
-            foreach (var key in map.keySet())
-            {
-                sobj.put(key, map.get(key));
-            }
-
+            PopulateSObject(sobj, map);
             return sobj;
         }
 
@@ -87,6 +83,21 @@ public static class JSON
         if (target == typeof(bool) || target == typeof(bool?)) return Convert.ToBoolean(value);
         if (target == typeof(string)) return Convert.ToString(value);
         if (target == typeof(ID)) return value is ID id ? id : ID.valueOf(Convert.ToString(value));
+        if (value is Map<string, object> nested && target.IsClass && target != typeof(object) && target != typeof(string))
+        {
+            var child = typeof(SObject).IsAssignableFrom(target)
+                ? SchemaCatalog.NewSObject(target.Name)
+                : CreateInstance(target);
+            if (child is SObject sobj)
+            {
+                PopulateSObject(sobj, nested);
+                return sobj;
+            }
+
+            Populate(child, nested);
+            return child;
+        }
+
         if (target.IsGenericType && target.GetGenericTypeDefinition() == typeof(List<>))
         {
             var itemType = target.GetGenericArguments()[0];
@@ -97,7 +108,7 @@ public static class JSON
                 {
                     if (item is Map<string, object> map)
                     {
-                        var child = Activator.CreateInstance(itemType);
+                        var child = CreateInstance(itemType);
                         Populate(child, map);
                         list.Add(child);
                     }
@@ -114,6 +125,74 @@ public static class JSON
         return value;
     }
 
+    private static void PopulateSObject(SObject sobj, Map<string, object> map)
+    {
+        foreach (var key in map.keySet())
+        {
+            if (string.Equals(key, "attributes", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var value = map.get(key);
+            if (value is Map<string, object> relation && relation.containsKey("records"))
+            {
+                var children = new List<SObject>();
+                if (relation.get("records") is global::System.Collections.IEnumerable rows)
+                {
+                    foreach (var row in rows)
+                    {
+                        if (row is SObject child)
+                        {
+                            children.add(child);
+                        }
+                        else if (row is Map<string, object> childMap)
+                        {
+                            var typeName = "SObject";
+                            if (childMap.get("attributes") is Map<string, object> attributes && attributes.get("type") is string named)
+                            {
+                                typeName = named;
+                            }
+
+                            var created = SchemaCatalog.NewSObject(typeName);
+                            PopulateSObject(created, childMap);
+                            children.add(created);
+                        }
+                    }
+                }
+
+                sobj.putSObjects(key, children);
+                continue;
+            }
+
+            if (value is Map<string, object> parentMap && parentMap.get("attributes") is Map<string, object>)
+            {
+                var parentType = "SObject";
+                if (parentMap.get("attributes") is Map<string, object> parentAttributes && parentAttributes.get("type") is string parentNamed)
+                {
+                    parentType = parentNamed;
+                }
+
+                var parent = SchemaCatalog.NewSObject(parentType);
+                PopulateSObject(parent, parentMap);
+                sobj.putSObject(key, parent);
+                continue;
+            }
+
+            sobj.put(key, value);
+        }
+    }
+
+    private static object CreateInstance(global::System.Type target)
+    {
+        if (target.GetConstructor(global::System.Type.EmptyTypes) != null)
+        {
+            return Activator.CreateInstance(target);
+        }
+
+        return global::System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(target);
+    }
+
     private static object ToPlain(object value)
     {
         switch (value)
@@ -125,8 +204,24 @@ public static class JSON
                 {
                     dict[pair.Key] = ToPlain(pair.Value);
                 }
+                foreach (var parent in sobj.GetParents())
+                {
+                    dict[parent.Key] = ToPlain(parent.Value);
+                }
+
+                foreach (var child in sobj.GetChildren())
+                {
+                    dict[child.Key] = new Dictionary<string, object>
+                    {
+                        ["records"] = ToPlain(child.Value),
+                        ["totalSize"] = child.Value?.size() ?? 0,
+                        ["done"] = true
+                    };
+                }
+
                 dict["attributes"] = new Dictionary<string, object> { ["type"] = sobj.ApiName };
                 return dict;
+            case Blob blob: return blob.toString();
             case ID id: return id.ToString();
             case Date d: return d.ToString();
             case Datetime dt: return dt.ToString();
@@ -167,11 +262,12 @@ public static class JSON
 public class JSONGenerator
 {
     private readonly Dictionary<string, object> values = new();
+    private object written;
     public void writeStartObject() { }
     public void writeEndObject() { }
     public void writeStringField(string name, string value) => values[name] = value;
     public void writeObjectField(string name, object value) => values[name] = value;
-    public void writeObject(object value) { }
+    public void writeObject(object value) => written = value;
     public void writeBooleanField(string name, bool value) => values[name] = value;
     public void writeNumberField(string name, object value) => values[name] = value;
     public void writeNullField(string name) => values[name] = null;
@@ -179,7 +275,7 @@ public class JSONGenerator
     public void writeEndArray() { }
     public void writeFieldName(string name) { }
     public void writeString(string value) { }
-    public string getAsString() => JsonSerializer.Serialize(values);
+    public string getAsString() => JSON.serialize(written ?? values);
 }
 
 public static class JSONSupport
