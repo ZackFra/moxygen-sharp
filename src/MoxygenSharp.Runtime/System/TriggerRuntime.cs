@@ -103,7 +103,7 @@ public static class TriggerDispatcher
             }
 
             Fire(inserts, "after", "insert", oldRecords: null);
-            Fire(updates, "after", "update", SnapshotOld(updates));
+            Fire(updates, "after", "update", FlowRuntime.UpsertPrior(updates) ?? SnapshotOld(updates));
             if (HasErrors(records))
             {
                 Rollback(savepoint);
@@ -219,6 +219,7 @@ public static class TriggerDispatcher
             return;
         }
 
+        if (timing == "before") FlowRuntime.Fire(records, timing, operation, oldRecords);
         foreach (var group in records.Where(record => record != null).GroupBy(record => record.ApiName, StringComparer.OrdinalIgnoreCase))
         {
             var eventName = timing + " " + operation;
@@ -288,6 +289,7 @@ public static class TriggerDispatcher
                 Frames.Pop();
             }
         }
+        if (timing == "after") FlowRuntime.Fire(records, timing, operation, oldRecords);
     }
 
     private static List<SObject> SnapshotOld(List<SObject> records)
@@ -334,6 +336,7 @@ public static class TriggerDispatcher
 
     private static bool HasRelevant(List<SObject> records, string operation)
     {
+        if (FlowRuntime.HasTriggers(records, operation)) return true;
         if (!HasTriggers || records == null)
         {
             return false;

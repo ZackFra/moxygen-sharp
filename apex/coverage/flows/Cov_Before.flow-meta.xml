@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>60.0</apiVersion>
+    <label>Cov_Before</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><connector><targetReference>Stamp</targetReference></connector><filterLogic>and</filterLogic><filters><field>Kind__c</field><operator>EqualTo</operator><value><stringValue>order</stringValue></value></filters><object>FlowItem__c</object><recordTriggerType>CreateAndUpdate</recordTriggerType><triggerType>RecordBeforeSave</triggerType></start>
+    <status>Active</status>
+    <formulas><name>priorF</name><dataType>Number</dataType><expression>PRIORVALUE({!$Record.Amount__c})</expression><scale>2</scale></formulas><formulas><name>newF</name><dataType>String</dataType><expression>IF(ISNEW(), "new", IF(ISCHANGED({!$Record.Amount__c}), "changed", "same"))</expression></formulas><assignments><name>Stamp</name><label>Stamp</label><assignmentItems><assignToReference>$Record.Trace__c</assignToReference><operator>Add</operator><value><stringValue>F</stringValue></value></assignmentItems><assignmentItems><assignToReference>$Record.Prior__c</assignToReference><operator>Assign</operator><value><elementReference>priorF</elementReference></value></assignmentItems><assignmentItems><assignToReference>$Record.Note__c</assignToReference><operator>Assign</operator><value><elementReference>newF</elementReference></value></assignmentItems></assignments>
+</Flow>

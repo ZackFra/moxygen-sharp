@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>60.0</apiVersion>
+    <label>Cov_AfterUpd</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><connector><targetReference>Upd</targetReference></connector><filterLogic>and</filterLogic><filters><field>Kind__c</field><operator>EqualTo</operator><value><stringValue>close</stringValue></value></filters><filters><field>Amount__c</field><operator>GreaterThan</operator><value><numberValue>50</numberValue></value></filters><object>FlowItem__c</object><recordTriggerType>Update</recordTriggerType><triggerType>RecordAfterSave</triggerType><doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria></start>
+    <status>Active</status>
+    <recordUpdates><name>Upd</name><label>Upd</label><inputAssignments><field>Stage__c</field><value><stringValue>Closed</stringValue></value></inputAssignments><inputReference>$Record</inputReference></recordUpdates>
+</Flow>

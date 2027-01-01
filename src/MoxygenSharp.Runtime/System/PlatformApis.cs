@@ -340,18 +340,6 @@ public static class Auth
     }
 }
 
-public static class Flow
-{
-    public class Interview
-    {
-        private readonly Map<string, object> values;
-        public Interview(Map<string, object> values) { this.values = values ?? new Map<string, object>(); }
-        public static Interview createInterview(string name, Map<string, object> inputs) => new(inputs);
-        public void start() { }
-        public object getVariableValue(string name) => values.get(name);
-    }
-}
-
 public interface StubProvider
 {
     object handleMethodCall(object stubbedObject, string stubbedMethodName, Type returnType, List<Type> listOfParamTypes, List<string> listOfParamNames, List<object> listOfArgs);
