@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `4b97060` (`Merge pull request #47`). Coverage on master after that merge was 170 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-3-3b68`. Local coverage on that branch is 180.
+Master is `e726489` (`Merge pull request #48`). Coverage on master after that merge was 180 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-4-3b68`. Local coverage on that branch is 194.
 
 ## Landed on master
 
@@ -65,12 +65,13 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #45 | `f799bc7` | Task and Event formulas evaluate `What.Name`, `Who.Name`, and `Who.Email`. Formula apply runs after the query-row governor check. Coverage on that rebased branch: 163. |
 | #46 | `c3e5951` | Recurring Holiday dates close the matching BusinessHours dates. Coverage on that rebased branch: 164. |
 | #47 | `4b97060` | Formula `$Organization`, `$Profile`, `$UserRole`, `TODAY()`, and `NOW()`. `Messaging.renderEmailTemplate` renders template bodies. Coverage on that branch: 170. |
+| #48 | `e726489` | JSONParser typed getters require the documented token, and `getCurrentToken` returns null when no token is current. Coverage on that branch: 180. |
 
 ## Still missing or partial
 
-- Formula gaps: namespaced labels, `$Api`, `$System`, `$Setup`, `$Permission`, and `TIMENOW()`. Nested polymorphic paths such as `What.Account.Name`, and type-specific fields that are not shared across lookup targets, stay blank. `$UserRole` stays blank because the current user has no role. `$Organization`, `$Profile`, `TODAY()`, and `NOW()` evaluate on master. Parent-relationship formulas, `$User` / `$Label`, polymorphic `What.Name` and `Who.Email`, and roll-up summaries also evaluate. Roll-ups still apply only one equals filter, custom parent child-relationship describes are not registered, and roll-up changes do not rewrite stored parent rows or fire workflow.
-- JSON parser gaps: `VALUE_EMBEDDED_OBJECT` is unused, `getText` for structural tokens may still be incomplete, and invalid JSON may surface as a raw parser error. Token-type getter checks and a null `getCurrentToken` are on `cursor/moxygen-coverage-3-3b68`.
-- Email still lacks Visualforce templates and mass-email daily limits. `renderEmailTemplate` body rendering is on master. Contact and Lead recipient opt-out, and `allOrNothing` throwing `EmailException`, are on master. Plain email addresses are not checked against opt-out. `SEND` ignores opt-out.
+- Formula gaps: namespaced labels, `$Api`, `$System`, and `$Permission`. Nested polymorphic paths such as `What.Account.Name`, and type-specific fields that are not shared across lookup targets, stay blank. `$UserRole` stays blank because the current user has no role. `$Organization`, `$Profile`, `$Setup`, `TODAY()`, `NOW()`, and `TIMENOW()` evaluate on `cursor/moxygen-coverage-4-3b68`. `$Setup` merges hierarchy rows when `SetupOwnerId` or `Name` identifies the user, profile, or organization, and falls back to a single unlabeled row. The schema catalog does not record `customSettingsType`, so a referenced `__c` object is treated as a stored custom setting. `CoverageSetting__c.getInstance()` still returns the first stored row and does not merge the hierarchy. Parent-relationship formulas, `$User` / `$Label`, polymorphic `What.Name` and `Who.Email`, and roll-up summaries also evaluate. Roll-ups still apply only one equals filter, custom parent child-relationship describes are not registered, and roll-up changes do not rewrite stored parent rows or fire workflow.
+- JSON parser gaps: `VALUE_EMBEDDED_OBJECT` is unused. Number `getText` is normalized through Decimal, so `1e2` becomes `100`. `JSON.deserialize` and `JSON.deserializeUntyped` still throw raw `System.Text.Json` errors. `createParser` validates eagerly and throws `JSONException` before `nextToken`. Token-type getter checks and a null `getCurrentToken` are on master. Structural `getText`, `VALUE_NULL` text `null`, and `getCurrentName` for object fields are on `cursor/moxygen-coverage-4-3b68`.
+- Email still lacks Visualforce templates, single-email daily limits, the 150-recipient single-email cap, `reserveSingleEmailCapacity`, and the 10 `sendEmail` invocations per transaction. Mass email enforces 250 target ids and 5000 external recipients per GMT day on `cursor/moxygen-coverage-4-3b68`, using the licensed-org default because the runtime has no edition. User ids do not count toward that daily mass limit. `reserveMassEmailCapacity` checks the daily limit and throws `HandledException`. `renderEmailTemplate` body rendering is on master. Contact and Lead recipient opt-out, and `allOrNothing` throwing `EmailException`, are on master. Plain email addresses are not checked against opt-out. `SEND` ignores opt-out. Mass `whatIds` length is not checked, and mixed mass-recipient types are not rejected.
 - Holiday recurrence is on master. Holiday-to-BusinessHours affiliation is not exposed, so every holiday still applies to every non-24-hour business hours record. The current Salesforce Holiday object reference does not expose `NextOccurrenceDate`, so that field is not added. Recurrence field validation is not enforced.
 - Sharing, field-level security, and `WITH USER_MODE` enforcement. `WITH USER_MODE` is stripped so queries still run.
 - Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual.
@@ -81,8 +82,8 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- `cursor/moxygen-coverage-3-3b68`: JSONParser typed getters require the documented token, and `getCurrentToken` returns null when no token is current. Local coverage: 180. Later coverage slices stay on this branch.
+- `cursor/moxygen-coverage-4-3b68`: JSONParser structural text and field names, formula `TIMENOW()` and `$Setup`, and documented mass-email limits. Local coverage: 194. Later coverage slices stay on this branch.
 
 ## Next slice
 
-Land the JSON parser token branch after CI, then finish remaining JSONParser text behavior, formula `TIMENOW()`, and documented mass-email limits.
+Wrap invalid `JSON.deserialize` input as `JSONException`, enforce documented single-email limits, and evaluate nested polymorphic formula paths such as `What.Account.Name`.
