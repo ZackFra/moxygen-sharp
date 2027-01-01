@@ -1,5 +1,3 @@
-using System.Reflection;
-using System.Runtime.Loader;
 using System.Text;
 using System.Text.RegularExpressions;
 using ApexSharp.ApexParser;
@@ -443,10 +441,10 @@ internal static class ClassStructureSupport
                 if (mem.Name == null || mem.IsCtor) continue;
                 if (MemberKeywords.Contains(mem.Name)) (mem.IsMethod ? p.KeywordMethods : p.KeywordFields).Add(mem.Name);
                 if (mem.IsMethod || t.Kind != "class") continue;
-                var nested = t.Nested.FirstOrDefault(n => n.Name == mem.Name);
+                var nested = t.Nested.FirstOrDefault(n => n.Name.Equals(mem.Name, StringComparison.OrdinalIgnoreCase));
                 var self = t.Outer != null && t.Name == mem.Name;
                 if (nested == null && !self) continue;
-                var c = new Collision { Owner = self ? t.Outer.Name : t.Name, Name = mem.Name, Self = self };
+                var c = new Collision { Owner = self ? t.Outer.Name : t.Name, Name = nested?.Name ?? mem.Name, Self = self };
                 var target = nested ?? t;
                 foreach (var x in target.Members.Where(x => x.Name != null && x.Has("static"))) c.StaticMembers.Add(x.Name);
                 if (target.Kind == "enum")
@@ -871,11 +869,21 @@ internal static class ClassStructureSupport
             }
         }
 
+        private bool dmlStatement;
+
+        public override void VisitVariableDeclaration(VariableDeclarationSyntax node)
+        {
+            // The parser reads some DML statements, such as `undelete x;`, as declarations.
+            dmlStatement = node.Type?.Identifier?.ToLowerInvariant() is "insert" or "update" or "upsert" or "delete" or "undelete" or "merge" or "return" or "throw" or "var";
+            base.VisitVariableDeclaration(node);
+            dmlStatement = false;
+        }
+
         public override void VisitVariableDeclarator(VariableDeclaratorSyntax node)
         {
             base.VisitVariableDeclarator(node);
             // Apex locals default to null.
-            if (node.Expression == null) Append(" = default");
+            if (node.Expression == null && !dmlStatement) Append(" = default");
         }
 
         public override void VisitStatement(StatementSyntax node)
@@ -1137,89 +1145,43 @@ internal static class ClassStructureSupport
 
     private static readonly Lazy<RuntimeModel> Runtime = new(LoadRuntime);
 
+    // Read from embedded runtime sources so the result does not depend on build order.
     private static RuntimeModel LoadRuntime()
     {
         var model = new RuntimeModel();
-        var dir = AppContext.BaseDirectory;
-        var dll = Path.Combine(dir, "MoxygenSharp.Runtime.dll");
-        if (!File.Exists(dll))
+        var asm = typeof(ClassStructureSupport).Assembly;
+        foreach (var res in asm.GetManifestResourceNames().Where(n => n.StartsWith("RuntimeSource.", StringComparison.Ordinal)).OrderBy(n => n, StringComparer.Ordinal))
         {
-            var tfm = new DirectoryInfo(dir.TrimEnd(Path.DirectorySeparatorChar));
-            var src = tfm.Parent?.Parent?.Parent?.Parent;
-            if (src != null) dll = Path.Combine(src.FullName, "MoxygenSharp.Runtime", "bin", tfm.Parent.Name, tfm.Name, "MoxygenSharp.Runtime.dll");
-        }
-
-        if (!File.Exists(dll)) return model;
-        var ctx = new AssemblyLoadContext("mx-runtime", true);
-        try
-        {
-            var folder = Path.GetDirectoryName(dll);
-            ctx.Resolving += (c, n) =>
+            using var reader = new StreamReader(asm.GetManifestResourceStream(res));
+            var text = reader.ReadToEnd();
+            foreach (Match c in Regex.Matches(text, @"\bclass (\w+) : SObject\b")) model.SObjects.Add(c.Groups[1].Value);
+            foreach (Match c in Regex.Matches(text, @"^public (?:(?:static|sealed|abstract|partial) )*(class|enum|struct) (\w+)", RegexOptions.Multiline))
+                model.Types.TryAdd(c.Groups[2].Value, new TypeDecl { Name = c.Groups[2].Value, Kind = c.Groups[1].Value, Runtime = true, Header = "" });
+            foreach (Match c in Regex.Matches(text, @"^(?<ind>[ \t]*)public interface (?<n>\w+)\s*\{(?<b>[^{}]*)\}", RegexOptions.Multiline))
             {
-                var dep = Path.Combine(folder, n.Name + ".dll");
-                return File.Exists(dep) ? c.LoadFromStream(new MemoryStream(File.ReadAllBytes(dep))) : null;
-            };
-            var asm = ctx.LoadFromStream(new MemoryStream(File.ReadAllBytes(dll)));
-            foreach (var t in asm.GetExportedTypes())
-            {
-                if (t.Namespace == "Apex.SObjects") { model.SObjects.Add(t.Name); continue; }
-                if (t.Namespace != "Apex.System") continue;
-                var name = ClrName(t, false);
-                var d = new TypeDecl { Name = name, Kind = t.IsInterface ? "interface" : t.IsEnum ? "enum" : "class", Runtime = true, Header = "" };
-                if (t.IsEnum) d.EnumMembers = Enum.GetNames(t).ToList();
-                if (t.IsInterface && !t.IsGenericType)
+                var name = c.Groups["n"].Value;
+                if (c.Groups["ind"].Length > 0)
                 {
-                    foreach (var mi in t.GetMethods())
-                    {
-                        if (mi.IsStatic || mi.IsGenericMethod || mi.IsSpecialName) continue;
-                        var mem = new Member { Owner = d, Name = mi.Name, Type = ClrName(mi.ReturnType, true), Paren = 0 };
-                        foreach (var pa in mi.GetParameters()) mem.Params.Add((ClrName(pa.ParameterType, true), pa.Name));
-                        d.Members.Add(mem);
-                    }
+                    var outer = Regex.Matches(text.Substring(0, c.Index), @"^public (?:(?:static|sealed|abstract|partial) )*class (\w+)", RegexOptions.Multiline).LastOrDefault();
+                    if (outer == null) continue;
+                    name = outer.Groups[1].Value + "." + name;
                 }
 
-                model.Types.TryAdd(name, d);
+                var src = new Src(null, "interface I {" + c.Groups["b"].Value + "}", false);
+                var d = src.Types[0];
+                d.Name = name;
+                d.Runtime = true;
+                d.Members.RemoveAll(x => x.Name == null || !x.IsMethod || x.Body >= 0 || x.Has("static") || x.Type.Contains('[') || x.Params.Any(q => q.Type.Contains('[') || q.Type.StartsWith("params")));
+                model.Types[name] = d;
             }
         }
-        catch (Exception e) when (e is IOException or BadImageFormatException or ReflectionTypeLoadException or TypeLoadException) { }
-        finally { ctx.Unload(); }
 
         return model;
-    }
-
-    private static string ClrName(Type t, bool full)
-    {
-        if (t.IsArray) return ClrName(t.GetElementType(), full) + "[]";
-        switch (t.FullName)
-        {
-            case "System.Void": return "void";
-            case "System.String": return "string";
-            case "System.Object": return "object";
-            case "System.Int32": return "int";
-            case "System.Int64": return "long";
-            case "System.Boolean": return "bool";
-            case "System.Decimal": return "decimal";
-            case "System.Double": return "double";
-        }
-
-        var n = t.Name;
-        var tick = n.IndexOf('`');
-        if (tick >= 0) n = n.Substring(0, tick);
-        if (t.IsGenericType)
-        {
-            var u = Nullable.GetUnderlyingType(t);
-            if (u != null) return ClrName(u, full) + "?";
-            if (full) n += "<" + string.Join(", ", t.GetGenericArguments().Select(a => ClrName(a, true))) + ">";
-        }
-
-        if (t.DeclaringType != null) return ClrName(t.DeclaringType, false) + "." + n;
-        return n;
     }
 
     private sealed class World
     {
         public Dictionary<string, TypeDecl> Types = new(StringComparer.Ordinal);
-        public Dictionary<string, TypeDecl> Folded = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> SObjects = new(Runtime.Value.SObjects, StringComparer.Ordinal);
         public List<TypeDecl> All = new();
 
@@ -1230,7 +1192,6 @@ internal static class ClassStructureSupport
                 {
                     All.Add(t);
                     Types[t.Qualified] = t;
-                    Folded.TryAdd(t.Qualified, t);
                 }
 
             foreach (var t in All) Types.TryAdd(t.Name, t);
@@ -1263,6 +1224,7 @@ internal static class ClassStructureSupport
             }
 
             if (Types.TryGetValue(name, out var t) && (t.Outer == null || scope == null || t.Root == scope.Root)) return t;
+            if (name.Contains('.') && Types.TryGetValue(name, out t)) return t;
             if (Runtime.Value.Types.TryGetValue(Strip(name), out var r)) return r;
             return null;
         }
@@ -1361,6 +1323,7 @@ internal static class ClassStructureSupport
         if (File.Exists(custom))
             foreach (Match c in Regex.Matches(File.ReadAllText(custom), @"class (\w+) : SObject")) w.SObjects.Add(c.Groups[1].Value);
 
+        QualifyBases(w);
         FixExceptions(w);
         FixOverrides(w);
         foreach (var f in files) f.Flush();
@@ -1404,6 +1367,17 @@ internal static class ClassStructureSupport
                     f.Edits.Add((mem.NameAt, mem.Name.Length, t.Name));
                 if (mem.Has("override") && mem.Has("virtual")) f.Edits.Add((mem.ModAt("virtual"), 7, ""));
             }
+        }
+    }
+
+    // C# resolves a base list outside the class body, where the class's own nested types are hidden.
+    private static void QualifyBases(World w)
+    {
+        foreach (var t in w.All.Where(t => t.Nested.Count > 0 && t.Bases.Count > 0))
+        {
+            var from = t.NameAt + t.Name.Length;
+            foreach (Match x in Regex.Matches(t.Header.Substring(from - t.Start), @"(?<![\w.:])[A-Za-z_]\w*"))
+                if (t.Nested.Any(n => n.Name == x.Value)) t.File.Edits.Add((from + x.Index, 0, t.Qualified + "."));
         }
     }
 
@@ -1493,6 +1467,8 @@ internal static class ClassStructureSupport
                     if (want + "?" == have) mem.Owner.File.Edits.Add((mem.TypeAt, mem.TypeLen, parent.Type));
                     else if (have + "?" == want) mem.Owner.File.Edits.Add((mem.TypeAt, mem.TypeLen, parent.Type));
                     else if (want.Replace("?", "") == have.Replace("?", "")) mem.Owner.File.Edits.Add((mem.TypeAt, mem.TypeLen, w.Qualify(parent.Type, parent.Owner)));
+                    // The same spelling can name a nested type of the base class's outer class.
+                    else if (Regex.Replace(mem.Type, @"\s+", "") == Regex.Replace(parent.Type, @"\s+", "")) mem.Owner.File.Edits.Add((mem.TypeAt, mem.TypeLen, w.Qualify(parent.Type, parent.Owner)));
                 }
 
                 if (!families.TryGetValue(root, out var fam)) families[root] = fam = new List<Member> { root };
@@ -1509,12 +1485,6 @@ internal static class ClassStructureSupport
             var widest = levels.Contains("public") ? "public" : levels.Contains("internal") ? "internal" : "protected";
             foreach (var x in fam) SetAccess(x, widest);
         }
-    }
-
-    private static bool IsValue(World w, string canon, TypeDecl scope)
-    {
-        if (canon is "int" or "long" or "decimal" or "double" or "bool" || canon.EndsWith("?")) return true;
-        return w.Find(canon, scope)?.Kind == "enum" || (w.Types.TryGetValue(canon, out var t) && t.Kind == "enum");
     }
 
     private static bool Related(World w, string a, string b)

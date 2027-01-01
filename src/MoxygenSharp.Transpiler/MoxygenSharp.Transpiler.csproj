@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\MoxygenSharp.Runtime\Schema\SchemaCatalog.cs" LogicalName="SchemaCatalog.source" />
+    <EmbeddedResource Include="..\MoxygenSharp.Runtime\SObjects\*.cs;..\MoxygenSharp.Runtime\System\*.cs" LogicalName="RuntimeSource.%(Filename)%(Extension)" />
     <ProjectReference Include="..\..\third_party\apexparser\ApexSharp.ApexParser\ApexSharp.ApexParser.csproj" />
     <ProjectReference Include="..\..\third_party\apexparser\ApexSharp.ApexToCSharp\ApexSharp.ApexToCSharp.csproj" />
   </ItemGroup>
