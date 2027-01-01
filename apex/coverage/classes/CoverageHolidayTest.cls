@@ -3,7 +3,8 @@ private class CoverageHolidayTest {
     // Recurrence expansion is not implemented. Recurring Holiday rows are
     // queryable, and BusinessHours only honors the stored ActivityDate.
     // Salesforce does not expose the Holiday-to-BusinessHours junction, so
-    // every Holiday suspends every BusinessHours record in this runtime.
+    // every Holiday suspends every non-24-hour BusinessHours record in this runtime.
+    // Business hours set to 24 hours stay open on holidays.
 
     @IsTest
     static void holidayRecordsAreQueryableAndInsertable() {
@@ -65,9 +66,9 @@ private class CoverageHolidayTest {
         );
         Assert.areEqual(2 * 60 * 60 * 1000, acrossHoliday, 'holiday hours are excluded from diff');
 
-        Assert.isFalse(
+        Assert.isTrue(
             BusinessHours.isWithin(BusinessHours.defaultHours(), Datetime.newInstanceGmt(2026, 1, 5, 18, 0, 0)),
-            'all-day holiday also closes default 24x7 hours'
+            '24x7 business hours stay open on a holiday'
         );
     }
 

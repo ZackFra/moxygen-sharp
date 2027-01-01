@@ -132,6 +132,12 @@ internal static class BusinessHoursRuntime
             return false;
         }
 
+        // Salesforce 24-hour business hours stay open on holidays.
+        if (Window(hours, (int)local.DayOfWeek).AllDay)
+        {
+            return true;
+        }
+
         return !HolidayCloses(local);
     }
 
@@ -344,7 +350,12 @@ internal static class BusinessHoursRuntime
     {
         var intervals = new List<OpenInterval>();
         AddWeekdayInterval(hours, day, intervals);
-        SubtractHolidays(intervals, day);
+        // 24-hour days ignore holidays, matching Salesforce BusinessHours.
+        if (!Window(hours, (int)day.DayOfWeek).AllDay)
+        {
+            SubtractHolidays(intervals, day);
+        }
+
         return intervals;
     }
 
