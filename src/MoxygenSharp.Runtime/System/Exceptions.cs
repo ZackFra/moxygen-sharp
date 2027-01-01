@@ -22,6 +22,35 @@ public class DmlException : Exception
     public DmlException(string message) : base(message) { }
     public DmlException(global::System.Exception inner) : base(inner) { }
     public DmlException(string message, global::System.Exception inner) : base(message, inner) { }
+
+    private readonly List<(int Index, string Id, Database.Error Error)> dmlErrors = new();
+
+    internal void AddDmlError(int index, string id, Database.Error error) => dmlErrors.add((index, id, error));
+
+    private (int Index, string Id, Database.Error Error) DmlError(int i)
+    {
+        if (i < 0 || i >= getNumDml())
+        {
+            throw new ListException("List index out of bounds: " + i);
+        }
+
+        return dmlErrors.Count > 0 ? dmlErrors[i] : (0, null, new Database.Error { message = getMessage() });
+    }
+
+    public int getNumDml() => dmlErrors.Count > 0 ? dmlErrors.Count : 1;
+    public string getDmlMessage(int i) => DmlError(i).Error.message;
+    public string getDmlType(int i) => DmlError(i).Error.statusCode;
+    public string getDmlStatusCode(int i) => DmlError(i).Error.statusCode;
+    public List<string> getDmlFieldNames(int i) => DmlError(i).Error.getFields();
+    public int getDmlIndex(int i) => DmlError(i).Index;
+    public string getDmlId(int i) => DmlError(i).Id;
+}
+
+// Status codes are plain strings in this runtime.
+public static class StatusCode
+{
+    public const string FIELD_CUSTOM_VALIDATION_EXCEPTION = "FIELD_CUSTOM_VALIDATION_EXCEPTION";
+    public const string REQUIRED_FIELD_MISSING = "REQUIRED_FIELD_MISSING";
 }
 
 public class QueryException : Exception

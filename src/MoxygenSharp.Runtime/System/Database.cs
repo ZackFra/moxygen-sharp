@@ -240,7 +240,9 @@ public class Database
         public string message { get; set; }
         public string statusCode { get; set; }
         public string getMessage() => message;
-        public List<string> getFields() => new();
+        private List<string> errorFields;
+        internal void AddField(string field) => (errorFields ??= new List<string>()).add(field);
+        public List<string> getFields() => errorFields == null ? new() : new List<string>(errorFields);
         public string getStatusCode() => statusCode;
     }
 

@@ -60,6 +60,13 @@ public static class TriggerDispatcher
     public static List<Database.UpsertResult> Upsert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UpsertResult>> handler)
     {
         RecordTypeRuntime.AssignInsertDefaultsForUpsert(records);
+        var validation = ValidationRuleRuntime.HasRules(records) ? new ValidationRuleRuntime.Batch(records, "upsert") : null;
+        if (validation != null)
+        {
+            var save = handler;
+            handler = (batch, flag) => validation.Save(batch, flag, save);
+        }
+
         if (records == null || !HasRelevant(records, "insert") && !HasRelevant(records, "update"))
         {
             return handler(records, allOrNone);
@@ -86,6 +93,12 @@ public static class TriggerDispatcher
             Fire(updates, "before", "update", SnapshotOld(updates));
             ThrowIfErrors(records, allOrNone);
             var results = handler(records, allOrNone);
+            if (validation != null)
+            {
+                inserts = validation.AcceptedSubset(inserts);
+                updates = validation.AcceptedSubset(updates);
+            }
+
             Fire(inserts, "after", "insert", oldRecords: null);
             Fire(updates, "after", "update", SnapshotOld(updates));
             if (HasErrors(records))
@@ -154,6 +167,13 @@ public static class TriggerDispatcher
         bool beforeNeedsOld,
         bool afterUsesNew)
     {
+        var validation = ValidationRuleRuntime.HasRules(records) ? new ValidationRuleRuntime.Batch(records, operation) : null;
+        if (validation != null)
+        {
+            var save = handler;
+            handler = (batch, flag) => validation.Save(batch, flag, save);
+        }
+
         if (records == null || !HasRelevant(records, operation))
         {
             return handler(records, allOrNone);
@@ -166,7 +186,14 @@ public static class TriggerDispatcher
             Fire(records, "before", operation, oldRecords);
             ThrowIfErrors(records, allOrNone);
             var results = handler(records, allOrNone);
-            Fire(afterUsesNew ? records : records, "after", operation, oldRecords);
+            if (validation != null)
+            {
+                Fire(validation.Accepted(records), "after", operation, validation.Accepted(oldRecords));
+            }
+            else
+            {
+                Fire(afterUsesNew ? records : records, "after", operation, oldRecords);
+            }
             if (HasErrors(records))
             {
                 Rollback(savepoint);

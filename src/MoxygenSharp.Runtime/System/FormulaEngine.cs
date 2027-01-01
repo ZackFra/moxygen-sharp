@@ -31,7 +31,7 @@ internal readonly struct FormulaEvaluation
     public static FormulaEvaluation Result(object value) => new() { Supported = true, Value = value };
 }
 
-public static class FormulaRuntime
+public static partial class FormulaRuntime
 {
     [ThreadStatic]
     private static HashSet<string> evaluating;
@@ -2423,6 +2423,22 @@ internal static class SformulaHost
             ["returnType"] = returnType,
             ["scale"] = scale
         });
+        return TryCompilePayload(payload, out fields);
+    }
+
+    public static bool TryCompileValidation(string formula, Dictionary<string, object> inputTypes, out string[] fields) =>
+        TryCompilePayload(JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["formula"] = formula,
+            ["inputTypes"] = inputTypes,
+            ["blankAsZero"] = true,
+            ["returnType"] = "boolean",
+            ["validation"] = true
+        }), out fields);
+
+    private static bool TryCompilePayload(string payload, out string[] fields)
+    {
+        fields = Array.Empty<string>();
 
         if (!TryInvoke("moxygenCompile", payload, out var document))
         {
@@ -2446,7 +2462,6 @@ internal static class SformulaHost
     }
 
     private static readonly Dictionary<string, int> CompiledIds = new(StringComparer.Ordinal);
-    private static readonly string[] CompileKeys = { "formula", "inputTypes", "blankAsZero", "returnType", "scale" };
     private const int MaxCompiled = 512;
 
     private static readonly Dictionary<string, (bool Ok, object Value)> Results = new(StringComparer.Ordinal);
@@ -2506,11 +2521,11 @@ internal static class SformulaHost
         }
 
         var compile = new Dictionary<string, object>();
-        foreach (var key in CompileKeys)
+        foreach (var field in fields)
         {
-            if (fields.TryGetValue(key, out var field))
+            if (field.Key != "context")
             {
-                compile[key] = field;
+                compile[field.Key] = field.Value;
             }
         }
 
@@ -2568,7 +2583,14 @@ internal static class SformulaHost
 
         RegisterResolver();
         var created = new Engine();
-        created.Execute(ReadBundle());
+        created.SetValue("moxygenRegexMatch", new Func<string, string, bool>(FormulaRuntime.MatchesValidationRegex));
+        // Expose the parser and builtin tables so validation rules can add
+        // ISNEW, ISCHANGED, PRIORVALUE and REGEX, which sformula lacks.
+        const string anchor = "function traverseAndCreateFormula(";
+        var bundle = ReadBundle().Replace(anchor, "moxygenSformulaInternals = { parse: _formula.parseFormula, types: _builtin.types, context: _builtin.context };\n" + anchor);
+        created.Execute("var moxygenSformulaInternals = null;");
+        created.Execute(bundle);
+        created.Execute(ValidationAdapter);
         created.Execute(@"
 function moxygenOptions(req) {
   var options = {
@@ -2586,7 +2608,7 @@ function moxygenOptions(req) {
 function moxygenCompile(payload) {
   var req = JSON.parse(payload);
   try {
-    var compiled = sformula.parseSync(req.formula, moxygenOptions(req));
+    var compiled = moxygenParse(req);
     return JSON.stringify({
       ok: true,
       fields: (compiled.compiled && compiled.compiled.fields) || []
@@ -2610,7 +2632,7 @@ function moxygenEvaluate(payload) {
       if (req.formula === undefined) {
         return JSON.stringify({ ok: false, error: 'Formula is not compiled' });
       }
-      compiled = sformula.parseSync(req.formula, moxygenOptions(req));
+      compiled = moxygenParse(req);
       if (req.id) {
         moxygenCompiled[req.id] = compiled;
       }
@@ -2634,6 +2656,87 @@ function moxygenEvaluate(payload) {
 ");
         engine = created;
     }
+
+    private const string ValidationAdapter = @"
+var moxygenIsNew = '$moxygenIsNew';
+var moxygenPrior = '$moxygenPrior';
+var moxygenChanged = '$moxygenChanged';
+function moxygenFn(args, impl) {
+  return {
+    type: { type: 'function', arguments: args.map(function (t) { return { argument: { type: t }, optional: false }; }), returns: { type: 'boolean' } },
+    impl: impl
+  };
+}
+if (moxygenSformulaInternals) {
+  var regexFn = moxygenFn(['string', 'string'], function (text, pattern) {
+    return moxygenRegexMatch(text == null ? '' : String(text), pattern == null ? '' : String(pattern));
+  });
+  moxygenSformulaInternals.types.REGEX = regexFn.type;
+  moxygenSformulaInternals.context.REGEX = regexFn.impl;
+}
+function moxygenId(name, loc) { return { type: 'Identifier', name: name, loc: loc }; }
+function moxygenMember(root, path, loc) {
+  var node = moxygenId(root, loc);
+  path.forEach(function (part) {
+    node = { type: 'MemberExpression', computed: false, object: node, property: moxygenId(part, loc), optional: false, loc: loc };
+  });
+  return node;
+}
+function moxygenPath(node) {
+  if (node.type === 'Identifier') { return [node.name]; }
+  if (node.type === 'MemberExpression') { return moxygenPath(node.object).concat([node.property.name]); }
+  throw new Error('Expected a field reference');
+}
+function moxygenExpect(node, count) {
+  if (node.arguments.length !== count) { throw new Error(node.callee.name + ' expects ' + count + ' argument(s)'); }
+}
+function moxygenRewrite(node, types) {
+  switch (node.type) {
+    case 'UnaryExpression':
+      node.argument = moxygenRewrite(node.argument, types);
+      return node;
+    case 'BinaryExpression':
+    case 'LogicalExpression':
+      node.left = moxygenRewrite(node.left, types);
+      node.right = moxygenRewrite(node.right, types);
+      return node;
+    case 'CallExpression':
+      var name = node.callee.name;
+      if (name === 'ISNEW') {
+        moxygenExpect(node, 0);
+        return moxygenId(moxygenIsNew, node.loc);
+      }
+      if (name === 'PRIORVALUE') {
+        moxygenExpect(node, 1);
+        return moxygenMember(moxygenPrior, moxygenPath(node.arguments[0]), node.loc);
+      }
+      if (name === 'ISCHANGED') {
+        moxygenExpect(node, 1);
+        var path = moxygenPath(node.arguments[0]);
+        var key = path.join('$');
+        types[moxygenChanged].properties[key] = { type: 'boolean' };
+        return moxygenMember(moxygenChanged, [key], node.loc);
+      }
+      node.arguments = node.arguments.map(function (arg) { return moxygenRewrite(arg, types); });
+      return node;
+    default:
+      return node;
+  }
+}
+function moxygenParse(req) {
+  var options = moxygenOptions(req);
+  if (!req.validation) {
+    return sformula.parseSync(req.formula, options);
+  }
+  var types = Object.assign({}, options.inputTypes);
+  types[moxygenIsNew] = { type: 'boolean' };
+  types[moxygenPrior] = { type: 'object', sobject: 'Prior', properties: options.inputTypes };
+  types[moxygenChanged] = { type: 'object', sobject: 'Changed', properties: {} };
+  var ast = moxygenRewrite(moxygenSformulaInternals.parse(req.formula), types);
+  options.inputTypes = types;
+  return sformula.compileSync(ast, options);
+}
+";
 
     private static string ReadBundle()
     {
