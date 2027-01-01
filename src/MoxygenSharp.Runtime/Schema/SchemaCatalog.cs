@@ -22,8 +22,11 @@ public static class SchemaCatalog
         RegisterStandard("Task", "00T", ActivityFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Event", "00U", ActivityFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Campaign", "701", NameFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Product2", "01t", NameFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Pricebook2", "01s", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Product2", "01t", ProductFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Pricebook2", "01s", PricebookFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("PricebookEntry", "01u", PricebookEntryFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("OpportunityLineItem", "00k", OpportunityLineItemFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ContentDocumentLink", "06A", ContentDocumentLinkFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Order", "801", OrderFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Asset", "02i", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Contract", "800", NameFields(), Array.Empty<ChildRelationshipDef>());
@@ -91,6 +94,9 @@ public static class SchemaCatalog
             "Campaign" => new Campaign(),
             "Product2" => new Product2(),
             "Pricebook2" => new Pricebook2(),
+            "PricebookEntry" => new PricebookEntry(),
+            "OpportunityLineItem" => new OpportunityLineItem(),
+            "ContentDocumentLink" => new ContentDocumentLink(),
             "Order" => new Order(),
             "Asset" => new Asset(),
             "Contract" => new Contract(),
@@ -183,6 +189,47 @@ public static class SchemaCatalog
     };
 
     private static FieldDef[] NameFields() => CommonFields("Name").Concat(new[] { Field("Name", "Name", DisplayType.STRING) }).ToArray();
+
+    private static FieldDef[] ProductFields() => CommonFields("Product2").Concat(new[]
+    {
+        Field("Product2", "Name", DisplayType.STRING, nillable: false),
+        Field("Product2", "ProductCode", DisplayType.STRING),
+        Field("Product2", "IsActive", DisplayType.BOOLEAN)
+    }).ToArray();
+
+    private static FieldDef[] PricebookFields() => CommonFields("Pricebook2").Concat(new[]
+    {
+        Field("Pricebook2", "Name", DisplayType.STRING, nillable: false),
+        Field("Pricebook2", "IsActive", DisplayType.BOOLEAN),
+        Field("Pricebook2", "IsStandard", DisplayType.BOOLEAN)
+    }).ToArray();
+
+    private static FieldDef[] PricebookEntryFields() => CommonFields("PricebookEntry").Concat(new[]
+    {
+        Field("PricebookEntry", "Pricebook2Id", DisplayType.REFERENCE, "Pricebook2", "Pricebook2"),
+        Field("PricebookEntry", "Product2Id", DisplayType.REFERENCE, "Product2", "Product2"),
+        Field("PricebookEntry", "UnitPrice", DisplayType.CURRENCY),
+        Field("PricebookEntry", "IsActive", DisplayType.BOOLEAN),
+        Field("PricebookEntry", "UseStandardPrice", DisplayType.BOOLEAN)
+    }).ToArray();
+
+    private static FieldDef[] OpportunityLineItemFields() => CommonFields("OpportunityLineItem").Concat(new[]
+    {
+        Field("OpportunityLineItem", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
+        Field("OpportunityLineItem", "PricebookEntryId", DisplayType.REFERENCE, "PricebookEntry", "PricebookEntry"),
+        Field("OpportunityLineItem", "Product2Id", DisplayType.REFERENCE, "Product2", "Product2"),
+        Field("OpportunityLineItem", "Quantity", DisplayType.DOUBLE),
+        Field("OpportunityLineItem", "UnitPrice", DisplayType.CURRENCY),
+        Field("OpportunityLineItem", "TotalPrice", DisplayType.CURRENCY)
+    }).ToArray();
+
+    private static FieldDef[] ContentDocumentLinkFields() => CommonFields("ContentDocumentLink").Concat(new[]
+    {
+        Field("ContentDocumentLink", "ContentDocumentId", DisplayType.REFERENCE, "ContentDocument", "ContentDocument"),
+        Field("ContentDocumentLink", "LinkedEntityId", DisplayType.REFERENCE, "LinkedEntity", "Account"),
+        Field("ContentDocumentLink", "ShareType", DisplayType.PICKLIST),
+        Field("ContentDocumentLink", "Visibility", DisplayType.PICKLIST)
+    }).ToArray();
 
     private static FieldDef[] PolymorphicNameFields() => CommonFields("Name").Concat(new[]
     {
@@ -280,7 +327,8 @@ public static class SchemaCatalog
         Field("Opportunity", "StageName", DisplayType.PICKLIST, nillable: false),
         Field("Opportunity", "CloseDate", DisplayType.DATE, nillable: false),
         Field("Opportunity", "Amount", DisplayType.CURRENCY),
-        Field("Opportunity", "Probability", DisplayType.PERCENT)
+        Field("Opportunity", "Probability", DisplayType.PERCENT),
+        Field("Opportunity", "Pricebook2Id", DisplayType.REFERENCE, "Pricebook2", "Pricebook2")
     }).ToArray();
 
     private static FieldDef[] LeadFields() => CommonFields("Lead").Concat(new[]

@@ -17,13 +17,19 @@ PR #3 merged as `e3cf9f7` (`Merge pull request #3 from ZackFra/cursor/moxygen-co
 
 Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
-## In progress on `cursor/moxygen-aggregates-stubs-3b68`
+## Open on PR #4 (`cursor/moxygen-aggregates-stubs-3b68`)
 
 - Aggregate SOQL (`COUNT`/`SUM`/`AVG`/`MIN`/`MAX`) runs through Moxygen `aggregateQuery` and returns `AggregateResult` rows. `COUNT()` still uses `countQuery`.
 - `SObject.RecordTypeId` and schema `RecordTypeId`.
 - `ContentDocument`, `Messaging.EmailFileAttachment`, `Dom.Document`, and a local `Continuation`.
 - `Test.createStub` with `StubProvider` for interfaces.
 - Coverage suite: 25 Apex tests.
+
+## In progress on `cursor/moxygen-line-items-3b68`
+
+- `Product2`, `Pricebook2`, `PricebookEntry`, `OpportunityLineItem`, and `ContentDocumentLink`.
+- `Opportunity.Pricebook2Id`.
+- Coverage suite: 26 Apex tests.
 
 ## Still missing or partial
 
@@ -34,6 +40,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Record types beyond storing `RecordTypeId`
 - Real approval processes, flows beyond a no-op interview, and ConnectApi
 - Lead conversion does not mark `IsConverted` because Moxygen rejects unknown Lead fields on update
+- Standard price book seeding for `Test.getStandardPricebookId`
 - Named credentials, `InstallHandler`, and Visualforce beyond page references and DOM parsing
 
 ## Next slice
