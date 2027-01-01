@@ -50,6 +50,8 @@ public class JSONParser
     private readonly byte[] utf8;
     private readonly List<(JSONToken Token, string Text, int Start, int End)> tokens = new();
     private int index = -1;
+    private bool currentCleared;
+    private JSONToken? lastClearedToken;
 
     public JSONParser(string json)
     {
@@ -101,13 +103,47 @@ public class JSONParser
     public JSONToken? nextToken()
     {
         index++;
+        currentCleared = false;
         return index < tokens.Count ? tokens[index].Token : null;
     }
 
-    public JSONToken getCurrentToken() => index >= 0 && index < tokens.Count ? tokens[index].Token : JSONToken.NOT_AVAILABLE;
-    public string getText() => index >= 0 && index < tokens.Count ? tokens[index].Text : null;
+    public JSONToken? nextValue()
+    {
+        var token = nextToken();
+        if (token == JSONToken.FIELD_NAME)
+        {
+            token = nextToken();
+        }
+
+        return token;
+    }
+
+    public void skipChildren()
+    {
+        if (!hasCurrentToken())
+        {
+            return;
+        }
+
+        var token = tokens[index].Token;
+        if (token is not (JSONToken.START_OBJECT or JSONToken.START_ARRAY))
+        {
+            return;
+        }
+
+        index = FindValueEnd(index);
+    }
+
+    public JSONToken getCurrentToken() =>
+        hasCurrentToken() ? tokens[index].Token : JSONToken.NOT_AVAILABLE;
+    public string getText() => hasCurrentToken() ? tokens[index].Text : null;
     public string getCurrentName()
     {
+        if (!hasCurrentToken())
+        {
+            return null;
+        }
+
         for (var i = index; i >= 0; i--)
         {
             if (tokens[i].Token == JSONToken.FIELD_NAME) return tokens[i].Text;
@@ -119,8 +155,112 @@ public class JSONParser
     public int getIntegerValue() => int.Parse(getText() ?? "0");
     public decimal getDecimalValue() => decimal.Parse(getText() ?? "0", global::System.Globalization.CultureInfo.InvariantCulture);
     public bool getBooleanValue() => bool.Parse(getText() ?? "false");
-    public void clearCurrentToken() { }
-    public bool hasCurrentToken() => getCurrentToken() != JSONToken.NOT_AVAILABLE;
+    public double getDoubleValue() => double.Parse(getText() ?? "0", global::System.Globalization.CultureInfo.InvariantCulture);
+    public long getLongValue() => long.Parse(getText() ?? "0", global::System.Globalization.CultureInfo.InvariantCulture);
+
+    public Blob getBlobValue()
+    {
+        var text = RequireCurrentText("Blob");
+        try
+        {
+            return new Blob(Convert.FromBase64String(text));
+        }
+        catch (FormatException ex)
+        {
+            throw new JSONException("Current JSON token is not a Base64 Blob", ex);
+        }
+    }
+
+    public Date getDateValue()
+    {
+        var text = RequireCurrentText("Date");
+        try
+        {
+            return Date.valueOf(text);
+        }
+        catch (Exception ex)
+        {
+            throw new JSONException("Current JSON token is not an ISO-8601 Date", ex);
+        }
+    }
+
+    public Datetime getDatetimeValue()
+    {
+        var text = RequireCurrentText("Datetime");
+        try
+        {
+            return Datetime.valueOfGmt(text);
+        }
+        catch (Exception ex)
+        {
+            throw new JSONException("Current JSON token is not an ISO-8601 Datetime", ex);
+        }
+    }
+
+    public Time getTimeValue()
+    {
+        var text = RequireCurrentText("Time");
+        try
+        {
+            return ParseJsonTime(text);
+        }
+        catch (Exception ex)
+        {
+            throw new JSONException("Current JSON token is not an ISO-8601 Time", ex);
+        }
+    }
+
+    public ID getIdValue()
+    {
+        var text = RequireCurrentText("ID");
+        try
+        {
+            return ID.valueOf(text);
+        }
+        catch (Exception ex)
+        {
+            throw new JSONException("Current JSON token is not a valid ID", ex);
+        }
+    }
+
+    public void clearCurrentToken()
+    {
+        if (!hasCurrentToken())
+        {
+            return;
+        }
+
+        lastClearedToken = tokens[index].Token;
+        currentCleared = true;
+    }
+
+    public JSONToken? getLastClearedToken() => lastClearedToken;
+
+    public bool hasCurrentToken() => !currentCleared && index >= 0 && index < tokens.Count;
+
+    private string RequireCurrentText(string typeName)
+    {
+        if (!hasCurrentToken())
+        {
+            throw new JSONException("No current JSON token to read as " + typeName);
+        }
+
+        return getText() ?? string.Empty;
+    }
+
+    private static Time ParseJsonTime(string value)
+    {
+        var text = (value ?? string.Empty).Trim().TrimEnd('Z');
+        var parts = text.Split(':');
+        var hour = parts.Length > 0 ? int.Parse(parts[0], CultureInfo.InvariantCulture) : 0;
+        var minute = parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 0;
+        var secondParts = (parts.Length > 2 ? parts[2] : "0").Split('.');
+        var second = int.Parse(secondParts[0], CultureInfo.InvariantCulture);
+        var millisecond = secondParts.Length > 1
+            ? int.Parse(secondParts[1].PadRight(3, '0')[..3], CultureInfo.InvariantCulture)
+            : 0;
+        return Time.newInstance(hour, minute, second, millisecond);
+    }
 
     public object readValueAs(Type apexType) => ReadCurrentValue(apexType, false);
 
@@ -132,6 +272,7 @@ public class JSONParser
         var json = CurrentValueJson(index, endIndex);
         var result = strict ? JSON.deserializeStrict(json, apexType) : JSON.deserialize(json, apexType);
         index = endIndex;
+        currentCleared = false;
         return result;
     }
 
