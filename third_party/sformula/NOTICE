@@ -1,0 +1,6 @@
+sformula 5.0.1 is vendored unmodified from the npm package published by stomita.
+
+License: MIT, as declared in package.json. The upstream repository does not include a separate LICENSE file.
+
+The published browser bundle dist/sformula.js is loaded as-is by the moxygen-sharp runtime.
+dist/sformula.min.js.LICENSE.txt is the regenerator-runtime MIT notice shipped with that bundle.
