@@ -320,5 +320,32 @@ private class CoverageDeskTest {
         insert link;
         Assert.areEqual(1, [SELECT Id FROM ContentDocumentLink WHERE LinkedEntityId = :account.Id].size(), 'file link');
     }
+
+    @IsTest
+    static void ordersNotesAndStandardPricebook() {
+        Id standardId = Test.getStandardPricebookId();
+        Pricebook2 standard = [SELECT Id, IsStandard FROM Pricebook2 WHERE Id = :standardId];
+        Assert.areEqual(true, standard.IsStandard, 'standard price book');
+        Assert.areEqual('Master', Account.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName().get('Master').getName(), 'master record type');
+        Account account = CoverageDesk.createAccount('Orders');
+        Product2 product = new Product2(Name = 'Order Widget', IsActive = true);
+        insert product;
+        PricebookEntry entry = new PricebookEntry(Pricebook2Id = standard.Id, Product2Id = product.Id, UnitPrice = 10, IsActive = true);
+        insert entry;
+        Order salesOrder = new Order(AccountId = account.Id, Status = 'Draft', EffectiveDate = Date.today(), Pricebook2Id = standard.Id);
+        insert salesOrder;
+        OrderItem item = new OrderItem(OrderId = salesOrder.Id, PricebookEntryId = entry.Id, Quantity = 3, UnitPrice = 10);
+        insert item;
+        OrderItem stored = [SELECT Quantity FROM OrderItem WHERE Id = :item.Id];
+        Assert.areEqual(3, stored.Quantity, 'order quantity');
+        Case supportCase = new Case(Subject = 'Help', Status = 'New', AccountId = account.Id);
+        insert supportCase;
+        insert new CaseComment(ParentId = supportCase.Id, CommentBody = 'Looking');
+        insert new Note(Title = 'Desk note', Body = 'Noted', ParentId = account.Id);
+        insert new FeedItem(ParentId = account.Id, Body = 'Posted', Type = 'TextPost');
+        Assert.areEqual(1, [SELECT Id FROM CaseComment WHERE ParentId = :supportCase.Id].size(), 'case comment');
+        Assert.areEqual(1, [SELECT Id FROM Note WHERE ParentId = :account.Id].size(), 'note');
+        Assert.areEqual(1, [SELECT Id FROM FeedItem WHERE ParentId = :account.Id].size(), 'feed item');
+    }
 }
 
