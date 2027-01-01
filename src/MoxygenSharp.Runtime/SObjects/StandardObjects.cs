@@ -793,12 +793,55 @@ public class BusinessHours : SObject
     public bool? IsDefault { get => AsBool(get("IsDefault")); set => put("IsDefault", value); }
     public bool? IsActive { get => AsBool(get("IsActive")); set => put("IsActive", value); }
     public string TimeZoneSidKey { get => get("TimeZoneSidKey") as string; set => put("TimeZoneSidKey", value); }
-    public static bool isWithin(ID businessHoursId, Datetime target) => true;
+    public Time SundayStartTime { get => AsTime(get("SundayStartTime")); set => put("SundayStartTime", value); }
+    public Time SundayEndTime { get => AsTime(get("SundayEndTime")); set => put("SundayEndTime", value); }
+    public Time MondayStartTime { get => AsTime(get("MondayStartTime")); set => put("MondayStartTime", value); }
+    public Time MondayEndTime { get => AsTime(get("MondayEndTime")); set => put("MondayEndTime", value); }
+    public Time TuesdayStartTime { get => AsTime(get("TuesdayStartTime")); set => put("TuesdayStartTime", value); }
+    public Time TuesdayEndTime { get => AsTime(get("TuesdayEndTime")); set => put("TuesdayEndTime", value); }
+    public Time WednesdayStartTime { get => AsTime(get("WednesdayStartTime")); set => put("WednesdayStartTime", value); }
+    public Time WednesdayEndTime { get => AsTime(get("WednesdayEndTime")); set => put("WednesdayEndTime", value); }
+    public Time ThursdayStartTime { get => AsTime(get("ThursdayStartTime")); set => put("ThursdayStartTime", value); }
+    public Time ThursdayEndTime { get => AsTime(get("ThursdayEndTime")); set => put("ThursdayEndTime", value); }
+    public Time FridayStartTime { get => AsTime(get("FridayStartTime")); set => put("FridayStartTime", value); }
+    public Time FridayEndTime { get => AsTime(get("FridayEndTime")); set => put("FridayEndTime", value); }
+    public Time SaturdayStartTime { get => AsTime(get("SaturdayStartTime")); set => put("SaturdayStartTime", value); }
+    public Time SaturdayEndTime { get => AsTime(get("SaturdayEndTime")); set => put("SaturdayEndTime", value); }
+    public static bool isWithin(ID businessHoursId, Datetime target) => BusinessHoursRuntime.IsWithin(businessHoursId, target);
+    public static bool isWithin(string businessHoursId, Datetime target) => isWithin(businessHoursId == null ? null : ID.valueOf(businessHoursId), target);
+    public static Datetime add(ID businessHoursId, Datetime startDate, long intervalMilliseconds) => BusinessHoursRuntime.Add(businessHoursId, startDate, intervalMilliseconds);
+    public static Datetime add(string businessHoursId, Datetime startDate, long intervalMilliseconds) => add(businessHoursId == null ? null : ID.valueOf(businessHoursId), startDate, intervalMilliseconds);
+    public static Datetime addGmt(ID businessHoursId, Datetime startDate, long intervalMilliseconds) => add(businessHoursId, startDate, intervalMilliseconds);
+    public static Datetime addGmt(string businessHoursId, Datetime startDate, long intervalMilliseconds) => add(businessHoursId, startDate, intervalMilliseconds);
+    public static long diff(ID businessHoursId, Datetime startDate, Datetime endDate) => BusinessHoursRuntime.Diff(businessHoursId, startDate, endDate);
+    public static long diff(string businessHoursId, Datetime startDate, Datetime endDate) => diff(businessHoursId == null ? null : ID.valueOf(businessHoursId), startDate, endDate);
+    public static Datetime nextStartDate(ID businessHoursId, Datetime target) => BusinessHoursRuntime.NextStartDate(businessHoursId, target);
+    public static Datetime nextStartDate(string businessHoursId, Datetime target) => nextStartDate(businessHoursId == null ? null : ID.valueOf(businessHoursId), target);
     public static ID defaultHours() => ID.valueOf("01m000000000001");
 
     private static bool? AsBool(object value)
     {
         if (value is bool flag) return flag;
         return value == null ? null : Convert.ToBoolean(value);
+    }
+
+    private static Time AsTime(object value)
+    {
+        if (value is Time time) return time;
+        if (value is string text && !string.IsNullOrWhiteSpace(text))
+        {
+            var trimmed = text.Trim().TrimEnd('Z');
+            var parts = trimmed.Split(':', '.');
+            if (parts.Length >= 2 &&
+                int.TryParse(parts[0], out var hour) &&
+                int.TryParse(parts[1], out var minute))
+            {
+                var second = parts.Length > 2 && int.TryParse(parts[2], out var parsedSecond) ? parsedSecond : 0;
+                var millisecond = parts.Length > 3 && int.TryParse(parts[3], out var parsedMs) ? parsedMs : 0;
+                return Time.newInstance(hour, minute, second, millisecond);
+            }
+        }
+
+        return null;
     }
 }
