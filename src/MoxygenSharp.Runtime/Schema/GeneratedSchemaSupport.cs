@@ -4,6 +4,21 @@ namespace Apex.System;
 
 public static partial class SchemaCatalog
 {
+    private static HashSet<string> generatedFields;
+
+    // Merge scans skip generated lookups that no stored record uses.
+    internal static bool SkipGeneratedMergeScan(string objectName, string fieldName, ID duplicateId)
+    {
+        if (generatedFields == null || !generatedFields.Contains(objectName + "." + fieldName)) return false;
+        return fieldName == "MasterRecordId" || !CorpusApiRuntime.All(objectName).Any(r => DataCompatRuntime.AsId(r.GetStoredField(fieldName)) == duplicateId);
+    }
+
+    private static void Track(IEnumerable<FieldDef> fields)
+    {
+        generatedFields ??= new(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in fields) if (f.Type == DisplayType.REFERENCE) generatedFields.Add(f.ObjectName + "." + f.Name);
+    }
+
     private static Dictionary<string, global::System.Collections.Generic.List<string>> sharedPrefixes;
 
     public static Func<string, ID, bool> StoredInHandler { get; set; }
@@ -12,6 +27,7 @@ public static partial class SchemaCatalog
     {
         Factories[name] = factory;
         var all = CommonFields(name).Where(f => f.Name != "RecordTypeId" && (owned || f.Name != "OwnerId")).Concat(fields).ToArray();
+        Track(all);
         RegisterShared(name, string.IsNullOrEmpty(prefix) ? "000" : prefix, all);
     }
 
@@ -47,6 +63,7 @@ public static partial class SchemaCatalog
         var map = type.getDescribe().fields.getMap();
         foreach (var field in fields)
         {
+            if (!map.containsKey(field.Name)) Track(new[] { field });
             if (!map.containsKey(field.Name)) map.put(field.Name, new SObjectField(new DescribeFieldResult(field, type)));
         }
     }
@@ -57,6 +74,7 @@ public static partial class SchemaCatalog
         Factories[name] = factory;
         var fields = Types[source].getDescribe().fields.getMap().Values.Select(f => f.getDescribe().Definition with { ObjectName = name, Nillable = true })
             .Concat(new[] { Field(name, "ReplayId", DisplayType.STRING), Field(name, "ChangeEventHeader", DisplayType.COMPLEXVALUE) }).ToArray();
+        Track(fields);
         RegisterShared(name, "000", fields);
     }
 

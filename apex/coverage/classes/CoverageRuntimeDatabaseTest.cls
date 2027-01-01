@@ -1,5 +1,5 @@
 @IsTest
-private class CoverageDatabaseExtrasTest {
+private class CoverageRuntimeDatabaseTest {
     @IsTest
     static void emptyRecycleBinPurgesDeletedRecords() {
         Account acct = new Account(Name = 'Gone');

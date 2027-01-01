@@ -420,7 +420,7 @@ public partial class Database
 
             foreach (var fieldName in fields.keySet())
             {
-                if (!IsMergeLookup(fields.get(fieldName), master.ApiName))
+                if (!IsMergeLookup(fields.get(fieldName), master.ApiName) || SchemaCatalog.SkipGeneratedMergeScan(objectName, fieldName, duplicate.Id))
                 {
                     continue;
                 }
