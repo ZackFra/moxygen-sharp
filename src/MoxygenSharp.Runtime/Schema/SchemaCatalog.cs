@@ -274,12 +274,76 @@ public static class SchemaCatalog
         }
 
         Register(apiName, prefix, fields.GroupBy(field => field.Name, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
+        LinkCustomChildRelationships();
+    }
+
+    // Custom lookup and master-detail fields declare the child relationship name
+    // in metadata. Salesforce describe returns that name with a trailing __r.
+    private static void LinkCustomChildRelationships()
+    {
+        foreach (var childType in Types.Values.ToArray())
+        {
+            var childName = childType.ToString();
+            if (string.IsNullOrWhiteSpace(childName) || !childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var fieldMap = childType.getDescribe()?.fields?.getMap();
+            if (fieldMap == null)
+            {
+                continue;
+            }
+
+            foreach (var fieldName in fieldMap.keySet())
+            {
+                var field = fieldMap.get(fieldName)?.getDescribe();
+                var relationshipName = ChildRelationshipName(fieldName, field);
+                if (relationshipName == null)
+                {
+                    continue;
+                }
+
+                foreach (var parentName in (field.MetadataReferenceTo() ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    if (!Types.TryGetValue(parentName, out var parentType))
+                    {
+                        continue;
+                    }
+
+                    parentType.getDescribe().AddChildRelationship(new ChildRelationshipDef(relationshipName, childName, field.getName()));
+                }
+            }
+        }
+    }
+
+    private static string ChildRelationshipName(string fieldName, DescribeFieldResult field)
+    {
+        if (field == null || string.IsNullOrWhiteSpace(fieldName) || !fieldName.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var metadataName = field.MetadataRelationshipName();
+        if (string.IsNullOrWhiteSpace(metadataName) || string.IsNullOrWhiteSpace(field.MetadataReferenceTo()))
+        {
+            return null;
+        }
+
+        return metadataName.EndsWith("__r", StringComparison.OrdinalIgnoreCase) ? metadataName : metadataName + "__r";
     }
 
     private static string NextCustomPrefix()
     {
-        var index = customPrefixCount++;
-        return "a" + index.ToString("00");
+        while (true)
+        {
+            var prefix = "a" + customPrefixCount.ToString("00");
+            customPrefixCount++;
+            if (!PrefixToName.ContainsKey(prefix))
+            {
+                return prefix;
+            }
+        }
     }
 
     private static void RegisterStandard(string name, string prefix, FieldDef[] fields, ChildRelationshipDef[] children)

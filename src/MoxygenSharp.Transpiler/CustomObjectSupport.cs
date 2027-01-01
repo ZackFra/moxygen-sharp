@@ -282,10 +282,53 @@ public static class CustomObjectSupport
 
                 var clr = ClrType(EffectiveType(field));
                 builder.AppendLine("    public " + clr + " " + field.Name + " { get => " + Getter(field) + "; set => put(\"" + field.Name + "\", value); }");
-                if (!string.IsNullOrWhiteSpace(field.RelationshipName) && field.RelationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrWhiteSpace(field.ReferenceTo) && field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
                 {
-                    builder.AppendLine("    public SObject " + field.RelationshipName + " => getSObject(\"" + field.RelationshipName + "\");");
+                    var parentRelationship = field.Name.Substring(0, field.Name.Length - 3) + "__r";
+                    builder.AppendLine("    public SObject " + parentRelationship + " => getSObject(\"" + parentRelationship + "\");");
                 }
+            }
+
+            foreach (var child in objects)
+            {
+                foreach (var field in child.Fields)
+                {
+                    if (string.IsNullOrWhiteSpace(field.ReferenceTo) || string.IsNullOrWhiteSpace(field.RelationshipName))
+                    {
+                        continue;
+                    }
+
+                    var targets = field.ReferenceTo.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    if (!targets.Any(target => string.Equals(target, custom.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
+                    var childRelationship = field.RelationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase)
+                        ? field.RelationshipName
+                        : field.RelationshipName + "__r";
+                    builder.AppendLine("    public List<" + child.Name + "> " + childRelationship + " => CastChildren<" + child.Name + ">(getSObjects(\"" + childRelationship + "\"));");
+                }
+            }
+
+            if (objects.Any(child => child.Fields.Any(field =>
+                !string.IsNullOrWhiteSpace(field.ReferenceTo)
+                && field.ReferenceTo.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Any(target => string.Equals(target, custom.Name, StringComparison.OrdinalIgnoreCase)))))
+            {
+                builder.AppendLine("    private static List<T> CastChildren<T>(List<SObject> records) where T : SObject");
+                builder.AppendLine("    {");
+                builder.AppendLine("        if (records == null)");
+                builder.AppendLine("        {");
+                builder.AppendLine("            return null;");
+                builder.AppendLine("        }");
+                builder.AppendLine("        var result = new List<T>();");
+                builder.AppendLine("        foreach (var record in records)");
+                builder.AppendLine("        {");
+                builder.AppendLine("            result.add(record as T);");
+                builder.AppendLine("        }");
+                builder.AppendLine("        return result;");
+                builder.AppendLine("    }");
             }
 
             builder.AppendLine("}");

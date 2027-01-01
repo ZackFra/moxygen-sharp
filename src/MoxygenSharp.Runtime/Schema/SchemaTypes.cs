@@ -146,6 +146,25 @@ public class DescribeSObjectResult
     public bool isQueryable() => true;
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
+
+    internal void AddChildRelationship(ChildRelationshipDef child)
+    {
+        if (child == null || string.IsNullOrWhiteSpace(child.RelationshipName))
+        {
+            return;
+        }
+
+        foreach (var existing in children)
+        {
+            if (string.Equals(existing.getRelationshipName(), child.RelationshipName, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(existing.getChildSObject()?.ToString(), child.ChildObject, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+
+        children.Add(new ChildRelationship(child, token));
+    }
     public Map<string, RecordTypeInfo> getRecordTypeInfosByDeveloperName()
     {
         var map = new Map<string, RecordTypeInfo>();
@@ -188,7 +207,21 @@ public class DescribeFieldResult
     public bool isMasterDetail() => field.MasterDetail;
     public bool isAccessible() => true;
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
-    public string getRelationshipName() => field.RelationshipName;
+    public string getRelationshipName()
+    {
+        if (!string.IsNullOrWhiteSpace(field.ReferenceTo)
+            && field.Name != null
+            && field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+        {
+            return field.Name.Substring(0, field.Name.Length - 3) + "__r";
+        }
+
+        return field.RelationshipName;
+    }
+
+    internal string MetadataRelationshipName() => field.RelationshipName;
+
+    internal string MetadataReferenceTo() => field.ReferenceTo;
     public SObjectType getSObjectType() => objectType;
     public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
     public bool isFilterable() => true;
