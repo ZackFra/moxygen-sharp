@@ -1077,6 +1077,18 @@ public class Messaging
             return MassEmailFailure("LIMIT_EXCEEDED", "Too many target object ids.");
         }
 
+        var recipientFailure = EvaluateMassEmailRecipientTypes(targets);
+        if (recipientFailure != null)
+        {
+            return recipientFailure;
+        }
+
+        var whatIdFailure = EvaluateMassEmailWhatIds(message, targets);
+        if (whatIdFailure != null)
+        {
+            return whatIdFailure;
+        }
+
         var billable = CountBillableMassRecipients(message);
         if (massEmailRecipientsUsed + pendingBillable + billable > DailyMassEmailLimit)
         {
@@ -1086,6 +1098,126 @@ public class Messaging
         }
 
         return null;
+    }
+
+    private static SendEmailResult EvaluateMassEmailRecipientTypes(List<ID> targets)
+    {
+        string recipientType = null;
+        foreach (var target in targets)
+        {
+            var typeName = EmailRecordTypeName(target);
+            if (!IsMassEmailRecipientType(typeName))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "targetObjectIds must be contacts, leads, or users.");
+            }
+
+            if (recipientType == null)
+            {
+                recipientType = typeName;
+            }
+            else if (!string.Equals(recipientType, typeName, StringComparison.OrdinalIgnoreCase))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "All targetObjectIds for an email must be of the same type.");
+            }
+        }
+
+        return null;
+    }
+
+    private static SendEmailResult EvaluateMassEmailWhatIds(MassEmailMessage message, List<ID> targets)
+    {
+        var whatIds = message?.getWhatIds() ?? new List<ID>();
+        if (whatIds.size() == 0)
+        {
+            return null;
+        }
+
+        if (whatIds.size() != targets.size())
+        {
+            return MassEmailFailure(
+                "INVALID_ID_FIELD",
+                "If you specify whatIds, specify one for each targetObjectId.");
+        }
+
+        // SOAP sendEmail and Apex MassEmailMessage allow whatIds only with contacts.
+        foreach (var target in targets)
+        {
+            var typeName = EmailRecordTypeName(target);
+            if (string.Equals(typeName, "User", StringComparison.OrdinalIgnoreCase))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "WhatId is not available for sending emails to UserIds.");
+            }
+
+            if (!string.Equals(typeName, "Contact", StringComparison.OrdinalIgnoreCase))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "whatIds can be specified only when targetObjectIds are contacts.");
+            }
+        }
+
+        foreach (var whatId in whatIds)
+        {
+            if (!IsMassEmailWhatIdType(EmailRecordTypeName(whatId)))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "Only contracts, cases, products and opportunities allowed for whatIds.");
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsMassEmailRecipientType(string typeName) =>
+        string.Equals(typeName, "Contact", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Lead", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "User", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMassEmailWhatIdType(string typeName) =>
+        string.Equals(typeName, "Contract", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Case", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Opportunity", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Product", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Product2", StringComparison.OrdinalIgnoreCase);
+
+    private static string EmailRecordTypeName(ID id)
+    {
+        if (id == null)
+        {
+            return null;
+        }
+
+        var record = LoadRecord(id);
+        if (record != null)
+        {
+            return record.ApiName;
+        }
+
+        var value = id.ToString();
+        if (string.IsNullOrEmpty(value) || value.Length < 3)
+        {
+            return null;
+        }
+
+        // TypeFromId falls back to Account for unknown prefixes. Keep that
+        // fallback from treating an unrecognized id as a real Account.
+        var prefix = value.Substring(0, 3);
+        var type = id.getSObjectType();
+        var typeName = type?.getDescribe()?.getName();
+        if (string.Equals(typeName, "Account", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(prefix, "001", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return typeName;
     }
 
     private static int CountBillableMassRecipients(MassEmailMessage message)
