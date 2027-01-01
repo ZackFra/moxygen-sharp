@@ -120,4 +120,4 @@ On `cursor/moxygen-coverage-8-3b68`, 300 of 436 corpus files compile cleanly.
 
 `scripts/corpus.sh --run` drops files that fail to compile, along with their dependents, and runs the remaining tests. On `cursor/moxygen-coverage-8-3b68`, 222 of 3,072 tests were runnable and 105 passed.
 
-`scripts/corpus.sh --set` selects other project sets. `validation` (8 projects) and `wide` (38 projects), and `wide2` (73 projects) guide fixes. `blind` (12 projects) reports only totals and is not used to guide fixes. On `cursor/moxygen-coverage-9-3b68`, 821 of 908 `validation` tests pass, up from 129, 1,468 of 1,767 `wide` tests pass, and 314 of 853 `blind` tests pass, up from 89.
+`scripts/corpus.sh --set` selects other project sets. `validation` (8 projects) and `wide` (38 projects), and `wide2` (73 projects) guide fixes. `blind` (12 projects) reports only totals and is not used to guide fixes. On `cursor/moxygen-coverage-9-3b68`, 821 of 908 `validation` tests pass, up from 129, 1,867 of 1,948 `wide` tests pass, and 319 of 853 `blind` tests pass, up from 89.
