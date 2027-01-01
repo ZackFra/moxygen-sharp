@@ -52,7 +52,7 @@ public static class Boolean
     }
 }
 
-public static class String
+public static partial class String
 {
     public static string valueOf(object value) => Convert.ToString(value);
     public static string valueOfGmt(Datetime value) => value?.format();
@@ -269,16 +269,6 @@ public static class CustomPermissionRuntime
 
         return value is string text && text.Length is 15 or 18 ? ID.valueOf(text) : null;
     }
-}
-
-public class TimeZone
-{
-    private readonly string id;
-    private TimeZone(string id) { this.id = id; }
-    public static TimeZone getTimeZone(string id) => new(id ?? "GMT");
-    public string getID() => id;
-    public string getDisplayName() => id;
-    public override string ToString() => id;
 }
 
 public static class Test
@@ -505,7 +495,7 @@ public class System
 public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST }
 
 
-public static class Assert
+public static partial class Assert
 {
     public static void areEqual(object expected, object actual) => System.assertEquals(expected, actual);
     public static void areEqual(object expected, object actual, string message) => System.assertEquals(expected, actual, message);

@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public interface Comparator<T>
+public interface Comparator<in T>
 {
     int compare(T a, T b);
 }

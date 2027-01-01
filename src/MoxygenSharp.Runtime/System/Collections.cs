@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public class List<T> : global::System.Collections.Generic.List<T>
+public partial class List<T> : global::System.Collections.Generic.List<T>
 {
     public List() { }
     public List(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
@@ -60,8 +60,17 @@ public class List<T> : global::System.Collections.Generic.List<T>
     public int size() => Count;
     public bool isEmpty() => Count == 0;
     public void clear() => Clear();
-    public bool contains(T item) => Contains(item);
-    public int indexOf(T item) => IndexOf(item);
+    public bool contains(T item) => indexOf(item) >= 0;
+    public int indexOf(T item)
+    {
+        if (typeof(T).IsValueType || typeof(T) == typeof(string)) return IndexOf(item);
+        for (var i = 0; i < Count; i++)
+        {
+            if (ApexValues.Same(this[i], item)) return i;
+        }
+
+        return -1;
+    }
     public T remove(int index)
     {
         var previous = this[index];
@@ -71,18 +80,6 @@ public class List<T> : global::System.Collections.Generic.List<T>
 
     public bool remove(T item) => Remove(item);
     public List<T> clone() => new(this);
-    public List<T> deepClone() => clone();
-    public void sort() => Sort();
-    public void sort(Comparator<T> comparator)
-    {
-        if (comparator == null)
-        {
-            Sort();
-            return;
-        }
-
-        Sort((left, right) => comparator.compare(left, right));
-    }
     public string toString() => "[" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "]";
     public Iterator<T> iterator() => new(this);
     public T[] asArray() => ToArray();
@@ -91,7 +88,7 @@ public class List<T> : global::System.Collections.Generic.List<T>
         if (other is not List<T> list || list.Count != Count) return false;
         for (var i = 0; i < Count; i++)
         {
-            if (!EqualityComparer<T>.Default.Equals(this[i], list[i])) return false;
+            if (!ApexValues.Same(this[i], list[i])) return false;
         }
 
         return true;
@@ -154,11 +151,11 @@ public class QueryList<T> : List<T>
     }
 }
 
-public class Set<T> : global::System.Collections.Generic.HashSet<T>
+public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
 {
-    public Set() { }
-    public Set(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
-    public Set(List<T> items) : base(items ?? Enumerable.Empty<T>()) { }
+    public Set() : base(ApexValues.ComparerFor<T>(null)) { }
+    public Set(IEnumerable<T> items) : base(items ?? Array.Empty<T>(), ApexValues.ComparerFor<T>(null)) { }
+    public Set(List<T> items) : base(items ?? Enumerable.Empty<T>(), ApexValues.ComparerFor<T>(null)) { }
 
     public bool add(T item) => Add(item);
     public bool addAll(IEnumerable<T> items)
@@ -204,7 +201,7 @@ public class Set<T> : global::System.Collections.Generic.HashSet<T>
     public bool retainAll(IEnumerable<T> items)
     {
         if (items == null) return false;
-        var keep = items as global::System.Collections.Generic.ISet<T> ?? new global::System.Collections.Generic.HashSet<T>(items);
+        var keep = items as global::System.Collections.Generic.ISet<T> ?? new global::System.Collections.Generic.HashSet<T>(items, Comparer);
         var remove = this.Where(item => !keep.Contains(item)).ToList();
         foreach (var item in remove) Remove(item);
         return remove.Count > 0;
@@ -224,7 +221,7 @@ public class Set<T> : global::System.Collections.Generic.HashSet<T>
     }
 }
 
-public class Map<TKey, TValue> : Dictionary<TKey, TValue>
+public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 {
     public Map() : base(CreateComparer()) { }
     public Map(IDictionary<TKey, TValue> items) : base(items ?? new Dictionary<TKey, TValue>(), CreateComparer()) { }
@@ -255,7 +252,7 @@ public class Map<TKey, TValue> : Dictionary<TKey, TValue>
             return (IEqualityComparer<TKey>)(object)StringComparer.Ordinal;
         }
 
-        return EqualityComparer<TKey>.Default;
+        return ApexValues.ComparerFor(EqualityComparer<TKey>.Default);
     }
 
     public TValue put(TKey key, TValue value)
@@ -302,14 +299,13 @@ public class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public bool isEmpty() => Count == 0;
     public void clear() => Clear();
     public Map<TKey, TValue> clone() => new(this);
-    public Map<TKey, TValue> deepClone() => clone();
     public string toString() => "{" + string.Join(", ", this.OrderBy(pair => Convert.ToString(pair.Key), StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value)) + "}";
     public bool equals(object other)
     {
         if (other is not Map<TKey, TValue> map || map.Count != Count) return false;
         foreach (var pair in this)
         {
-            if (!map.TryGetValue(pair.Key, out var value) || !EqualityComparer<TValue>.Default.Equals(pair.Value, value))
+            if (!map.TryGetValue(pair.Key, out var value) || !ApexValues.Same(pair.Value, value))
             {
                 return false;
             }
@@ -337,7 +333,7 @@ internal static class ApexHash
         if (value is string text) return Apex.ApexSharp.Extensions.StringExtensions.hashCode(text);
         if (value is int i) return i;
         if (value is long l) return unchecked((int)(l ^ (l >> 32)));
-        return value.GetHashCode();
+        return ApexValues.Hash(value);
     }
 }
 

@@ -141,7 +141,7 @@ public sealed class Time
     public override int GetHashCode() => stamp();
 }
 
-public sealed class Datetime : IComparable<Datetime>
+public sealed partial class Datetime : IComparable<Datetime>
 {
     private readonly global::System.DateTime value;
     public Datetime(global::System.DateTime value) { this.value = global::System.DateTime.SpecifyKind(value, global::System.DateTimeKind.Utc); }
@@ -209,7 +209,6 @@ public sealed class Datetime : IComparable<Datetime>
     public string format() => value.ToString("yyyy-MM-dd HH:mm:ss");
     public string format(string pattern) => value.ToString(ToNetPattern(pattern));
     public string formatGmt(string pattern) => value.ToString(ToNetPattern(pattern));
-    public string format(string pattern, string timezone) => format(pattern);
 
     private static string ToNetPattern(string pattern) =>
         (pattern ?? "yyyy-MM-dd HH:mm:ss").Replace("EEEE", "dddd").Replace("E", "ddd");

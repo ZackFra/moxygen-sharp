@@ -5,6 +5,8 @@ namespace Apex.SObjects;
 public class Account : SObject
 {
     public Account() : base("Account") { }
+    public Address BillingAddress => Address.FromRecord(this, "Billing");
+    public Address ShippingAddress => Address.FromRecord(this, "Shipping");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Account");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string Name { get => get("Name") as string; set => put("Name", value); }
@@ -45,6 +47,8 @@ public class Account : SObject
 public class Contact : SObject
 {
     public Contact() : base("Contact") { }
+    public Address MailingAddress => Address.FromRecord(this, "Mailing");
+    public Address OtherAddress => Address.FromRecord(this, "Other");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Contact");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string LastName { get => get("LastName") as string; set => put("LastName", value); }
@@ -85,6 +89,7 @@ public class Opportunity : SObject
 public class Lead : SObject
 {
     public Lead() : base("Lead") { }
+    public Address Address => Apex.System.Address.FromRecord(this, "");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Lead");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
@@ -141,6 +146,7 @@ public class Case : SObject
 public class User : SObject
 {
     public User() : base("User") { }
+    public Address Address => Apex.System.Address.FromRecord(this, "");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("User");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
@@ -255,6 +261,8 @@ public class ContentDocumentLink : SObject
 public class Order : SObject
 {
     public Order() : base("Order") { }
+    public Address BillingAddress => Address.FromRecord(this, "Billing");
+    public Address ShippingAddress => Address.FromRecord(this, "Shipping");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Order");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string Name { get => get("Name") as string; set => put("Name", value); }

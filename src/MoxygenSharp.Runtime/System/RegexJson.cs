@@ -844,7 +844,7 @@ public static class JSON
         var untyped = deserializeUntyped(json);
         if (apexType == null) return untyped;
         var target = apexType.clr();
-        if (target != null && target != typeof(object) && untyped is not Map<string, object>)
+        if (target != null && target != typeof(object) && (untyped is not Map<string, object> || (target.IsGenericType && target.GetGenericTypeDefinition() == typeof(Map<,>))))
         {
             return ConvertValue(untyped, target, strict);
         }
@@ -972,6 +972,24 @@ public static class JSON
             }
 
             return list;
+        }
+
+        if (underlying.IsEnum)
+        {
+            return value is string enumName ? Enum.Parse(underlying, enumName, true) : Enum.ToObject(underlying, value);
+        }
+
+        if (underlying.IsGenericType && underlying.GetGenericTypeDefinition() == typeof(Set<>))
+        {
+            var itemType = underlying.GetGenericArguments()[0];
+            var set = Activator.CreateInstance(underlying);
+            var add = underlying.GetMethod("add");
+            if (value is IEnumerable enumerable and not string)
+            {
+                foreach (var item in enumerable) add.Invoke(set, new[] { ConvertValue(item, itemType, strict) });
+            }
+
+            return set;
         }
 
         if (underlying.IsGenericType && underlying.GetGenericTypeDefinition() == typeof(Map<,>))
