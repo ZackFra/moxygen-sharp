@@ -63,7 +63,7 @@ public partial class Database
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         query = SecurityEnforcement.Prepare(query, accessLevel);
         var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
-        Limits.recordQuery(rows.size());
+        Limits.RecordQuery(query, rows.size());
         ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
@@ -78,7 +78,6 @@ public partial class Database
         query = SecurityEnforcement.Strip(query);
         var rows = LocalDatabase.AggregateHandler(query, binds ?? new Map<string, object>()) ?? new List<AggregateResult>();
         Limits.recordQuery(rows.size());
-        Limits.RecordAggregate();
         return rows;
     }
 
@@ -503,23 +502,17 @@ public partial class Database
             Apex.System.System.AccessLevel.SYSTEM_MODE);
     }
 
-    public static Savepoint setSavepoint() => LocalDatabase.SetSavepointHandler?.Invoke() ?? new Savepoint();
-    public static void rollback(Savepoint savepoint)
-    {
-        if (savepoint != null)
-        {
-            LocalDatabase.RollbackHandler?.Invoke(savepoint);
-        }
-    }
+    public static Savepoint setSavepoint() => EventBusRuntime.Savepoint();
+    public static void rollback(Savepoint savepoint) => EventBusRuntime.Rollback(savepoint);
 
-    public class QueryLocator
+    public partial class QueryLocator
     {
         private readonly Func<List<SObject>> source;
         public string Query { get; }
         public QueryLocator(string query) { Query = query; }
         public QueryLocator(string query, Func<List<SObject>> source) { Query = query; this.source = source; }
         public string getQuery() => Query;
-        public List<SObject> records() => Limits.RecordLocator(source == null ? Database.query(Query) : source());
+        public List<SObject> records() => Evaluate();
         public QueryLocatorIterator iterator() => new(records());
     }
 
@@ -724,11 +717,11 @@ public partial class Database
         }
     }
 
-    public static QueryLocator getQueryLocator(string query) => new(query);
+    public static QueryLocator getQueryLocator(string query) => new QueryLocator(query).Counted();
     public static QueryLocator getQueryLocatorWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel) =>
         getQueryLocatorWithBinds(query, SecurityEnforcement.Prepare(query, accessLevel), binds);
     private static QueryLocator getQueryLocatorWithBinds(string query, string stripped, Map<string, object> binds) =>
-        new(query, () => queryWithBinds(stripped, binds, Apex.System.System.AccessLevel.SYSTEM_MODE));
+        new QueryLocator(query, () => queryWithBinds(stripped, binds, Apex.System.System.AccessLevel.SYSTEM_MODE)).Counted();
     public static QueryLocator getQueryLocator(IEnumerable<SObject> rows)
     {
         var captured = new List<SObject>(rows);

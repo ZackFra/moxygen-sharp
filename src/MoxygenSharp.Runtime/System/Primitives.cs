@@ -29,18 +29,18 @@ public static class Integer
 
 public static class Long
 {
-    public static long valueOf(object value) => Convert.ToInt64(value);
+    public static long valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToInt64(value), "long", value);
 }
 
 public static class Double
 {
-    public static double valueOf(object value) => Convert.ToDouble(value);
-    public static double valueOf(string value) => double.Parse(value);
+    public static double valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToDouble(value), "double", value);
+    public static double valueOf(string value) => DecimalMath.ParseNumber(() => double.Parse(value), "double", value);
 }
 
 public static class Decimal
 {
-    public static decimal valueOf(object value) => Convert.ToDecimal(value);
+    public static decimal valueOf(object value) => DecimalMath.Parse(value);
 }
 
 public static class Boolean
@@ -93,7 +93,7 @@ public static class StringExtensions
     public static string rightPad(this string value, int length, string pad) => (value ?? string.Empty).PadRight(length, string.IsNullOrEmpty(pad) ? ' ' : pad[0]);
 }
 
-public static class Math
+public static partial class Math
 {
     public static int abs(int value) => global::System.Math.Abs(value);
     public static double abs(double value) => global::System.Math.Abs(value);
@@ -114,8 +114,8 @@ public static class Math
     public static double floor(decimal value) => global::System.Math.Floor((double)value);
     public static double ceil(double value) => global::System.Math.Ceiling(value);
     public static double ceil(decimal value) => global::System.Math.Ceiling((double)value);
-    public static double round(double value) => global::System.Math.Round(value);
-    public static int round(decimal value) => (int)global::System.Math.Round(value, MidpointRounding.AwayFromZero);
+    public static double round(double value) => DecimalMath.Round(value);
+    public static int round(decimal value) => (int)DecimalMath.Round(value);
     public static double random() => global::System.Random.Shared.NextDouble();
     public static double sqrt(double value) => global::System.Math.Sqrt(value);
     public static double pow(double value, double exponent) => global::System.Math.Pow(value, exponent);
@@ -277,8 +277,8 @@ public static partial class Test
     public static bool Running { get; set; } = true;
     public static HttpCalloutMock CalloutMock { get; set; }
     public static bool isRunningTest() => Running;
-    public static void startTest() { Limits.reset(); }
-    public static void stopTest() { AsyncRuntime.Drain(); EventBus.Deliver(); }
+    public static void startTest() { Limits.StartTest(); }
+    public static void stopTest() { Limits.StopTest(); }
     public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page;
     public static void setCurrentPageReference(PageReference page) => setCurrentPage(page);
     public static void setCreatedDate(ID recordId, Datetime createdDate)

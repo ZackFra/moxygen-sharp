@@ -24,11 +24,6 @@ internal static class CorpusApiSupport
         return source;
     }
 
-    public static string EventMembers(string name) =>
-        !name.EndsWith("__e", StringComparison.OrdinalIgnoreCase) ? "" :
-        "    public string EventUuid { get => get(\"EventUuid\") as string; set => put(\"EventUuid\", value); }\n" +
-        "    public string ReplayId { get => get(\"ReplayId\") as string; set => put(\"ReplayId\", value); }\n";
-
     private static readonly (Regex Pattern, string Replacement)[] Rewrites =
     {
         (new Regex(@"(?<![\w\.])schema\s*\.\s*fieldset\b", RegexOptions.IgnoreCase), "Schema.FieldSet"),
@@ -38,7 +33,7 @@ internal static class CorpusApiSupport
         (new Regex(@"\bVisualEditor\s*\.\s*DynamicPickListRows\b", RegexOptions.IgnoreCase), "VisualEditor.DynamicPickListRows"),
         (new Regex(@"\bInvocable\s*\.\s*Action\s*\.\s*Error\b", RegexOptions.IgnoreCase), "Invocable.Action.Error"),
         (new Regex(@"\bInvocable\s*\.\s*Action\s*\.\s*Result\b", RegexOptions.IgnoreCase), "Invocable.Action.Result"),
-        (new Regex(@"(?<![\w\.])System\s*\.\s*(Finalizer|FinalizerContext|ParentJobResult|OrgLimits|OrgLimit|EventBus)\b"), "global::Apex.System.$1"),
+        (new Regex(@"(?<![\w\.])System\s*\.\s*(Finalizer|FinalizerContext|ParentJobResult)\b"), "global::Apex.System.$1"),
         (new Regex(@"\bCache\s*\.\s*(?:Org|Session)\s*\.\s*((?:Org|Session)CacheException)\b"), "Cache.$1"),
     };
 

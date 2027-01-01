@@ -61,6 +61,7 @@ private class CoverageRuntimeDatabaseTest {
         Assert.areEqual(1, Limits.getApexPaginationCursors(), 'pagination cursors');
 
         List<AggregateResult> agg = [SELECT COUNT(Id) total FROM Account];
+        List<Account> withChildren = [SELECT Id, (SELECT Id FROM Contacts) FROM Account];
         Assert.areEqual(1, Limits.getAggregateQueries(), 'aggregates');
         Database.getQueryLocator('SELECT Id FROM Account').iterator();
         Assert.areEqual(3, Limits.getQueryLocatorRows(), 'locator rows');

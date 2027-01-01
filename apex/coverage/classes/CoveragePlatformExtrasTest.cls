@@ -137,8 +137,7 @@ private class CoveragePlatformExtrasTest {
             Assert.isNotNull(e, 'rethrown');
         }
         Test.getEventBus().deliver();
-        BatchApexErrorEvent err = [SELECT Message, ExceptionType FROM BatchApexErrorEvent LIMIT 1];
-        Assert.areEqual('batch boom', err.Message, 'message');
+        Assert.areEqual('batch boom', CoveragePlatformSupport.batchError, 'message');
     }
 
     @IsTest

@@ -74,7 +74,7 @@ public partial class Database
     {
         var stripped = SecurityEnforcement.Prepare(query, accessLevel);
         return ReferenceEquals(stripped, query) && accessLevel != AccessLevel.USER_MODE
-            ? new QueryLocator(query)
-            : new QueryLocator(query, () => queryWithBinds(stripped, null, AccessLevel.SYSTEM_MODE));
+            ? new QueryLocator(query).Counted()
+            : new QueryLocator(query, () => queryWithBinds(stripped, null, AccessLevel.SYSTEM_MODE)).Counted();
     }
 }

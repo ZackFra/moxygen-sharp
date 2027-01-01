@@ -62,7 +62,6 @@ public static class FieldSetCatalog
 
     internal static Map<string, Schema.FieldSet> For(string owner)
     {
-        Limits.RecordFieldSetDescribe();
         var map = new Map<string, Schema.FieldSet>(StringComparer.OrdinalIgnoreCase);
         if (owner == null || !Sets.TryGetValue(owner, out var list)) return map;
         foreach (var entry in list)
@@ -146,20 +145,4 @@ public partial class SObjectType
     public bool isSubtype() => describe.isSubtype();
     public string getAssociateEntityType() => describe.getAssociateEntityType();
     public string getAssociateParentEntity() => describe.getAssociateParentEntity();
-
-    public SObject newSObject(ID recordTypeId, bool loadDefaults)
-    {
-        var record = newSObject();
-        if (recordTypeId != null) record.RecordTypeId = recordTypeId;
-        if (!loadDefaults) return record;
-        foreach (var token in describe.fields.getMap().Values)
-        {
-            var field = token.getDescribe();
-            if (!field.isDefaultedOnCreate()) continue;
-            var value = FieldDefaults.Evaluate(field, record) ?? (field.getType() == DisplayType.BOOLEAN ? false : null);
-            if (value != null) record.put(field.getName(), value);
-        }
-
-        return record;
-    }
 }

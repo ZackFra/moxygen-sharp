@@ -51,7 +51,7 @@ public static class MoxygenBootstrap
         SetStaticField(typeof(Selector), "wasCalled", false);
         SetStaticField(typeof(fflib_IDGenerator), "fakeIdCount", 0);
         SetStaticField(typeof(OrganizationSingleton), "org", null);
-        Limits.reset();
+        Limits.ResetTransaction();
         TriggerDispatcher.ResetContext();
         AsyncRuntime.Reset();
         Test.CalloutMock = null;

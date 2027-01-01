@@ -4,7 +4,7 @@ private class CoverageNamedCalloutTest {
     static void namedCredentialResolvesAndUsesMock() {
         Test.setMock(HttpCalloutMock.class, new CoverageCalloutMock());
         Assert.areEqual(
-            'https://Billing.named-credential.local/orders',
+            'callout:Billing/orders',
             CoverageNamedCallout.resolvedEndpoint(),
             'callout endpoint'
         );

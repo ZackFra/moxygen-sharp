@@ -25,7 +25,7 @@ public static partial class Soql
         soql = SecurityEnforcement.Prepare(soql, accessLevel);
         accessLevel = Apex.System.System.AccessLevel.SYSTEM_MODE;
         var binds = BuildBinds(ref soql, parameters);
-        return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, accessLevel));
+        return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, accessLevel)).Counted();
     }
 
     public static Apex.System.List<Apex.System.List<T>> batches<T>(Apex.System.List<T> rows) => Chunk(rows, row => row);

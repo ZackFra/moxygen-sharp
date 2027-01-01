@@ -7,7 +7,7 @@ public static partial class Limits
     private static int queryRows;
 
     public static int getQueries() => queries;
-    public static int getLimitQueries() => 100;
+    public static int getLimitQueries() => IsAsync ? 200 : 100;
     public static int getDmlStatements() => dmlStatements;
     public static int getLimitDmlStatements() => 150;
     public static int getQueryRows() => queryRows;
@@ -15,15 +15,15 @@ public static partial class Limits
     public static int getDmlRows() => dmlRows;
     public static int getLimitDmlRows() => 10000;
     public static int getCpuTime() => 0;
-    public static int getLimitCpuTime() => 10000;
+    public static int getLimitCpuTime() => IsAsync ? 60000 : 10000;
     public static int getHeapSize() => 0;
-    public static int getLimitHeapSize() => 6000000;
+    public static int getLimitHeapSize() => IsAsync ? 12000000 : 6000000;
     public static int getCallouts() => callouts;
     public static int getLimitCallouts() => 100;
     public static int getFutureCalls() => futureCalls;
-    public static int getLimitFutureCalls() => 50;
+    public static int getLimitFutureCalls() => AsyncRuntime.IsBatch || AsyncRuntime.IsFuture ? 0 : 50;
     public static int getQueueableJobs() => queueableJobs;
-    public static int getLimitQueueableJobs() => 50;
+    public static int getLimitQueueableJobs() => IsAsync ? 1 : 50;
     public static int getAsyncCalls() => asyncCalls;
     public static int getLimitAsyncCalls() => 50;
     public static int getSoslQueries() => soslQueries;
@@ -52,6 +52,7 @@ public static partial class Limits
     public static void recordDml(int rows)
     {
         dmlStatements++;
+        if (rows > 0) pendingWork = true;
         dmlRows += rows;
         enforce(dmlStatements, getLimitDmlStatements(), "Too many DML statements: " + dmlStatements);
         enforce(dmlRows, getLimitDmlRows(), "Too many DML rows: " + dmlRows);
@@ -80,6 +81,7 @@ public static partial class Limits
         soslQueries = 0;
         emailInvocations = 0;
         ResetExtra();
+        ResetExtended();
     }
 
     public static void recordSosl()

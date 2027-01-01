@@ -15,7 +15,7 @@ internal sealed partial class StandardFieldRewriter
     {
         "Id", "id", "ID", "IsDeleted", "CreatedDate", "LastModifiedDate", "OwnerId", "RecordTypeId", "Owner", "RecordType",
         "Name", "FirstName", "LastName", "Type", "Subject", "Status", "Email", "Phone", "Channel", "Description",
-        "CreatedById", "LastModifiedById", "SystemModstamp", "CreatedBy", "LastModifiedBy", "ApiName"
+        "CreatedById", "LastModifiedById", "SystemModstamp", "CreatedBy", "LastModifiedBy", "ApiName", "ReplayId", "EventUuid"
     };
     private static readonly HashSet<string> CommonRels = new(StringComparer.OrdinalIgnoreCase) { "CreatedBy", "LastModifiedBy", "RecordType" };
     private static readonly Regex RelAccess = new(@"(\??)\s*\.\s*([A-Za-z]\w*)\b(?!\s*[(<])", RegexOptions.Compiled);

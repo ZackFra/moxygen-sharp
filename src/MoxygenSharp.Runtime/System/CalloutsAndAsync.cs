@@ -52,7 +52,7 @@ public static class NamedCredentials
     }
 }
 
-public class HttpRequest
+public partial class HttpRequest
 {
     private readonly Map<string, string> headers = new();
     private string endpointValue;
@@ -69,7 +69,7 @@ public class HttpRequest
     public void setMethod(string value) => method = value;
     public string getMethod() => method;
     public void setEndpoint(string value) => endpointValue = value;
-    public string getEndpoint() => NamedCredentials.Resolve(endpointValue);
+    public string getEndpoint() => endpointValue;
     public void setBody(string value) => body = value;
     public string getBody() => body;
     public void setBodyAsBlob(Blob value) => body = value?.toString();
@@ -91,7 +91,7 @@ public class HttpRequest
     }
 }
 
-public class HttpResponse
+public partial class HttpResponse
 {
     private readonly Map<string, string> headers = new();
     public int statusCode { get; set; }
@@ -134,6 +134,7 @@ public class Http
             throw new CalloutException("Methods defined as TestMethod do not support Web service callouts");
         }
 
+        CalloutGuard.Check();
         if (request != null)
         {
             request.setEndpoint(NamedCredentials.Resolve(request.getEndpoint()));
@@ -306,7 +307,7 @@ public static class AsyncRuntime
         Enter(kind);
         try
         {
-            action();
+            Limits.Isolate(action);
         }
         finally
         {

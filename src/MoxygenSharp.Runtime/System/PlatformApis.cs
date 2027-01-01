@@ -241,7 +241,7 @@ public static class Site
     public static bool isLoginEnabled() => false;
 }
 
-public class RestRequest
+public partial class RestRequest
 {
     public string requestURI { get; set; }
     public string httpMethod { get; set; }
@@ -250,7 +250,7 @@ public class RestRequest
     public Map<string, string> headers { get; } = new();
 }
 
-public class RestResponse
+public partial class RestResponse
 {
     public int statusCode { get; set; }
     public Blob responseBody { get; set; }

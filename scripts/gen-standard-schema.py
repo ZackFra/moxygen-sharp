@@ -330,7 +330,7 @@ def generate():
             used.add(name)
             lines.append(line)
         for f, (t, r) in fields.items():
-            if '__' in f or f in COMMON:
+            if '__' in f or f in COMMON or f in ('ReplayId', 'EventUuid'):
                 continue
             add(f, accessor(f, t))
             for a in ALIASES.get(f'{o}.{f}', []):
@@ -377,8 +377,7 @@ def generate():
         merged = dict(have.get(o, {}))
         merged.update(objects[o]['fields'])
         merged = {f: [t, r] for f, (t, r) in merged.items()}
-        hdr = ['    public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }',
-               accessor('ReplayId', 'STRING')]
+        hdr = ['    public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }']
         lines = [l for l in body(o, merged, (), []) if 'getSObject' not in l and 'Parent<' not in l and 'Address.FromRecord' not in l]
         out += ctor(o + 'ChangeEvent', hdr) + lines + ['}', '']
     open(os.path.join(RT, 'SObjects', 'GeneratedObjects.cs'), 'w').write('\n'.join(out))

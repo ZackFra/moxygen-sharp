@@ -5,7 +5,6 @@ namespace Apex.System;
 
 public partial class Messaging
 {
-    internal static (int Used, int Max) SingleEmailUsage => (singleEmailRecipientsUsed, DailySingleEmailLimit);
     public class CustomNotification
     {
         private string title;

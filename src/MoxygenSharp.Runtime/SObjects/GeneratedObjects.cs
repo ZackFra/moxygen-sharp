@@ -3242,8 +3242,6 @@ public partial class BatchApexErrorEvent : SObject
     public BatchApexErrorEvent() : base("BatchApexErrorEvent") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("BatchApexErrorEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
-    public string EventUuid { get => GeneratedFieldAccess.Text(get("EventUuid")); set => put("EventUuid", value); }
     public ID AsyncApexJobId { get => GeneratedFieldAccess.Ref(get("AsyncApexJobId")); set => put("AsyncApexJobId", value); }
     public bool? DoesExceedJobScopeMaxLength { get => GeneratedFieldAccess.Flag(get("DoesExceedJobScopeMaxLength")); set => put("DoesExceedJobScopeMaxLength", value); }
     public string ExceptionType { get => GeneratedFieldAccess.Text(get("ExceptionType")); set => put("ExceptionType", value); }
@@ -3507,7 +3505,6 @@ public partial class AccountChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("AccountChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public string Industry { get => GeneratedFieldAccess.Text(get("Industry")); set => put("Industry", value); }
     public string Website { get => GeneratedFieldAccess.Text(get("Website")); set => put("Website", value); }
     public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
@@ -3567,7 +3564,6 @@ public partial class ContactChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContactChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public ID AccountId { get => GeneratedFieldAccess.Ref(get("AccountId")); set => put("AccountId", value); }
     public string Title { get => GeneratedFieldAccess.Text(get("Title")); set => put("Title", value); }
@@ -3634,7 +3630,6 @@ public partial class OpportunityChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("OpportunityChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public ID AccountId { get => GeneratedFieldAccess.Ref(get("AccountId")); set => put("AccountId", value); }
     public string StageName { get => GeneratedFieldAccess.Text(get("StageName")); set => put("StageName", value); }
     public Date CloseDate { get => GeneratedFieldAccess.Day(get("CloseDate")); set => put("CloseDate", value); }
@@ -3677,7 +3672,6 @@ public partial class LeadChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("LeadChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public ID MasterRecordId { get => GeneratedFieldAccess.Ref(get("MasterRecordId")); set => put("MasterRecordId", value); }
     public string Company { get => GeneratedFieldAccess.Text(get("Company")); set => put("Company", value); }
     public bool? IsConverted { get => GeneratedFieldAccess.Flag(get("IsConverted")); set => put("IsConverted", value); }
@@ -3736,7 +3730,6 @@ public partial class CaseChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CaseChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public ID AccountId { get => GeneratedFieldAccess.Ref(get("AccountId")); set => put("AccountId", value); }
     public ID ContactId { get => GeneratedFieldAccess.Ref(get("ContactId")); set => put("ContactId", value); }
     public string Origin { get => GeneratedFieldAccess.Text(get("Origin")); set => put("Origin", value); }
@@ -3784,7 +3777,6 @@ public partial class CampaignChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CampaignChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public decimal? ActualCost { get => GeneratedFieldAccess.Number(get("ActualCost")); set => put("ActualCost", value); }
     public decimal? AmountAllOpportunities { get => GeneratedFieldAccess.Number(get("AmountAllOpportunities")); set => put("AmountAllOpportunities", value); }
     public decimal? AmountWonOpportunities { get => GeneratedFieldAccess.Number(get("AmountWonOpportunities")); set => put("AmountWonOpportunities", value); }
@@ -3827,7 +3819,6 @@ public partial class ContactPointAddressChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContactPointAddressChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public Date ActiveFromDate { get => GeneratedFieldAccess.Day(get("ActiveFromDate")); set => put("ActiveFromDate", value); }
     public Date ActiveToDate { get => GeneratedFieldAccess.Day(get("ActiveToDate")); set => put("ActiveToDate", value); }
     public string AddressFirstName { get => GeneratedFieldAccess.Text(get("AddressFirstName")); set => put("AddressFirstName", value); }
@@ -3866,7 +3857,6 @@ public partial class ContactPointEmailChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContactPointEmailChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public Date ActiveFromDate { get => GeneratedFieldAccess.Day(get("ActiveFromDate")); set => put("ActiveFromDate", value); }
     public Date ActiveToDate { get => GeneratedFieldAccess.Day(get("ActiveToDate")); set => put("ActiveToDate", value); }
     public Time BestTimeToContactEndTime { get => get("BestTimeToContactEndTime") as Time; set => put("BestTimeToContactEndTime", value); }
@@ -3891,7 +3881,6 @@ public partial class ContactPointPhoneChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContactPointPhoneChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public Date ActiveFromDate { get => GeneratedFieldAccess.Day(get("ActiveFromDate")); set => put("ActiveFromDate", value); }
     public Date ActiveToDate { get => GeneratedFieldAccess.Day(get("ActiveToDate")); set => put("ActiveToDate", value); }
     public string AreaCode { get => GeneratedFieldAccess.Text(get("AreaCode")); set => put("AreaCode", value); }
@@ -3920,7 +3909,6 @@ public partial class IndividualChangeEvent : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("IndividualChangeEvent");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public EventBus.ChangeEventHeader ChangeEventHeader { get => get("ChangeEventHeader") as EventBus.ChangeEventHeader; set => put("ChangeEventHeader", value); }
-    public string ReplayId { get => GeneratedFieldAccess.Text(get("ReplayId")); set => put("ReplayId", value); }
     public Date BirthDate { get => GeneratedFieldAccess.Day(get("BirthDate")); set => put("BirthDate", value); }
     public bool? CanStorePiiElsewhere { get => GeneratedFieldAccess.Flag(get("CanStorePiiElsewhere")); set => put("CanStorePiiElsewhere", value); }
     public int? ChildrenCount { get => GeneratedFieldAccess.Int(get("ChildrenCount")); set => put("ChildrenCount", value); }

@@ -229,7 +229,6 @@ public static partial class CustomObjectSupport
             builder.AppendLine("{");
             builder.AppendLine("    public " + custom.Name + "() : base(\"" + custom.Name + "\") { }");
             builder.AppendLine("    public static SObjectType SObjectType => SchemaCatalog.GetType(\"" + custom.Name + "\");");
-            builder.Append(CorpusApiSupport.EventMembers(custom.Name));
             if (metadata)
             {
                 builder.AppendLine("    public string DeveloperName { get => get(\"DeveloperName\") as string; set => put(\"DeveloperName\", value); }");

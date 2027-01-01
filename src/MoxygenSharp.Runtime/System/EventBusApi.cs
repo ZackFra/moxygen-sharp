@@ -1,25 +1,13 @@
 namespace Apex.System;
 
-public static class EventBus
+public static partial class EventBus
 {
-    private static readonly global::System.Collections.Generic.List<(SObject[] Events, object Callback)> Pending = new();
-    internal static int Published;
-    private static long replay;
+    private static readonly global::System.Collections.Generic.List<(string[] Uuids, object Callback)> Callbacks = new();
 
-    internal static void Reset() { Pending.Clear(); Published = 0; replay = 0; }
+    internal static void Reset() => Callbacks.Clear();
 
-    public static Database.SaveResult publish(SObject eventRecord) => publish(new List<SObject> { eventRecord }).get(0);
-
-    public static List<Database.SaveResult> publish(List<SObject> eventRecords)
-    {
-        eventRecords ??= new List<SObject>();
-        Stamp(eventRecords);
-        Limits.RecordImmediateDml();
-        Published += eventRecords.Count;
-        return Database.insert(eventRecords);
-    }
-
-    public static Database.SaveResult publish(SObject eventRecord, object callback) => publish(new List<SObject> { eventRecord }, callback).get(0);
+    public static Database.SaveResult publish(SObject eventRecord, object callback) =>
+        callback == null ? publish(eventRecord) : publish(new List<SObject> { eventRecord ?? throw new NullPointerException("Argument cannot be null.") }, callback).get(0);
 
     public static List<Database.SaveResult> publish(List<SObject> eventRecords, object callback)
     {
@@ -27,52 +15,45 @@ public static class EventBus
         if (callback is not (EventPublishSuccessCallback or EventPublishFailureCallback))
             throw new IllegalArgumentException("Callback must implement EventBus.EventPublishSuccessCallback or EventBus.EventPublishFailureCallback.");
         eventRecords ??= new List<SObject>();
-        Stamp(eventRecords);
-        Limits.RecordImmediateDml();
-        Published += eventRecords.Count;
-        Pending.Add((eventRecords.ToArray(), callback));
-        var results = new List<Database.SaveResult>(eventRecords.Select(_ => new Database.SaveResult { success = true, id = "e00xx0000000001" }));
-        if (!Test.Running) Deliver();
+        var results = EventBusRuntime.Publish(eventRecords, false);
+        var uuids = new global::System.Collections.Generic.List<string>();
+        for (var i = 0; i < results.Count; i++)
+        {
+            if (!results[i].isSuccess()) continue;
+            var uuid = getOperationId(results[i]);
+            if (eventRecords[i].GetStoredField("EventUuid") == null) eventRecords[i].PutInternal("EventUuid", uuid);
+            uuids.Add(uuid);
+        }
+
+        if (uuids.Count > 0) Callbacks.Add((uuids.ToArray(), callback));
+        if (!Test.Running && EventBusRuntime.Current == null) EventBusRuntime.DeliverAll();
         return results;
     }
 
     public static Database.SaveResult publishWithAccessLevel(SObject eventRecord, System.AccessLevel level) => publish(eventRecord);
     public static List<Database.SaveResult> publishWithAccessLevel(List<SObject> eventRecords, System.AccessLevel level) => publish(eventRecords);
 
-    private static void Stamp(IEnumerable<SObject> events)
+    internal static bool HasCallbacks => Callbacks.Count > 0;
+
+    internal static void RunCallbacks(bool fail)
     {
-        foreach (var e in events)
+        var batch = Callbacks.ToArray();
+        Callbacks.Clear();
+        if (fail) EventBusRuntime.Drop(batch.SelectMany(c => c.Uuids).ToHashSet());
+        foreach (var (ids, callback) in batch)
         {
-            if (e == null) continue;
-            if (e.GetStoredField("EventUuid") == null) e.put("EventUuid", Guid.NewGuid().ToString());
-            if (e.GetStoredField("ReplayId") == null) e.put("ReplayId", (++replay).ToString());
+            var uuids = new List<string>(ids);
+            if (fail) (callback as EventPublishFailureCallback)?.onFailure(new FailureResult(uuids));
+            else (callback as EventPublishSuccessCallback)?.onSuccess(new SuccessResult(uuids));
         }
     }
 
-    internal static void Deliver(bool fail = false)
-    {
-        var batch = Pending.ToArray();
-        Pending.Clear();
-        foreach (var (events, callback) in batch)
-        {
-            var uuids = new List<string>(events.Select(e => Convert.ToString(e.GetStoredField("EventUuid"))));
-            if (fail)
-            {
-                (callback as EventPublishFailureCallback)?.onFailure(new FailureResult(uuids));
-                continue;
-            }
-
-            Database.insert(new List<SObject>(events));
-            (callback as EventPublishSuccessCallback)?.onSuccess(new SuccessResult(uuids));
-        }
-    }
-
-    public static TestEventBroker getTestEventBroker() => new();
+    public static TestEventBroker getTestEventBroker() => Test.getEventBus();
 
     public class TestEventBroker
     {
-        public void deliver() => Deliver();
-        public void fail() => Deliver(true);
+        public void deliver() => EventBusRuntime.Deliver();
+        public void fail() => RunCallbacks(true);
     }
 
     public interface EventPublishSuccessCallback { void onSuccess(SuccessResult result); }

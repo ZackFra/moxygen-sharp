@@ -139,8 +139,6 @@ public partial class Type
 
 public static partial class Test
 {
-    public static EventBus.TestEventBroker getEventBus() => EventBus.getTestEventBroker();
-
     public static void calculatePermissionSetGroup(ID permissionSetGroupId) => calculatePermissionSetGroup(new List<string> { permissionSetGroupId });
     public static void calculatePermissionSetGroup(string permissionSetGroupId) => calculatePermissionSetGroup(new List<string> { permissionSetGroupId });
     public static void calculatePermissionSetGroup(IEnumerable<ID> ids) => calculatePermissionSetGroup(ids.Select(i => i?.ToString()).ToArray());
