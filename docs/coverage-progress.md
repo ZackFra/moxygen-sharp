@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `250389f` (`Merge pull request #27`). Coverage after that merge: 87 Apex tests in `apex/coverage`.
+Master is `24b7b7b` (`Merge pull request #29`). Coverage after that merge: 100 Apex tests in `apex/coverage`.
 
 ## Landed on master
 
@@ -45,26 +45,32 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #25 | `f8a801e` | Coverage progress log updated through setup objects. |
 | #26 | `e885aa4` | Formula fields evaluate with vendored sformula 5.0.1 hosted by Jint. The adapter rewrites function and field case. |
 | #27 | `250389f` | `JSON.serialize` honors `suppressApexObjectNulls`, writes Salesforce dates, datetimes, and Blob Base64, and pretty-prints with Salesforce spacing. Nested deserialize round-trips. Coverage: 87. |
+| #30 | `4894d50` | Coverage progress log updated through the formula engine and JSON serialize merges. |
+| #32 | `0c2bb8f` | Parent-relationship formula fields such as `Account__r.Name` load the related record and evaluate through sformula. |
+| #31 | `78d923f` | Queryable `ApexTrigger` and `ApexPage` setup objects, seeded lazily from registered triggers and pages. |
+| #28 | `f9dd3a5` | BusinessHours weekday windows and `System.abortJob`. Default hours are 24x7 `America/Los_Angeles`, seeded lazily. |
+| #29 | `24b7b7b` | Stored email template rendering and `MassEmailMessage` capture. Combined master coverage after these merges: 100. |
 
 ## Still missing or partial
 
-- Formula gaps: relationship formulas, `$User` / `$Label`, roll-up summaries, and `TODAY` using the host clock. sformula already covers many same-record functions when names and types match.
+- Formula gaps: `$User` / `$Label`, roll-up summaries, polymorphic lookups, and `TODAY` using the host clock. Parent-relationship formulas now evaluate. sformula already covers many same-record functions when names and types match.
 - `JSON.deserializeStrict` is not implemented. `JSONGenerator.writeObject` still walks Apex fields separately from serialize.
-- Email still lacks custom headers, send-time opt-out enforcement, Visualforce templates, and `renderEmailTemplate`.
+- Email still lacks custom headers, send-time opt-out enforcement, `treatBodiesAsTemplate`, save-as-activity tasks, Visualforce templates, and `renderEmailTemplate`.
+- Holiday records are not queryable and do not suspend BusinessHours.
 - Sharing, field-level security, and `WITH USER_MODE` enforcement. `WITH USER_MODE` is stripped so queries still run.
 - Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual.
 - Record types beyond the master describe stub and stored `RecordTypeId`.
 - Real approval processes, flows beyond a no-op interview, and ConnectApi.
 - Visualforce beyond page references and DOM parsing.
-- Setup gaps: `ApexTrigger`, `ApexPage`, `System.abortJob`, and `BusinessHours` weekday windows. `BusinessHours.isWithin` still returns true on master.
+- The repo has no `.page` files, so `ApexPage` stays empty until a page is registered or inserted.
 
 ## In progress
 
-- PR #28: BusinessHours weekday windows and `System.abortJob`. Rebased onto master. Local coverage: 91.
-- PR #29: stored email template rendering and `MassEmailMessage`. Rebased onto master. Local coverage: 92.
-- Cross-object formula reads through the sformula adapter.
-- Queryable `ApexTrigger` and `ApexPage`.
+- Formula `$User` and `$Label` context for the sformula adapter.
+- `JSON.deserializeStrict`.
+- Send-time email merge fields, opt-out checks, and save-as-activity tasks.
+- Queryable Holiday records that suspend BusinessHours.
 
 ## Next slice
 
-Land the rebased BusinessHours and email-template pull requests after CI, then relationship formula reads.
+Land the in-progress formula, JSON, email, and holiday slices after review and CI, then roll-up summaries.
