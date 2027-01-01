@@ -692,8 +692,7 @@ public class Messaging
     private static bool IsCheckedRecipientType(SObject record) =>
         record != null &&
         (string.Equals(record.ApiName, "Contact", StringComparison.OrdinalIgnoreCase) ||
-         string.Equals(record.ApiName, "Lead", StringComparison.OrdinalIgnoreCase) ||
-         string.Equals(record.ApiName, "User", StringComparison.OrdinalIgnoreCase));
+         string.Equals(record.ApiName, "Lead", StringComparison.OrdinalIgnoreCase));
 
     private static bool IsOptedOutRecipient(SObject record)
     {

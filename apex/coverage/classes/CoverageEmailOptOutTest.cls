@@ -71,9 +71,10 @@ private class CoverageEmailOptOutTest {
     static void rejectChecksToCcAndBccIdRecipients() {
         Contact toContact = new Contact(LastName = 'To Opt', HasOptedOutOfEmail = true);
         Lead ccLead = new Lead(LastName = 'Cc Opt', Company = 'Lead Co', HasOptedOutOfEmail = true);
-        User bccUser = insertUser('bccopt', 'bcc.opt@example.com', true);
+        Lead bccLead = new Lead(LastName = 'Bcc Opt', Company = 'Lead Co', HasOptedOutOfEmail = true);
         insert toContact;
         insert ccLead;
+        insert bccLead;
 
         Messaging.SingleEmailMessage toMail = plainMail('keep-to@example.com', 'Reject to');
         toMail.setToAddresses(new String[] { 'keep-to@example.com', String.valueOf(toContact.Id) });
@@ -90,12 +91,24 @@ private class CoverageEmailOptOutTest {
         Assert.areEqual(String.valueOf(ccLead.Id), ccResults[0].getErrors()[0].getTargetObjectId(), 'REJECT cc target id');
 
         Messaging.SingleEmailMessage bccMail = plainMail('keep-bcc@example.com', 'Reject bcc');
-        bccMail.setBccAddresses(new String[] { String.valueOf(bccUser.Id) });
+        bccMail.setBccAddresses(new String[] { String.valueOf(bccLead.Id) });
         bccMail.setOptOutPolicy('REJECT');
         Messaging.SendEmailResult[] bccResults = Messaging.sendEmail(new Messaging.SingleEmailMessage[] { bccMail }, false);
-        Assert.isFalse(bccResults[0].isSuccess(), 'REJECT fails for opted-out bcc user id');
-        Assert.areEqual(String.valueOf(bccUser.Id), bccResults[0].getErrors()[0].getTargetObjectId(), 'REJECT bcc target id');
+        Assert.isFalse(bccResults[0].isSuccess(), 'REJECT fails for opted-out bcc lead id');
+        Assert.areEqual(String.valueOf(bccLead.Id), bccResults[0].getErrors()[0].getTargetObjectId(), 'REJECT bcc target id');
         Assert.areEqual(0, Messaging.sentEmails().size(), 'REJECT does not capture to, cc, or bcc failures');
+    }
+
+    @IsTest
+    static void rejectDoesNotTreatUserIdAsEmailOptOut() {
+        User recipient = insertUser('useropt', 'user.opt@example.com');
+
+        Messaging.SingleEmailMessage mail = plainMail('keep-user@example.com', 'User recipient');
+        mail.setBccAddresses(new String[] { String.valueOf(recipient.Id) });
+        mail.setOptOutPolicy('REJECT');
+        Messaging.SendEmailResult[] results = Messaging.sendEmail(new Messaging.SingleEmailMessage[] { mail }, false);
+        Assert.isTrue(results[0].isSuccess(), 'User ids are not Contact or Lead opt-out recipients');
+        Assert.areEqual(1, Messaging.sentEmails().size(), 'user id recipient is captured');
     }
 
     @IsTest
@@ -206,7 +219,7 @@ private class CoverageEmailOptOutTest {
         return mail;
     }
 
-    private static User insertUser(String alias, String email, Boolean optedOut) {
+    private static User insertUser(String alias, String email) {
         User recipient = new User(
             FirstName = 'Coverage',
             LastName = 'Recipient',
@@ -217,8 +230,7 @@ private class CoverageEmailOptOutTest {
             LocaleSidKey = 'en_US',
             EmailEncodingKey = 'UTF-8',
             LanguageLocaleKey = 'en_US',
-            ProfileId = UserInfo.getProfileId(),
-            HasOptedOutOfEmail = optedOut
+            ProfileId = UserInfo.getProfileId()
         );
         insert recipient;
         return recipient;

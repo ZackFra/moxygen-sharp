@@ -153,16 +153,6 @@ public class User : SObject
     public string EmailEncodingKey { get => get("EmailEncodingKey") as string; set => put("EmailEncodingKey", value); }
     public string LanguageLocaleKey { get => get("LanguageLocaleKey") as string; set => put("LanguageLocaleKey", value); }
     public ID ProfileId { get => get("ProfileId") as ID; set => put("ProfileId", value); }
-    public bool? HasOptedOutOfEmail
-    {
-        get
-        {
-            var value = get("HasOptedOutOfEmail");
-            if (value is bool flag) return flag;
-            return value == null ? null : Convert.ToBoolean(value);
-        }
-        set => put("HasOptedOutOfEmail", value);
-    }
 }
 
 public class Organization : SObject

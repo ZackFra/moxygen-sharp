@@ -468,8 +468,7 @@ public static class SchemaCatalog
         Field("User", "ProfileId", DisplayType.REFERENCE, "Profile", "Profile"),
         Field("User", "UserRoleId", DisplayType.REFERENCE, "UserRole", "UserRole"),
         Field("User", "TimeZoneSidKey", DisplayType.STRING),
-        Field("User", "LocaleSidKey", DisplayType.STRING),
-        Field("User", "HasOptedOutOfEmail", DisplayType.BOOLEAN)
+        Field("User", "LocaleSidKey", DisplayType.STRING)
     }).ToArray();
 
     private static FieldDef[] OrganizationFields() => CommonFields("Organization").Concat(new[]
