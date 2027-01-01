@@ -30,9 +30,12 @@ private class CoverageFormulaGlobalTest {
         Organization org = [SELECT Id, Name, FiscalYearStartMonth FROM Organization LIMIT 1];
         Id profileId = UserInfo.getProfileId();
         Profile profile = [SELECT Id, Name FROM Profile WHERE Id = :profileId LIMIT 1];
+        Id roleId = UserInfo.getUserRoleId();
+        UserRole role = [SELECT Id, Name FROM UserRole WHERE Id = :roleId LIMIT 1];
 
         Assert.areEqual(org.Name, record.OrgName__c, 'in-memory organization name');
         Assert.areEqual(profile.Name, record.ProfileName__c, 'in-memory profile name');
+        Assert.areEqual(role.Name, record.UserRoleName__c, 'in-memory user role name');
 
         CoverageFormula__c found = [SELECT OrgName__c, OrgId__c, OrgFiscalMonth__c, LowerOrgName__c, ProfileName__c, ProfileId__c, LowerProfileName__c, UserRoleName__c, UserRoleId__c FROM CoverageFormula__c WHERE Id = :record.Id];
         Assert.areEqual(org.Name, found.OrgName__c, 'organization name');
@@ -42,11 +45,11 @@ private class CoverageFormulaGlobalTest {
         Assert.areEqual(profile.Name, found.ProfileName__c, 'profile name');
         Assert.areEqual(UserInfo.getProfileId().to15(), found.ProfileId__c, 'profile id');
         Assert.areEqual(profile.Name, found.LowerProfileName__c, 'lowercase profile global');
-        Assert.areEqual(null, found.UserRoleName__c, 'blank role name stays blank');
-        Assert.areEqual(null, found.UserRoleId__c, 'blank role id stays blank');
+        Assert.areEqual(role.Name, found.UserRoleName__c, 'user role name');
+        Assert.areEqual(UserInfo.getUserRoleId().to15(), found.UserRoleId__c, 'user role id');
         Assert.areEqual(org.Name, found.get('OrgName__c'), 'dynamic organization formula read');
         Assert.areEqual(profile.Name, found.get('ProfileName__c'), 'dynamic profile formula read');
-        Assert.areEqual(null, found.get('UserRoleName__c'), 'dynamic blank role formula read');
+        Assert.areEqual(role.Name, found.get('UserRoleName__c'), 'dynamic user role formula read');
     }
 
     @IsTest

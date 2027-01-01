@@ -14,6 +14,8 @@ public static class MoxygenBootstrap
     private static bool staticResourcesLoaded;
     private static bool organizationLoaded;
     private static bool profileLoaded;
+    private static bool userRoleLoaded;
+    private static bool userLoaded;
     private static bool metadataSeeded;
     private static bool apexClassesLoaded;
     private static bool apexTriggersLoaded;
@@ -28,6 +30,8 @@ public static class MoxygenBootstrap
         staticResourcesLoaded = false;
         organizationLoaded = false;
         profileLoaded = false;
+        userRoleLoaded = false;
+        userLoaded = false;
         apexClassesLoaded = false;
         apexTriggersLoaded = false;
         apexPagesLoaded = false;
@@ -217,6 +221,16 @@ public static class MoxygenBootstrap
         if (query != null && query.Contains("Profile", StringComparison.OrdinalIgnoreCase))
         {
             LoadProfile();
+        }
+
+        if (query != null && query.Contains("UserRole", StringComparison.OrdinalIgnoreCase))
+        {
+            LoadUserRole();
+        }
+
+        if (query != null && IsCurrentUserQuery(query))
+        {
+            LoadCurrentUser();
         }
 
         if (query != null && (query.Contains("ApexClass", StringComparison.OrdinalIgnoreCase) ||
@@ -673,6 +687,86 @@ public static class MoxygenBootstrap
         profile.DeveloperName = "System_Administrator";
         UpsertSetupRecord(profile);
         profileLoaded = true;
+    }
+
+    private static bool IsCurrentUserQuery(string query) =>
+        System.Text.RegularExpressions.Regex.IsMatch(
+            query,
+            @"(?<![A-Za-z0-9_])User(?![A-Za-z0-9_])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static void LoadUserRole()
+    {
+        if (userRoleLoaded)
+        {
+            AssignCurrentUserRole();
+            return;
+        }
+
+        var role = new UserRole();
+        role.Id = UserInfo.getUserRoleId();
+        role.Name = "CEO";
+        role.DeveloperName = "CEO";
+        UpsertSetupRecord(role);
+        userRoleLoaded = true;
+        AssignCurrentUserRole();
+    }
+
+    private static void LoadCurrentUser()
+    {
+        LoadUserRole();
+        if (userLoaded)
+        {
+            AssignCurrentUserRole();
+            return;
+        }
+
+        var existing = FindStoredRecord(User.SObjectType, UserInfo.getUserId());
+        if (existing == null)
+        {
+            var user = new User();
+            user.Id = UserInfo.getUserId();
+            user.FirstName = UserInfo.getFirstName();
+            user.LastName = UserInfo.getLastName();
+            user.Name = UserInfo.getName();
+            user.Username = UserInfo.getUserName();
+            user.Email = UserInfo.getUserEmail();
+            user.Alias = "local";
+            user.IsActive = true;
+            user.ProfileId = UserInfo.getProfileId();
+            user.UserRoleId = UserInfo.getUserRoleId();
+            user.TimeZoneSidKey = UserInfo.getTimeZone()?.getID();
+            user.LocaleSidKey = UserInfo.getLocale();
+            user.LanguageLocaleKey = UserInfo.getLanguage();
+            UpsertSetupRecord(user);
+        }
+        else
+        {
+            existing.put("UserRoleId", UserInfo.getUserRoleId());
+            if (existing.get("ProfileId") == null)
+            {
+                existing.put("ProfileId", UserInfo.getProfileId());
+            }
+        }
+
+        userLoaded = true;
+    }
+
+    private static void AssignCurrentUserRole()
+    {
+        var user = FindStoredRecord(User.SObjectType, UserInfo.getUserId());
+        user?.put("UserRoleId", UserInfo.getUserRoleId());
+    }
+
+    private static SObject FindStoredRecord(SObjectType sot, ID id)
+    {
+        if (sot == null || id == null)
+        {
+            return null;
+        }
+
+        var records = DataStore.getAllBySot(sot);
+        return records != null && records.containsKey(id) ? records.get(id) : null;
     }
 
     private static Map<string, object> NormalizeBinds(Map<string, object> binds)

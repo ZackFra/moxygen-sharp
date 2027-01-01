@@ -157,7 +157,7 @@ public static class UserInfo
     public static string getSessionId() => "local-session";
     public static bool isMultiCurrencyOrganization() => false;
     public static string getUserType() => "Standard";
-    public static ID getUserRoleId() => null;
+    public static ID getUserRoleId() => ID.valueOf("00E000000000001");
     public static bool isCurrentUserLicensed(string namespacePrefix) => true;
     public static string getUiTheme() => "Theme4d";
     public static string getUiThemeDisplayed() => "Theme4d";
