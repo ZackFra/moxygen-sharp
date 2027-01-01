@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>CaseQty__c</fullName>
+    <label>Case Quantity</label>
+    <type>Text</type>
+    <formula>CASE(Qty__c, 4, "Four", 12, "Twelve", "Other")</formula>
+    <formulaTreatBlanksAs>BlankAsBlank</formulaTreatBlanksAs>
+</CustomField>
