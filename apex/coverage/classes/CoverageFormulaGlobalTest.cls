@@ -124,6 +124,7 @@ private class CoverageFormulaGlobalTest {
         Assert.areEqual(UserInfo.getSessionId(), record.ApiSessionId__c, 'in-memory session id');
         Assert.areEqual(false, record.PermissionMissing__c, 'in-memory missing custom permission is false');
         Assert.areEqual(false, record.PermissionAssigned__c, 'in-memory unassigned custom permission is false');
+        Assert.areEqual(false, FeatureManagement.checkPermission('CoverageAccess'), 'unassigned feature permission is false');
 
         CoverageFormula__c found = [SELECT OriginDateTime__c, LowerOriginDateTime__c, ApiSessionId__c, LowerApiSessionId__c, ApiPartnerUrl90__c, PermissionMissing__c, PermissionAssigned__c, LowerPermissionAssigned__c FROM CoverageFormula__c WHERE Id = :record.Id];
         Assert.areEqual(origin, found.OriginDateTime__c, 'system origin datetime');
@@ -148,5 +149,7 @@ private class CoverageFormulaGlobalTest {
         Assert.areEqual(true, assigned.LowerPermissionAssigned__c, 'lowercase assigned custom permission is true');
         Assert.areEqual(false, assigned.PermissionMissing__c, 'other custom permissions stay false');
         Assert.areEqual(true, assigned.get('PermissionAssigned__c'), 'dynamic assigned permission formula read');
+        Assert.areEqual(true, FeatureManagement.checkPermission('CoverageAccess'), 'assigned feature permission is true');
+        Assert.areEqual(false, FeatureManagement.checkPermission('CoverageMissing'), 'other feature permissions stay false');
     }
 }
