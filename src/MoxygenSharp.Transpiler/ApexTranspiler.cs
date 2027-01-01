@@ -115,6 +115,7 @@ public static class ApexTranspiler
 
         FixGeneratedDirectory(csharpDir);
         RewriteGeneratedDoubleLiterals(csharpDir);
+        ClassStubSupport.Instrument(results);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects, roots) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));

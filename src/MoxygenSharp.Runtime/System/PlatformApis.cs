@@ -370,7 +370,7 @@ public static class StubFactory
             return proxy;
         }
 
-        return Activator.CreateInstance(type);
+        return ClassStubs.Create(type, provider);
     }
 }
 
@@ -387,7 +387,7 @@ public class StubDispatchProxy : DispatchProxy
         var paramValues = new List<object>();
         foreach (var parameter in targetMethod.GetParameters())
         {
-            paramTypes.add(parameter.ParameterType);
+            paramTypes.add(ClassStubs.Describe(parameter.ParameterType));
             paramNames.add(parameter.Name);
         }
 
@@ -396,7 +396,8 @@ public class StubDispatchProxy : DispatchProxy
             foreach (var arg in args) paramValues.add(arg);
         }
 
-        return Provider.handleMethodCall(this, targetMethod.Name, targetMethod.ReturnType, paramTypes, paramNames, paramValues);
+        var result = Provider.handleMethodCall(this, targetMethod.Name, ClassStubs.Describe(targetMethod.ReturnType), paramTypes, paramNames, paramValues);
+        return ClassStubs.Convert(result, targetMethod.ReturnType);
     }
 }
 
