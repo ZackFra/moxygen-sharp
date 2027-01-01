@@ -563,8 +563,16 @@ public static class ApexTranspiler
     private static readonly string[] StandardTypeNames =
     {
         "Account", "Contact", "Opportunity", "Lead", "Case", "User", "Organization", "Task", "Event",
-        "Campaign", "Product2", "Pricebook2", "Order", "Asset", "Contract", "RecordType", "Profile",
-        "UserRole", "Group", "StaticResource", "AggregateResult", "Name", "SObject"
+        "Campaign", "Product2", "Pricebook2", "PricebookEntry", "OpportunityLineItem", "ContentDocumentLink",
+        "Order", "OrderItem", "CaseComment", "Note", "FeedItem", "Asset", "Contract", "RecordType", "Profile",
+        "UserRole", "Group", "StaticResource", "Attachment", "ContentVersion", "ContentDocument", "QuickText",
+        "AggregateResult", "Name", "SObject",
+        "CampaignMember", "CampaignMemberStatus", "OpportunityContactRole", "OpportunityTeamMember",
+        "OpportunityCompetitor", "OpportunityHistory", "AccountContactRelation", "AccountContactRole",
+        "AccountTeamMember", "CaseContactRole", "CaseTeamMember", "GroupMember", "PermissionSet",
+        "PermissionSetAssignment", "EmailMessage", "EmailTemplate", "Quote", "QuoteLineItem", "QuoteDocument",
+        "FeedComment", "Partner", "TaskRelation", "EventRelation", "Topic", "TopicAssignment", "WorkOrder",
+        "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder"
     };
 
     private static string MakeTopLevelTypesPublic(string code)

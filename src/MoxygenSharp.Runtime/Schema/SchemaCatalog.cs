@@ -6,7 +6,7 @@ namespace Apex.System;
 public static class SchemaCatalog
 {
     private static readonly Dictionary<string, SObjectType> Types = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, string> PrefixToName = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, string> PrefixToName = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Func<SObject>> Factories = new(StringComparer.OrdinalIgnoreCase);
     private static int customPrefixCount;
 
@@ -32,11 +32,44 @@ public static class SchemaCatalog
         RegisterStandard("CaseComment", "00a", CaseCommentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Note", "002", NoteFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("FeedItem", "0D5", FeedItemFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Asset", "02i", NameFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Contract", "800", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Asset", "02i", AssetFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Contract", "800", ContractFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("RecordType", "012", RecordTypeFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Profile", "00e", NameFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("UserRole", "00E", NameFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Profile", "00e", ProfileFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("UserRole", "00E", UserRoleFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("CampaignMember", "00v", CampaignMemberFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("CampaignMemberStatus", "01Y", CampaignMemberStatusFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("OpportunityContactRole", "00K", OpportunityContactRoleFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("OpportunityTeamMember", "00q", OpportunityTeamMemberFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("OpportunityCompetitor", "00J", OpportunityCompetitorFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("OpportunityHistory", "008", OpportunityHistoryFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("AccountContactRelation", "07k", AccountContactRelationFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("AccountContactRole", "02Z", AccountContactRoleFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("AccountTeamMember", "01M", AccountTeamMemberFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("CaseContactRole", "03j", CaseContactRoleFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("CaseTeamMember", "0B4", CaseTeamMemberFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("GroupMember", "011", GroupMemberFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("PermissionSet", "0PS", PermissionSetFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("PermissionSetAssignment", "0Pa", PermissionSetAssignmentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("EmailMessage", "02s", EmailMessageFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("EmailTemplate", "00X", EmailTemplateFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Quote", "0Q0", QuoteFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("QuoteLineItem", "0QL", QuoteLineItemFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("QuoteDocument", "0QD", QuoteDocumentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("FeedComment", "0D7", FeedCommentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Partner", "00I", PartnerFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("TaskRelation", "0RT", TaskRelationFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("EventRelation", "0RE", EventRelationFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Topic", "0TO", TopicFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("TopicAssignment", "0FT", TopicAssignmentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("WorkOrder", "0WO", WorkOrderFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Entitlement", "550", EntitlementFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Solution", "501", SolutionFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ServiceContract", "810", ServiceContractFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ContractLineItem", "811", ContractLineItemFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("AssetRelationship", "1AR", AssetRelationshipFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Document", "015", DocumentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Folder", "00l", FolderFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Group", "00G", GroupFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("StaticResource", "081", StaticResourceFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("QuickText", "574", QuickTextFields(), Array.Empty<ChildRelationshipDef>());
@@ -111,6 +144,39 @@ public static class SchemaCatalog
             "RecordType" => new RecordType(),
             "Profile" => new Profile(),
             "UserRole" => new UserRole(),
+            "CampaignMember" => new CampaignMember(),
+            "CampaignMemberStatus" => new CampaignMemberStatus(),
+            "OpportunityContactRole" => new OpportunityContactRole(),
+            "OpportunityTeamMember" => new OpportunityTeamMember(),
+            "OpportunityCompetitor" => new OpportunityCompetitor(),
+            "OpportunityHistory" => new OpportunityHistory(),
+            "AccountContactRelation" => new AccountContactRelation(),
+            "AccountContactRole" => new AccountContactRole(),
+            "AccountTeamMember" => new AccountTeamMember(),
+            "CaseContactRole" => new CaseContactRole(),
+            "CaseTeamMember" => new CaseTeamMember(),
+            "GroupMember" => new GroupMember(),
+            "PermissionSet" => new PermissionSet(),
+            "PermissionSetAssignment" => new PermissionSetAssignment(),
+            "EmailMessage" => new EmailMessage(),
+            "EmailTemplate" => new EmailTemplate(),
+            "Quote" => new Quote(),
+            "QuoteLineItem" => new QuoteLineItem(),
+            "QuoteDocument" => new QuoteDocument(),
+            "FeedComment" => new FeedComment(),
+            "Partner" => new Partner(),
+            "TaskRelation" => new TaskRelation(),
+            "EventRelation" => new EventRelation(),
+            "Topic" => new Topic(),
+            "TopicAssignment" => new TopicAssignment(),
+            "WorkOrder" => new WorkOrder(),
+            "Entitlement" => new Entitlement(),
+            "Solution" => new Solution(),
+            "ServiceContract" => new ServiceContract(),
+            "ContractLineItem" => new ContractLineItem(),
+            "AssetRelationship" => new AssetRelationship(),
+            "Document" => new Document(),
+            "Folder" => new Folder(),
             "Group" => new Group(),
             "StaticResource" => new StaticResource(),
             "Attachment" => new Attachment(),
@@ -448,6 +514,263 @@ public static class SchemaCatalog
         Field("RecordType", "Name", DisplayType.STRING),
         Field("RecordType", "DeveloperName", DisplayType.STRING),
         Field("RecordType", "SobjectType", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] AssetFields() => CommonFields("Asset").Concat(new[]
+    {
+        Field("Asset", "Name", DisplayType.STRING, nillable: false),
+        Field("Asset", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("Asset", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
+        Field("Asset", "Product2Id", DisplayType.REFERENCE, "Product2", "Product2"),
+        Field("Asset", "Status", DisplayType.PICKLIST),
+        Field("Asset", "SerialNumber", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] ContractFields() => CommonFields("Contract").Concat(new[]
+    {
+        Field("Contract", "Name", DisplayType.STRING),
+        Field("Contract", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("Contract", "Status", DisplayType.PICKLIST),
+        Field("Contract", "StartDate", DisplayType.DATE),
+        Field("Contract", "ContractTerm", DisplayType.INTEGER)
+    }).ToArray();
+
+    private static FieldDef[] ProfileFields() => CommonFields("Profile").Concat(new[]
+    {
+        Field("Profile", "Name", DisplayType.STRING),
+        Field("Profile", "DeveloperName", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] UserRoleFields() => CommonFields("UserRole").Concat(new[]
+    {
+        Field("UserRole", "Name", DisplayType.STRING),
+        Field("UserRole", "DeveloperName", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] CampaignMemberFields() => CommonFields("CampaignMember").Concat(new[]
+    {
+        Field("CampaignMember", "CampaignId", DisplayType.REFERENCE, "Campaign", "Campaign"),
+        Field("CampaignMember", "LeadId", DisplayType.REFERENCE, "Lead", "Lead"),
+        Field("CampaignMember", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
+        Field("CampaignMember", "Status", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] CampaignMemberStatusFields() => CommonFields("CampaignMemberStatus").Concat(new[]
+    {
+        Field("CampaignMemberStatus", "CampaignId", DisplayType.REFERENCE, "Campaign", "Campaign"),
+        Field("CampaignMemberStatus", "Label", DisplayType.STRING),
+        Field("CampaignMemberStatus", "IsDefault", DisplayType.BOOLEAN),
+        Field("CampaignMemberStatus", "HasResponded", DisplayType.BOOLEAN)
+    }).ToArray();
+
+    private static FieldDef[] OpportunityContactRoleFields() => CommonFields("OpportunityContactRole").Concat(new[]
+    {
+        Field("OpportunityContactRole", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
+        Field("OpportunityContactRole", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
+        Field("OpportunityContactRole", "Role", DisplayType.PICKLIST),
+        Field("OpportunityContactRole", "IsPrimary", DisplayType.BOOLEAN)
+    }).ToArray();
+
+    private static FieldDef[] OpportunityTeamMemberFields() => CommonFields("OpportunityTeamMember").Concat(new[]
+    {
+        Field("OpportunityTeamMember", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
+        Field("OpportunityTeamMember", "UserId", DisplayType.REFERENCE, "User", "User"),
+        Field("OpportunityTeamMember", "TeamMemberRole", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] OpportunityCompetitorFields() => CommonFields("OpportunityCompetitor").Concat(new[]
+    {
+        Field("OpportunityCompetitor", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
+        Field("OpportunityCompetitor", "CompetitorName", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] OpportunityHistoryFields() => CommonFields("OpportunityHistory").Concat(new[]
+    {
+        Field("OpportunityHistory", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
+        Field("OpportunityHistory", "StageName", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] AccountContactRelationFields() => CommonFields("AccountContactRelation").Concat(new[]
+    {
+        Field("AccountContactRelation", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("AccountContactRelation", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
+        Field("AccountContactRelation", "Roles", DisplayType.MULTIPICKLIST),
+        Field("AccountContactRelation", "IsDirect", DisplayType.BOOLEAN)
+    }).ToArray();
+
+    private static FieldDef[] AccountContactRoleFields() => CommonFields("AccountContactRole").Concat(new[]
+    {
+        Field("AccountContactRole", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("AccountContactRole", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
+        Field("AccountContactRole", "Role", DisplayType.PICKLIST),
+        Field("AccountContactRole", "IsPrimary", DisplayType.BOOLEAN)
+    }).ToArray();
+
+    private static FieldDef[] AccountTeamMemberFields() => CommonFields("AccountTeamMember").Concat(new[]
+    {
+        Field("AccountTeamMember", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("AccountTeamMember", "UserId", DisplayType.REFERENCE, "User", "User"),
+        Field("AccountTeamMember", "TeamMemberRole", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] CaseContactRoleFields() => CommonFields("CaseContactRole").Concat(new[]
+    {
+        Field("CaseContactRole", "CasesId", DisplayType.REFERENCE, "Cases", "Case"),
+        Field("CaseContactRole", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
+        Field("CaseContactRole", "Role", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] CaseTeamMemberFields() => CommonFields("CaseTeamMember").Concat(new[]
+    {
+        Field("CaseTeamMember", "ParentId", DisplayType.REFERENCE, "Parent", "Case"),
+        Field("CaseTeamMember", "MemberId", DisplayType.REFERENCE, "Member", "User"),
+        Field("CaseTeamMember", "TeamRoleId", DisplayType.REFERENCE, "TeamRole", "CaseTeamRole")
+    }).ToArray();
+
+    private static FieldDef[] GroupMemberFields() => CommonFields("GroupMember").Concat(new[]
+    {
+        Field("GroupMember", "GroupId", DisplayType.REFERENCE, "Group", "Group"),
+        Field("GroupMember", "UserOrGroupId", DisplayType.REFERENCE, "UserOrGroup", "User,Group")
+    }).ToArray();
+
+    private static FieldDef[] PermissionSetFields() => CommonFields("PermissionSet").Concat(new[]
+    {
+        Field("PermissionSet", "Name", DisplayType.STRING),
+        Field("PermissionSet", "Label", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] PermissionSetAssignmentFields() => CommonFields("PermissionSetAssignment").Concat(new[]
+    {
+        Field("PermissionSetAssignment", "AssigneeId", DisplayType.REFERENCE, "Assignee", "User"),
+        Field("PermissionSetAssignment", "PermissionSetId", DisplayType.REFERENCE, "PermissionSet", "PermissionSet")
+    }).ToArray();
+
+    private static FieldDef[] EmailMessageFields() => CommonFields("EmailMessage").Concat(new[]
+    {
+        Field("EmailMessage", "Subject", DisplayType.STRING),
+        Field("EmailMessage", "Status", DisplayType.PICKLIST),
+        Field("EmailMessage", "ParentId", DisplayType.REFERENCE, "Parent", "Case"),
+        Field("EmailMessage", "FromAddress", DisplayType.EMAIL),
+        Field("EmailMessage", "ToAddress", DisplayType.STRING),
+        Field("EmailMessage", "TextBody", DisplayType.TEXTAREA)
+    }).ToArray();
+
+    private static FieldDef[] EmailTemplateFields() => CommonFields("EmailTemplate").Concat(new[]
+    {
+        Field("EmailTemplate", "Name", DisplayType.STRING),
+        Field("EmailTemplate", "DeveloperName", DisplayType.STRING),
+        Field("EmailTemplate", "Subject", DisplayType.STRING),
+        Field("EmailTemplate", "Body", DisplayType.TEXTAREA)
+    }).ToArray();
+
+    private static FieldDef[] QuoteFields() => CommonFields("Quote").Concat(new[]
+    {
+        Field("Quote", "Name", DisplayType.STRING, nillable: false),
+        Field("Quote", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
+        Field("Quote", "Status", DisplayType.PICKLIST),
+        Field("Quote", "Pricebook2Id", DisplayType.REFERENCE, "Pricebook2", "Pricebook2")
+    }).ToArray();
+
+    private static FieldDef[] QuoteLineItemFields() => CommonFields("QuoteLineItem").Concat(new[]
+    {
+        Field("QuoteLineItem", "QuoteId", DisplayType.REFERENCE, "Quote", "Quote"),
+        Field("QuoteLineItem", "PricebookEntryId", DisplayType.REFERENCE, "PricebookEntry", "PricebookEntry"),
+        Field("QuoteLineItem", "Quantity", DisplayType.DOUBLE),
+        Field("QuoteLineItem", "UnitPrice", DisplayType.CURRENCY)
+    }).ToArray();
+
+    private static FieldDef[] QuoteDocumentFields() => CommonFields("QuoteDocument").Concat(new[]
+    {
+        Field("QuoteDocument", "QuoteId", DisplayType.REFERENCE, "Quote", "Quote")
+    }).ToArray();
+
+    private static FieldDef[] FeedCommentFields() => CommonFields("FeedComment").Concat(new[]
+    {
+        Field("FeedComment", "FeedItemId", DisplayType.REFERENCE, "FeedItem", "FeedItem"),
+        Field("FeedComment", "CommentBody", DisplayType.TEXTAREA)
+    }).ToArray();
+
+    private static FieldDef[] PartnerFields() => CommonFields("Partner").Concat(new[]
+    {
+        Field("Partner", "AccountFromId", DisplayType.REFERENCE, "AccountFrom", "Account"),
+        Field("Partner", "AccountToId", DisplayType.REFERENCE, "AccountTo", "Account"),
+        Field("Partner", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
+        Field("Partner", "Role", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] TaskRelationFields() => CommonFields("TaskRelation").Concat(new[]
+    {
+        Field("TaskRelation", "TaskId", DisplayType.REFERENCE, "Task", "Task"),
+        Field("TaskRelation", "RelationId", DisplayType.REFERENCE, "Relation", "Contact,Lead")
+    }).ToArray();
+
+    private static FieldDef[] EventRelationFields() => CommonFields("EventRelation").Concat(new[]
+    {
+        Field("EventRelation", "EventId", DisplayType.REFERENCE, "Event", "Event"),
+        Field("EventRelation", "RelationId", DisplayType.REFERENCE, "Relation", "Contact,Lead,User")
+    }).ToArray();
+
+    private static FieldDef[] TopicFields() => CommonFields("Topic").Concat(new[]
+    {
+        Field("Topic", "Name", DisplayType.STRING)
+    }).ToArray();
+
+    private static FieldDef[] TopicAssignmentFields() => CommonFields("TopicAssignment").Concat(new[]
+    {
+        Field("TopicAssignment", "TopicId", DisplayType.REFERENCE, "Topic", "Topic"),
+        Field("TopicAssignment", "EntityId", DisplayType.REFERENCE, "Entity", "Account")
+    }).ToArray();
+
+    private static FieldDef[] WorkOrderFields() => CommonFields("WorkOrder").Concat(new[]
+    {
+        Field("WorkOrder", "Subject", DisplayType.STRING),
+        Field("WorkOrder", "Status", DisplayType.PICKLIST),
+        Field("WorkOrder", "AccountId", DisplayType.REFERENCE, "Account", "Account")
+    }).ToArray();
+
+    private static FieldDef[] EntitlementFields() => CommonFields("Entitlement").Concat(new[]
+    {
+        Field("Entitlement", "Name", DisplayType.STRING, nillable: false),
+        Field("Entitlement", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
+        Field("Entitlement", "StartDate", DisplayType.DATE)
+    }).ToArray();
+
+    private static FieldDef[] SolutionFields() => CommonFields("Solution").Concat(new[]
+    {
+        Field("Solution", "SolutionName", DisplayType.STRING),
+        Field("Solution", "Status", DisplayType.PICKLIST)
+    }).ToArray();
+
+    private static FieldDef[] ServiceContractFields() => CommonFields("ServiceContract").Concat(new[]
+    {
+        Field("ServiceContract", "Name", DisplayType.STRING),
+        Field("ServiceContract", "AccountId", DisplayType.REFERENCE, "Account", "Account")
+    }).ToArray();
+
+    private static FieldDef[] ContractLineItemFields() => CommonFields("ContractLineItem").Concat(new[]
+    {
+        Field("ContractLineItem", "ServiceContractId", DisplayType.REFERENCE, "ServiceContract", "ServiceContract"),
+        Field("ContractLineItem", "PricebookEntryId", DisplayType.REFERENCE, "PricebookEntry", "PricebookEntry")
+    }).ToArray();
+
+    private static FieldDef[] AssetRelationshipFields() => CommonFields("AssetRelationship").Concat(new[]
+    {
+        Field("AssetRelationship", "AssetId", DisplayType.REFERENCE, "Asset", "Asset"),
+        Field("AssetRelationship", "RelatedAssetId", DisplayType.REFERENCE, "RelatedAsset", "Asset")
+    }).ToArray();
+
+    private static FieldDef[] DocumentFields() => CommonFields("Document").Concat(new[]
+    {
+        Field("Document", "Name", DisplayType.STRING),
+        Field("Document", "FolderId", DisplayType.REFERENCE, "Folder", "Folder"),
+        Field("Document", "Body", DisplayType.BASE64)
+    }).ToArray();
+
+    private static FieldDef[] FolderFields() => CommonFields("Folder").Concat(new[]
+    {
+        Field("Folder", "Name", DisplayType.STRING),
+        Field("Folder", "DeveloperName", DisplayType.STRING),
+        Field("Folder", "Type", DisplayType.PICKLIST)
     }).ToArray();
 
     private static FieldDef Field(string objectName, string name, DisplayType type, string relationshipName = null, string referenceTo = null, bool nillable = true)
