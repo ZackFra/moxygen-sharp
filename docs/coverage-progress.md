@@ -93,3 +93,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 ## Next slice
 
 Sharing, field-level security, and `WITH USER_MODE` remain unenforced. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
+
+## Compatibility probes
+
+`scripts/probe.sh [dir] [--report out.json] [--strict]` runs the independent cases in `apex/probes/<area>` and reports transpile, compile, and runtime failures. The expectations follow Salesforce documentation and have not been checked on a live org. Probes are outside CI. The first run on `cursor/moxygen-coverage-6-3b68` passed 234 of 281.
