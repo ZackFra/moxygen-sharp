@@ -36,13 +36,48 @@ namespace ApexSharp.ApexParser.Toolbox
 
         public static string GetSoqlTableName(string soqlQuery)
         {
-            var match = SoqlTableRegex.Match(soqlQuery ?? string.Empty);
-            if (match.Success)
+            var text = soqlQuery ?? string.Empty;
+            var depth = 0;
+            string table = null;
+            for (var i = 0; i < text.Length; i++)
             {
-                return match.Groups["Table"].Value;
+                if (text[i] == '(')
+                {
+                    depth++;
+                    continue;
+                }
+
+                if (text[i] == ')')
+                {
+                    depth = Math.Max(0, depth - 1);
+                    continue;
+                }
+
+                if (depth != 0 || i + 4 > text.Length)
+                {
+                    continue;
+                }
+
+                if (!text.AsSpan(i, 4).Equals("from", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var before = i == 0 || !char.IsLetterOrDigit(text[i - 1]);
+                var after = i + 4 == text.Length || !char.IsLetterOrDigit(text[i + 4]);
+                if (!before || !after)
+                {
+                    continue;
+                }
+
+                var match = SoqlTableRegex.Match(text, i);
+                if (match.Success && match.Index == i)
+                {
+                    table = match.Groups["Table"].Value;
+                }
             }
 
-            return string.Empty;
+            return table ?? string.Empty;
         }
 
         private static Regex SoqlFieldsRegex { get; } =
@@ -105,7 +140,7 @@ namespace ApexSharp.ApexParser.Toolbox
                 )?
             )
             \s* \. \s*
-            class",
+            class\b",
             RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.IgnorePatternWhitespace);
 
         public static string ConvertTypeofExpressionsToCSharp(string expression)

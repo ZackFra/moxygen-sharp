@@ -2,8 +2,28 @@ namespace Apex.System;
 
 public static class Integer
 {
-    public static int valueOf(object value) => Convert.ToInt32(value);
-    public static int valueOf(string value) => int.Parse(value);
+    public static int valueOf(object value)
+    {
+        try
+        {
+            return Convert.ToInt32(value);
+        }
+        catch (global::System.Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
+        {
+            throw new TypeException("Invalid integer: " + value);
+        }
+    }
+
+    public static int valueOf(string value)
+    {
+        if (int.TryParse(value, out var parsed))
+        {
+            return parsed;
+        }
+
+        throw new TypeException("Invalid integer: " + value);
+    }
+
     public static string format(int value) => value.ToString();
 }
 

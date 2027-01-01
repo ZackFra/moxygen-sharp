@@ -20,11 +20,13 @@ User Apex and Moxygen's Apex sources are transpiled to C#. SOQL and DML run agai
 ```bash
 dotnet test third_party/apexparser/ApexSharp.ApexParser.Tests/ApexSharp.ApexParser.Tests.csproj
 dotnet test tests/MoxygenSharp.Tests/MoxygenSharp.Tests.csproj
+dotnet test tests/MoxygenSharp.Moxygen.Tests/MoxygenSharp.Moxygen.Tests.csproj
+dotnet test tests/ApexSharp.Conformance.Tests/ApexSharp.Conformance.Tests.csproj
 ```
 
-GitHub Actions runs those tests, plus the sample Apex commands, on every push and pull request.
+GitHub Actions runs those tests, the sample Apex commands, and the local Apex test runner on every push and pull request.
 
-The Moxygen project transpiles `apex/moxygen/classes` before compiling.
+The Moxygen project transpiles `apex/moxygen/classes` before compiling. `tests/MoxygenSharp.Moxygen.Tests` transpiles the Moxygen test classes and runs them with NUnit. `apex/apexsharp/classes` holds 100 Apex tests, and the classes they call, that check ApexSharp behavior against the in-memory database.
 
 ## Run sample Apex
 
@@ -33,14 +35,17 @@ dotnet run --project src/MoxygenSharp.Cli -- run samples/hello/classes --entry A
 ```
 
 Each `run` starts a fresh in-memory database.
-```
 
 ## CLI
 
 ```bash
 dotnet run --project src/MoxygenSharp.Cli -- transpile samples/hello/classes out/csharp
 dotnet run --project src/MoxygenSharp.Cli -- run samples/hello/classes --entry AccountService.countAccounts
+dotnet run --project src/MoxygenSharp.Cli -- test samples/hello/classes
+dotnet run --project src/MoxygenSharp.Cli -- test apex/apexsharp/classes
 ```
+
+`test` discovers `@IsTest` classes and methods, including private test classes and private test methods, and resets the in-memory database before each method.
 
 ## Layout
 
@@ -49,4 +54,7 @@ dotnet run --project src/MoxygenSharp.Cli -- run samples/hello/classes --entry A
 - `src/MoxygenSharp.Moxygen` — transpiled Moxygen database and bootstrap
 - `src/MoxygenSharp.Cli` — `moxygen-sharp` command
 - `apex/moxygen` — vendored Moxygen Apex
+- `apex/apexsharp` — Apex classes and 100 tests that verify ApexSharp behavior
 - `samples/hello` — sample local Apex project
+- `tests/MoxygenSharp.Moxygen.Tests` — NUnit runner for transpiled Moxygen Apex tests
+- `tests/ApexSharp.Conformance.Tests` — NUnit runner for the ApexSharp verification tests

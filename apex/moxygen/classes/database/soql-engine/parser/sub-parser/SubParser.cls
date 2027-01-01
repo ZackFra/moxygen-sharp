@@ -137,6 +137,10 @@ public abstract class SubParser {
         return ParserUtils.isNext(query, token);
     }
 
+    protected Boolean isNextKeyword(String query, String token) {
+        return ParserUtils.isNextKeyword(query, token);
+    }
+
     protected Boolean isProtectedKeyword(String query) {
         query = skipWhitespace(query);
         for (String keyword : Token.PROTECTED_KEYWORDS) {

@@ -314,7 +314,8 @@ public static class ApexTranspiler
                     after != '.' &&
                     before != '.' &&
                     PreviousWord(code, match.Index) != "new" &&
-                    !classes.ContainsKey(name))
+                    !classes.ContainsKey(name) &&
+                    !(after == '=' && (before == '{' || before == ',')))
                 {
                     return localName;
                 }
@@ -1512,7 +1513,61 @@ public static class ApexTranspiler
             code = Regex.Replace(code, @"result = adjustForOrder\(result\.GetValueOrDefault\(\), order\);\r?\n\s*return result;", "result = adjustForOrder(result.GetValueOrDefault(), order);\n                    return result.GetValueOrDefault();");
         }
 
-        return code;
+        return RewriteIntegerMethodsThatReturnNull(code);
+    }
+
+    private static string RewriteIntegerMethodsThatReturnNull(string code)
+    {
+        return Regex.Replace(code, @"\bint (\w+)\(([^)]*)\)(\s*)\{", match =>
+        {
+            var bodyStart = match.Index + match.Length;
+            var depth = 1;
+            var index = bodyStart;
+            var inString = false;
+            while (index < code.Length && depth > 0)
+            {
+                var current = code[index];
+                if (inString)
+                {
+                    if (current == '\\' && index + 1 < code.Length)
+                    {
+                        index += 2;
+                        continue;
+                    }
+
+                    if (current == '"')
+                    {
+                        inString = false;
+                    }
+
+                    index++;
+                    continue;
+                }
+
+                if (current == '"')
+                {
+                    inString = true;
+                }
+                else if (current == '{')
+                {
+                    depth++;
+                }
+                else if (current == '}')
+                {
+                    depth--;
+                }
+
+                index++;
+            }
+
+            var body = code.Substring(bodyStart, Math.Max(0, index - bodyStart - 1));
+            if (!Regex.IsMatch(body, @"\breturn\s+null\s*;"))
+            {
+                return match.Value;
+            }
+
+            return "int? " + match.Groups[1].Value + "(" + match.Groups[2].Value + ")" + match.Groups[3].Value + "{";
+        });
     }
 
     private static string RewriteListObjectChecks(string code)
@@ -1625,6 +1680,7 @@ public static class ApexTranspiler
     private static string RewriteObjectStringCasts(string code)
     {
         code = Regex.Replace(code, @"\(string\)(fieldValue|obj1|obj2|queriedRecord\.Id)", "ApexUnbox.ToApexString($1)");
+        code = Regex.Replace(code, @"\(string\)\s*(\w+(?:\.\w+)*)(?![\w\.\(])", "ApexCast.To<string>($1)");
         return code;
     }
 

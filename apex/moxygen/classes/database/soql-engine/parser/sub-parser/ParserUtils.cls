@@ -130,4 +130,23 @@ public with sharing class ParserUtils {
         return (query.length() >= token.length()) &&
             (lookahead(query, token.length()) == token);
     }
+
+    /**
+     * @description Returns whether the query has a whole keyword as the next token
+     * @param query `String`
+     * @param token `String`
+     * @return  `Boolean`
+     */
+    public static Boolean isNextKeyword(String query, String token) {
+        if (!isNext(query, token)) {
+            return false;
+        }
+
+        if (query.length() == token.length()) {
+            return true;
+        }
+
+        String next = query.subString(token.length(), token.length() + 1);
+        return !(next.isAlphanumeric() || next == '_');
+    }
 }

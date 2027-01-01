@@ -74,11 +74,11 @@ public with sharing class WhereParser extends SubParser {
 
         // if the next token is an AND or OR, parse it
         String nextToken = null;
-        if (isNext(query, Token.XAND)) {
+        if (isNextKeyword(query, Token.XAND)) {
             nextToken = Token.XAND;
         }
 
-        if (isNext(query, Token.XOR)) {
+        if (isNextKeyword(query, Token.XOR)) {
             nextToken = Token.XOR;
         }
 
