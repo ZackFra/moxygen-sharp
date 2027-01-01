@@ -86,6 +86,7 @@ public static class SchemaCatalog
         RegisterStandard("CronTrigger", "08e", CronTriggerFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("UserLicense", "100", UserLicenseFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("BusinessHours", "01m", BusinessHoursFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Holiday", "0C0", HolidayFields(), Array.Empty<ChildRelationshipDef>());
     }
 
     public static Map<string, SObjectType> GlobalDescribe()
@@ -199,6 +200,7 @@ public static class SchemaCatalog
             "CronTrigger" => new CronTrigger(),
             "UserLicense" => new UserLicense(),
             "BusinessHours" => new BusinessHours(),
+            "Holiday" => new Holiday(),
             _ => new SObject(apiName)
         };
     }
@@ -897,6 +899,26 @@ public static class SchemaCatalog
         Field("BusinessHours", "FridayEndTime", DisplayType.TIME),
         Field("BusinessHours", "SaturdayStartTime", DisplayType.TIME),
         Field("BusinessHours", "SaturdayEndTime", DisplayType.TIME)
+    }).ToArray();
+
+    private static FieldDef[] HolidayFields() => SetupFields("Holiday").Concat(new[]
+    {
+        Field("Holiday", "Name", DisplayType.STRING, nillable: false),
+        Field("Holiday", "Description", DisplayType.STRING),
+        Field("Holiday", "ActivityDate", DisplayType.DATE),
+        Field("Holiday", "IsAllDay", DisplayType.BOOLEAN),
+        Field("Holiday", "StartTimeInMinutes", DisplayType.INTEGER),
+        Field("Holiday", "EndTimeInMinutes", DisplayType.INTEGER),
+        Field("Holiday", "IsRecurrence", DisplayType.BOOLEAN),
+        Field("Holiday", "RecurrenceType", DisplayType.PICKLIST),
+        Field("Holiday", "RecurrenceInterval", DisplayType.INTEGER),
+        Field("Holiday", "RecurrenceDayOfMonth", DisplayType.INTEGER),
+        Field("Holiday", "RecurrenceDayOfWeekMask", DisplayType.INTEGER),
+        Field("Holiday", "RecurrenceInstance", DisplayType.PICKLIST),
+        Field("Holiday", "RecurrenceMonthOfYear", DisplayType.PICKLIST),
+        Field("Holiday", "RecurrenceStartDate", DisplayType.DATE),
+        Field("Holiday", "RecurrenceEndDateOnly", DisplayType.DATE),
+        Field("Holiday", "NextOccurrenceDate", DisplayType.DATE)
     }).ToArray();
 
     private static FieldDef Field(string objectName, string name, DisplayType type, string relationshipName = null, string referenceTo = null, bool nillable = true)

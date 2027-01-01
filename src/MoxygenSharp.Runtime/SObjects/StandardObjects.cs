@@ -878,3 +878,47 @@ public class BusinessHours : SObject
         return null;
     }
 }
+
+public class Holiday : SObject
+{
+    public Holiday() : base("Holiday") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Holiday");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public string Description { get => get("Description") as string; set => put("Description", value); }
+    public Date ActivityDate { get => AsDate(get("ActivityDate")); set => put("ActivityDate", value); }
+    public bool? IsAllDay { get => AsBool(get("IsAllDay")); set => put("IsAllDay", value); }
+    public int? StartTimeInMinutes { get => AsInt(get("StartTimeInMinutes")); set => put("StartTimeInMinutes", value); }
+    public int? EndTimeInMinutes { get => AsInt(get("EndTimeInMinutes")); set => put("EndTimeInMinutes", value); }
+    public bool? IsRecurrence { get => AsBool(get("IsRecurrence")); set => put("IsRecurrence", value); }
+    public string RecurrenceType { get => get("RecurrenceType") as string; set => put("RecurrenceType", value); }
+    public int? RecurrenceInterval { get => AsInt(get("RecurrenceInterval")); set => put("RecurrenceInterval", value); }
+    public int? RecurrenceDayOfMonth { get => AsInt(get("RecurrenceDayOfMonth")); set => put("RecurrenceDayOfMonth", value); }
+    public int? RecurrenceDayOfWeekMask { get => AsInt(get("RecurrenceDayOfWeekMask")); set => put("RecurrenceDayOfWeekMask", value); }
+    public string RecurrenceInstance { get => get("RecurrenceInstance") as string; set => put("RecurrenceInstance", value); }
+    public string RecurrenceMonthOfYear { get => get("RecurrenceMonthOfYear") as string; set => put("RecurrenceMonthOfYear", value); }
+    public Date RecurrenceStartDate { get => AsDate(get("RecurrenceStartDate")); set => put("RecurrenceStartDate", value); }
+    public Date RecurrenceEndDateOnly { get => AsDate(get("RecurrenceEndDateOnly")); set => put("RecurrenceEndDateOnly", value); }
+    public Date NextOccurrenceDate { get => AsDate(get("NextOccurrenceDate")); set => put("NextOccurrenceDate", value); }
+
+    private static bool? AsBool(object value)
+    {
+        if (value is bool flag) return flag;
+        return value == null ? null : Convert.ToBoolean(value);
+    }
+
+    private static int? AsInt(object value)
+    {
+        if (value == null) return null;
+        return Convert.ToInt32(value);
+    }
+
+    private static Date AsDate(object value)
+    {
+        if (value is Date date) return date;
+        if (value is Datetime datetime) return datetime.date();
+        if (value is global::System.DateTime net) return new Date(net);
+        if (value is string text && !string.IsNullOrWhiteSpace(text)) return Date.valueOf(text);
+        return null;
+    }
+}
