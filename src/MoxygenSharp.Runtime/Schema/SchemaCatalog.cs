@@ -575,7 +575,10 @@ public static class SchemaCatalog
     {
         Field("RecordType", "Name", DisplayType.STRING),
         Field("RecordType", "DeveloperName", DisplayType.STRING),
-        Field("RecordType", "SobjectType", DisplayType.STRING)
+        Field("RecordType", "SobjectType", DisplayType.STRING),
+        Field("RecordType", "IsActive", DisplayType.BOOLEAN),
+        Field("RecordType", "Description", DisplayType.STRING),
+        Field("RecordType", "NamespacePrefix", DisplayType.STRING)
     }).ToArray();
 
     private static FieldDef[] AssetFields() => CommonFields("Asset").Concat(new[]

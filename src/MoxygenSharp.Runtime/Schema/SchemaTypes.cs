@@ -146,17 +146,47 @@ public class DescribeSObjectResult
     public bool isQueryable() => true;
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
+    public List<RecordTypeInfo> getRecordTypeInfos()
+    {
+        var list = new List<RecordTypeInfo>();
+        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        {
+            list.add(new RecordTypeInfo(info));
+        }
+
+        return list;
+    }
+
     public Map<string, RecordTypeInfo> getRecordTypeInfosByDeveloperName()
     {
-        var map = new Map<string, RecordTypeInfo>();
-        map.put("Master", new RecordTypeInfo());
+        var map = new Map<string, RecordTypeInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        {
+            map.put(info.DeveloperName, new RecordTypeInfo(info));
+        }
+
         return map;
     }
 
     public Map<string, RecordTypeInfo> getRecordTypeInfosByName()
     {
-        var map = new Map<string, RecordTypeInfo>();
-        map.put("Master", new RecordTypeInfo());
+        var map = new Map<string, RecordTypeInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        {
+            map.put(info.Label, new RecordTypeInfo(info));
+        }
+
+        return map;
+    }
+
+    public Map<ID, RecordTypeInfo> getRecordTypeInfosById()
+    {
+        var map = new Map<ID, RecordTypeInfo>();
+        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        {
+            map.put(info.Id, new RecordTypeInfo(info));
+        }
+
         return map;
     }
 }
@@ -250,11 +280,22 @@ public class ChildRelationship
 
 public class RecordTypeInfo
 {
-    public string getName() => "Master";
-    public string getDeveloperName() => "Master";
-    public bool isMaster() => true;
-    public bool isAvailable() => true;
-    public ID getRecordTypeId() => ID.valueOf("012000000000000AAA");
+    private readonly RecordTypeDef info;
+
+    public RecordTypeInfo() : this(RecordTypeCatalog.InfosFor("Account")[0]) { }
+
+    public RecordTypeInfo(RecordTypeDef info)
+    {
+        this.info = info ?? RecordTypeCatalog.InfosFor("Account")[0];
+    }
+
+    public string getName() => info.Label;
+    public string getDeveloperName() => info.DeveloperName;
+    public bool isMaster() => info.Master;
+    public bool isActive() => info.Active;
+    public bool isAvailable() => info.Active;
+    public bool isDefaultRecordTypeMapping() => info.Master;
+    public ID getRecordTypeId() => info.Id;
 }
 
 public static class SchemaDescribe
