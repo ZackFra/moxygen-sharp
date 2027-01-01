@@ -144,7 +144,8 @@ private class CoveragePlatformExtrasTest {
     @IsTest
     static void eventCallbacks() {
         CoverageEvent__e ok = new CoverageEvent__e(Message__c = 'ok');
-        EventBus.publish(ok, new Callback());
+        System.EventBus.publishWithAccessLevel(new CoverageEvent__e(Message__c = 'plain'), AccessLevel.SYSTEM_MODE);
+        System.EventBus.publish(ok, new Callback());
         Assert.isNotNull(ok.EventUuid, 'uuid');
         Test.getEventBus().deliver();
         Assert.areEqual(ok.EventUuid, succeeded[0], 'success callback');
@@ -206,6 +207,7 @@ private class CoveragePlatformExtrasTest {
         Assert.areEqual(1, part.getNumKeys(), 'keys');
         Assert.isTrue(part.remove(Loader.class, 'k'), 'removed');
         Cache.Partition session = Cache.Session.getPartition('local.Coverage');
+        Assert.isTrue(session.isAvailable(), 'available');
         session.put('a', 1, 300);
         Assert.isTrue(session.getKeys().contains('a'), 'session key');
         Assert.isTrue(session.remove('a'), 'session remove');

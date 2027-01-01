@@ -20,6 +20,18 @@ public static class Cache
         public InvalidCacheKeyException(string message) : base(message) { }
     }
 
+    public class OrgCacheException : CacheException
+    {
+        public OrgCacheException() { }
+        public OrgCacheException(string message) : base(message) { }
+    }
+
+    public class SessionCacheException : CacheException
+    {
+        public SessionCacheException() { }
+        public SessionCacheException(string message) : base(message) { }
+    }
+
     public class OrgPartition : Partition
     {
         private readonly Dictionary<string, OrgPartition> named = new(StringComparer.OrdinalIgnoreCase);
@@ -42,7 +54,6 @@ public static class Cache
             var key = Normalize(partitionName);
             return named.TryGetValue(key, out var p) ? p : named[key] = new SessionPartition(key);
         }
-        public bool isAvailable() => true;
     }
 
     public class Partition
@@ -116,6 +127,7 @@ public static class Cache
         public Set<string> getKeys() => new(values.Keys.ToArray().Where(Live));
         public long getNumKeys() => getKeys().Count;
         public string getName() => name;
+        public bool isAvailable() => true;
         public decimal getCapacity() => 0m;
         public long getMaxSizeInKB() => 5120;
         public decimal getMissRate() => 0m;
