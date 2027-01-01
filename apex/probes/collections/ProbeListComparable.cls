@@ -4,7 +4,7 @@ private class ProbeListComparable {
     static void check() {
         List<Item> items = new List<Item>{new Item(3), new Item(1), new Item(2)};
         items.sort();
-        Assert.areEqual(1, items[0].rank);
+        Assert.areEqual(1, items[0].rank, 'areEqual(1, items[0].rank)');
     }
 
     class Item implements Comparable {

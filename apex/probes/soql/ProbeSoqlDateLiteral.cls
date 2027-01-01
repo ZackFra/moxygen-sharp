@@ -9,7 +9,7 @@ private class ProbeSoqlDateLiteral {
         };
 
         insert new Opportunity(Name = 'Opp', StageName = 'Prospecting', CloseDate = Date.today());
-        Assert.areEqual(1, [SELECT Id FROM Opportunity WHERE CloseDate = TODAY].size());
-        Assert.areEqual(0, [SELECT Id FROM Opportunity WHERE CloseDate = YESTERDAY].size());
+        Assert.areEqual(1, [SELECT Id FROM Opportunity WHERE CloseDate = TODAY].size(), 'areEqual(1, [SELECT Id FROM Opportunity WHERE CloseDate = TODAY].size())');
+        Assert.areEqual(0, [SELECT Id FROM Opportunity WHERE CloseDate = YESTERDAY].size(), 'areEqual(0, [SELECT Id FROM Opportunity WHERE CloseDate = YESTERDAY].size())');
     }
 }

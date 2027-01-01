@@ -6,6 +6,6 @@ private class ProbeAsyncBatch {
         Test.startTest();
         Database.executeBatch(new ProbeB(), 200);
         Test.stopTest();
-        Assert.areEqual(2, [SELECT COUNT() FROM Account WHERE Phone = 'done']);
+        Assert.areEqual(2, [SELECT COUNT() FROM Account WHERE Phone = 'done'], 'areEqual(2, [SELECT COUNT() FROM Account WHERE Phone = \'done\'])');
     }
 }

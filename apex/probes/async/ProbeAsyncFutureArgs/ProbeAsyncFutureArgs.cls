@@ -5,6 +5,6 @@ private class ProbeAsyncFutureArgs {
         Test.startTest();
         ProbeFutArgs.run(new Set<String>{'a', 'b'});
         Test.stopTest();
-        Assert.areEqual(2, [SELECT COUNT() FROM Account]);
+        Assert.areEqual(2, [SELECT COUNT() FROM Account], 'areEqual(2, [SELECT COUNT() FROM Account])');
     }
 }

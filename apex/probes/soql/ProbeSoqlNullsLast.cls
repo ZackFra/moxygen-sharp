@@ -10,6 +10,6 @@ private class ProbeSoqlNullsLast {
 
         insert new Account(Name = 'Delta');
         List<Account> r = [SELECT Name FROM Account ORDER BY NumberOfEmployees ASC NULLS LAST];
-        Assert.areEqual('Delta', r[3].Name);
+        Assert.areEqual('Delta', r[3].Name, 'areEqual(\'Delta\', r[3].Name)');
     }
 }

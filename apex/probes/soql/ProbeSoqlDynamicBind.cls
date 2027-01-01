@@ -9,6 +9,6 @@ private class ProbeSoqlDynamicBind {
         };
 
         String n = 'Alpha';
-        Assert.areEqual(1, Database.query('SELECT Id FROM Account WHERE Name = :n').size());
+        Assert.areEqual(1, Database.query('SELECT Id FROM Account WHERE Name = :n').size(), 'areEqual(1, Database.query(\'SELECT Id FROM Account WHERE Name = :n\').size())');
     }
 }

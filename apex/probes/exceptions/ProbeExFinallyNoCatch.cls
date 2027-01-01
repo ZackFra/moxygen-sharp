@@ -4,6 +4,6 @@ private class ProbeExFinallyNoCatch {
     static void check() {
         String log = '';
         try { log += 't'; } finally { log += 'f'; }
-        Assert.areEqual('tf', log);
+        Assert.areEqual('tf', log, 'areEqual(\'tf\', log)');
     }
 }

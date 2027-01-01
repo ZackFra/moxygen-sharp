@@ -4,6 +4,6 @@ private class ProbeExJson {
     static void check() {
         Boolean hit = false;
         try { JSON.deserializeUntyped('{bad'); } catch (JSONException e) { hit = true; }
-        Assert.isTrue(hit);
+        Assert.isTrue(hit, 'isTrue(hit)');
     }
 }

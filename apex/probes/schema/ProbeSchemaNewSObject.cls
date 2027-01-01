@@ -4,6 +4,6 @@ private class ProbeSchemaNewSObject {
     static void check() {
         SObject o = Account.SObjectType.newSObject();
         o.put('Name', 'X');
-        Assert.areEqual('X', o.get('Name'));
+        Assert.areEqual('X', o.get('Name'), 'areEqual(\'X\', o.get(\'Name\'))');
     }
 }

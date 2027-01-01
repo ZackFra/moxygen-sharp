@@ -8,9 +8,10 @@ private class ProbeSoqlAggregate {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        AggregateResult ar = [SELECT SUM(NumberOfEmployees) total, MAX(NumberOfEmployees) hi, MIN(NumberOfEmployees) lo FROM Account];
-        Assert.areEqual(60, ((Decimal) ar.get('total')).intValue());
-        Assert.areEqual(30, Integer.valueOf(ar.get('hi')));
-        Assert.areEqual(10, Integer.valueOf(ar.get('lo')));
+        List<AggregateResult> rows = [SELECT SUM(NumberOfEmployees) total, MAX(NumberOfEmployees) hi, MIN(NumberOfEmployees) lo FROM Account];
+        AggregateResult ar = rows[0];
+        Assert.areEqual(60, ((Decimal) ar.get('total')).intValue(), 'areEqual(60, ((Decimal) ar.get(\'total\')).intValue())');
+        Assert.areEqual(30, Integer.valueOf(ar.get('hi')), 'areEqual(30, Integer.valueOf(ar.get(\'hi\')))');
+        Assert.areEqual(10, Integer.valueOf(ar.get('lo')), 'areEqual(10, Integer.valueOf(ar.get(\'lo\')))');
     }
 }

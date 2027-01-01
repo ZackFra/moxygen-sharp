@@ -9,6 +9,6 @@ private class ProbeSoqlBindList {
         };
 
         Set<String> names = new Set<String>{'Alpha', 'Gamma'};
-        Assert.areEqual(2, [SELECT Id FROM Account WHERE Name IN :names].size());
+        Assert.areEqual(2, [SELECT Id FROM Account WHERE Name IN :names].size(), 'areEqual(2, [SELECT Id FROM Account WHERE Name IN :names].size())');
     }
 }

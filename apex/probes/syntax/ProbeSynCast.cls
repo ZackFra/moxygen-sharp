@@ -4,6 +4,6 @@ private class ProbeSynCast {
     static void check() {
         Object o = 'text';
         String s = (String) o;
-        Assert.areEqual(4, s.length());
+        Assert.areEqual(4, s.length(), 'areEqual(4, s.length())');
     }
 }

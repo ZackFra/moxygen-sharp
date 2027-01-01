@@ -9,7 +9,7 @@ private class ProbeSoqlOrderLimit {
         };
 
         List<Account> r = [SELECT Name FROM Account ORDER BY NumberOfEmployees DESC LIMIT 2];
-        Assert.areEqual(2, r.size());
-        Assert.areEqual('Gamma', r[0].Name);
+        Assert.areEqual(2, r.size(), 'areEqual(2, r.size())');
+        Assert.areEqual('Gamma', r[0].Name, 'areEqual(\'Gamma\', r[0].Name)');
     }
 }

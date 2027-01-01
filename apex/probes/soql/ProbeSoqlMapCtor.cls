@@ -9,6 +9,6 @@ private class ProbeSoqlMapCtor {
         };
 
         Map<Id, Account> m = new Map<Id, Account>([SELECT Id, Name FROM Account]);
-        Assert.areEqual(3, m.size());
+        Assert.areEqual(3, m.size(), 'areEqual(3, m.size())');
     }
 }

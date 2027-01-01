@@ -9,6 +9,6 @@ private class ProbeSoqlOffset {
         };
 
         List<Account> r = [SELECT Name FROM Account ORDER BY Name ASC LIMIT 1 OFFSET 1];
-        Assert.areEqual('Beta', r[0].Name);
+        Assert.areEqual('Beta', r[0].Name, 'areEqual(\'Beta\', r[0].Name)');
     }
 }

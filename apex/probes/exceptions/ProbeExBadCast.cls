@@ -5,6 +5,6 @@ private class ProbeExBadCast {
         Object o = 'text';
         Boolean hit = false;
         try { Integer i = (Integer) o; } catch (TypeException e) { hit = true; }
-        Assert.isTrue(hit);
+        Assert.isTrue(hit, 'isTrue(hit)');
     }
 }

@@ -7,7 +7,8 @@ private class ProbeDmlMerge {
         insert new List<Account>{master, dup};
         insert new Contact(LastName = 'Kid', AccountId = dup.Id);
         merge master dup;
-        Assert.areEqual(1, [SELECT COUNT() FROM Account]);
-        Assert.areEqual(master.Id, [SELECT AccountId FROM Contact].AccountId);
+        Assert.areEqual(1, [SELECT COUNT() FROM Account], 'areEqual(1, [SELECT COUNT() FROM Account])');
+        Contact c = [SELECT AccountId FROM Contact];
+        Assert.areEqual(master.Id, c.AccountId, 'areEqual(master.Id, c.AccountId)');
     }
 }

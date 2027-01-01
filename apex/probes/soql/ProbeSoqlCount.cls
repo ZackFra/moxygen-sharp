@@ -9,6 +9,6 @@ private class ProbeSoqlCount {
         };
 
         Integer c = [SELECT COUNT() FROM Account];
-        Assert.areEqual(3, c);
+        Assert.areEqual(3, c, 'areEqual(3, c)');
     }
 }

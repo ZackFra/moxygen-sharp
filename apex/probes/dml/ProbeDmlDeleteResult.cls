@@ -4,6 +4,6 @@ private class ProbeDmlDeleteResult {
     static void check() {
         Account a = new Account(Name = 'A');
         insert a;
-        Assert.isTrue(Database.delete(a.Id).isSuccess());
+        Assert.isTrue(Database.delete(a.Id).isSuccess(), 'isTrue(Database.delete(a.Id).isSuccess())');
     }
 }

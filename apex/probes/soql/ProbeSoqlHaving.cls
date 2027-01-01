@@ -9,7 +9,7 @@ private class ProbeSoqlHaving {
         };
 
         List<AggregateResult> r = [SELECT Industry FROM Account GROUP BY Industry HAVING COUNT(Id) > 1];
-        Assert.areEqual(1, r.size());
-        Assert.areEqual('Energy', r[0].get('Industry'));
+        Assert.areEqual(1, r.size(), 'areEqual(1, r.size())');
+        Assert.areEqual('Energy', r[0].get('Industry'), 'areEqual(\'Energy\', r[0].get(\'Industry\'))');
     }
 }

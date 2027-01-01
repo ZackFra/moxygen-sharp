@@ -9,7 +9,7 @@ private class ProbeSoqlWhere {
         };
 
         List<Account> r = [SELECT Id, Name FROM Account WHERE Name = 'Beta'];
-        Assert.areEqual(1, r.size());
-        Assert.areEqual('Beta', r[0].Name);
+        Assert.areEqual(1, r.size(), 'areEqual(1, r.size())');
+        Assert.areEqual('Beta', r[0].Name, 'areEqual(\'Beta\', r[0].Name)');
     }
 }

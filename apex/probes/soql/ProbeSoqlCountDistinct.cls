@@ -8,7 +8,8 @@ private class ProbeSoqlCountDistinct {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        AggregateResult ar = [SELECT COUNT_DISTINCT(Industry) n FROM Account];
-        Assert.areEqual(2, ar.get('n'));
+        List<AggregateResult> rows = [SELECT COUNT_DISTINCT(Industry) n FROM Account];
+        AggregateResult ar = rows[0];
+        Assert.areEqual(2, ar.get('n'), 'areEqual(2, ar.get(\'n\'))');
     }
 }

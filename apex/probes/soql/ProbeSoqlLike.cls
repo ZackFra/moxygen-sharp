@@ -8,7 +8,7 @@ private class ProbeSoqlLike {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name LIKE 'Al%'].size());
-        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name LIKE '_eta'].size());
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name LIKE 'Al%'].size(), 'areEqual(1, [SELECT Id FROM Account WHERE Name LIKE \'Al%\'].size())');
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name LIKE '_eta'].size(), 'areEqual(1, [SELECT Id FROM Account WHERE Name LIKE \'_eta\'].size())');
     }
 }

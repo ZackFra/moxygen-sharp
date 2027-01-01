@@ -6,6 +6,6 @@ private class ProbeJsonGenerator {
         g.writeStartObject();
         g.writeStringField('k', 'v');
         g.writeEndObject();
-        Assert.areEqual('{"k":"v"}', g.getAsString());
+        Assert.areEqual('{"k":"v"}', g.getAsString(), 'areEqual(\'{"k":"v"}\', g.getAsString())');
     }
 }

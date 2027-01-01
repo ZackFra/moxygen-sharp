@@ -5,7 +5,8 @@ private class ProbeAsyncQueueable {
         Test.startTest();
         Id job = System.enqueueJob(new ProbeQ('queued'));
         Test.stopTest();
-        Assert.isNotNull(job);
-        Assert.areEqual('queued', [SELECT Name FROM Account].Name);
+        Assert.isNotNull(job, 'isNotNull(job)');
+        Account a = [SELECT Name FROM Account];
+        Assert.areEqual('queued', a.Name, 'areEqual(\'queued\', a.Name)');
     }
 }

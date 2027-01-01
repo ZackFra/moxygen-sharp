@@ -2,8 +2,9 @@
 private class ProbeDmlSaveResult {
     @IsTest
     static void check() {
-        Database.SaveResult sr = Database.insert(new Account(Name = 'A'));
-        Assert.isTrue(sr.isSuccess());
-        Assert.isNotNull(sr.getId());
+        Account a = new Account(Name = 'A');
+        Database.SaveResult sr = Database.insert(a);
+        Assert.isTrue(sr.isSuccess(), 'isTrue(sr.isSuccess())');
+        Assert.isNotNull(sr.getId(), 'isNotNull(sr.getId())');
     }
 }

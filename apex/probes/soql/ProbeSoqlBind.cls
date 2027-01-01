@@ -10,6 +10,6 @@ private class ProbeSoqlBind {
 
         String n = 'Gamma';
         Account a = [SELECT Name FROM Account WHERE Name = :n];
-        Assert.areEqual('Gamma', a.Name);
+        Assert.areEqual('Gamma', a.Name, 'areEqual(\'Gamma\', a.Name)');
     }
 }

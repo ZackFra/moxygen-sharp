@@ -4,7 +4,7 @@ private class ProbeClsCustomSetter {
     static void check() {
         Box b = new Box();
         b.size = -5;
-        Assert.areEqual(0, b.size);
+        Assert.areEqual(0, b.size, 'areEqual(0, b.size)');
     }
 
     class Box {

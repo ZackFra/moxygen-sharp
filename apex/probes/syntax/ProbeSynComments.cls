@@ -6,6 +6,6 @@ private class ProbeSynComments {
         /* block
            comment */
         Integer x = 1; // trailing
-        Assert.areEqual(1, x);
+        Assert.areEqual(1, x, 'areEqual(1, x)');
     }
 }

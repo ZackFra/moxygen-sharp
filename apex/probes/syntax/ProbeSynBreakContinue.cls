@@ -8,6 +8,6 @@ private class ProbeSynBreakContinue {
             if (i == 4) { break; }
             sum += i;
         }
-        Assert.areEqual(5, sum);
+        Assert.areEqual(5, sum, 'areEqual(5, sum)');
     }
 }

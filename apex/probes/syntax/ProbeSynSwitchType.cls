@@ -8,6 +8,6 @@ private class ProbeSynSwitchType {
             when Contact c { r = 'contact'; }
             when Account a { r = a.Name; }
         }
-        Assert.areEqual('Acme', r);
+        Assert.areEqual('Acme', r, 'areEqual(\'Acme\', r)');
     }
 }

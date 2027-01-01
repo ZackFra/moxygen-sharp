@@ -9,6 +9,6 @@ private class ProbeSynSwitchInt {
             when 2, 3 { r = 'few'; }
             when else { r = 'many'; }
         }
-        Assert.areEqual('few', r);
+        Assert.areEqual('few', r, 'areEqual(\'few\', r)');
     }
 }

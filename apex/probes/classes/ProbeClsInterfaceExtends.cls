@@ -3,7 +3,7 @@ private class ProbeClsInterfaceExtends {
     @IsTest
     static void check() {
         Child c = new Impl();
-        Assert.areEqual('ab', c.a() + c.b());
+        Assert.areEqual('ab', c.a() + c.b(), 'areEqual(\'ab\', c.a() + c.b())');
     }
 
     interface Parent { String a(); }

@@ -8,7 +8,7 @@ private class ProbeSoqlNull {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        Assert.areEqual(3, [SELECT Id FROM Account WHERE Phone = null].size());
-        Assert.areEqual(0, [SELECT Id FROM Account WHERE Phone != null].size());
+        Assert.areEqual(3, [SELECT Id FROM Account WHERE Phone = null].size(), 'areEqual(3, [SELECT Id FROM Account WHERE Phone = null].size())');
+        Assert.areEqual(0, [SELECT Id FROM Account WHERE Phone != null].size(), 'areEqual(0, [SELECT Id FROM Account WHERE Phone != null].size())');
     }
 }

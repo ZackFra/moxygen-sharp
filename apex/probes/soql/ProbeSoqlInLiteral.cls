@@ -8,7 +8,7 @@ private class ProbeSoqlInLiteral {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        Assert.areEqual(2, [SELECT Id FROM Account WHERE Name IN ('Alpha', 'Beta')].size());
-        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name NOT IN ('Alpha', 'Beta')].size());
+        Assert.areEqual(2, [SELECT Id FROM Account WHERE Name IN ('Alpha', 'Beta')].size(), 'areEqual(2, [SELECT Id FROM Account WHERE Name IN (\'Alpha\', \'Beta\')].size())');
+        Assert.areEqual(1, [SELECT Id FROM Account WHERE Name NOT IN ('Alpha', 'Beta')].size(), 'areEqual(1, [SELECT Id FROM Account WHERE Name NOT IN (\'Alpha\', \'Beta\')].size())');
     }
 }

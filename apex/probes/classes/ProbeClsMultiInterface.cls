@@ -3,7 +3,7 @@ private class ProbeClsMultiInterface {
     @IsTest
     static void check() {
         Both b = new Both();
-        Assert.areEqual(3, ((One) b).one() + ((Two) b).two());
+        Assert.areEqual(3, ((One) b).one() + ((Two) b).two(), 'areEqual(3, ((One) b).one() + ((Two) b).two())');
     }
 
     interface One { Integer one(); }

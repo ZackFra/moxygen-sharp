@@ -8,7 +8,8 @@ private class ProbeSoqlAvg {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        AggregateResult ar = [SELECT AVG(NumberOfEmployees) mean FROM Account];
-        Assert.areEqual(20, ((Decimal) ar.get('mean')).intValue());
+        List<AggregateResult> rows = [SELECT AVG(NumberOfEmployees) mean FROM Account];
+        AggregateResult ar = rows[0];
+        Assert.areEqual(20, ((Decimal) ar.get('mean')).intValue(), 'areEqual(20, ((Decimal) ar.get(\'mean\')).intValue())');
     }
 }

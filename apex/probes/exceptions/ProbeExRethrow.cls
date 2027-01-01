@@ -6,7 +6,7 @@ private class ProbeExRethrow {
         try {
             try { throw new MyException('x'); } catch (MyException e) { depth++; throw e; }
         } catch (MyException e) { depth++; }
-        Assert.areEqual(2, depth);
+        Assert.areEqual(2, depth, 'areEqual(2, depth)');
     }
 
     class MyException extends Exception {}

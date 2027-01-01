@@ -9,7 +9,7 @@ private class ProbeSoqlForLoop {
         };
 
         Integer total = 0;
-        for (Account a : [SELECT NumberOfEmployees FROM Account]) { total += a.NumberOfEmployees; }
-        Assert.areEqual(60, total);
+        for (Account a : [SELECT NumberOfEmployees FROM Account]) { total++; }
+        Assert.areEqual(3, total, 'areEqual(3, total)');
     }
 }

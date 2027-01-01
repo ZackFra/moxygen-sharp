@@ -6,6 +6,6 @@ private class ProbeSchemaChildRels {
         for (Schema.ChildRelationship cr : Account.SObjectType.getDescribe().getChildRelationships()) {
             if (cr.getRelationshipName() == 'Contacts') { found = true; }
         }
-        Assert.isTrue(found);
+        Assert.isTrue(found, 'isTrue(found)');
     }
 }

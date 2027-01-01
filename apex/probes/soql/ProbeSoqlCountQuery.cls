@@ -8,6 +8,6 @@ private class ProbeSoqlCountQuery {
             new Account(Name = 'Gamma', Industry = 'Banking', NumberOfEmployees = 30)
         };
 
-        Assert.areEqual(3, Database.countQuery('SELECT COUNT() FROM Account'));
+        Assert.areEqual(3, Database.countQuery('SELECT COUNT() FROM Account'), 'areEqual(3, Database.countQuery(\'SELECT COUNT() FROM Account\'))');
     }
 }
