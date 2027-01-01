@@ -41,7 +41,7 @@ sformula is case-sensitive. The adapter rewrites function names to uppercase and
 
 ## Task and Event AccountId
 
-Salesforce treats Task and Event `AccountId` as a hidden system field, not a formula. This runtime stores the calculated value so SOQL can filter, group, and sort on it and so `Account.Name` can resolve. `AccountId` is nillable and is not createable or updateable. Client-supplied `AccountId` values are ignored on insert and update, matching other non-createable calculated fields: in-memory assignment is allowed, and the next save or query keeps the calculated result. Event uses its own field list, so Event `AccountId` and `Account.Name` formulas live on Event rather than on the shared Task field definitions.
+Salesforce treats Task and Event `AccountId` as a hidden system field, not a formula. This runtime stores the calculated value so SOQL can filter, group, and sort on it and so `Account.Name` can resolve. `AccountId` is nillable and is not createable or updateable. Client-supplied `AccountId` values are ignored on insert and update, matching other non-createable calculated fields: in-memory assignment is allowed, and the next save or query keeps the calculated result. Event uses the same activity field definitions, so Event exposes `AccountId` and the `Account.Name` formulas.
 
 ## Roll-up summary fields
 

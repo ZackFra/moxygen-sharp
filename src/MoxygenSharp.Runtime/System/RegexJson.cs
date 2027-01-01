@@ -127,8 +127,11 @@ public class JSONParser
                     tokens.Add((JSONToken.VALUE_STRING, reader.GetString(), contexts[^1], start, end));
                     break;
                 case JsonTokenType.Number:
-                    var raw = reader.GetDecimal().ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-                    tokens.Add((raw.Contains('.') ? JSONToken.VALUE_NUMBER_FLOAT : JSONToken.VALUE_NUMBER_INT, raw, contexts[^1], start, end));
+                    var raw = global::System.Text.Encoding.UTF8.GetString(reader.ValueSpan);
+                    var numberToken = raw.IndexOfAny(new[] { '.', 'e', 'E' }) >= 0
+                        ? JSONToken.VALUE_NUMBER_FLOAT
+                        : JSONToken.VALUE_NUMBER_INT;
+                    tokens.Add((numberToken, raw, contexts[^1], start, end));
                     break;
                 case JsonTokenType.True:
                     tokens.Add((JSONToken.VALUE_TRUE, "true", contexts[^1], start, end));
@@ -201,7 +204,7 @@ public class JSONParser
         RequireNumericToken("Decimal", JSONToken.VALUE_NUMBER_INT, JSONToken.VALUE_NUMBER_FLOAT);
         try
         {
-            return decimal.Parse(getText(), CultureInfo.InvariantCulture);
+            return decimal.Parse(getText(), NumberStyles.Float, CultureInfo.InvariantCulture);
         }
         catch (Exception ex)
         {
