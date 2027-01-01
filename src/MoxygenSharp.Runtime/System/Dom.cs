@@ -369,6 +369,7 @@ public static class Dom
             this.node = node;
         }
 
+        internal X.XmlElement RawElement => Element;
         private X.XmlElement Element => node as X.XmlElement ?? throw new XmlException("Operation requires an ELEMENT node");
 
         public XmlNodeType getNodeType() => node.NodeType switch

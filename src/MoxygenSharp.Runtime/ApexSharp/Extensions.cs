@@ -148,7 +148,7 @@ public static class StringExtensions
     public static string remove(this string value, string token) => value.Replace(token, string.Empty);
     public static string removeStart(this string value, string token) => value.StartsWith(token) ? value.Substring(token.Length) : value;
     public static string removeEnd(this string value, string token) => value.EndsWith(token) ? value.Substring(0, value.Length - token.Length) : value;
-    public static string abbreviate(this string value, int max) => value == null || value.Length <= max ? value : value.Substring(0, max);
+    public static string abbreviate(this string value, int max) => StdlibStringExtensions.Abbreviate(value, max, 0);
     public static int compareTo(this string value, string other) => string.CompareOrdinal(value, other);
     public static int compareToIgnoreCase(this string value, string other) => string.Compare(value, other, StringComparison.OrdinalIgnoreCase);
     public static string leftPad(this string value, int length) => leftPad(value, length, " ");

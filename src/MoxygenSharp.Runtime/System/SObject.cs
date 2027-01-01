@@ -111,7 +111,8 @@ public partial class SObject
             return FormulaRuntime.Read(this, fieldName);
         }
 
-        return fields.TryGetValue(fieldName, out var value) ? Coerce(fieldName, value) : null;
+        if (fields.TryGetValue(fieldName, out var value)) return Coerce(fieldName, value);
+        return fieldName.EndsWith("Address", StringComparison.OrdinalIgnoreCase) ? Address.Lookup(this, fieldName) : null;
     }
 
     internal object GetStoredField(string fieldName) =>
