@@ -399,9 +399,9 @@ public static class PrimitiveExtensions
 {
     public static decimal setScale(this decimal value, int scale) => setScale(value, scale, RoundingMode.HALF_EVEN);
     public static decimal? setScale(this decimal? value, int scale) => value == null ? null : setScale(value.Value, scale);
-    public static decimal setScale(this decimal value, int scale, RoundingMode mode) => decimal.Round(value, scale, ToMidpoint(mode, value));
+    public static decimal setScale(this decimal value, int scale, RoundingMode mode) => DecimalMath.SetScale(value, scale, mode);
     public static decimal? setScale(this decimal? value, int scale, RoundingMode mode) => value == null ? null : setScale(value.Value, scale, mode);
-    public static decimal divide(this decimal value, decimal divisor, int scale) => setScale(value / divisor, scale);
+    public static decimal divide(this decimal value, decimal divisor, int scale) => DecimalMath.Divide(value, divisor, scale, RoundingMode.HALF_EVEN);
     public static decimal? divide(this decimal? value, decimal divisor, int scale) => value == null ? null : divide(value.Value, divisor, scale);
     public static decimal round(this decimal value) => decimal.Round(value, 0, MidpointRounding.ToEven);
     public static decimal? round(this decimal? value) => value == null ? null : round(value.Value);
@@ -457,16 +457,6 @@ public static class PrimitiveExtensions
         return decimal.Parse(text, global::System.Globalization.CultureInfo.InvariantCulture);
     }
     public static decimal? stripTrailingZeros(this decimal? value) => value == null ? null : stripTrailingZeros(value.Value);
-
-    private static MidpointRounding ToMidpoint(RoundingMode mode, decimal value) => mode switch
-    {
-        RoundingMode.HALF_UP => MidpointRounding.AwayFromZero,
-        RoundingMode.UP => MidpointRounding.AwayFromZero,
-        RoundingMode.CEILING => value >= 0 ? MidpointRounding.AwayFromZero : MidpointRounding.ToZero,
-        RoundingMode.FLOOR => value >= 0 ? MidpointRounding.ToZero : MidpointRounding.AwayFromZero,
-        RoundingMode.DOWN => MidpointRounding.ToZero,
-        _ => MidpointRounding.ToEven
-    };
 }
 
 public static class ObjectExtensions

@@ -18,7 +18,7 @@ internal static class FieldConstraints
     internal static DescribeFieldResult[] For(SObject record)
     {
         var name = record?.ApiName;
-        if (name == null || (!name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !SchemaCatalog.HasStandardCustomFields(name)))
+        if (name == null || (!name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !EventBusRuntime.IsEvent(name) && !SchemaCatalog.HasStandardCustomFields(name)))
         {
             return null;
         }

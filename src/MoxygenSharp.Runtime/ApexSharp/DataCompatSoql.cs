@@ -62,7 +62,7 @@ public static partial class Soql
         var original = soql;
         soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
-        return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, level));
+        return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, level)).Counted();
     }
 
     public static Database.QueryLocator dynamicLocator(IEnumerable<SObject> rows, object scope, params object[] locals) => Database.getQueryLocator(rows);

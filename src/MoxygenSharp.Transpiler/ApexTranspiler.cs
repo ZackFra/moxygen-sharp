@@ -38,8 +38,8 @@ public static class ApexTranspiler
         apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(SecuritySupport.Preprocess(apexCode, ns), ns));
         return SecuritySupport.Postprocess(DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
-        var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
-        return FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))); }));
+        var generated = ApexToCSharpHelpers.ConvertToCSharp(PlatformCompatSupport.Preprocess(apexCode, ns), ns);
+        return PlatformCompatSupport.Postprocess(FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))), ns); }));
     }
 
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
@@ -123,6 +123,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenStandardFields.cs"), CustomObjectSupport.EmitStandardFields(customObjects, results));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 || CustomObjectSupport.HasStandardFields ? CustomObjectSupport.Emit(customObjects, roots) : null);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenPlatform.cs"), ns == "Moxygen" ? null : PlatformCompatSupport.Emit(roots, apexSources));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenRecordTypes.cs"), RecordTypeSupport.Emit(RecordTypeSupport.Discover(roots)));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenValidationRules.cs"), ValidationRuleSupport.Emit(roots));

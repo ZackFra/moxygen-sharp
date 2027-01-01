@@ -202,6 +202,7 @@ private class CoverageDeskTest {
     @IsTest
     static void platformEventAndCrypto() {
         CoverageDesk.publish('Event coverage');
+        Test.getEventBus().deliver();
         Assert.areEqual(1, [SELECT Id FROM Task WHERE Subject = 'Event coverage'].size(), 'event trigger');
         Blob key = Crypto.generateAesKey(128);
         Blob packed = Crypto.encryptWithManagedIV('AES128', key, Blob.valueOf('secret'));

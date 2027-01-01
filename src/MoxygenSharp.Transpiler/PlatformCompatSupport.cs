@@ -1,0 +1,108 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace MoxygenSharp.Transpiler;
+
+// Platform events, REST annotations, static resources and org limits.
+internal static class PlatformCompatSupport
+{
+    private const long MaxEmbeddedResource = 5 * 1024 * 1024;
+    private static readonly Regex Qualifier = new(@"(?<![\w\.])(?:Apex\.System\.)?System\.(OrgLimits?|EventBus|RestRequest|RestResponse|RestContext|HttpRequest|HttpResponse|Http|StaticResourceCalloutMock|MultiStaticResourceCalloutMock|HttpCalloutMock|RoundingMode)\b");
+    private static readonly Regex Annotation = new(@"\[(?<name>restresource|httpget|httppost|httpput|httppatch|httpdelete)\b(?<args>\([^\]]*\))?\]", RegexOptions.IgnoreCase);
+    private static readonly Regex Constructor = new(@"\bnew\s+(\w+)\s*\(\s*\w+\s*=(?!=)", RegexOptions.IgnoreCase);
+    private static readonly Regex Setup = new(@"\[SetUp\](?:\s*\[[^\]]*\])*\s*[^{;]*?\(\s*\)\s*\{");
+    private static readonly Regex LimitCase = new(@"(?<![\w\.])Limits\.(?<name>get(?:Limit)?(?:PublishImmediateDML|DmlStatements|DmlRows))\b", RegexOptions.IgnoreCase);
+    private static readonly string[] Annotations = { "RestResource", "HttpGet", "HttpPost", "HttpPut", "HttpPatch", "HttpDelete" };
+    private static readonly string[] LimitNames = { "getPublishImmediateDML", "getLimitPublishImmediateDML", "getDmlStatements", "getLimitDmlStatements", "getDmlRows", "getLimitDmlRows" };
+
+    public static string Postprocess(string code, string ns)
+    {
+        if (ns == "Moxygen" || code == null) return code;
+        var masked = SourceScanner.Mask(code, true);
+        var edits = new List<(int, int, string)>();
+        foreach (Match m in Qualifier.Matches(masked)) edits.Add((m.Index, m.Length, "global::Apex.System." + m.Groups[1].Value));
+        foreach (Match m in LimitCase.Matches(masked))
+        {
+            var g = m.Groups["name"];
+            edits.Add((g.Index, g.Length, LimitNames.First(n => n.Equals(g.Value, StringComparison.OrdinalIgnoreCase))));
+        }
+
+        foreach (Match m in Annotation.Matches(masked))
+        {
+            var name = Annotations.First(n => n.Equals(m.Groups["name"].Value, StringComparison.OrdinalIgnoreCase));
+            var args = m.Groups["args"];
+            var text = args.Success ? Regex.Replace(code.Substring(args.Index, args.Length), @"urlmapping\s*=", "urlMapping=", RegexOptions.IgnoreCase) : "";
+            edits.Add((m.Index, m.Length, "[" + name + text + "]"));
+        }
+
+        foreach (Match m in Setup.Matches(masked))
+        {
+            var open = m.Index + m.Length - 1;
+            var close = SourceScanner.FindClose(masked, open);
+            if (close < 0) continue;
+            edits.Add((open + 1, 0, " try {"));
+            edits.Add((close, 0, "} finally { global::Apex.System.Limits.EndTestSetup(); } "));
+        }
+
+        return SourceScanner.Apply(code, edits);
+    }
+
+    // The generator's initializer regex can run past the constructor's closing
+    // parenthesis, e.g. `f(new T(A = 'x'))`. Those constructors are converted here.
+    public static string Preprocess(string apex, string ns)
+    {
+        if (ns == "Moxygen" || apex == null || !Constructor.IsMatch(apex)) return apex;
+        var masked = SourceScanner.Mask(apex, false);
+        var edits = new List<(int, int, string)>();
+        foreach (Match m in Constructor.Matches(masked))
+        {
+            var open = masked.IndexOf('(', m.Index);
+            var close = SourceScanner.FindClose(masked, open);
+            if (close < 0) continue;
+            var end = masked.IndexOf(';', close);
+            if (end < 0) end = masked.Length;
+            var probe = apex.Substring(m.Index, close - m.Index) + "\u0002" + apex.Substring(close + 1, end - close - 1);
+            var exact = apex.Substring(m.Index, close - m.Index + 1);
+            var converted = ApexSharp.ApexParser.Toolbox.GenericExpressionHelper.ConvertApexConstructorInitializerToCSharp(exact);
+            if (converted == exact) continue;
+            // With the real closer hidden, any match by the generator overshoots.
+            var overshoot = ApexSharp.ApexParser.Toolbox.GenericExpressionHelper.ConvertApexConstructorInitializerToCSharp(probe);
+            if (!overshoot.StartsWith("new " + m.Groups[1].Value + " {", StringComparison.Ordinal)) continue;
+            edits.Add((open, 1, " { "));
+            edits.Add((close, 1, " }"));
+        }
+
+        return SourceScanner.Apply(apex, edits);
+    }
+
+    public static string Emit(IEnumerable<string> roots, IEnumerable<string> sources)
+    {
+        var dirs = roots.Where(Directory.Exists).ToList();
+        var calls = new StringBuilder();
+        foreach (var meta in dirs.SelectMany(d => Directory.GetFiles(d, "*__e.object-meta.xml", SearchOption.AllDirectories)).Distinct())
+        {
+            var root = XDocument.Load(meta).Root;
+            var behavior = root?.Element(root.Name.Namespace + "publishBehavior")?.Value?.Trim();
+            if (string.IsNullOrEmpty(behavior)) continue;
+            var name = Path.GetFileName(meta);
+            name = name.Substring(0, name.Length - ".object-meta.xml".Length);
+            calls.AppendLine($"        EventBusRuntime.RegisterBehavior({DescribeMetadataSupport.Literal(name)}, {DescribeMetadataSupport.Literal(behavior)});");
+        }
+
+        if (sources.Any(s => s.Contains("StaticResourceCalloutMock", StringComparison.OrdinalIgnoreCase)))
+        {
+            var folders = dirs.SelectMany(d => Directory.GetDirectories(d, "staticresources", SearchOption.AllDirectories)).Distinct();
+            foreach (var file in folders.SelectMany(Directory.GetFiles).OrderBy(f => f, StringComparer.Ordinal))
+            {
+                if (file.EndsWith("-meta.xml", StringComparison.OrdinalIgnoreCase) || new FileInfo(file).Length > MaxEmbeddedResource) continue;
+                var body = Convert.ToBase64String(File.ReadAllBytes(file));
+                calls.AppendLine($"        StaticResourceCatalog.Register({DescribeMetadataSupport.Literal(Path.GetFileNameWithoutExtension(file))}, \"{body}\");");
+            }
+        }
+
+        if (calls.Length == 0) return null;
+        return "using Apex.System;\n\nnamespace Apex.SObjects;\n\ninternal static class MoxygenPlatformRegistration\n{\n" +
+            "    [global::System.Runtime.CompilerServices.ModuleInitializer]\n    internal static void Register()\n    {\n" + calls + "    }\n}\n";
+    }
+}

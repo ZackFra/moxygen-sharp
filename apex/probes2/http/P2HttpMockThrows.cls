@@ -6,7 +6,7 @@ private class P2HttpMockThrows {
         req.setEndpoint('https://example.com/api');
         req.setMethod('GET');
         Test.setMock(HttpCalloutMock.class, new M());
-        { Boolean thrown_ = false; try { new Http().send(req); } catch (CalloutException ex_) { thrown_ = true; } Assert.isTrue(thrown_, 'expected CalloutException: new Http().send(req);'); }
+        { Boolean wasThrown = false; try { new Http().send(req); } catch (CalloutException caughtEx) { wasThrown = true; } Assert.isTrue(wasThrown, 'expected CalloutException: new Http().send(req);'); }
     }
 
     class M implements HttpCalloutMock {
