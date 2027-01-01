@@ -317,7 +317,15 @@ public class System
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public static int hashCode(object value) => value == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value.GetHashCode();
-    public static bool equals(object left, object right) => Apex.ApexSharp.Extensions.ApexEquals.Eq(left, right);
+    public static bool equals(object left, object right)
+    {
+        if (left is string leftText && right is string rightText)
+        {
+            return string.Equals(leftText, rightText, StringComparison.Ordinal);
+        }
+
+        return Apex.ApexSharp.Extensions.ApexEquals.Eq(left, right);
+    }
     public static bool isBatch() => false;
     public static bool isFuture() => false;
     public static bool isQueueable() => false;

@@ -66,7 +66,8 @@ private class CoverageStdlibTest {
         Assert.isFalse(System.isFuture(), 'not future');
         Assert.isFalse(System.isQueueable(), 'not queueable');
         Assert.isFalse(System.isScheduled(), 'not scheduled');
-        Assert.isTrue(System.equals('a', 'A'), 'system equals ignore case strings');
+        Assert.isFalse(System.equals('a', 'A'), 'system equals is case sensitive');
+        Assert.isTrue(System.equals('a', 'a'), 'system equals same string');
         Assert.areEqual('/apex/local', System.currentPageReference().getUrl(), 'page reference');
     }
 
