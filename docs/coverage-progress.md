@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `a8925da` (`Merge pull request #20`). Coverage after that merge: 71 Apex tests in `apex/coverage`.
+Master is `8a94742` (`Merge pull request #24`). Coverage after that merge: 82 Apex tests in `apex/coverage`.
 
 ## Landed on master
 
@@ -38,24 +38,27 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #13 | `a42580c` | `LimitException` for SOQL queries, query rows, DML statements, DML rows, callouts, and SOSL. Future enqueues are counted. CPU and heap stay 0. |
 | #19 | `2a78383` | Formula functions `TEXT`, `CASE`, `ISBLANK`, `ISNULL`, `BLANKVALUE`, `AND`, `OR`, and `NOT`. Coverage after this merge alone: 68. |
 | #20 | `a8925da` | `Database.merge` reparents lookup children and returns those ids. Blank master fields still copy from the duplicate. Coverage: 71. |
+| #21 | `6f6353d` | Coverage progress log updated through formula functions and merge reparenting. |
+| #22 | `ce91a11` | `SingleEmailMessage` bcc sender, priority, references, template id and name, document and entity attachments, opt-out policy, and template flags. |
+| #23 | `12e1434` | `JSON.serialize` and `JSON.serializePretty` walk custom Apex class fields, nested objects, lists, maps, and SObjects. Coverage: 78. |
+| #24 | `8a94742` | Queryable `ApexClass`, `AsyncApexJob`, `CronTrigger`, `CronJobDetail`, `UserLicense`, and `BusinessHours`. Job rows follow the current test. `System.schedule` returns the `CronTrigger` id. |
 
 ## Still missing or partial
 
-- Formula functions still blank: `VALUE`, `LEN`, `LEFT`, `RIGHT`, `MID`, `DATE`, `TODAY`, `ROUND`, `ISPICKVAL`, `INCLUDES`, `NULLVALUE`, and the operators `&&`, `||`, and `!`. Cross-object formulas and roll-ups stay blank.
-- `JSON.serialize` of custom Apex classes does not walk instance fields. `JSONGenerator.writeObject` does.
-- Remaining `SingleEmailMessage` fields: bcc sender, priority, references, templates, entity and document attachments, and opt-out handling. No `MassEmailMessage`.
+- Formula evaluation is still the hand-written engine. Remaining functions include `VALUE`, `LEN`, `LEFT`, `RIGHT`, `MID`, `DATE`, `TODAY`, `ROUND`, `ISPICKVAL`, `INCLUDES`, `NULLVALUE`, and the operators `&&`, `||`, and `!`. Cross-object formulas and roll-ups stay blank. The next formula change should host an existing engine rather than add more hand-written functions.
+- `JSON.serialize` still lacks `suppressApexObjectNulls`, ISO-8601 Datetime output, Blob Base64, and Salesforce pretty-print spacing.
+- Email still lacks `MassEmailMessage`, template rendering, custom headers, and send-time opt-out enforcement.
 - Sharing, field-level security, and `WITH USER_MODE` enforcement. `WITH USER_MODE` is stripped so queries still run.
 - Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual.
 - Record types beyond the master describe stub and stored `RecordTypeId`.
 - Real approval processes, flows beyond a no-op interview, and ConnectApi.
 - Visualforce beyond page references and DOM parsing.
-- Setup objects still left out: `ApexClass`, `AsyncApexJob`, `CronTrigger`, `UserLicense`, `BusinessHours`.
+- Setup gaps: `ApexTrigger`, `ApexPage`, `System.abortJob`, and `BusinessHours` weekday windows. `BusinessHours.isWithin` still returns true.
 
 ## In progress
 
-- `JSON.serialize` of custom Apex class fields.
-- Remaining `SingleEmailMessage` fields.
+- Host an existing Salesforce formula engine behind the current formula field reads. A bridge to a JavaScript or Java library is allowed.
 
 ## Next slice
 
-Finish the JSON serialize and email-field slices, then add the remaining formula functions and setup objects that ordinary org Apex references.
+Replace the hand-written formula evaluator with the existing engine that keeps the current formula tests passing.
