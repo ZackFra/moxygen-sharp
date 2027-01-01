@@ -10,6 +10,7 @@ if (args.Length == 0 || args[0] is "-h" or "--help")
     Console.WriteLine("moxygen-sharp transpile <apexDir> <csharpDir>");
     Console.WriteLine("moxygen-sharp run <apexDir> --entry Class.method");
     Console.WriteLine("moxygen-sharp test <apexDir>");
+    Console.WriteLine("moxygen-sharp probe <dir> [--report out.json] [--timeout seconds] [--strict]");
     return 0;
 }
 
@@ -59,6 +60,11 @@ if (args[0] == "test")
     }
 
     return RunTests(args[1], args);
+}
+
+if (args[0] == "probe")
+{
+    return MoxygenSharp.Cli.Probe.Run(args);
 }
 
 Console.Error.WriteLine($"Unknown command '{args[0]}'");
