@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `6439f3b` (squash of PR #52). Coverage on master after that merge is 477 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-8-3b68`.
+Master is `19ab0b0` (squash of PR #53). Coverage on master after that merge is 637 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-9-3b68`.
 
 ## Landed on master
 
@@ -69,6 +69,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #49 | `746047c` | JSONParser structural `getText` and `getCurrentName`, formula `TIMENOW()` and `$Setup`, and documented mass-email limits. Coverage on that branch: 194. |
 | #51 | `88d9f01` | Validation rules, approval processes, flows, XML, Visualforce controllers, describe metadata, class stubs, and broad DML, SOQL, language, and standard library fixes. Coverage: 440. |
 | #52 | `6439f3b` | Corpus and org-check tooling, trigger and DML semantics, object and field-level security, name resolution, and `apex/probes2`. Coverage: 477. |
+| #53 | `19ab0b0` | Generated standard schema, nullable primitives and enums, covariant collections, advanced SOQL, platform events, async Apex, and the corpus test runner. Coverage: 637. |
 
 ## Still missing or partial
 
@@ -92,7 +93,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Collections support `Comparable` and `Comparator` sorting, `deepClone`, value equality, and custom `equals`/`hashCode` keys. `TimeZone`, `Location`, `Address`, and more `Crypto` and `String` methods exist. Local `Datetime` accessors and one-argument `format` still use GMT.
 - The repo has no `.page` files, so `ApexPage` stays empty until a page is registered or inserted.
 
-## In progress
+## Coverage-8
 
 - `cursor/moxygen-coverage-8-3b68`: generated standard schema, missing platform APIs, advanced SOQL and SOSL, platform events, callouts, limits, decimals, and class structure fixes. Local coverage NUnit and CLI: 637.Local coverage NUnit: 528.
 - `scripts/gen-standard-schema.py` generates standard objects and fields from the MIT-licensed data in `third_party/salesforce-schema`. Generated fields are writable and nillable. History and change events are not produced automatically.
@@ -118,3 +119,5 @@ After the fixes on that branch, 279 of 281 pass. The two remaining cases need nu
 On `cursor/moxygen-coverage-8-3b68`, 300 of 436 corpus files compile cleanly.
 
 `scripts/corpus.sh --run` drops files that fail to compile, along with their dependents, and runs the remaining tests. On `cursor/moxygen-coverage-8-3b68`, 222 of 3,072 tests were runnable and 105 passed.
+
+`scripts/corpus.sh --set` selects other project sets. `validation` (8 projects) and `wide` (38 projects) guide fixes. `blind` (12 projects) reports only totals and is not used to guide fixes. On `cursor/moxygen-coverage-9-3b68`, 821 of 908 `validation` tests pass, up from 129, while 82 of 797 `blind` tests pass and only 93 are runnable.
