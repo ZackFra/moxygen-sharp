@@ -15,6 +15,8 @@ public static class MoxygenBootstrap
     private static bool organizationLoaded;
     private static bool metadataSeeded;
     private static bool apexClassesLoaded;
+    private static bool apexTriggersLoaded;
+    private static bool apexPagesLoaded;
     private static bool userLicenseLoaded;
     private static bool businessHoursLoaded;
     private static readonly System.Collections.Generic.Dictionary<string, ID> ApexClassIds = new(StringComparer.OrdinalIgnoreCase);
@@ -25,6 +27,8 @@ public static class MoxygenBootstrap
         staticResourcesLoaded = false;
         organizationLoaded = false;
         apexClassesLoaded = false;
+        apexTriggersLoaded = false;
+        apexPagesLoaded = false;
         userLicenseLoaded = false;
         businessHoursLoaded = false;
         ApexClassIds.Clear();
@@ -216,6 +220,16 @@ public static class MoxygenBootstrap
             SeedApexClasses();
         }
 
+        if (query != null && query.Contains("ApexTrigger", StringComparison.OrdinalIgnoreCase))
+        {
+            SeedApexTriggers();
+        }
+
+        if (query != null && query.Contains("ApexPage", StringComparison.OrdinalIgnoreCase))
+        {
+            SeedApexPages();
+        }
+
         if (query != null && query.Contains("AsyncApexJob", StringComparison.OrdinalIgnoreCase))
         {
             SyncAsyncJobs();
@@ -304,6 +318,216 @@ public static class MoxygenBootstrap
         }
 
         apexClassesLoaded = true;
+    }
+
+    private static void SeedApexTriggers()
+    {
+        if (apexTriggersLoaded)
+        {
+            return;
+        }
+
+        var bodies = LoadTriggerBodies();
+        var index = 1;
+        foreach (var registration in TriggerDispatcher.RegisteredTriggers
+                     .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            bodies.TryGetValue(registration.Name, out var body);
+            var apexTrigger = new ApexTrigger
+            {
+                Id = ID.valueOf("01q" + index.ToString("000000000000")),
+                Name = registration.Name,
+                NamespacePrefix = null,
+                TableEnumOrId = registration.SObjectName,
+                Status = "Active",
+                IsValid = true,
+                ApiVersion = 61.0m,
+                Body = body,
+                LengthWithoutComments = string.IsNullOrEmpty(body) ? 1 : body.Length
+            };
+            UpsertSetupRecord(apexTrigger);
+            index++;
+        }
+
+        apexTriggersLoaded = true;
+    }
+
+    private static void SeedApexPages()
+    {
+        if (apexPagesLoaded)
+        {
+            return;
+        }
+
+        var pages = DiscoverVisualforcePages();
+        var index = 1;
+        foreach (var page in pages.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            var apexPage = new ApexPage
+            {
+                Id = ID.valueOf("066" + index.ToString("000000000000")),
+                Name = page.Name,
+                MasterLabel = page.MasterLabel,
+                NamespacePrefix = null,
+                ControllerType = page.ControllerType,
+                ControllerKey = page.ControllerKey,
+                ApiVersion = page.ApiVersion,
+                Markup = page.Markup
+            };
+            UpsertSetupRecord(apexPage);
+            index++;
+        }
+
+        apexPagesLoaded = true;
+    }
+
+    private static System.Collections.Generic.Dictionary<string, string> LoadTriggerBodies()
+    {
+        var bodies = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in FindApexFiles("*.trigger"))
+        {
+            bodies[Path.GetFileNameWithoutExtension(file)] = File.ReadAllText(file);
+        }
+
+        return bodies;
+    }
+
+    private static System.Collections.Generic.List<DiscoveredPage> DiscoverVisualforcePages()
+    {
+        var pages = new System.Collections.Generic.Dictionary<string, DiscoveredPage>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in FindApexFiles("*.page"))
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            var markup = File.ReadAllText(file);
+            var metaPath = file + "-meta.xml";
+            var meta = File.Exists(metaPath) ? File.ReadAllText(metaPath) : string.Empty;
+            pages[name] = ParseVisualforcePage(name, markup, meta);
+        }
+
+        foreach (var name in Page.RegisteredNames())
+        {
+            if (!string.IsNullOrWhiteSpace(name) && !pages.ContainsKey(name))
+            {
+                pages[name] = new DiscoveredPage
+                {
+                    Name = name,
+                    MasterLabel = name,
+                    ControllerType = "Not Specified",
+                    ApiVersion = 61.0m
+                };
+            }
+        }
+
+        return pages.Values.ToList();
+    }
+
+    private static DiscoveredPage ParseVisualforcePage(string name, string markup, string meta)
+    {
+        var page = new DiscoveredPage
+        {
+            Name = name,
+            MasterLabel = XmlValue(meta, "label") ?? name,
+            Markup = markup,
+            ApiVersion = ParseApiVersion(XmlValue(meta, "apiVersion")) ?? 61.0m,
+            ControllerType = "Not Specified"
+        };
+
+        var header = System.Text.RegularExpressions.Regex.Match(markup ?? string.Empty, @"<apex:page\b([^>]*)>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var attributes = header.Success ? header.Groups[1].Value : string.Empty;
+        var standardController = AttributeValue(attributes, "standardController");
+        var customController = AttributeValue(attributes, "controller");
+        var recordSetVar = AttributeValue(attributes, "recordSetVar");
+        if (!string.IsNullOrWhiteSpace(standardController) && !string.IsNullOrWhiteSpace(recordSetVar))
+        {
+            page.ControllerType = "StandardSet";
+            page.ControllerKey = standardController;
+        }
+        else if (!string.IsNullOrWhiteSpace(standardController))
+        {
+            page.ControllerType = "Standard";
+            page.ControllerKey = standardController;
+        }
+        else if (!string.IsNullOrWhiteSpace(customController))
+        {
+            page.ControllerType = "Custom";
+            page.ControllerKey = customController;
+        }
+
+        return page;
+    }
+
+    private static string AttributeValue(string attributes, string name)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(attributes ?? string.Empty, @"(?<![A-Za-z])" + name + @"\s*=\s*[""']([^""']+)[""']", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private static string XmlValue(string xml, string name)
+    {
+        if (string.IsNullOrWhiteSpace(xml))
+        {
+            return null;
+        }
+
+        var match = System.Text.RegularExpressions.Regex.Match(xml, "<" + name + @">([^<]*)</" + name + ">", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return match.Success ? match.Groups[1].Value.Trim() : null;
+    }
+
+    private static decimal? ParseApiVersion(string value) =>
+        decimal.TryParse(value, out var version) ? version : null;
+
+    private static System.Collections.Generic.List<string> FindApexFiles(string pattern)
+    {
+        var files = new System.Collections.Generic.SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var starts = new[]
+        {
+            AppContext.BaseDirectory,
+            Directory.GetCurrentDirectory()
+        };
+
+        foreach (var start in starts)
+        {
+            var current = new DirectoryInfo(start);
+            while (current != null)
+            {
+                CollectApexFiles(Path.Combine(current.FullName, "apex"), pattern, files);
+                current = current.Parent;
+            }
+        }
+
+        return files.ToList();
+    }
+
+    private static void CollectApexFiles(string directory, string pattern, System.Collections.Generic.SortedSet<string> files)
+    {
+        if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var file in Directory.GetFiles(directory, pattern, SearchOption.AllDirectories))
+            {
+                files.Add(file);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private sealed class DiscoveredPage
+    {
+        public string Name { get; set; }
+        public string MasterLabel { get; set; }
+        public string ControllerType { get; set; }
+        public string ControllerKey { get; set; }
+        public decimal? ApiVersion { get; set; }
+        public string Markup { get; set; }
     }
 
     private static void SyncAsyncJobs()

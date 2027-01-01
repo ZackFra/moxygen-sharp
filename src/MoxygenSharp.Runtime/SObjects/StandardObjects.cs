@@ -693,6 +693,41 @@ public class ApexClass : SObject
     }
 }
 
+public class ApexTrigger : SObject
+{
+    public ApexTrigger() : base("ApexTrigger") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ApexTrigger");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+    public string TableEnumOrId { get => get("TableEnumOrId") as string; set => put("TableEnumOrId", value); }
+    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public bool? IsValid { get => AsBool(get("IsValid")); set => put("IsValid", value); }
+    public decimal? ApiVersion { get => get("ApiVersion") == null ? null : Convert.ToDecimal(get("ApiVersion")); set => put("ApiVersion", value); }
+    public string Body { get => get("Body") as string; set => put("Body", value); }
+    public int? LengthWithoutComments { get => get("LengthWithoutComments") == null ? null : Convert.ToInt32(get("LengthWithoutComments")); set => put("LengthWithoutComments", value); }
+
+    private static bool? AsBool(object value)
+    {
+        if (value is bool flag) return flag;
+        return value == null ? null : Convert.ToBoolean(value);
+    }
+}
+
+public class ApexPage : SObject
+{
+    public ApexPage() : base("ApexPage") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ApexPage");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public string MasterLabel { get => get("MasterLabel") as string; set => put("MasterLabel", value); }
+    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+    public string ControllerType { get => get("ControllerType") as string; set => put("ControllerType", value); }
+    public string ControllerKey { get => get("ControllerKey") as string; set => put("ControllerKey", value); }
+    public decimal? ApiVersion { get => get("ApiVersion") == null ? null : Convert.ToDecimal(get("ApiVersion")); set => put("ApiVersion", value); }
+    public string Markup { get => get("Markup") as string; set => put("Markup", value); }
+}
+
 public class AsyncApexJob : SObject
 {
     public AsyncApexJob() : base("AsyncApexJob") { }

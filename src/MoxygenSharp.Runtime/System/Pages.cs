@@ -55,4 +55,15 @@ public static class Page
     }
 
     public static PageReference get(string name) => Pages.containsKey(name) ? Pages.get(name) : new PageReference("/apex/" + name);
+
+    public static List<string> RegisteredNames()
+    {
+        var names = new List<string>();
+        foreach (var name in Pages.keySet())
+        {
+            names.add(name);
+        }
+
+        return names;
+    }
 }

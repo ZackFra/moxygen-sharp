@@ -579,7 +579,7 @@ public static class ApexTranspiler
         "PermissionSetAssignment", "EmailMessage", "EmailTemplate", "Quote", "QuoteLineItem", "QuoteDocument",
         "FeedComment", "Partner", "TaskRelation", "EventRelation", "Topic", "TopicAssignment", "WorkOrder",
         "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder",
-        "ApexClass", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours"
+        "ApexClass", "ApexTrigger", "ApexPage", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours"
     };
 
     private static string MakeTopLevelTypesPublic(string code)
