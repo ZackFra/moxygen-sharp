@@ -174,11 +174,13 @@ public class Task : SObject
     public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
     public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
     public ID WhoId { get => get("WhoId") as ID; set => put("WhoId", value); }
+    public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public new string Status { get => get("Status") as string; set => put("Status", value); }
     public string Priority { get => get("Priority") as string; set => put("Priority", value); }
     public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
     public SObject What => getSObject("What");
     public SObject Who => getSObject("Who");
+    public SObject Account => getSObject("Account");
     public Datetime CompletedDateTime { get => get("CompletedDateTime") as Datetime; set => put("CompletedDateTime", value); }
 }
 
@@ -190,9 +192,13 @@ public class Event : SObject
     public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
     public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
     public ID WhoId { get => get("WhoId") as ID; set => put("WhoId", value); }
+    public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public Datetime StartDateTime { get => get("StartDateTime") as Datetime; set => put("StartDateTime", value); }
     public Datetime EndDateTime { get => get("EndDateTime") as Datetime; set => put("EndDateTime", value); }
     public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
+    public SObject What => getSObject("What");
+    public SObject Who => getSObject("Who");
+    public SObject Account => getSObject("Account");
 }
 public class Campaign : SObject { public Campaign() : base("Campaign") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Campaign"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public class Product2 : SObject

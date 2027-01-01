@@ -183,8 +183,8 @@ public class DescribeFieldResult
     public string getLabel() => field.Name;
     public DisplayType getType() => field.Type;
     public bool isNillable() => field.Nillable;
-    public bool isCreateable() => !isCalculated() && !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
-    public bool isUpdateable() => isCreateable();
+    public bool isCreateable() => field.Createable && !isCalculated() && !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
+    public bool isUpdateable() => field.Updateable && isCreateable();
     public bool isAccessible() => true;
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
     public string getRelationshipName() => field.RelationshipName;

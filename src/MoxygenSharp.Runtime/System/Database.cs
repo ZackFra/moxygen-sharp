@@ -59,6 +59,7 @@ public class Database
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         var rows = LocalDatabase.QueryHandler(query, binds ?? new Map<string, object>()) ?? new List<SObject>();
         Limits.recordQuery(rows.size());
+        ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
         return new QueryRows(rows);
@@ -107,7 +108,11 @@ public class Database
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
-        return SaveHolidays(records, allOrNone, updating: false, (ready, flag) => TriggerDispatcher.Insert(ready, flag, LocalDatabase.InsertHandler));
+        return SaveHolidays(records, allOrNone, updating: false, (ready, flag) =>
+        {
+            ActivityAccountRuntime.Prepare(ready);
+            return TriggerDispatcher.Insert(ready, flag, InsertActivities);
+        });
     }
     public static List<SaveResult> insert(List<SObject> records, DMLOptions options)
     {
@@ -128,7 +133,11 @@ public class Database
     public static List<SaveResult> update(List<SObject> records, bool allOrNone)
     {
         Limits.recordDml(records?.size() ?? 0);
-        return SaveHolidays(records, allOrNone, updating: true, (ready, flag) => TriggerDispatcher.Update(ready, flag, LocalDatabase.UpdateHandler));
+        return SaveHolidays(records, allOrNone, updating: true, (ready, flag) =>
+        {
+            ActivityAccountRuntime.Prepare(ready);
+            return TriggerDispatcher.Update(ready, flag, UpdateActivities);
+        });
     }
     public static List<SaveResult> update(List<SObject> records, DMLOptions options)
     {
@@ -169,7 +178,8 @@ public class Database
             }
         }
 
-        return TriggerDispatcher.Upsert(records, allOrNone, LocalDatabase.UpsertHandler);
+        ActivityAccountRuntime.Prepare(records);
+        return TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities);
     }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
     public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(record, field?.getDescribe()?.getName());
@@ -744,6 +754,27 @@ public class Database
 
             batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
         });
+    }
+
+    private static List<SaveResult> InsertActivities(List<SObject> records, bool allOrNone)
+    {
+        var results = LocalDatabase.InsertHandler(records, allOrNone);
+        ActivityAccountRuntime.Apply(records, results);
+        return results;
+    }
+
+    private static List<SaveResult> UpdateActivities(List<SObject> records, bool allOrNone)
+    {
+        var results = LocalDatabase.UpdateHandler(records, allOrNone);
+        ActivityAccountRuntime.Apply(records, results);
+        return results;
+    }
+
+    private static List<UpsertResult> UpsertActivities(List<SObject> records, bool allOrNone)
+    {
+        var results = LocalDatabase.UpsertHandler(records, allOrNone);
+        ActivityAccountRuntime.Apply(records);
+        return results;
     }
 
     private static List<SaveResult> SaveHolidays(

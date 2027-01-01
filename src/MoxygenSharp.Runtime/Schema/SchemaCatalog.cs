@@ -19,8 +19,8 @@ public static class SchemaCatalog
         RegisterStandard("Case", "500", CaseFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("User", "005", UserFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Organization", "00D", OrganizationFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Task", "00T", ActivityFields(), Array.Empty<ChildRelationshipDef>());
-        RegisterStandard("Event", "00U", ActivityFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Task", "00T", ActivityFields("Task"), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Event", "00U", ActivityFields("Event"), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Campaign", "701", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Product2", "01t", ProductFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Pricebook2", "01s", PricebookFields(), Array.Empty<ChildRelationshipDef>());
@@ -480,27 +480,30 @@ public static class SchemaCatalog
         Field("Organization", "LanguageLocaleKey", DisplayType.STRING)
     }).ToArray();
 
-    private static FieldDef[] ActivityFields() => CommonFields("Task").Concat(new[]
+    private static FieldDef[] ActivityFields(string objectName) => CommonFields(objectName).Concat(new[]
     {
-        Field("Task", "Subject", DisplayType.STRING),
-        Field("Task", "Status", DisplayType.PICKLIST),
-        Field("Task", "WhatId", DisplayType.REFERENCE, "What", "Account,Opportunity,Case,Contact"),
-        Field("Task", "WhoId", DisplayType.REFERENCE, "Who", "Contact,Lead"),
-        Field("Task", "CompletedDateTime", DisplayType.DATETIME),
-        Field("Task", "ActivityDate", DisplayType.DATE),
-        Field("Task", "Priority", DisplayType.PICKLIST),
-        Field("Task", "WhatName__c", DisplayType.STRING) with { Formula = "What.Name" },
-        Field("Task", "WhoName__c", DisplayType.STRING) with { Formula = "Who.Name" },
-        Field("Task", "WhoEmail__c", DisplayType.STRING) with { Formula = "Who.Email" },
-        Field("Task", "LowerWhatName__c", DisplayType.STRING) with { Formula = "what.name" },
-        Field("Task", "LowerWhoEmail__c", DisplayType.STRING) with { Formula = "who.email" },
-        Field("Task", "WhatAccountName__c", DisplayType.STRING) with { Formula = "What.Account.Name" },
-        Field("Task", "LowerWhatAccountName__c", DisplayType.STRING) with { Formula = "what.account.name" },
-        Field("Task", "WhatBillingCity__c", DisplayType.STRING) with { Formula = "What.BillingCity" },
-        Field("Task", "WhatAccountCity__c", DisplayType.STRING) with { Formula = "What.Account.BillingCity" },
-        Field("Task", "WhatOpportunityAmount__c", DisplayType.CURRENCY) with { Formula = "What.Opportunity.Amount", Scale = 2 },
-        Field("Task", "WhoContactEmail__c", DisplayType.STRING) with { Formula = "Who.Contact.Email" },
-        Field("Task", "WhoCompany__c", DisplayType.STRING) with { Formula = "Who.Company" }
+        Field(objectName, "Subject", DisplayType.STRING),
+        Field(objectName, "Status", DisplayType.PICKLIST),
+        Field(objectName, "WhatId", DisplayType.REFERENCE, "What", "Account,Opportunity,Case,Contact"),
+        Field(objectName, "WhoId", DisplayType.REFERENCE, "Who", "Contact,Lead"),
+        Field(objectName, "AccountId", DisplayType.REFERENCE, "Account", "Account") with { Createable = false, Updateable = false },
+        Field(objectName, "CompletedDateTime", DisplayType.DATETIME),
+        Field(objectName, "ActivityDate", DisplayType.DATE),
+        Field(objectName, "Priority", DisplayType.PICKLIST),
+        Field(objectName, "WhatName__c", DisplayType.STRING) with { Formula = "What.Name" },
+        Field(objectName, "WhoName__c", DisplayType.STRING) with { Formula = "Who.Name" },
+        Field(objectName, "WhoEmail__c", DisplayType.STRING) with { Formula = "Who.Email" },
+        Field(objectName, "LowerWhatName__c", DisplayType.STRING) with { Formula = "what.name" },
+        Field(objectName, "LowerWhoEmail__c", DisplayType.STRING) with { Formula = "who.email" },
+        Field(objectName, "WhatAccountName__c", DisplayType.STRING) with { Formula = "What.Account.Name" },
+        Field(objectName, "LowerWhatAccountName__c", DisplayType.STRING) with { Formula = "what.account.name" },
+        Field(objectName, "WhatBillingCity__c", DisplayType.STRING) with { Formula = "What.BillingCity" },
+        Field(objectName, "WhatAccountCity__c", DisplayType.STRING) with { Formula = "What.Account.BillingCity" },
+        Field(objectName, "WhatOpportunityAmount__c", DisplayType.CURRENCY) with { Formula = "What.Opportunity.Amount", Scale = 2 },
+        Field(objectName, "WhoContactEmail__c", DisplayType.STRING) with { Formula = "Who.Contact.Email" },
+        Field(objectName, "WhoCompany__c", DisplayType.STRING) with { Formula = "Who.Company" },
+        Field(objectName, "AccountName__c", DisplayType.STRING) with { Formula = "Account.Name" },
+        Field(objectName, "AccountBillingCity__c", DisplayType.STRING) with { Formula = "Account.BillingCity" }
     }).ToArray();
 
     private static FieldDef[] OrderFields() => CommonFields("Order").Concat(new[]
@@ -937,5 +940,5 @@ public static class SchemaCatalog
         => new(objectName, name, type, relationshipName, referenceTo, nillable);
 }
 
-public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable, string[] PicklistValues = null, string Formula = null, bool TreatBlanksAsZero = false, int Scale = 0, string SummaryOperation = null, string SummaryForeignKey = null, string SummarizedField = null, string SummaryFilterField = null, string SummaryFilterOperation = null, string SummaryFilterValue = null);
+public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable, string[] PicklistValues = null, string Formula = null, bool TreatBlanksAsZero = false, int Scale = 0, string SummaryOperation = null, string SummaryForeignKey = null, string SummarizedField = null, string SummaryFilterField = null, string SummaryFilterOperation = null, string SummaryFilterValue = null, bool Createable = true, bool Updateable = true);
 public sealed record ChildRelationshipDef(string RelationshipName, string ChildObject, string FieldName);
