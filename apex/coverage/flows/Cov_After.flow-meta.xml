@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>60.0</apiVersion>
+    <label>Cov_After</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><connector><targetReference>Log</targetReference></connector><filterLogic>and</filterLogic><filters><field>Kind__c</field><operator>EqualTo</operator><value><stringValue>order</stringValue></value></filters><object>FlowItem__c</object><recordTriggerType>Create</recordTriggerType><triggerType>RecordAfterSave</triggerType></start>
+    <status>Active</status>
+    <recordCreates><name>Log</name><label>Log</label><inputAssignments><field>Name</field><value><stringValue>after</stringValue></value></inputAssignments><inputAssignments><field>Message__c</field><value><elementReference>$Record.Trace__c</elementReference></value></inputAssignments><inputAssignments><field>Item__c</field><value><elementReference>$Record.Id</elementReference></value></inputAssignments><object>FlowLog__c</object></recordCreates>
+</Flow>
