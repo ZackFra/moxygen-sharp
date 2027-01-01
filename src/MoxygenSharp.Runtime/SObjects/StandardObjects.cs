@@ -673,3 +673,97 @@ public class QuickText : SObject
     public new string Channel { get => get("Channel") as string; set => put("Channel", value); }
 }
 public class AggregateResultSObject : SObject { public AggregateResultSObject() : base("AggregateResult") { } }
+
+public class ApexClass : SObject
+{
+    public ApexClass() : base("ApexClass") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ApexClass");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public bool? IsValid { get => AsBool(get("IsValid")); set => put("IsValid", value); }
+    public decimal? ApiVersion { get => get("ApiVersion") == null ? null : Convert.ToDecimal(get("ApiVersion")); set => put("ApiVersion", value); }
+    public int? LengthWithoutComments { get => get("LengthWithoutComments") == null ? null : Convert.ToInt32(get("LengthWithoutComments")); set => put("LengthWithoutComments", value); }
+
+    private static bool? AsBool(object value)
+    {
+        if (value is bool flag) return flag;
+        return value == null ? null : Convert.ToBoolean(value);
+    }
+}
+
+public class AsyncApexJob : SObject
+{
+    public AsyncApexJob() : base("AsyncApexJob") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("AsyncApexJob");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public string JobType { get => get("JobType") as string; set => put("JobType", value); }
+    public ID ApexClassId { get => get("ApexClassId") as ID; set => put("ApexClassId", value); }
+    public ID CronTriggerId { get => get("CronTriggerId") as ID; set => put("CronTriggerId", value); }
+    public string MethodName { get => get("MethodName") as string; set => put("MethodName", value); }
+    public string ExtendedStatus { get => get("ExtendedStatus") as string; set => put("ExtendedStatus", value); }
+    public int? JobItemsProcessed { get => get("JobItemsProcessed") == null ? null : Convert.ToInt32(get("JobItemsProcessed")); set => put("JobItemsProcessed", value); }
+    public int? TotalJobItems { get => get("TotalJobItems") == null ? null : Convert.ToInt32(get("TotalJobItems")); set => put("TotalJobItems", value); }
+    public int? NumberOfErrors { get => get("NumberOfErrors") == null ? null : Convert.ToInt32(get("NumberOfErrors")); set => put("NumberOfErrors", value); }
+    public Datetime CompletedDate { get => get("CompletedDate") as Datetime; set => put("CompletedDate", value); }
+    public SObject ApexClass => getSObject("ApexClass");
+}
+
+public class CronTrigger : SObject
+{
+    public CronTrigger() : base("CronTrigger") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CronTrigger");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID CronJobDetailId { get => get("CronJobDetailId") as ID; set => put("CronJobDetailId", value); }
+    public string State { get => get("State") as string; set => put("State", value); }
+    public Datetime NextFireTime { get => get("NextFireTime") as Datetime; set => put("NextFireTime", value); }
+    public Datetime PreviousFireTime { get => get("PreviousFireTime") as Datetime; set => put("PreviousFireTime", value); }
+    public Datetime StartTime { get => get("StartTime") as Datetime; set => put("StartTime", value); }
+    public Datetime EndTime { get => get("EndTime") as Datetime; set => put("EndTime", value); }
+    public string CronExpression { get => get("CronExpression") as string; set => put("CronExpression", value); }
+    public string TimeZoneSidKey { get => get("TimeZoneSidKey") as string; set => put("TimeZoneSidKey", value); }
+    public int? TimesTriggered { get => get("TimesTriggered") == null ? null : Convert.ToInt32(get("TimesTriggered")); set => put("TimesTriggered", value); }
+    public SObject CronJobDetail => getSObject("CronJobDetail");
+}
+
+public class CronJobDetail : SObject
+{
+    public CronJobDetail() : base("CronJobDetail") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CronJobDetail");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public string JobType { get => get("JobType") as string; set => put("JobType", value); }
+}
+
+public class UserLicense : SObject
+{
+    public UserLicense() : base("UserLicense") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("UserLicense");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public string LicenseDefinitionKey { get => get("LicenseDefinitionKey") as string; set => put("LicenseDefinitionKey", value); }
+    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public int? TotalLicenses { get => get("TotalLicenses") == null ? null : Convert.ToInt32(get("TotalLicenses")); set => put("TotalLicenses", value); }
+    public int? UsedLicenses { get => get("UsedLicenses") == null ? null : Convert.ToInt32(get("UsedLicenses")); set => put("UsedLicenses", value); }
+}
+
+public class BusinessHours : SObject
+{
+    public BusinessHours() : base("BusinessHours") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("BusinessHours");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public bool? IsDefault { get => AsBool(get("IsDefault")); set => put("IsDefault", value); }
+    public bool? IsActive { get => AsBool(get("IsActive")); set => put("IsActive", value); }
+    public string TimeZoneSidKey { get => get("TimeZoneSidKey") as string; set => put("TimeZoneSidKey", value); }
+    public static bool isWithin(ID businessHoursId, Datetime target) => true;
+    public static ID defaultHours() => ID.valueOf("01m000000000001");
+
+    private static bool? AsBool(object value)
+    {
+        if (value is bool flag) return flag;
+        return value == null ? null : Convert.ToBoolean(value);
+    }
+}

@@ -301,10 +301,11 @@ public class System
 
     public static ID schedule(string jobName, string cron, Schedulable job)
     {
-        var jobId = AsyncRuntime.NextJobId();
+        var triggerId = AsyncRuntime.BeginScheduled(job?.GetType().Name, jobName, cron);
+        var jobId = AsyncRuntime.TrackedJobs.Last().Id;
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(() => AsyncRuntime.Run(AsyncJobKind.Scheduled, () => job.execute(new JobContext(jobId))));
-        return jobId;
+        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Scheduled, () => job.execute(new JobContext(jobId, triggerId))));
+        return triggerId;
     }
 
     public static void abortJob(ID jobId) { }
@@ -312,9 +313,9 @@ public class System
     public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
     public static ID enqueueJob(Queueable job, int delayMinutes)
     {
-        var jobId = AsyncRuntime.NextJobId();
+        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, job?.GetType().Name, "execute");
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(() => AsyncRuntime.Run(AsyncJobKind.Queueable, () => job.execute(new JobContext(jobId))));
+        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => job.execute(new JobContext(jobId))));
         return jobId;
     }
 

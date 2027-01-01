@@ -235,10 +235,43 @@ public enum AsyncJobKind
     Scheduled
 }
 
+public sealed class TrackedAsyncJob
+{
+    public ID Id { get; init; }
+    public string JobType { get; init; }
+    public string ClassName { get; init; }
+    public string MethodName { get; init; }
+    public string Status { get; set; }
+    public ID CronTriggerId { get; init; }
+    public Datetime CreatedDate { get; init; }
+    public Datetime CompletedDate { get; set; }
+    public int JobItemsProcessed { get; set; }
+    public int TotalJobItems { get; set; }
+    public int NumberOfErrors { get; set; }
+    public string ExtendedStatus { get; set; }
+}
+
+public sealed class TrackedCronTrigger
+{
+    public ID Id { get; init; }
+    public ID CronJobDetailId { get; init; }
+    public ID AsyncJobId { get; init; }
+    public string JobName { get; init; }
+    public string CronExpression { get; init; }
+    public string State { get; set; }
+    public Datetime NextFireTime { get; set; }
+    public Datetime PreviousFireTime { get; set; }
+    public Datetime StartTime { get; init; }
+    public int TimesTriggered { get; set; }
+}
+
 public static class AsyncRuntime
 {
-    private static readonly Queue<Action> Jobs = new();
+    private static readonly Queue<QueuedJob> Jobs = new();
+    private static readonly List<TrackedAsyncJob> History = new();
+    private static readonly List<TrackedCronTrigger> CronTriggers = new();
     private static int jobCount;
+    private static int cronCount;
     private static bool draining;
     private static int batchDepth;
     private static int futureDepth;
@@ -249,11 +282,16 @@ public static class AsyncRuntime
     public static bool IsFuture => futureDepth > 0;
     public static bool IsQueueable => queueableDepth > 0;
     public static bool IsScheduled => scheduledDepth > 0;
+    public static IReadOnlyList<TrackedAsyncJob> TrackedJobs => History;
+    public static IReadOnlyList<TrackedCronTrigger> TrackedCronTriggers => CronTriggers;
 
     public static void Reset()
     {
         Jobs.Clear();
+        History.Clear();
+        CronTriggers.Clear();
         jobCount = 0;
+        cronCount = 0;
         draining = false;
         batchDepth = 0;
         futureDepth = 0;
@@ -274,9 +312,11 @@ public static class AsyncRuntime
         }
     }
 
-    public static void Enqueue(Action job)
+    public static void Enqueue(Action job) => Enqueue(null, job);
+
+    public static void Enqueue(ID jobId, Action job)
     {
-        Jobs.Enqueue(job);
+        Jobs.Enqueue(new QueuedJob { Id = jobId, Action = job });
         if (!Test.Running)
         {
             Drain();
@@ -301,7 +341,18 @@ public static class AsyncRuntime
                     throw new LimitException("Too many asynchronous jobs");
                 }
 
-                Jobs.Dequeue()();
+                var queued = Jobs.Dequeue();
+                Mark(queued.Id, "Processing");
+                try
+                {
+                    queued.Action();
+                    Mark(queued.Id, "Completed");
+                }
+                catch (Exception ex)
+                {
+                    Mark(queued.Id, "Failed", ex.Message);
+                    throw;
+                }
             }
         }
         finally
@@ -314,6 +365,129 @@ public static class AsyncRuntime
     {
         jobCount++;
         return ID.valueOf("707" + jobCount.ToString("000000000000"));
+    }
+
+    public static ID BeginJob(AsyncJobKind kind, string className, string methodName, ID cronTriggerId = null)
+    {
+        var jobId = NextJobId();
+        History.Add(new TrackedAsyncJob
+        {
+            Id = jobId,
+            JobType = JobTypeName(kind),
+            ClassName = className,
+            MethodName = methodName,
+            Status = "Queued",
+            CronTriggerId = cronTriggerId,
+            CreatedDate = Datetime.now(),
+            TotalJobItems = kind == AsyncJobKind.Batch ? 1 : 0
+        });
+        return jobId;
+    }
+
+    public static ID BeginScheduled(string className, string jobName, string cronExpression)
+    {
+        cronCount++;
+        var detailId = ID.valueOf("08a" + cronCount.ToString("000000000000"));
+        var triggerId = ID.valueOf("08e" + cronCount.ToString("000000000000"));
+        var jobId = BeginJob(AsyncJobKind.Scheduled, className, "execute", triggerId);
+        CronTriggers.Add(new TrackedCronTrigger
+        {
+            Id = triggerId,
+            CronJobDetailId = detailId,
+            AsyncJobId = jobId,
+            JobName = jobName,
+            CronExpression = cronExpression,
+            State = "WAITING",
+            NextFireTime = Datetime.now().addDays(1),
+            StartTime = Datetime.now(),
+            TimesTriggered = 0
+        });
+        return triggerId;
+    }
+
+    public static ID CronTriggerIdForJob(ID jobId)
+    {
+        foreach (var trigger in CronTriggers)
+        {
+            if (trigger.AsyncJobId == jobId)
+            {
+                return trigger.Id;
+            }
+        }
+
+        return null;
+    }
+
+    private static void Mark(ID jobId, string status, string error = null)
+    {
+        if (jobId == null)
+        {
+            return;
+        }
+
+        foreach (var job in History)
+        {
+            if (job.Id != jobId)
+            {
+                continue;
+            }
+
+            job.Status = status;
+            if (status == "Completed" || status == "Failed")
+            {
+                job.CompletedDate = Datetime.now();
+                job.JobItemsProcessed = status == "Completed" ? (job.TotalJobItems > 0 ? job.TotalJobItems : 1) : job.JobItemsProcessed;
+                job.NumberOfErrors = status == "Failed" ? 1 : 0;
+                job.ExtendedStatus = error;
+            }
+
+            if (job.CronTriggerId == null)
+            {
+                return;
+            }
+
+            foreach (var trigger in CronTriggers)
+            {
+                if (trigger.Id != job.CronTriggerId)
+                {
+                    continue;
+                }
+
+                if (status == "Processing")
+                {
+                    trigger.State = "EXECUTING";
+                }
+                else if (status == "Completed")
+                {
+                    trigger.State = "COMPLETE";
+                    trigger.PreviousFireTime = Datetime.now();
+                    trigger.NextFireTime = null;
+                    trigger.TimesTriggered++;
+                }
+                else if (status == "Failed")
+                {
+                    trigger.State = "ERROR";
+                    trigger.PreviousFireTime = Datetime.now();
+                }
+            }
+
+            return;
+        }
+    }
+
+    private static string JobTypeName(AsyncJobKind kind) => kind switch
+    {
+        AsyncJobKind.Batch => "BatchApex",
+        AsyncJobKind.Future => "Future",
+        AsyncJobKind.Queueable => "Queueable",
+        AsyncJobKind.Scheduled => "ScheduledApex",
+        _ => kind.ToString()
+    };
+
+    private sealed class QueuedJob
+    {
+        public ID Id { get; init; }
+        public Action Action { get; init; }
     }
 
     private static void Enter(AsyncJobKind kind)
@@ -358,8 +532,13 @@ public static class AsyncRuntime
 internal sealed class JobContext : QueueableContext, BatchableContext, Database.BatchableContext, SchedulableContext
 {
     private readonly ID id;
-    public JobContext(ID id) { this.id = id; }
+    private readonly ID triggerId;
+    public JobContext(ID id, ID triggerId = null)
+    {
+        this.id = id;
+        this.triggerId = triggerId ?? id;
+    }
     public ID getJobId() => id;
     public ID getChildJobId() => id;
-    public ID getTriggerId() => id;
+    public ID getTriggerId() => triggerId;
 }
