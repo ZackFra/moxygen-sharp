@@ -271,6 +271,7 @@ public class Location
     internal Location(double? latitude, double? longitude) { lat = latitude; lon = longitude; }
 
     public static Location newInstance(double latitude, double longitude) => new(latitude, longitude);
+    public static Location newInstance(int latitude, int longitude) => new(latitude, longitude);
     public static Location newInstance(decimal latitude, decimal longitude) => new((double)latitude, (double)longitude);
 
     public double latitude => lat ?? 0;
