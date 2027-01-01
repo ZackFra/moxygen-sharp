@@ -21,7 +21,7 @@ internal static class ActivityAccountRuntime
         {
             if (IsActivity(record) && record.isSet("AccountId"))
             {
-                record.put("AccountId", null);
+                record.PutInternal("AccountId", null);
             }
         }
     }
@@ -89,7 +89,7 @@ internal static class ActivityAccountRuntime
         var stored = record.Id == null ? null : LocalDatabase.GetById(record.Id);
         var source = stored ?? record;
         var accountId = Calculate(source);
-        record.put("AccountId", accountId);
+        record.PutInternal("AccountId", accountId);
         stored?.put("AccountId", accountId);
     }
 

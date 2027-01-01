@@ -50,6 +50,14 @@ dotnet run --project src/MoxygenSharp.Cli -- test apex/coverage
 
 `test` discovers `@IsTest` classes and methods, including private test classes and private test methods, and resets the in-memory database before each method.
 
+`check <dir> [--report out.json] [--top N] [--strict]` transpiles a whole project and reports all compile errors, grouped by normalized message with counts and an example. Code with C# syntax errors is cut out so the remaining errors still surface. Apex line numbers in the output are estimates. The command exits 0 unless `--strict` is given.
+
+`scripts/corpus.sh [--top N] [--list] [project...]` fetches a pinned set of open-source Apex projects into `~/.cache/moxygen-sharp/corpus` (override with `MOXYGEN_CORPUS_CACHE`) and runs `check` on each.
+
+## Org check
+
+`scripts/org-check.sh [dir]` validates the same probes as `scripts/probe.sh` against a Salesforce org using check-only deploys, then compares the results with a local run. Set `SF_INSTANCE` and `SF_ACCESS_TOKEN`, or `SF_TARGET_ORG` to go through the `sf` CLI. `--dry-run` only builds packages, `--resume` continues an interrupted run, and `--local-report` reuses a `probe.sh` report. See `--help` for all options. Offline tests: `python3 -B -m unittest discover -s tests/org_check`.
+
 ## Layout
 
 - `src/MoxygenSharp.Runtime` — Apex runtime used by generated C#

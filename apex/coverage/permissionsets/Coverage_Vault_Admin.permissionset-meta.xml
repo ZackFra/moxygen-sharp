@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Coverage Vault Admin</label>
+    <description>Full vault access</description>
+    <objectPermissions><allowCreate>true</allowCreate><allowDelete>true</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>CoverageVault__c</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+    <fieldPermissions><editable>true</editable><field>CoverageVault__c.Open__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>CoverageVault__c.Locked__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>CoverageVault__c.Hidden__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>CoverageVault__c.Code__c</field><readable>true</readable></fieldPermissions>
+    <fieldPermissions><editable>true</editable><field>Account.BillingAddress</field><readable>true</readable></fieldPermissions>
+    <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Account</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+    <customPermissions><enabled>true</enabled><name>CoverageAccess</name></customPermissions>
+</PermissionSet>

@@ -30,7 +30,7 @@ public static partial class Soql
 
     public static QueryRows dynamicQuery(string soql, AccessLevel level, object scope, params object[] locals)
     {
-        soql = StripAccessClauses(soql);
+        soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
         if (!DataCompatRuntime.IsAggregate(soql)) return Database.queryWithBinds(soql, binds, level);
         var rows = new QueryRows();
@@ -49,7 +49,7 @@ public static partial class Soql
 
     public static int dynamicCount(string soql, AccessLevel level, object scope, params object[] locals)
     {
-        soql = StripAccessClauses(soql);
+        soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
         return Database.countQueryWithBinds(soql, binds, level);
     }
@@ -60,7 +60,7 @@ public static partial class Soql
     public static Database.QueryLocator dynamicLocator(string soql, AccessLevel level, object scope, params object[] locals)
     {
         var original = soql;
-        soql = StripAccessClauses(soql);
+        soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
         return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, level));
     }

@@ -14,7 +14,7 @@ public partial class Exception : global::System.Exception
     public void setMessage(string message) { _apexMessage = message; }
 }
 
-public class DmlException : Exception
+public partial class DmlException : Exception
 {
     public DmlException() { }
     public DmlException(string message) : base(message) { }
@@ -45,7 +45,7 @@ public class DmlException : Exception
 }
 
 // Status codes are plain strings in this runtime.
-public static class StatusCode
+public static partial class StatusCode
 {
     public const string ALREADY_IN_PROCESS = "ALREADY_IN_PROCESS";
     public const string NO_APPLICABLE_PROCESS = "NO_APPLICABLE_PROCESS";
@@ -57,11 +57,13 @@ public static class StatusCode
     public const string FIELD_CUSTOM_VALIDATION_EXCEPTION = "FIELD_CUSTOM_VALIDATION_EXCEPTION";
     public const string REQUIRED_FIELD_MISSING = "REQUIRED_FIELD_MISSING";
     public const string STRING_TOO_LONG = "STRING_TOO_LONG";
+    public const string DELETE_FAILED = "DELETE_FAILED";
+    public const string CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY = "CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY";
     public const string DUPLICATE_VALUE = "DUPLICATE_VALUE";
     public const string INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST = "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST";
 }
 
-public class QueryException : Exception
+public partial class QueryException : Exception
 {
     public QueryException() { }
     public QueryException(string message) : base(message) { }

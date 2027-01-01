@@ -242,7 +242,7 @@ internal static class LanguageCompatSupport
         foreach (var file in files)
         {
             var code = codes[file];
-            var updated = FixCase(code, symbols);
+            var updated = NameResolutionSupport.Active ? code : FixCase(code, symbols);
             updated = RewriteEnums(updated, symbols);
             updated = RewriteExactEquality(updated);
             updated = RewriteCatches(updated);

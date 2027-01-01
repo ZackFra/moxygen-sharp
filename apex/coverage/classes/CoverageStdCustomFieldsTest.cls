@@ -242,10 +242,10 @@ private class CoverageStdCustomFieldsTest {
         Assert.isTrue(tiers[1].isDefaultValue(), 'default entry');
         Assert.isTrue(CoverageStdLine__c.StdTier__c.getDescribe().isRestrictedPicklist(), 'global sets are restricted');
         assertRejected(Database.insert(new Account(Name = 'G', StdRegion__c = 'NORTH'), false), 'INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST', 'StdRegion__c');
-        assertRejected(Database.insert(new CoverageStdLine__c(StdRegion__c = 'NORTH'), false), 'INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST', 'StdRegion__c');
         Account ok = new Account(Name = 'G', StdRegion__c = 'EAST', StdRegions__c = 'WEST;EAST');
         insert ok;
-        CoverageStdLine__c line = new CoverageStdLine__c(StdRegion__c = 'WEST');
+        assertRejected(Database.insert(new CoverageStdLine__c(StdAccount__c = ok.Id, StdRegion__c = 'NORTH'), false), 'INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST', 'StdRegion__c');
+        CoverageStdLine__c line = new CoverageStdLine__c(StdAccount__c = ok.Id, StdRegion__c = 'WEST');
         insert line;
         Assert.areEqual('ZINC', [SELECT StdTier__c FROM CoverageStdLine__c WHERE Id = :line.Id].StdTier__c, 'custom default');
     }

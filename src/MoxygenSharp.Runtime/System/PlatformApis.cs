@@ -66,24 +66,6 @@ public static class EventBus
     public static List<Database.SaveResult> publish(List<SObject> eventRecords) => Database.insert(eventRecords ?? new List<SObject>());
 }
 
-public class SObjectAccessDecision
-{
-    private readonly List<SObject> records;
-    public SObjectAccessDecision(List<SObject> records) { this.records = records ?? new List<SObject>(); }
-    public List<SObject> getRecords() => records;
-    public Map<string, Set<string>> getRemovedFields() => new();
-    public Set<string> getModifiedIndexes() => new();
-}
-
-public static class Security
-{
-    public static SObjectAccessDecision stripInaccessible(AccessType accessType, List<SObject> records) => stripInaccessible(accessType, records, true);
-    public static SObjectAccessDecision stripInaccessible(AccessType accessType, List<SObject> records, bool enforceRootObjectCRUD)
-    {
-        return new SObjectAccessDecision(records);
-    }
-}
-
 public class Request
 {
     private static readonly Request Current = new();
