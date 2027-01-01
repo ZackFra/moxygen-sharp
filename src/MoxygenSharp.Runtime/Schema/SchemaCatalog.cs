@@ -478,6 +478,7 @@ public static partial class SchemaCatalog
         Field("Account", "Industry", DisplayType.PICKLIST) with { PicklistValues = new[] { "Agriculture", "Tech", "Finance" } },
         Field("Account", "Phone", DisplayType.PHONE),
         Field("Account", "Website", DisplayType.URL),
+        Field("Account", "MasterRecordId", DisplayType.REFERENCE, "MasterRecord", "Account") with { Createable = false, Updateable = false },
         Field("Account", "ParentId", DisplayType.REFERENCE, "Parent", "Account"),
         Field("Account", "BillingCity", DisplayType.STRING),
         Field("Account", "BillingState", DisplayType.STRING),
@@ -660,6 +661,7 @@ public static partial class SchemaCatalog
         Field("Contact", "Name", DisplayType.STRING),
         Field("Contact", "Email", DisplayType.EMAIL),
         Field("Contact", "Phone", DisplayType.PHONE),
+        Field("Contact", "MasterRecordId", DisplayType.REFERENCE, "MasterRecord", "Contact") with { Createable = false, Updateable = false },
         Field("Contact", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
         Field("Contact", "Title", DisplayType.STRING),
         Field("Contact", "MailingCity", DisplayType.STRING),
@@ -681,6 +683,7 @@ public static partial class SchemaCatalog
     {
         Field("Lead", "LastName", DisplayType.STRING, nillable: false),
         Field("Lead", "FirstName", DisplayType.STRING),
+        Field("Lead", "MasterRecordId", DisplayType.REFERENCE, "MasterRecord", "Lead") with { Createable = false, Updateable = false },
         Field("Lead", "Company", DisplayType.STRING, nillable: false),
         Field("Lead", "Status", DisplayType.PICKLIST),
         Field("Lead", "Email", DisplayType.EMAIL),

@@ -413,7 +413,7 @@ internal static class LanguageCompatSupport
 
     // ---------- exceptions ----------
 
-    private static readonly Regex CatchRx = new(@"\bcatch\s*\(\s*(?<type>(?:[\w]+\.)*(?:Exception|ListException|MathException|TypeException|NullPointerException))\s+(?<name>@?\w+)\s*\)\s*\{");
+    private static readonly Regex CatchRx = new(@"\bcatch\s*\(\s*(?<type>(?:[\w]+\.)*(?:Exception|FinalException|ListException|MathException|TypeException|NullPointerException))\s+(?<name>@?\w+)\s*\)\s*\{");
 
     private static string RewriteCatches(string code)
     {

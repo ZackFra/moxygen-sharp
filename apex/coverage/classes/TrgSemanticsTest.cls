@@ -106,15 +106,56 @@ private class TrgSemanticsTest {
     @IsTest
     static void readOnlyContexts() {
         TrgItemLog.reset();
-        TrgItem__c row = saved('a', 'write');
-        update row;
-        delete row;
-        undelete row;
         for (String op : new List<String>{ 'AFTER_INSERT', 'BEFORE_UPDATE', 'AFTER_UPDATE', 'BEFORE_DELETE', 'AFTER_DELETE', 'AFTER_UNDELETE' }) {
-            Assert.areEqual('Record is read-only', TrgItemLog.seen.get('ro:' + op), op);
+            TrgItem__c row = item('a', 'write:' + op);
+            if (op != 'AFTER_INSERT') insert row;
+            if (op == 'AFTER_UNDELETE') delete row;
+            String message = 'none';
+            try {
+                if (op == 'AFTER_INSERT') insert row;
+                else if (op.endsWith('_UPDATE')) update row;
+                else if (op.endsWith('_DELETE')) delete row;
+                else undelete row;
+            } catch (DmlException e) {
+                message = e.getMessage();
+            }
+            Assert.isTrue(message.contains('System.FinalException: Record is read-only'), op + ': ' + message);
+            Assert.isNull(TrgItemLog.readOnlyError, op);
+            row.Note__c = 'caller can still write';
+            if (op == 'AFTER_UPDATE') Assert.areEqual('orig', load(row.Id).Note__c);
         }
-        row.Note__c = 'caller can still write';
-        Assert.areEqual('orig', load(row.Id).Note__c);
+    }
+
+    static String route(TriggerOperation op) {
+        switch on op {
+            when BEFORE_INSERT, AFTER_INSERT { return 'insert'; }
+            when AFTER_UNDELETE { return 'undelete'; }
+            when else { return 'other'; }
+        }
+    }
+
+    @IsTest
+    static void switchOnOperationType() {
+        Assert.areEqual('insert', route(TriggerOperation.AFTER_INSERT));
+        Assert.areEqual('undelete', route(TriggerOperation.AFTER_UNDELETE));
+        Assert.areEqual('other', route(TriggerOperation.BEFORE_DELETE));
+    }
+
+    @IsTest
+    static void masterRecordIdExists() {
+        Account a = new Account(Name = 'a');
+        Contact c = new Contact(LastName = 'c');
+        Lead l = new Lead(LastName = 'l', Company = 'co');
+        insert a;
+        insert c;
+        insert l;
+        Assert.isNull([SELECT MasterRecordId FROM Account WHERE Id = :a.Id].MasterRecordId);
+        Assert.isNull([SELECT MasterRecordId FROM Contact WHERE Id = :c.Id].MasterRecordId);
+        Assert.isNull([SELECT MasterRecordId FROM Lead WHERE Id = :l.Id].MasterRecordId);
+        Account loser = new Account(Name = 'b');
+        insert loser;
+        merge a loser;
+        Assert.areEqual(String.valueOf(a.Id), TrgItemLog.seen.get('master'));
     }
 
     static void checkPartial(List<Database.SaveResult> results, String message) {

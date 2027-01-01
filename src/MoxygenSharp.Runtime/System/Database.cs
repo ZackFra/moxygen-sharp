@@ -350,7 +350,7 @@ public partial class Database
             Database.update(master);
             if (duplicate.Id != null)
             {
-                Database.delete(duplicate);
+                MergeTriggers.DeleteLoser(master, duplicate);
             }
 
             var mergedRecordIds = new List<ID>();
@@ -473,7 +473,8 @@ public partial class Database
             || string.Equals(fieldName, "OwnerId", StringComparison.OrdinalIgnoreCase)
             || string.Equals(fieldName, "CreatedById", StringComparison.OrdinalIgnoreCase)
             || string.Equals(fieldName, "LastModifiedById", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(fieldName, "RecordTypeId", StringComparison.OrdinalIgnoreCase))
+            || string.Equals(fieldName, "RecordTypeId", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(fieldName, "MasterRecordId", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

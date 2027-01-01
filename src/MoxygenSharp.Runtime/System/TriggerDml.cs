@@ -205,7 +205,7 @@ public static partial class TriggerDispatcher
         foreach (var row in rows)
         {
             row.Baseline = null;
-            if (operation == "delete") row.View = row.Old;
+            if (operation == "delete") row.View = row.Old = after ? MergeTriggers.AfterDelete(row.Old) : row.Old;
             else if (after)
             {
                 var stored = Find(row.Record.Id ?? row.Result?.getId());
@@ -243,7 +243,7 @@ public static partial class TriggerDispatcher
             foreach (var match in matches)
             {
                 try { match.Body(); }
-                catch (global::System.Exception error) when (ApexExceptions.Matches<Exception>(error) && error is not (LimitException or AssertException))
+                catch (global::System.Exception error) when ((error is FinalException || ApexExceptions.Matches<Exception>(error)) && error is not (LimitException or AssertException))
                 {
                     var apex = ApexExceptions.Map(error);
                     var failure = new Database.Error

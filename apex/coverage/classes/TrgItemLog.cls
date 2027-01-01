@@ -17,6 +17,7 @@ public class TrgItemLog {
         seenOld = new Map<String, String>();
         depth = 0;
         maxDepth = 0;
+        readOnlyError = null;
     }
 
     static String shape(Boolean present) { return present ? 'Y' : 'N'; }
@@ -81,16 +82,13 @@ public class TrgItemLog {
             } finally {
                 depth--;
             }
-        } else if (mode == 'write') {
+        } else if (mode == 'write:' + op) {
             TrgItem__c target = op == 'BEFORE_UPDATE' ? oldMap.get(row.Id) : row;
-            if (op == 'BEFORE_INSERT') return;
             try {
                 target.Note__c = 'illegal';
-                readOnlyError = 'none';
-            } catch (FinalException e) {
-                readOnlyError = e.getMessage();
+            } catch (Exception e) {
+                readOnlyError = 'caught';
             }
-            seen.put('ro:' + op, readOnlyError);
         }
     }
 }

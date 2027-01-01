@@ -32,6 +32,7 @@ trigger AccountCoverageTrigger on Account (before insert, after insert, before u
 
     if (Trigger.isAfter && Trigger.isDelete) {
         for (Account record : Trigger.old) {
+            TrgItemLog.seen.put('master', String.valueOf(record.MasterRecordId));
             insert new Task(Subject = 'Deleted ' + record.Name, Status = 'Completed');
         }
     }
