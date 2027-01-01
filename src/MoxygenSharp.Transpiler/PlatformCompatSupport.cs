@@ -123,6 +123,19 @@ internal static class PlatformCompatSupport
             }
         }
 
+        foreach (var (suffix, kind, gate) in new[] { (".listView-meta.xml", "ListView", @"\bListView\b"), (".report-meta.xml", "Report", @"\bReport\b"), (".namedCredential-meta.xml", "NamedCredential", @"\bNamedCredential\b"), (".reportFolder-meta.xml", "Folder", @"\b(Folder|Report)\b"), (".layout-meta.xml", "Layout", @"\bMetadata\s*\.\s*Operations\b") })
+        {
+            if (!sources.Any(s => Regex.IsMatch(s, gate, RegexOptions.IgnoreCase))) continue;
+            foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*" + suffix, SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.Ordinal))
+            {
+                var name = Path.GetFileName(file);
+                name = name.Substring(0, name.Length - suffix.Length);
+                var folder = Path.GetDirectoryName(file);
+                var owner = kind == "ListView" ? Path.GetFileName(Path.GetDirectoryName(folder)) : kind == "Report" ? Path.GetFileName(folder) : "";
+                calls.AppendLine($"        SetupMetadata.Register(\"{kind}\", {DescribeMetadataSupport.Literal(owner)}, {DescribeMetadataSupport.Literal(name)}, {DescribeMetadataSupport.Literal(File.ReadAllText(file))});");
+            }
+        }
+
         if (sources.Any(s => s.Contains("ApiVersion", StringComparison.OrdinalIgnoreCase)))
         {
             var versions = new StringBuilder();

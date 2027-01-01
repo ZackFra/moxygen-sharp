@@ -33,6 +33,7 @@ public static class ClassStubs
     public static bool Any;
 
     public static bool IsStub(object instance) => Stubs.TryGetValue(instance, out _);
+    internal static object ProviderOf(object instance) => Stubs.TryGetValue(instance, out var state) ? state.Provider : null;
 
     public static object Create(ClrType type, StubProvider provider)
     {
@@ -72,6 +73,7 @@ public static class ClassStubs
 
     private static object Dispatch(object stub, string name, ClrType returnType, ClrType[] parameterTypes, string[] parameterNames, object[] args)
     {
+        if (name.EndsWith("_kw", StringComparison.Ordinal) && name[..^3].ToLowerInvariant() is "with" or "without" or "inherited" or "tolabel") name = name[..^3];
         Stubs.TryGetValue(stub, out var state);
         if (state?.Provider == null) throw new NullPointerException("Attempt to de-reference a null object");
         var types = new List<Type>();

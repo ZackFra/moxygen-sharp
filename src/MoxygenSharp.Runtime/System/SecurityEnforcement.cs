@@ -119,9 +119,25 @@ internal static class SecurityEnforcement
 
             if (target == null || !SchemaCatalog.Contains(target)) return;
             target = SecurityRuntime.Canonical(target);
-            if (!Object(target)) return;
-
             var list = top.Substring(select.Length, global::System.Math.Max(0, from.Index - select.Length));
+            if (!Object(target))
+            {
+                // Every selected field of an unreadable object is inaccessible.
+                if (user)
+                {
+                    foreach (Match m in Path.Matches(list))
+                    {
+                        var field = SecurityRuntime.FieldOf(target, m.Value);
+                        if (field == null) continue;
+                        var set = denied.get(target);
+                        if (set == null) denied.put(target, set = new Set<string>());
+                        set.add(field.getName());
+                    }
+                }
+
+                return;
+            }
+
             var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             list = TypeOf.Replace(list, m =>
             {

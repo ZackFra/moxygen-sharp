@@ -218,6 +218,9 @@ public static class SoqlCompat
 
     public static bool Like(object value, object pattern)
     {
+        // LIKE bound to a list matches when any element matches.
+        if (pattern is global::System.Collections.IEnumerable items && pattern is not string)
+            return items.Cast<object>().Any(item => item != null && Like(value, item));
         var text = Convert.ToString(pattern, CultureInfo.InvariantCulture) ?? "";
         var sb = new StringBuilder(@"\A");
         for (var i = 0; i < text.Length; i++)
@@ -296,6 +299,15 @@ public static class SoqlCompat
         if (string.IsNullOrWhiteSpace(soql)) return soql;
         binds = Binds(binds);
         soql = NormalizeSpacing(soql);
+        // Without translations toLabel() returns the stored value.
+        if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
+            soql = Regex.Replace(soql, @"(?<![\w.])toLabel\s*\(\s*([\w.]+)\s*\)", "$1", RegexOptions.IgnoreCase);
+        // SOQL treats an empty string literal as null.
+        if (soql.Contains("''"))
+        {
+            var text = soql;
+            soql = Regex.Replace(text, @"'(?:\\.|[^'\\])*'", m => m.Length == 2 && Regex.IsMatch(text.Substring(0, m.Index), @"[\w)]\s*(?:=|!=|<>)\s*$") ? "null" : m.Value);
+        }
         var masked = DataCompatRuntime.Mask(soql);
         var edits = new List<(int, int, string)>();
         var n = 0;

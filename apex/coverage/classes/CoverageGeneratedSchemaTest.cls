@@ -96,7 +96,7 @@ private class CoverageGeneratedSchemaTest {
     @IsTest
     static void newSObjectLoadsDefaults() {
         CoverageDescribe__c blank = (CoverageDescribe__c) CoverageDescribe__c.SObjectType.newSObject(null, false);
-        Assert.isNull(blank.Active__c, 'no defaults');
+        Assert.isNull(blank.get('Active__c'), 'no defaults');
         CoverageDescribe__c loaded = (CoverageDescribe__c) CoverageDescribe__c.SObjectType.newSObject(null, true);
         Assert.areEqual(true, loaded.Active__c, 'defaults loaded');
         Assert.areEqual(1, Schema.describeSObjects(new List<String>{ 'Account' }, Schema.SObjectDescribeOptions.DEFERRED).size(), 'describe options');

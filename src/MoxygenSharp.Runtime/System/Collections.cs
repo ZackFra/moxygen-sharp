@@ -3,6 +3,7 @@ namespace Apex.System;
 public partial class List<T> : global::System.Collections.Generic.List<T>
 {
     public List() { }
+    internal bool Untyped;
     public List(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
     public List(global::System.Collections.Generic.List<T> items) : base(items ?? new global::System.Collections.Generic.List<T>()) { }
     public List(Set<T> items) : base(items ?? Enumerable.Empty<T>()) { }
@@ -20,6 +21,10 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
             if (row is T typed)
             {
                 result.Add(typed);
+            }
+            else if (typeof(T) == typeof(AggregateResult) && row?.ApiName == "AggregateResult")
+            {
+                result.Add((T)(object)AggregateResult.From(row));
             }
             else if (row is SObject && typeof(SObject).IsAssignableFrom(typeof(T)))
             {
@@ -86,7 +91,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     }
 
     public bool remove(T item) { var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
-    public List<T> clone() => SameShape(new(this));
+    public List<T> clone() => SameShape(new(this) { Untyped = Untyped });
     public string toString() => "[" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "]";
     public Iterator<T> iterator() => new(this);
     public T[] asArray() => ToArray();
@@ -115,11 +120,15 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     {
         if (views is { Strict: true } && typeof(SObject).IsAssignableFrom(views.Root.ElementType) && views.Root.ElementType != typeof(SObject))
             return SchemaCatalog.GetType(views.Root.ElementType.Name);
+        if (Untyped) return null;
         if (Count > 0 && this[0] is SObject row)
         {
             return row.getSObjectType();
         }
 
+        if (this is QueryRows { QueriedType: { } queried } && SchemaCatalog.Contains(queried)) return SchemaCatalog.GetType(queried);
+
+        if (typeof(T) == typeof(SObject)) return null;
         if (typeof(SObject).IsAssignableFrom(typeof(T)))
         {
             return SchemaCatalog.GetType(typeof(T).Name);
@@ -138,11 +147,19 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         var result = new List<SObject>();
         foreach (var item in source)
         {
-            result.add(item as SObject);
+            result.add(item is AggregateResult aggregate ? (SObject)aggregate : item as SObject);
         }
 
         return result;
     }
+}
+
+public static class GenericRows
+{
+    public static string Text(object value) => value is ID id ? id.ToString() : (string)value;
+    public static ApexInteger Int(object value) => ApexBoxing.Unbox(value) is { } v ? Integer.valueOf(v) : null;
+    public static ApexInteger Int(string value) => Integer.valueOf(value);
+    public static List<SObject> Of(List<SObject> rows) { rows.Untyped = true; return rows; }
 }
 
 public class QueryList<T> : List<T>
@@ -242,6 +259,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
 public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 {
     public Map() : base(CreateComparer()) {}
+    internal bool TypedValues;
     public Map(IDictionary<TKey, TValue> items) : base(items ?? new Dictionary<TKey, TValue>(), CreateComparer()) { AdoptNullKey(items); }
     public Map(Map<TKey, TValue> items) : base(items ?? new Map<TKey, TValue>(), CreateComparer()) { AdoptNullKey(items); }
     public Map(IEqualityComparer<TKey> comparer) : base(comparer) { }
@@ -256,7 +274,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
         {
             if (item is SObject record && record.Id != null)
             {
-                this[(TKey)(object)record.Id] = (TValue)(object)record;
+                this[typeof(TKey) == typeof(string) ? (TKey)(object)record.Id?.ToString() : (TKey)(object)record.Id] = (TValue)(object)record;
             }
         }
     }
@@ -303,7 +321,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     {
         foreach (var record in records)
         {
-            this[(TKey)(object)record.Id] = (TValue)(object)record;
+            this[typeof(TKey) == typeof(string) ? (TKey)(object)record.Id?.ToString() : (TKey)(object)record.Id] = (TValue)(object)record;
         }
     }
 
@@ -320,7 +338,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     }
 
     public Set<TKey> keySet() => new(AllKeys);
-    public List<TValue> values() => views is { Strict: true } && views.Root.ElementType != typeof(TValue) ? ApexCovariance.Values<TValue>(views.Root) : new(AllValues);
+    public List<TValue> values() => views is { Strict: true } && views.Root.ElementType != typeof(TValue) ? ApexCovariance.Values<TValue>(views.Root) : new(AllValues) { Untyped = typeof(TValue) == typeof(SObject) && !TypedValues };
     public int size() => Count;
     public bool isEmpty() => Count == 0;
     public void clear() { Clear(); Sync(); }

@@ -277,7 +277,15 @@ public static class CorpusApiRuntime
     {
         Request.Within(Quiddity.BATCH_APEX, () =>
         {
-            if (batch is not Database.RaisesPlatformEvents) { body(); return true; }
+            if (batch is not Database.RaisesPlatformEvents)
+            {
+                try { body(); }
+                catch (TargetInvocationException error) when (error.InnerException != null)
+                {
+                    global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+                }
+                return true;
+            }
             try { body(); }
             catch (global::System.Exception error)
             {
@@ -292,7 +300,7 @@ public static class CorpusApiRuntime
                 e.put("RequestId", Request.getCurrent().getRequestId());
                 e.put("Phase", "EXECUTE");
                 EventBus.publish(e);
-                throw;
+                global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
             }
 
             return true;
@@ -443,6 +451,7 @@ public static class CorpusApiRuntime
     {
         if (soql == null || LocalDatabase.StoreHandler == null) return;
         RecipesCompat.Prepare(soql);
+        SetupMetadata.Prepare(soql);
         if (soql.IndexOf("Definition", StringComparison.OrdinalIgnoreCase) < 0 && soql.IndexOf("UserRecordAccess", StringComparison.OrdinalIgnoreCase) < 0) return;
         switch (DataCompatRuntime.FromObject(soql)?.ToLowerInvariant())
         {

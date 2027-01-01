@@ -40,6 +40,24 @@ HISTORY = {'AccountHistory': 'Account', 'ContactHistory': 'Contact', 'LeadHistor
            'ContactPointPhoneHistory': 'ContactPointPhone'}
 for h, p in HISTORY.items():
     MANUAL[h] = ('017', f'{p}Id:REFERENCE>{p} Field:PICKLIST DataType:PICKLIST OldValue:ANYTYPE NewValue:ANYTYPE')
+# Objects added at generation time, so they survive without re-extracting schema.json.
+SUPPLEMENT = {
+    'Report': ('00O', True, 'Name:STRING DeveloperName:STRING NamespacePrefix:STRING Description:STRING FolderName:STRING Format:PICKLIST ReportTypeApiName:STRING LastRunDate:DATETIME LastViewedDate:DATETIME LastReferencedDate:DATETIME'),
+    'ListView': ('00B', False, 'Name:STRING DeveloperName:STRING NamespacePrefix:STRING SobjectType:PICKLIST IsSoqlCompatible:BOOLEAN LastViewedDate:DATETIME LastReferencedDate:DATETIME'),
+    'AiJobRun': ('9Px', True, 'Name:STRING Label:STRING JobType:PICKLIST Target:STRING Status:PICKLIST StartTime:DATETIME EndTime:DATETIME ErrorMessage:TEXTAREA Input:TEXTAREA TotalInputSize:INTEGER'),
+    'AiJobRunItem': ('9Py', False, 'Name:STRING AiJobRunId:REFERENCE>AiJobRun Status:PICKLIST Input:TEXTAREA PreprocessedInput:TEXTAREA Response:TEXTAREA ErrorMessage:TEXTAREA ErrorCode:STRING'),
+    'ApexTypeImplementor': ('0Ty', False, 'DurableId:STRING ApexClassId:REFERENCE>ApexClass ClassName:STRING ClassNamespacePrefix:STRING InterfaceApexClassId:REFERENCE>ApexClass InterfaceName:STRING InterfaceNamespacePrefix:STRING IsConcrete:BOOLEAN'),
+    'Location': ('131', True, 'Name:STRING LocationType:PICKLIST Description:TEXTAREA ExternalReference:STRING IsInventoryLocation:BOOLEAN IsMobile:BOOLEAN ConstructionStartDate:DATE ConstructionEndDate:DATE OpenDate:DATE CloseDate:DATE PossessionDate:DATE RemodelStartDate:DATE RemodelEndDate:DATE TimeZone:PICKLIST Latitude:DOUBLE Longitude:DOUBLE LocationLevel:INTEGER ParentLocationId:REFERENCE>Location RootLocationId:REFERENCE>Location VisitorAddressId:REFERENCE>Address'),
+    'Address': ('130', False, 'Name:STRING ParentId:REFERENCE>Location LocationType:PICKLIST AddressType:PICKLIST Street:TEXTAREA City:STRING State:STRING PostalCode:STRING Country:STRING StateCode:PICKLIST CountryCode:PICKLIST Latitude:DOUBLE Longitude:DOUBLE GeocodeAccuracy:PICKLIST Description:TEXTAREA DrivingDirections:TEXTAREA TimeZone:PICKLIST'),
+    'NamedCredential': ('0XA', False, 'DeveloperName:STRING MasterLabel:STRING NamespacePrefix:STRING Language:PICKLIST Endpoint:URL PrincipalType:PICKLIST CalloutOptionsGenerateAuthorizationHeader:BOOLEAN CalloutOptionsAllowMergeFieldsInHeader:BOOLEAN CalloutOptionsAllowMergeFieldsInBody:BOOLEAN'),
+    'NavigationLinkSet': ('0Lm', False, 'DeveloperName:STRING MasterLabel:STRING NamespacePrefix:STRING NetworkId:ID'),
+    'NavigationMenuItem': ('0mi', False, 'Label:STRING Target:STRING Type:PICKLIST DefaultListViewId:REFERENCE>ListView AccessRestriction:PICKLIST ParentId:REFERENCE>NavigationMenuItem Position:INTEGER Status:PICKLIST TargetPrefs:PICKLIST NavigationLinkSetId:REFERENCE>NavigationLinkSet'),
+}
+# These sObjects share a name with a System type, so their C# classes are renamed.
+CLR = {'Location': 'LocationSObject', 'Address': 'AddressSObject'}
+clr_name = lambda o: CLR.get(o, o)
+SUPPLEMENT_CHILDREN = [['AiJobRun', 'AiJobRunItems', 'AiJobRunItem', 'AiJobRunId']]
+PICKLISTS = {'Account.Rating': ['Hot', 'Warm', 'Cold'], 'Lead.Rating': ['Hot', 'Warm', 'Cold']}
 CHANGE_EVENTS = 'Account Contact Opportunity Lead Case Campaign ContactPointAddress ContactPointEmail ContactPointPhone Individual'.split()
 
 # ObjectPermissions and FieldPermissions are owned by SecuritySchema.cs.
@@ -291,6 +309,14 @@ def accessor(f, t, name=None):
 def generate():
     data = json.load(open(os.path.join(DATA, 'schema.json')))
     objects, children = data['objects'], data['children']
+    for o, (prefix, owner, spec) in SUPPLEMENT.items():
+        fields = {}
+        for item in spec.split():
+            f, t = item.split(':')
+            t, _, r = t.partition('>')
+            fields[f] = [t, r or None]
+        objects.setdefault(o, {'prefix': prefix, 'new': True, 'owner': owner, 'fields': fields})
+    children = children + SUPPLEMENT_CHILDREN
     existing, appr, have = existing_schema()
     members = existing_members()
     for o, v in objects.items():
@@ -305,13 +331,16 @@ def generate():
             t = 'STRING'
         if r:
             return f'Field("{o}", "{f}", DisplayType.{t}, "{f[:-2]}", "{r}")'
-        return f'Field("{o}", "{f}", DisplayType.{t})'
+        line = f'Field("{o}", "{f}", DisplayType.{t})'
+        if f'{o}.{f}' in PICKLISTS:
+            line += ' with { PicklistValues = new[] { ' + ', '.join(f'"{v}"' for v in PICKLISTS[f'{o}.{f}']) + ' } }'
+        return line
 
     reg = [head + 'namespace Apex.System;\n\npublic static partial class SchemaCatalog\n{\n    private static void RegisterGeneratedSchema()\n    {']
     for o, v in objects.items():
         fs = ',\n            '.join(field(o, f, t, r) for f, (t, r) in v['fields'].items())
         if v.get('new'):
-            reg.append(f'        AddGenerated("{o}", "{v["prefix"]}", {"true" if v["owner"] else "false"}, () => new Apex.SObjects.{o}()' + (',\n            ' + fs if fs else '') + ');')
+            reg.append(f'        AddGenerated("{o}", "{v["prefix"]}", {"true" if v["owner"] else "false"}, () => new Apex.SObjects.{clr_name(o)}()' + (',\n            ' + fs if fs else '') + ');')
         elif fs:
             reg.append(f'        ExtendGenerated("{o}",\n            {fs});')
     for o in CHANGE_EVENTS:
@@ -340,7 +369,7 @@ def generate():
                 continue
             rel = f[:-2]
             target = r if ',' not in r and r in classes else 'SObject'
-            clr = 'Apex.SObjects.' + target if target != 'SObject' else 'SObject'
+            clr = 'Apex.SObjects.' + clr_name(target) if target != 'SObject' else 'SObject'
             add(rel, f'    public {clr} {rel} {{ get => GeneratedFieldAccess.Parent<{clr}>(this, "{rel}"); set => AssignParent("{rel}", value); }}')
         for rel, c in kids:
             if c in classes:
@@ -366,7 +395,10 @@ def generate():
                 '    public static Apex.System.SObjectType getSObjectType() => SObjectType;', *extra]
     for o, v in objects.items():
         if v.get('new'):
-            out += ctor(o) + body(o, v['fields'], (), kids.get(o, [])) + ['}', '']
+            head_lines = ctor(o)
+            if o in CLR:
+                head_lines = [l.replace(f'class {o} ', f'class {CLR[o]} ').replace(f'public {o}()', f'public {CLR[o]}()') for l in head_lines]
+            out += head_lines + body(o, v['fields'], (), kids.get(o, [])) + ['}', '']
         else:
             merged = dict(have[o])
             merged.update(v['fields'])
@@ -382,7 +414,7 @@ def generate():
         out += ctor(o + 'ChangeEvent', hdr) + lines + ['}', '']
     open(os.path.join(RT, 'SObjects', 'GeneratedObjects.cs'), 'w').write('\n'.join(out))
 
-    names = [o for o, v in objects.items() if v.get('new')] + [o + 'ChangeEvent' for o in CHANGE_EVENTS]
+    names = [clr_name(o) for o, v in objects.items() if v.get('new')] + [o + 'ChangeEvent' for o in CHANGE_EVENTS]
     open(os.path.join(ROOT, 'src', 'MoxygenSharp.Transpiler', 'GeneratedSchemaNames.cs'), 'w').write(
         head + 'namespace MoxygenSharp.Transpiler;\n\ninternal static class GeneratedSchemaNames\n{\n    public static readonly string[] All =\n    {\n'
         + '\n'.join(f'        "{n}",' for n in names) + '\n    };\n}\n')

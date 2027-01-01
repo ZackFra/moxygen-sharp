@@ -119,9 +119,9 @@ public static class MoxygenBootstrap
                 ? MockDatabase.countQuery(query)
                 : MockDatabase.countQueryWithBinds(query, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
         };
-        LocalDatabase.InsertHandler = (records, allOrNone) => MockDatabase.doInsert(records, allOrNone);
-        LocalDatabase.UpdateHandler = (records, allOrNone) => MockDatabase.doUpdate(records, allOrNone);
-        LocalDatabase.UpsertHandler = (records, allOrNone) => MockDatabase.doUpsert(records, null, allOrNone);
+        LocalDatabase.InsertHandler = (records, allOrNone) => { TruncateNames(records); return DefaultNames(MockDatabase.doInsert(records, allOrNone)); };
+        LocalDatabase.UpdateHandler = (records, allOrNone) => { LoadUserForDml(records); TruncateNames(records); return MockDatabase.doUpdate(records, allOrNone); };
+        LocalDatabase.UpsertHandler = (records, allOrNone) => { LoadUserForDml(records); TruncateNames(records); return DefaultNames(MockDatabase.doUpsert(records, null, allOrNone)); };
         LocalDatabase.DeleteHandler = (records, allOrNone) => MockDatabase.doDelete(records, allOrNone);
         LocalDatabase.UndeleteHandler = (records, allOrNone) => MockDatabase.doUndelete(records, allOrNone);
         LocalDatabase.GetByIdHandler = id =>
@@ -138,6 +138,10 @@ public static class MoxygenBootstrap
                 ApprovalRuntime.Seed();
             }
 
+            if (id != null && SchemaCatalog.TypeFromId(id) == null) return null;
+            if (!userLoaded && id != null && id == SecurityRuntime.DefaultUserId) LoadCurrentUser();
+            var type = id == null ? null : SchemaCatalog.TypeFromId(id);
+            if (type != null && DataStore.getAllBySot(type) == null) return null;
             return DataStore.getById(id);
         };
         LocalDatabase.StoreHandler = record => DataStore.put(record);
@@ -297,6 +301,8 @@ public static class MoxygenBootstrap
             LoadCurrentUser();
         }
 
+        if (!userLoaded && query != null && query.Contains("By.", StringComparison.OrdinalIgnoreCase)) LoadCurrentUser();
+
         if (query != null && (query.Contains("ApexClass", StringComparison.OrdinalIgnoreCase) ||
                               query.Contains("AsyncApexJob", StringComparison.OrdinalIgnoreCase)))
         {
@@ -361,6 +367,9 @@ public static class MoxygenBootstrap
                 permissions[discovered.DeveloperName] = discovered;
             }
         }
+
+        foreach (var (name, declared) in CustomPermissionRuntime.Declarations)
+            permissions.TryAdd(name, new DiscoveredCustomPermission { DeveloperName = name, Label = declared.Label, Description = declared.Description });
 
         if (!permissions.ContainsKey("CoverageAccess"))
         {
@@ -480,6 +489,7 @@ public static class MoxygenBootstrap
                 ApiVersion = RecipesCompat.ApiVersions.TryGetValue(name, out var version) ? version : 61.0m,
                 LengthWithoutComments = string.IsNullOrEmpty(body) ? 1 : body.Length
             };
+            StampAudit(apexClass);
             UpsertSetupRecord(apexClass);
             index++;
         }
@@ -512,6 +522,7 @@ public static class MoxygenBootstrap
                 Body = body,
                 LengthWithoutComments = string.IsNullOrEmpty(body) ? 1 : body.Length
             };
+            StampAudit(apexTrigger);
             UpsertSetupRecord(apexTrigger);
             index++;
         }
@@ -551,6 +562,7 @@ public static class MoxygenBootstrap
     private static System.Collections.Generic.Dictionary<string, string> LoadTriggerBodies()
     {
         var bodies = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in ApexClassSources.Triggers) bodies[pair.Key] = pair.Value;
         foreach (var file in FindApexFiles("*.trigger"))
         {
             bodies[Path.GetFileNameWithoutExtension(file)] = File.ReadAllText(file);
@@ -717,6 +729,7 @@ public static class MoxygenBootstrap
                 CompletedDate = job.CompletedDate
             };
             record.put("CreatedDate", job.CreatedDate);
+            record.put("CreatedById", SecurityRuntime.DefaultUserId);
             UpsertSetupRecord(record);
         }
     }
@@ -823,6 +836,16 @@ public static class MoxygenBootstrap
         recordTypesLoaded = true;
     }
 
+    private static void StampAudit(SObject record)
+    {
+        var created = Datetime.newInstance(1577836800000L);
+        record.put("CreatedById", SecurityRuntime.DefaultUserId);
+        record.put("LastModifiedById", SecurityRuntime.DefaultUserId);
+        record.put("CreatedDate", created);
+        record.put("LastModifiedDate", created);
+        record.put("SystemModstamp", created);
+    }
+
     private static void UpsertSetupRecord(SObject record)
     {
         DataStore.put(record);
@@ -839,6 +862,18 @@ public static class MoxygenBootstrap
         organization.Id = ID.valueOf("00D000000000001");
         organization.put("Name", "Moxygen Sharp");
         organization.FiscalYearStartMonth = 1;
+        var created = Datetime.newInstance(1577836800000L);
+        organization.put("CreatedById", SecurityRuntime.DefaultUserId);
+        organization.put("LastModifiedById", SecurityRuntime.DefaultUserId);
+        organization.put("CreatedDate", created);
+        organization.put("LastModifiedDate", created);
+        organization.put("SystemModstamp", created);
+        organization.put("IsSandbox", false);
+        organization.put("InstanceName", "NA1");
+        organization.put("OrganizationType", "Developer Edition");
+        organization.put("LanguageLocaleKey", "en_US");
+        organization.put("TimeZoneSidKey", "America/Los_Angeles");
+        organization.put("DefaultLocaleSidKey", "en_US");
         UpsertSetupRecord(organization);
         organizationLoaded = true;
     }
@@ -879,6 +914,44 @@ public static class MoxygenBootstrap
         UpsertSetupRecord(role);
         userRoleLoaded = true;
         AssignCurrentUserRole();
+    }
+
+    private static void TruncateNames(Apex.System.List<SObject> records)
+    {
+        if (records == null) return;
+        foreach (var record in records)
+        {
+            if (record?.ApiName == null || !record.ApiName.EndsWith("__c", StringComparison.OrdinalIgnoreCase)) continue;
+            if (record.getOptions()?.AllowFieldTruncation == true && record.get("Name") is string { Length: > 80 } name) record.put("Name", name.Substring(0, 80));
+        }
+    }
+
+    // A custom object saved without a Name takes its Id as the Name.
+    private static Apex.System.List<T> DefaultNames<T>(Apex.System.List<T> results) where T : Database.SaveResult
+    {
+        if (results == null) return results;
+        foreach (var result in results)
+        {
+            if (result == null || !result.isSuccess() || result.getId() is not { } id) continue;
+            var type = SchemaCatalog.TypeFromId(id);
+            var name = type?.ToString();
+            if (name == null || !name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(SchemaCatalog.GetCustomSettingsType(name))) continue;
+            var stored = DataStore.getAllBySot(type)?.get(id);
+            if (stored == null || !string.IsNullOrEmpty(Convert.ToString(stored.get("Name")))) continue;
+            var field = type.getDescribe().fields.getMap().get("Name")?.getDescribe();
+            if (field == null || field.isAutoNumber()) continue;
+            stored.put("Name", id.to15());
+        }
+        return results;
+    }
+
+    private static void LoadUserForDml(Apex.System.List<SObject> records)
+    {
+        if (userLoaded || records == null) return;
+        foreach (var record in records)
+        {
+            if (record?.Id != null && record.Id == SecurityRuntime.DefaultUserId) { LoadCurrentUser(); return; }
+        }
     }
 
     private static void LoadCurrentUser()
@@ -956,6 +1029,11 @@ public static class MoxygenBootstrap
 
     private static object NormalizeBindValue(object value)
     {
+        // The engine compares datetime binds in ISO form.
+        if (value is Datetime stamp) return stamp.toDateTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture);
+        SecurityRuntime.PrepareAutomatedProcessBind(value);
+        // SOQL treats an empty string as null.
+        if (value is string { Length: 0 }) return null;
         if (value is string || value is not System.Collections.IEnumerable enumerable)
         {
             return value;
@@ -1075,7 +1153,7 @@ internal static class DataCompatBridge
         SoqlCompat.Fetch = query;
         SoqlCompat.Seed = prepare;
         SoqlCompat.DateFunction = DateFuncs.execute;
-        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return query(s, b); });
+        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return SoqlFormat.Run(s, b, query); });
         LocalDatabase.CountHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return count(s, b); });
         LocalDatabase.AggregateHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return SoqlAggregate.Run(s, b) ?? DataCompatRuntime.FillEmptyAggregate(s, aggregate(s, b)); });
     }

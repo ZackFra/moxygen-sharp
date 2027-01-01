@@ -203,8 +203,7 @@ internal static partial class NameResolutionSupport
             if (ns is "Apex.System" or "Apex.SObjects") ScanRuntime(masked, 0, masked.Length, null, ns == "Apex.SObjects", rt);
             else if (ns == "ConnectApi")
             {
-                var c = new TypeSym { Name = "ConnectApi", Open = true };
-                rt.Top["ConnectApi"] = c;
+                if (!rt.Top.TryGetValue("ConnectApi", out var c)) rt.Top["ConnectApi"] = c = new TypeSym { Name = "ConnectApi", Open = true };
                 ScanRuntime(masked, 0, masked.Length, c, false, rt);
             }
 
@@ -720,6 +719,7 @@ internal static partial class NameResolutionSupport
         public TypeSym Type;
         public string Text;
         public bool IsType;
+        public TypeSym Scope;
     }
 
     private sealed class Local
@@ -1043,10 +1043,12 @@ internal static partial class NameResolutionSupport
             return close > g ? SourceScanner.SplitArgs(type.Substring(g + 1, close - g - 1), false) : new List<string>();
         }
 
+        private Val In(string type, TypeSym scope) => scope == null ? Of(type) : new() { Text = type, Type = w.Find(type, scope), Scope = scope };
+
         private Val Element(Val v)
         {
             var a = Args(v.Text);
-            return a.Count == 1 ? Of(a[0]) : default;
+            return a.Count == 1 ? In(a[0], v.Scope) : default;
         }
 
         private Val Result(TypeSym owner, Sym s, Val recv, bool call)
@@ -1055,17 +1057,17 @@ internal static partial class NameResolutionSupport
             if (call && s.Runtime && recv.Type != null && recv.Type.Name is "List" or "Map" or "Iterator" or "Iterable")
             {
                 var a = Args(recv.Text);
-                if (a.Count == 1 && Eq(s.Name, "get") || a.Count == 1 && Eq(s.Name, "remove") && recv.Type.Name == "List" || a.Count == 1 && Eq(s.Name, "next")) return Of(a[0]);
-                if (a.Count == 2 && Eq(s.Name, "get")) return Of(a[1]);
-                if (a.Count == 2 && Eq(s.Name, "values")) return Of("List<" + a[1] + ">");
+                if (a.Count == 1 && Eq(s.Name, "get") || a.Count == 1 && Eq(s.Name, "remove") && recv.Type.Name == "List" || a.Count == 1 && Eq(s.Name, "next")) return In(a[0], recv.Scope);
+                if (a.Count == 2 && Eq(s.Name, "get")) return In(a[1], recv.Scope);
+                if (a.Count == 2 && Eq(s.Name, "values")) return In("List<" + a[1] + ">", recv.Scope);
                 if (a.Count == 2 && Eq(s.Name, "keySet")) return Of("Set<" + a[0] + ">");
                 if (Eq(s.Name, "clone") || Eq(s.Name, "deepClone")) return recv;
-                if (a.Count == 1 && Eq(s.Name, "iterator")) return Of("Iterator<" + a[0] + ">");
+                if (a.Count == 1 && Eq(s.Name, "iterator")) return In("Iterator<" + a[0] + ">", recv.Scope);
             }
 
             if (owner != null && owner.IsEnum && !call) return new Val { Type = owner, Text = owner.Path };
             if (s.Type == null || s.Type == "void" || s.Type.Length == 1) return default;
-            return new Val { Text = s.Type, Type = w.Find(s.Type, owner != null && owner.User ? owner : null) };
+            return new Val { Text = s.Type, Type = w.Find(s.Type, owner != null && owner.User ? owner : null), Scope = owner != null && owner.User ? owner : null };
         }
 
         private Local FindLocal(string name, int at)
@@ -1168,7 +1170,9 @@ internal static partial class NameResolutionSupport
                 while (b < to && T(b) != "{") { if (t[b].Match > b) b = t[b].Match; b++; }
                 if (b >= to) return i + 2;
                 Body(i + 2, b);
-                vals.TryGetValue(b - 1, out var sv);
+                var subject = b - 1;
+                while (T(subject) == ")" && t[subject].Match >= i + 2 && (t[subject].Match == i + 2 || T(t[subject].Match - 1) == "(" && t[t[subject].Match - 1].Match == subject + 1)) subject--;
+                vals.TryGetValue(subject, out var sv);
                 switches[b] = sv.Type ?? InferEnum(b);
                 return b;
             }
@@ -1404,6 +1408,7 @@ internal static partial class NameResolutionSupport
             bool Fits(TypeSym x) => x.IsEnum && labels.All(l => x.Fields.ContainsKey(l));
             var hits = w.UserTypes.Where(Fits).ToList();
             if (hits.Count == 0) hits = Runtime.Value.Top.Values.Where(x => x.Name != "AsyncJobKind" && Fits(x)).ToList();
+            if (hits.Count == 0) hits = Runtime.Value.Top.Values.Where(x => !x.IsSObject).SelectMany(x => x.Nested.Values).Where(Fits).Distinct().ToList();
             return hits.Count == 1 ? hits[0] : null;
         }
 
@@ -1595,6 +1600,13 @@ internal static partial class NameResolutionSupport
                     var n = w.NestedOf(type, s);
                     var f0 = w.Member(type, s, false);
                     if (n != null && (f0 == null || !f0.Static || f0.Name != s && n.Name == s)) return UseType(i, n);
+                }
+
+                if (call && recv.IsType && type.IsSObject && type.Name.Contains("__") && Eq(s, "getSObjectType") && T(i + 2) == ")")
+                {
+                    Put(t[i].At, t[i + 2].At + 1, "SObjectType");
+                    vals[i + 2] = Of("SObjectType");
+                    return i + 3;
                 }
 
                 if (call && !recv.IsType && type.IsSObject && Eq(s, "getSObjectType") && T(i + 2) == ")" && T(i - 1) == ".")

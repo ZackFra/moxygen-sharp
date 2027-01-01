@@ -16,6 +16,15 @@ public static class NullableEnumExtensions
 
 public partial class AggregateResult
 {
+    public Map<string, object> UserPopulatedFields() => getPopulatedFieldsAsMap();
+
+    internal static AggregateResult From(SObject record)
+    {
+        var result = new AggregateResult();
+        foreach (var field in record.getPopulatedFieldsAsMap()) result.put(field.Key, field.Value);
+        return result;
+    }
+
     // Apex treats AggregateResult as an SObject.
     public static implicit operator SObject(AggregateResult result)
     {

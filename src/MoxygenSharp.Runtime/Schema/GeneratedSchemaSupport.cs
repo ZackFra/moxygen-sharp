@@ -86,6 +86,19 @@ public static partial class SchemaCatalog
         }
     }
 
+    // Compound address fields exist wherever their components do.
+    private static void AddCompoundAddresses()
+    {
+        foreach (var type in Types.Values.ToArray())
+        {
+            var d = type.getDescribe();
+            var map = d.fields.getMap();
+            foreach (var pre in new[] { "", "Billing", "Shipping", "Mailing", "Other" })
+                if (map.containsKey(pre + "Street") && map.containsKey(pre + "City"))
+                    ExtendGenerated(d.getName(), Field(d.getName(), pre + "Address", DisplayType.ADDRESS));
+        }
+    }
+
     internal static IEnumerable<SObjectType> AllTypes() => Types.Values.ToArray();
 }
 

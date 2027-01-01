@@ -23,9 +23,12 @@ public sealed class ID : IEquatable<ID>
     public override string ToString() => shortForm ? to15() : value;
     public string toString() => value;
 
-    public bool Equals(ID other) => other != null && string.Equals(to15(), other.to15(), StringComparison.OrdinalIgnoreCase);
+    private string key;
+    // Two 18-character Ids that differ only in a non-canonical suffix are distinct.
+    private string Key => key ??= value.Length == 18 && !string.Equals(To18(value), value, StringComparison.OrdinalIgnoreCase) ? value : to15();
+    public bool Equals(ID other) => other != null && string.Equals(Key, other.Key, StringComparison.OrdinalIgnoreCase);
     public override bool Equals(object obj) => obj is ID other ? Equals(other) : obj is string s && Equals(new ID(s));
-    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(to15() ?? string.Empty);
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Key ?? string.Empty);
 
     public static bool operator ==(ID left, ID right) => Equals(left, right);
     public static bool operator !=(ID left, ID right) => !Equals(left, right);

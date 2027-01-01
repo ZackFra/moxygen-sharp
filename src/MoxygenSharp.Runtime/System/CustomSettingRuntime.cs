@@ -4,8 +4,7 @@ namespace Apex.System;
 
 // Hierarchy custom settings merge field values from organization, profile, and user rows.
 // getValues returns only the row for that owner. getInstance merges lower levels over higher ones.
-// A row whose Name is Org, and which has no SetupOwnerId, is treated as the organization default
-// so existing coverage rows keep evaluating. SetupOwnerId is the Salesforce owner when it is set.
+// A row with no SetupOwnerId is the organization default, as when Salesforce inserts one. SetupOwnerId is the Salesforce owner when it is set.
 // List custom settings are keyed by Name. getInstance(name) and getValues(name) return that row,
 // or null when the name is missing. getAll returns a map of Name to row. List rows are not merged.
 public static class CustomSettingRuntime
@@ -40,7 +39,9 @@ public static class CustomSettingRuntime
             return Copy(apiName, organizationRow);
         }
 
-        return Empty(apiName);
+        var empty = Empty(apiName);
+        empty?.put("SetupOwnerId", UserInfo.getOrganizationId());
+        return empty;
     }
 
     public static SObject GetValues(string apiName, string owner)
@@ -211,7 +212,7 @@ public static class CustomSettingRuntime
                 return row;
             }
 
-            if (organization && string.IsNullOrWhiteSpace(setupOwner) && string.Equals(name, "Org", StringComparison.OrdinalIgnoreCase))
+            if (organization && string.IsNullOrWhiteSpace(setupOwner) && !LooksLikeId(name))
             {
                 return row;
             }
@@ -245,6 +246,8 @@ public static class CustomSettingRuntime
     {
         return !string.IsNullOrWhiteSpace(value) && value.StartsWith("00e", StringComparison.OrdinalIgnoreCase);
     }
+
+    internal static bool LooksLikeId(string name) => name != null && name.Length is 15 or 18 && name.All(char.IsLetterOrDigit) && name.Any(char.IsDigit);
 
     private static bool Matches(string value, string expected)
     {

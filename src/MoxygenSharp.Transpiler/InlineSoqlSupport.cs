@@ -127,7 +127,25 @@ internal static class InlineSoqlSupport
         return $"{Carrier}([{rewritten}], {string.Join(", ", binds.Select(b => "(" + b.Expr + ")"))})";
     }
 
+    // A bind expression may continue with arithmetic or concatenation.
     private static int BindEnd(string masked, int i)
+    {
+        var end = OperandEnd(masked, i);
+        while (end > i && end < masked.Length)
+        {
+            var op = SourceScanner.NextNonSpace(masked, end);
+            if (op >= masked.Length || masked[op] is not ('+' or '-' or '*' or '/')) break;
+            var next = SourceScanner.NextNonSpace(masked, op + 1);
+            if (next >= masked.Length || !(SourceScanner.IsIdent(masked[next]) || masked[next] is '(' or '\u0001')) break;
+            var after = OperandEnd(masked, next);
+            if (after <= next) break;
+            end = after;
+        }
+
+        return end;
+    }
+
+    private static int OperandEnd(string masked, int i)
     {
         if (masked[i] == '(')
         {
@@ -166,9 +184,11 @@ internal static class InlineSoqlSupport
         return i;
     }
 
-    public static string Postprocess(string code)
+    public static string Postprocess(string code, bool user = false)
     {
-        if (code.Contains("Database.query", StringComparison.Ordinal))
+        if (user && code.Contains("Database.queryWithBinds(", StringComparison.Ordinal))
+            code = Rewrite(code, new Regex(@"(?<![\w.])(?:System\.)?Database\.queryWithBinds\("), (text, masked, m) => (m.Index + m.Length, "Soql.dynamicQueryWithBinds("));
+        if (code.Contains("Database.query", StringComparison.Ordinal) || code.Contains("Soql.dynamicQueryWithBinds", StringComparison.Ordinal))
         {
             code = RewriteDynamicSingle(code);
             code = RewriteDynamicBatchLoops(code);
@@ -245,7 +265,7 @@ internal static class InlineSoqlSupport
         });
     }
 
-    private const string DynamicQuery = @"Database\.query(?:WithBinds)?\(";
+    private const string DynamicQuery = @"(?:Database\.query(?:WithBinds)?|Soql\.dynamicQueryWithBinds)\(";
 
     private static string RewriteDynamicSingle(string code)
     {

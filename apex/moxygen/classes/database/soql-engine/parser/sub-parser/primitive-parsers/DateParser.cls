@@ -13,7 +13,7 @@ public with sharing class DateParser extends SubParser {
     public override Intermediary parse(String query) {
         query = skipWhitespace(query);
         String strValue = '';
-        while (query.length() != 0 && !isNext(query, Token.WHITESPACE)) {
+        while (query.length() != 0 && !isNext(query, Token.WHITESPACE) && !isNext(query, ')') && !isNext(query, ',')) {
             strValue += lookahead(query, 1);
             query = query.subString(1);
         }

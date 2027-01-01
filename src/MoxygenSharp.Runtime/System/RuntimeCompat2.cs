@@ -190,6 +190,8 @@ public static partial class RelationshipAccess
 
     public static T Through<T>(T parent) where T : SObject => parent ?? (T)Activator.CreateInstance(typeof(T));
 
+    public static T MxThrough<T>(this SObject record, string relationship) where T : SObject => Through<T>(record, relationship);
+
     public static SObject Through(SObject parent) => parent ?? new SObject("SObject");
 }
 

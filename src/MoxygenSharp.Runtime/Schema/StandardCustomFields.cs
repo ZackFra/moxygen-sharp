@@ -52,7 +52,7 @@ public static class StandardCustomFieldAccess
         var records = record.getSObjects(relationship);
         if (records == null)
         {
-            return null;
+            return new List<T>();
         }
 
         var result = new List<T>();

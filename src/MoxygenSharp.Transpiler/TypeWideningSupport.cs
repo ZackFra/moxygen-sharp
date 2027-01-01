@@ -1,0 +1,129 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace MoxygenSharp.Transpiler;
+
+// Apex widens some types in instanceof checks and casts: a Date is a Datetime,
+// and narrower numbers are instances of wider numeric types.
+internal static class TypeWideningSupport
+{
+    private const string Dt = @"(?:(?:global::)?Apex\.System\.)?Datetime";
+    private static readonly Regex IsDatetime = new(@"(?<=[\w)\]]\s+is\s+)" + Dt + @"\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
+    private static readonly Regex CastDatetime = new(@"\(\s*" + Dt + @"\s*\)\s*(?=[(@A-Za-z_])", RegexOptions.Compiled);
+    private static readonly Regex CastString = new(@"(?<!\btypeof\s*)\(string\)\s*(?=[(@A-Za-z_])", RegexOptions.Compiled);
+    private static readonly Regex GroupToString = new(@"\)\.ToString\(\)", RegexOptions.Compiled);
+    private static readonly Regex IsNumber = new(@"\bApexBoxing\.Plain\([^()]*\)\s+is\s+(long|decimal|double)\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
+    private static readonly Regex ParseDatetime = new(@"(?<![\w.:])(?:(?:global::)?Apex\.System\.)?Datetime\.valueOf(?<gmt>Gmt)?(?=\s*\()", RegexOptions.Compiled);
+    private static readonly Regex Ident = new(@"\G(?:global::)?@?[A-Za-z_]\w*", RegexOptions.Compiled);
+
+    public static void Apply(IEnumerable<TranspileResult> results, string ns)
+    {
+        if (ns == "Moxygen") return;
+        foreach (var r in results.Where(r => r.Success && File.Exists(r.OutputPath)))
+        {
+            var code = File.ReadAllText(r.OutputPath);
+            var updated = Rewrite(code);
+            if (updated != code) File.WriteAllText(r.OutputPath, updated);
+        }
+    }
+
+    internal static string Rewrite(string code)
+    {
+        var masked = SourceScanner.Mask(code, true);
+        var edits = new List<(int At, int Len, int Order, string Text)>();
+        foreach (Match m in IsNumber.Matches(masked))
+        {
+            var wider = m.Groups[1].Value switch
+            {
+                "long" => "(long or int)",
+                _ => "(decimal or double or long or int)",
+            };
+            edits.Add((m.Groups[1].Index, m.Groups[1].Length, 0, wider));
+        }
+        foreach (Match m in ParseDatetime.Matches(masked))
+            edits.Add((m.Index, m.Length, 0, "global::Apex.System.ApexDatetimeParse." + (m.Groups["gmt"].Success ? "Gmt" : "Local")));
+        foreach (Match m in IsDatetime.Matches(masked))
+            edits.Add((m.Index, m.Length, 0, "(global::Apex.System.Datetime or global::Apex.System.Date)"));
+        foreach (Match m in CastDatetime.Matches(masked))
+        {
+            var start = m.Index + m.Length;
+            var end = OperandEnd(masked, start);
+            if (end < 0) continue;
+            edits.Add((m.Index, m.Length, 1, "ApexCast.To<global::Apex.System.Datetime>("));
+            edits.Add((end, 0, -1 - m.Index, ")"));
+        }
+        foreach (Match m in CastString.Matches(masked))
+        {
+            var start = m.Index + m.Length;
+            var end = OperandEnd(masked, start);
+            if (end < 0) continue;
+            edits.Add((m.Index, m.Length, 1, "ApexCast.ToString("));
+            edits.Add((end, 0, -1 - m.Index, ")"));
+        }
+        // String.valueOf((cond ? a : b)) arrives as (cond ? a : b).ToString().
+        foreach (Match m in GroupToString.Matches(masked))
+        {
+            var open = OpenOf(masked, m.Index);
+            if (open < 0) continue;
+            var before = SourceScanner.PrevNonSpace(masked, open - 1);
+            if (before >= 0 && (char.IsLetterOrDigit(masked[before]) || masked[before] is '_' or '>' or ')' or ']' or '@')) continue;
+            var inner = masked.Substring(open + 1, m.Index - open - 1);
+            if (!inner.Contains('?') || inner.Contains("=>") || inner.Contains("nameof")) continue;
+            edits.Add((open, 0, 1, "global::Apex.System.ApexText.ValueOf"));
+            edits.Add((m.Index + 1, m.Length - 1, 0, ""));
+        }
+        if (edits.Count == 0) return code;
+        var sb = new StringBuilder(code.Length + 128);
+        var at = 0;
+        foreach (var e in edits.OrderBy(e => e.At).ThenBy(e => e.Order))
+        {
+            if (e.At < at) continue;
+            sb.Append(code, at, e.At - at).Append(e.Text);
+            at = e.At + e.Len;
+        }
+        return sb.Append(code, at, code.Length - at).ToString();
+    }
+
+    private static int OpenOf(string s, int close)
+    {
+        var depth = 0;
+        for (var i = close; i >= 0; i--)
+        {
+            if (s[i] == ')') depth++;
+            else if (s[i] == '(' && --depth == 0) return i;
+        }
+        return -1;
+    }
+
+    private static int OperandEnd(string s, int i)
+    {
+        int end;
+        if (s[i] == '(') end = SourceScanner.FindClose(s, i) + 1;
+        else
+        {
+            var m = Ident.Match(s, i);
+            if (!m.Success || m.Value is "new" or "await") return -1;
+            end = i + m.Length;
+        }
+        if (end <= 0) return -1;
+        while (end < s.Length)
+        {
+            var c = s[end];
+            if (c is '(' or '[')
+            {
+                var close = SourceScanner.FindClose(s, end);
+                if (close < 0) return -1;
+                end = close + 1;
+            }
+            else if (c == '.')
+            {
+                var m = Ident.Match(s, end + 1);
+                if (!m.Success) return -1;
+                end = m.Index + m.Length;
+            }
+            else if (c == '<' || (c == '?' && end + 1 < s.Length && s[end + 1] is '.' or '[')) return -1;
+            else break;
+        }
+        return end;
+    }
+}

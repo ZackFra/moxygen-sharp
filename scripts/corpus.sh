@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
-# Real-world compatibility corpus: scripts/corpus.sh [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
+# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|wide] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
 # Fetches pinned, permissively licensed Apex projects into a cache outside the repository,
 # runs `moxygen-sharp check` on each, and prints a table plus the top error clusters.
 # --run executes each project's tests with `moxygen-sharp check-run`, after dropping files
 # that do not compile and their dependents. Reports go to <cache>/run-reports.
+# --set validation uses a separate, held-out set of projects and writes its reports under
+# <cache>/validation.
+# --set blind uses another held-out set and keeps only totals: failure details are neither
+# printed nor stored. Its reports go under <cache>/blind.
+# --set wide uses the larger set listed in scripts/corpus-wide.txt and writes its reports
+# under <cache>/wide.
 # Not part of CI.
 #
 # Environment:
@@ -29,18 +35,49 @@ projects=(
   "jamessimone/apex-rollup|091cc2cd2f3cf44914df49009c61023fa0a91d91|MIT|rollup"
 )
 
-usage() { echo "Usage: scripts/corpus.sh [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
+# Held-out set for measuring generalization: business apps plus two libraries.
+validation_projects=(
+  "trailheadapps/pronto|f134da8573aaca243e19a279f13f7730eb642c52|Apache-2.0|src-base"
+  "trailheadapps/dreamhouse-lwc|f04ba00707dd602415d5545f0cb8e4685f13262b|Apache-2.0|force-app"
+  "trailheadapps/ebikes-lwc|10bb61393879f658ea611e2c516d5c16c779e1b4|CC0-1.0|force-app"
+  "trailheadapps/lwc-recipes|d8585027681f2889f154eb4e06b8071262ff682b|CC0-1.0|force-app"
+  "trailheadapps/visualforce-to-lwc|d50d26e0de9f53f0fad9ddeefc5422f9b1914ba9|CC0-1.0|force-app"
+  "sfdx-mass-action-scheduler/sfdx-mass-action-scheduler|b07f7c893be7c68d1da0e83c3d870d4e84464367|BSD-3-Clause|force-app"
+  "beyond-the-cloud-dev/soql-lib|c69626a5a7da7425d5a89384794ceef1cd259cb6|MIT|package"
+  "ChuckJonas/apex-rest-route|6fc9127fb06a325cde1f6e95f7bd2a992b820e8f|MIT|force-app"
+)
+
+# Blind set: one project per author, each well under 300 tests.
+blind_projects=(
+  "SFDO-Community/Summit-Events-App|00c091b00597390c20dc5074580360c05a7be2e6|BSD-3-Clause|force-app"
+  "forcedotcom/quiz-host-app|5c9ac2a3f9619d3f8ce55772a011701f8cdbe2e8|CC0-1.0|src"
+  "OumArbani/PSLab|1e32434c037ce7f1a9d569b9f1e47a99dc751afc|MIT|force-app"
+  "SalesforceFoundation/OutboundFundsModule|8acc96b477ee6978c90123b96408737068946b35|BSD-3-Clause|force-app"
+  "google/evolve-forms|9c1aac80477fdee5163ed9663ea70a377dec1d9a|Apache-2.0|evolve-forms"
+  "SalesforceLabs/EnhancedLightningGrid|dedec53c99b22305b33eb287bd03c6697d299a11|BSD-3-Clause|."
+  "appero-com/MyTriggers|0002cc4dba30ceeef622e88d50aba8774d877358|MIT|MyTriggers"
+  "IlyaMatsuev/Apex-GraphQL-Client|b29350eb842e73a9cd69aac0ddd4736c48a6eec6|MIT|src"
+  "apexfarm/ApexTestKit|607e6577c9c83d0dc874af83d1c67b2962508dcc|Apache-2.0|apex-test-kit"
+  "benahm/TestDataFactory|22487c80d4c188099c9964ae20087be86905aa6f|Apache-2.0|force-app"
+  "4an70m/apex-query-builder|093b658ef81f838ba50e6a3e5f0ffa9054ca4226|MIT|src"
+  "open-force/jsonparse|69da320c172da34d4112835509184a31ce500f80|MIT|."
+)
+
+usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|wide] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
 
 top=25
 list=0
 command=check
 report_dir=reports
+corpus_set=default
+out_dir=""
 extra=()
 wanted=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --top) [ $# -ge 2 ] || usage; top="$2"; shift 2 ;;
     --list) list=1; shift ;;
+    --set) [ $# -ge 2 ] || usage; corpus_set="$2"; shift 2 ;;
     --run) command=check-run; report_dir=run-reports; shift ;;
     --timeout) [ $# -ge 2 ] || usage; extra+=(--timeout "$2"); shift 2 ;;
     --transpile-timeout) [ $# -ge 2 ] || usage; extra+=(--transpile-timeout "$2"); shift 2 ;;
@@ -49,6 +86,19 @@ while [ $# -gt 0 ]; do
     *) wanted+=("$1"); shift ;;
   esac
 done
+
+case "$corpus_set" in
+  default) ;;
+  validation) projects=("${validation_projects[@]}"); out_dir=/validation ;;
+  blind) projects=("${blind_projects[@]}"); out_dir=/blind; top=0 ;;
+  wide)
+    projects=()
+    while IFS= read -r entry; do
+      case "$entry" in ''|'#'*) ;; *) projects+=("$entry") ;; esac
+    done < "$root/scripts/corpus-wide.txt"
+    out_dir=/wide ;;
+  *) usage ;;
+esac
 
 if [ "$command" = check ] && [ ${#extra[@]} -gt 0 ]; then usage; fi
 
@@ -82,7 +132,7 @@ cache="$(cd "$parent" && pwd -P)$rest"
 case "$cache/" in
   "$(cd "$root" && pwd -P)/"*) echo "The corpus cache must be outside the repository: $cache" >&2; exit 2 ;;
 esac
-mkdir -p "$cache/src" "$cache/$report_dir"
+mkdir -p "$cache/src" "$cache$out_dir/$report_dir"
 jobs_max="${MOXYGEN_CORPUS_JOBS:-4}"
 default_limit=600
 [ "$command" = check-run ] && default_limit=1800
@@ -112,9 +162,26 @@ cli="$root/src/MoxygenSharp.Cli/bin/Debug/net8.0/moxygen-sharp.dll"
 
 run_check() {
   local name="$1" dir="$2"
-  local cmd=(dotnet "$cli" "$command" "$dir" --report "$cache/$report_dir/$name.json" --top 0 ${extra[@]+"${extra[@]}"})
+  local cmd=(dotnet "$cli" "$command" "$dir" --report "$cache$out_dir/$report_dir/$name.json" --top 0 ${extra[@]+"${extra[@]}"})
   if command -v timeout >/dev/null 2>&1; then cmd=(timeout "$limit" "${cmd[@]}"); fi
-  "${cmd[@]}" > "$cache/$report_dir/$name.log" 2>&1 || echo "$command failed for $name (exit $?): $cache/$report_dir/$name.log" >&2
+  local log="$cache$out_dir/$report_dir/$name.log"
+  local code=0
+  "${cmd[@]}" > "$log" 2>&1 || code=$?
+  if [ "$corpus_set" = blind ]; then
+    rm -f "$log"
+    [ "$code" = 0 ] || echo "$command failed for $name (exit $code)" >&2
+  elif [ "$code" != 0 ]; then
+    echo "$command failed for $name (exit $code): $log" >&2
+  fi
+}
+
+# Empties the top-level arrays of a report, leaving only its summary.
+redact() {
+  awk '
+    skip { if ($0 ~ /^  \],?$/) { print head (/,$/ ? "," : ""); skip = 0 } ; next }
+    /^  "[A-Za-z]+": \[$/ { head = $0 "]"; skip = 1; next }
+    { print }
+  ' "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
 status=0
@@ -124,7 +191,7 @@ for entry in "${selected[@]}"; do
   IFS='|' read -r repo sha _ sub <<< "$entry"
   name="${repo#*/}"
   dest="$cache/src/$name-${sha:0:12}"
-  rm -f "$cache/$report_dir/$name.json"
+  rm -f "$cache$out_dir/$report_dir/$name.json"
   if ! fetch "$repo" "$sha" "$dest"; then
     echo "Could not fetch $repo@$sha" >&2
     status=1
@@ -141,17 +208,23 @@ wait
 
 reports=()
 for name in ${names[@]+"${names[@]}"}; do
-  if [ -f "$cache/$report_dir/$name.json" ]; then reports+=("$cache/$report_dir/$name.json"); else status=1; fi
+  if [ -f "$cache$out_dir/$report_dir/$name.json" ]; then reports+=("$cache$out_dir/$report_dir/$name.json"); else status=1; fi
 done
 [ ${#reports[@]} -gt 0 ] || { echo "No reports were produced" >&2; exit 1; }
 
+if [ "$corpus_set" = blind ]; then
+  for report in "${reports[@]}"; do redact "$report"; done
+fi
+
 if [ "$command" = check-run ]; then
-  dotnet "$cli" check-run --summarize "${reports[@]}" --top "$top" --report "$cache/run-summary.json"
+  dotnet "$cli" check-run --summarize "${reports[@]}" --top "$top" --report "$cache$out_dir/run-summary.json"
   echo
-  echo "Summary: $cache/run-summary.json"
+  echo "Summary: $cache$out_dir/run-summary.json"
+elif [ "$corpus_set" = blind ]; then
+  dotnet "$cli" check --summarize "${reports[@]}" --top 0 | sed '/^Top /,$d'
 else
   dotnet "$cli" check --summarize "${reports[@]}" --top "$top"
   echo
 fi
-echo "Reports: $cache/$report_dir"
+echo "Reports: $cache$out_dir/$report_dir"
 exit "$status"

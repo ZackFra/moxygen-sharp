@@ -1212,12 +1212,12 @@ public sealed class ApexBoolean : ApexValue, IEquatable<ApexBoolean>, IComparabl
     public static implicit operator bool?(ApexBoolean x) => x is null ? null : x.v;
     public static bool operator ==(ApexBoolean a, ApexBoolean b) => a is null || b is null ? a is null && b is null : a.v == b.v;
     public static bool operator !=(ApexBoolean a, ApexBoolean b) => !(a == b);
-    public static string operator +(string a, ApexBoolean b) => a + ApexBoxing.Text(b);
-    public static string operator +(ApexBoolean a, string b) => ApexBoxing.Text(a) + b;
+    public static string operator +(string a, ApexBoolean b) => a + (b is null ? "null" : b.v ? "true" : "false");
+    public static string operator +(ApexBoolean a, string b) => (a is null ? "null" : a.v ? "true" : "false") + b;
     public bool Equals(ApexBoolean o) => this == o;
     public override bool Equals(object o) => o is ApexBoolean x ? this == x : o != null && v.Equals(ApexBoxing.Unbox(o));
     public override int GetHashCode() => v.GetHashCode();
-    public override string ToString() => v.ToString();
+    public override string ToString() => v ? "true" : "false";
     public int CompareTo(ApexBoolean o) => o is null ? 1 : v.CompareTo(o.v);
     public int CompareTo(object o) => o is null ? 1 : v.CompareTo((bool)ApexBoxing.Unbox(o));
     public static bool operator true(ApexBoolean a) => V(a);

@@ -41,7 +41,9 @@ public sealed class Date : IComparable<Date>
             throw;
         }
     }
-    public static Date newInstance(int year, int month, int day) => new(new global::System.DateTime(year, month, day));
+    public static Date newInstance(int year, int month, int day) => 
+        // Out-of-range months and days roll over, as in Apex.
+        new(new global::System.DateTime(year, 1, 1).AddMonths(month - 1).AddDays(day - 1));
     public static Date valueOf(string value)
     {
         if (value != null && value.Length >= 10 && global::System.DateTime.TryParse(value.Substring(0, 10), out var parsed)) return new Date(parsed);
@@ -138,6 +140,7 @@ public sealed class Time
         return new Time(hour, min, sec, ms);
     }
     public string toString() => Hour.ToString("00") + ":" + Minute.ToString("00") + ":" + Second.ToString("00") + "." + Millisecond.ToString("000") + "Z";
+    public override string ToString() => toString();
     private int stamp() => (((Hour * 60) + Minute) * 60 + Second) * 1000 + Millisecond;
     public static bool operator ==(Time left, Time right) => left?.stamp() == right?.stamp();
     public static bool operator !=(Time left, Time right) => !(left == right);

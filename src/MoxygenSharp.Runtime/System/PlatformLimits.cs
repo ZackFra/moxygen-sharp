@@ -234,7 +234,7 @@ public static class OrgLimits
         ("HourlySyncReportRuns", 500), ("HourlyTimeBasedWorkflow", 50), ("MassEmail", 10), ("MonthlyPlatformEvents", 750000),
         ("MonthlyPlatformEventsUsageEntitlement", 750000), ("Package2VersionCreates", 6), ("Package2VersionCreatesWithoutValidation", 500),
         ("PermissionSets", 1500), ("PlatformEventTriggersWithParallelProcessing", 5), ("PrivateConnectOutboundCalloutHourlyLimitMB", 0),
-        ("PublishCallbackUsageInApex", 524288000), ("SingleEmail", 15), ("StreamingApiConcurrentClients", 20)
+        ("PublishCallbackUsageInApex", 524288000), ("SingleEmail", Messaging.SingleEmailLimit), ("StreamingApiConcurrentClients", 20)
     };
 
     public static List<OrgLimit> getAll() => new(Known.Select(k => new OrgLimit(k.Name, k.Limit, Usage(k.Name))));
@@ -250,6 +250,7 @@ public static class OrgLimits
     {
         "DailyAsyncApexExecutions" => () => AsyncRuntime.TrackedJobs.Count,
         "HourlyPublishedPlatformEvents" => () => EventBusRuntime.Published,
+        "SingleEmail" => () => Messaging.SingleEmailUsed,
         _ => null
     };
 }

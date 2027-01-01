@@ -143,7 +143,7 @@ public static class ApprovalRuntime
     }
 
     public static List<T> Children<T>(List<SObject> records) where T : SObject =>
-        records == null ? null : new List<T>(records.OfType<T>());
+        records == null ? new List<T>() : new List<T>(records.OfType<T>());
 
     internal static List<Approval.ProcessResult> Process(IReadOnlyList<Approval.ProcessRequest> requests, bool allOrNone)
     {

@@ -239,7 +239,7 @@ public partial class RestRequest
 
 public partial class RestResponse
 {
-    public int statusCode { get; set; }
+    public int? statusCode { get; set; }
     public Blob responseBody { get; set; }
     public Map<string, string> headers { get; } = new();
 }
@@ -253,6 +253,7 @@ public static class RestContext
 public static partial class Network
 {
     public static ID getNetworkId() => null;
+    public static PageReference communitiesLanding() => new PageReference("");
 }
 
 public static class FeatureManagement

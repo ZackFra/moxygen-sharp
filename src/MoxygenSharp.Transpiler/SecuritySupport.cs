@@ -92,6 +92,15 @@ public static class SecuritySupport
             }
         }
 
+        foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*.customPermission-meta.xml", SearchOption.AllDirectories)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+        {
+            var name = Path.GetFileName(file)[..^".customPermission-meta.xml".Length];
+            if (name.Length == 0 || !seen.Add("custom:" + name)) continue;
+            var root = XDocument.Load(file).Root;
+            string Read(string element) => root?.Elements().FirstOrDefault(e => e.Name.LocalName == element)?.Value;
+            calls.AppendLine($"        CustomPermissionRuntime.Declare({Quote(name)}, {Quote(Read("label") ?? name)}, {(Read("description") is { } text ? Quote(text) : "null")});");
+        }
+
         if (calls.Length == 0) return null;
         return "using System.Runtime.CompilerServices;\nusing Apex.System;\n\n" +
             "internal static class MoxygenSecurityRegistration\n{\n" +

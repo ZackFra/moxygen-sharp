@@ -31,7 +31,7 @@ public partial class Account : SObject
     {
         if (records == null)
         {
-            return null;
+            return new Apex.System.List<T>();
         }
 
         var result = new Apex.System.List<T>();

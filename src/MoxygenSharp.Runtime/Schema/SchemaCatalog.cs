@@ -93,6 +93,7 @@ public static partial class SchemaCatalog
         RegisterApprovalObjects();
         RegisterSecurityObjects();
         RegisterGeneratedSchema();
+        AddCompoundAddresses();
     }
 
     public static Map<string, SObjectType> GlobalDescribe()
@@ -115,6 +116,7 @@ public static partial class SchemaCatalog
             return null;
         }
 
+        if (apiName is "LocationSObject" or "AddressSObject") apiName = apiName.Substring(0, apiName.Length - 7);
         if (Types.TryGetValue(apiName, out var type))
         {
             return type;
@@ -275,6 +277,8 @@ public static partial class SchemaCatalog
 
         prefix ??= Types.TryGetValue(apiName, out var existing) ? existing.getDescribe().getKeyPrefix() : NextCustomPrefix();
         var fields = CommonFields(apiName).Concat(new[] { Field(apiName, "Name", DisplayType.STRING) });
+        if (apiName.EndsWith("__e", StringComparison.OrdinalIgnoreCase))
+            fields = fields.Concat(new[] { Field(apiName, "ReplayId", DisplayType.STRING), Field(apiName, "EventUuid", DisplayType.STRING) });
         if (apiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
             fields = fields.Concat(new[] { "DeveloperName", "MasterLabel", "Label", "QualifiedApiName", "NamespacePrefix" }.Select(n => Field(apiName, n, DisplayType.STRING)));
         if (extraFields != null)
@@ -294,7 +298,8 @@ public static partial class SchemaCatalog
         foreach (var childType in Types.Values.ToArray())
         {
             var childName = childType.ToString();
-            if (string.IsNullOrWhiteSpace(childName) || (!childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !childName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && !HasStandardCustomFields(childName)))
+            var metadata = childName?.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) == true;
+            if (string.IsNullOrWhiteSpace(childName) || (!metadata && !childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !HasStandardCustomFields(childName)))
             {
                 continue;
             }
@@ -316,6 +321,7 @@ public static partial class SchemaCatalog
 
                 foreach (var parentName in (field.MetadataReferenceTo() ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
+                    if (metadata && !parentName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase)) continue;
                     if (!Types.TryGetValue(parentName, out var parentType))
                     {
                         continue;
@@ -674,7 +680,7 @@ public static partial class SchemaCatalog
     {
         Field("Opportunity", "Name", DisplayType.STRING, nillable: false),
         Field("Opportunity", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
-        Field("Opportunity", "StageName", DisplayType.PICKLIST, nillable: false),
+        Field("Opportunity", "StageName", DisplayType.PICKLIST, nillable: false) with { PicklistValues = new[] { "Prospecting", "Qualification", "Needs Analysis", "Value Proposition", "Id. Decision Makers", "Perception Analysis", "Proposal/Price Quote", "Negotiation/Review", "Closed Won", "Closed Lost" } },
         Field("Opportunity", "CloseDate", DisplayType.DATE, nillable: false),
         Field("Opportunity", "Amount", DisplayType.CURRENCY),
         Field("Opportunity", "Probability", DisplayType.PERCENT),
@@ -864,7 +870,7 @@ public static partial class SchemaCatalog
     {
         Field("OpportunityContactRole", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
         Field("OpportunityContactRole", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
-        Field("OpportunityContactRole", "Role", DisplayType.PICKLIST),
+        Field("OpportunityContactRole", "Role", DisplayType.PICKLIST) with { PicklistValues = new[] { "Business User", "Decision Maker", "Economic Buyer", "Economic Decision Maker", "Evaluator", "Executive Sponsor", "Influencer", "Technical Buyer", "Other" } },
         Field("OpportunityContactRole", "IsPrimary", DisplayType.BOOLEAN)
     }).ToArray();
 

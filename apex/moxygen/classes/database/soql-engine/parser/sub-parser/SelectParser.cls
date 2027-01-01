@@ -51,7 +51,7 @@ public with sharing class SelectParser extends SubParser {
         query = skipWhitespace(query);
         Intermediary selectExpr;
 
-        if (isNext(query, Token.XTYPEOF)) {
+        if (isNextKeyword(query, Token.XTYPEOF)) {
             selectExpr = parseTypeOf(query);
             query = selectExpr.subquery;
         } else if (isAggregateFunc(query)) {
@@ -102,7 +102,7 @@ public with sharing class SelectParser extends SubParser {
     private Intermediary parseFieldListWithAliases(String query) {
         query = skipWhitespace(query);
         Intermediary nextItem;
-        if (isNext(query, Token.XTYPEOF)) {
+        if (isNextKeyword(query, Token.XTYPEOF)) {
             nextItem = parseTypeOf(query);
             query = nextItem.subquery;
         } else if (isAggregateFunc(query)) {
@@ -255,7 +255,7 @@ public with sharing class SelectParser extends SubParser {
 
     private Intermediary parseTypeOf(String query) {
         query = skipWhitespace(query);
-        if (!isNext(query, Token.XTYPEOF)) {
+        if (!isNextKeyword(query, Token.XTYPEOF)) {
             return null;
         }
 

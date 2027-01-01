@@ -26,6 +26,7 @@ internal static class CorpusApiSupport
 
     private static readonly (Regex Pattern, string Replacement)[] Rewrites =
     {
+        (new Regex(@"(?<![\w\.])Metadata\s*\.\s*Metadata\b", RegexOptions.IgnoreCase), "Metadata.MetadataComponent"),
         (new Regex(@"(?<![\w\.])schema\s*\.\s*fieldset\b", RegexOptions.IgnoreCase), "Schema.FieldSet"),
         (new Regex(@"(?<![\w\.])schema\s*\.\s*fieldsetmember\b", RegexOptions.IgnoreCase), "Schema.FieldSetMember"),
         (new Regex(@"(?<![\w\.])schema\s*\.\s*sobjectdescribeoptions\b", RegexOptions.IgnoreCase), "SObjectDescribeOptions"),

@@ -54,11 +54,11 @@ public with sharing class GroupByParser extends SubParser {
         query = skipWhitespace(query);
 
         Intermediary fieldList;
-        if (isNext(query, Token.ROLLUP)) {
+        if (isNextKeyword(query, Token.ROLLUP)) {
             throw new ParsingException(
                 'GROUP BY ROLLUP is not supported by the mock SOQL parser'
             );
-        } else if (isNext(query, Token.CUBE)) {
+        } else if (isNextKeyword(query, Token.CUBE)) {
             throw new ParsingException(
                 'GROUP BY CUBE is not supported by the mock SOQL parser'
             );

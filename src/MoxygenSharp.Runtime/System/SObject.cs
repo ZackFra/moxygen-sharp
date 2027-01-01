@@ -109,6 +109,9 @@ public partial class SObject
         }
 
         if (fields.TryGetValue(fieldName, out var value)) return Coerce(fieldName, value);
+        // Unset custom metadata checkboxes read as false without being populated.
+        if (ApiName != null && ApiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
+            return SoqlCompat.Field(ApiName, fieldName)?.getType() == DisplayType.BOOLEAN ? false : null;
         return fieldName.EndsWith("Address", StringComparison.OrdinalIgnoreCase) ? Address.Lookup(this, fieldName) : null;
     }
 
@@ -165,12 +168,19 @@ public partial class SObject
             fieldName.EndsWith("Date", StringComparison.OrdinalIgnoreCase) ||
             fieldName.EndsWith("DateTime", StringComparison.OrdinalIgnoreCase))
         {
-            if (display == DisplayType.DATE || (text.Length == 10 && text[4] == '-'))
+            try
             {
-                return Date.valueOf(text);
-            }
+                if (display == DisplayType.DATE || (text.Length == 10 && text[4] == '-'))
+                {
+                    return Date.valueOf(text);
+                }
 
-            return Datetime.valueOf(text);
+                return Datetime.valueOf(text);
+            }
+            catch (TypeException) when (display is DisplayType.DATE or DisplayType.DATETIME)
+            {
+                throw new SObjectException("Illegal assignment from String to " + (display == DisplayType.DATE ? "Date" : "Datetime"));
+            }
         }
 
         if (display is DisplayType.REFERENCE or DisplayType.ID && text.Length is 15 or 18)
@@ -269,11 +279,28 @@ public partial class SObject
     public Map<string, object> getPopulatedFieldsAsMap()
     {
         var map = new Map<string, object>();
+        Map<string, SObjectField> schema = null;
         foreach (var pair in fields)
         {
-            map.put(pair.Key, pair.Value);
+            var key = pair.Key;
+            // The query engine can hand back lowercased field names.
+            if (!key.Any(char.IsUpper) && ApiName != null && ApiName != "AggregateResult" && SchemaCatalog.Contains(ApiName))
+            {
+                schema ??= SchemaCatalog.GetType(ApiName).getDescribe().fields.getMap();
+                key = schema.get(key)?.getDescribe().getName() ?? key;
+            }
+            map.put(key, pair.Value);
         }
 
+        return map;
+    }
+
+    // Apex includes populated parent relationships and child subqueries.
+    public Map<string, object> UserPopulatedFields()
+    {
+        var map = getPopulatedFieldsAsMap();
+        foreach (var pair in parents) if (pair.Value != null) map.put(pair.Key, pair.Value);
+        foreach (var pair in children) if (pair.Value != null && pair.Value.Count > 0) map.put(pair.Key, pair.Value);
         return map;
     }
 
@@ -282,6 +309,7 @@ public partial class SObject
     public IEnumerable<KeyValuePair<string, List<SObject>>> GetChildren() => children;
 
     public bool isSet(string fieldName) => fields.ContainsKey(fieldName);
+    public bool isSet(SObjectField field) => isSet(field.getDescribe().getName());
     public void clear() { CheckWritable(); fields.Clear(); }
 
     public override string ToString() => ApiName + ":" + (Id?.ToString() ?? "null");

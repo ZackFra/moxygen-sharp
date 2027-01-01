@@ -64,6 +64,8 @@ public static partial class String
     public static bool isNotBlank(string value) => !isBlank(value);
     public static bool isEmpty(string value) => string.IsNullOrEmpty(value);
     public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
+    public static string join(Set<string> values, string separator) => join<string>(values, separator);
+    public static string join(Iterable<string> values, string separator) => global::System.String.Join(separator, values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<string>());
     public static string escapeSingleQuotes(string value) => value?.Replace("'", "\\'");
     public static string format(string pattern, List<object> args) => MessageFormat.Format(pattern, args);
 }
@@ -150,6 +152,10 @@ public static partial class UserInfo
 // SetupEntityAccess row for that CustomPermission. Names match case-insensitively.
 public static class CustomPermissionRuntime
 {
+    private static readonly Dictionary<string, (string Label, string Description)> Declared = new(StringComparer.OrdinalIgnoreCase);
+    public static IReadOnlyDictionary<string, (string Label, string Description)> Declarations => Declared;
+    public static void Declare(string name, string label, string description) => Declared[name] = (label, description);
+
     private static readonly HashSet<string> Assigned = new(StringComparer.OrdinalIgnoreCase);
 
     public static bool Has(string name)
@@ -431,7 +437,7 @@ public partial class System
     public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
     public static ID enqueueJob(Queueable job, int delayMinutes)
     {
-        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, job?.GetType().Name, "execute");
+        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, AsyncRuntime.JobClassName(job), null);
         Limits.recordQueueable();
         AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => CorpusApiRuntime.RunQueueable(job, jobId)));
         return jobId.AsShort();
@@ -475,7 +481,7 @@ public partial class System
     public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
 }
 
-public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST, NONE, INTERNAL }
+public enum LoggingLevel { NONE, INTERNAL, FINEST, FINER, FINE, DEBUG, INFO, WARN, ERROR }
 
 
 public static partial class Assert

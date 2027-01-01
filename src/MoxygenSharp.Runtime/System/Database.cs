@@ -25,6 +25,7 @@ public static class LocalDatabase
 
 public class QueryRows : List<SObject>
 {
+    internal string QueriedType;
     public QueryRows() { }
     public QueryRows(IEnumerable<SObject> items) : base(items) { }
 
@@ -62,13 +63,21 @@ public partial class Database
     {
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         query = SecurityEnforcement.Prepare(query, accessLevel);
-        var rows = LocalDatabase.QueryHandler(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? new List<SObject>();
+        var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
+        List<SObject> rows;
+        try { rows = LocalDatabase.QueryHandler(query, unbound) ?? new List<SObject>(); }
+        catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
+        {
+            var aggregates = new QueryRows();
+            foreach (var row in aggregateQueryWithBinds(query, binds)) aggregates.add(row);
+            return aggregates;
+        }
         ConfigCompat.RecordQuery(query, rows.size());
         ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
         SObject.MarkQueried(query, rows);
-        return new QueryRows(rows);
+        return new QueryRows(rows) { QueriedType = rows.size() == 0 ? SoqlCompat.Parse(query)?.From : null };
     }
 
     public static List<AggregateResult> aggregateQuery(string query) => aggregateQueryWithBinds(query, new Map<string, object>());
@@ -116,7 +125,8 @@ public partial class Database
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
+        DmlErrors.CheckInsert(records, allOrNone);
         return SaveHolidays(records, allOrNone, updating: false, (ready, flag) =>
         {
             if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
@@ -143,7 +153,7 @@ public partial class Database
     public static List<SaveResult> update(List<SObject> records) => update(records, true);
     public static List<SaveResult> update(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckUpdate(records, allOrNone);
         return DmlErrors.Run("Update", records, () => UpdateWithoutLimits(records, allOrNone));
     }
@@ -171,9 +181,35 @@ public partial class Database
             var field = externalIdField.Substring(externalIdField.LastIndexOf('.') + 1);
             if (!string.Equals(field, "Id", StringComparison.OrdinalIgnoreCase))
             {
-                foreach (var record in records)
+                var missing = new bool[records.Count];
+                var any = false;
+                for (var i = 0; i < records.Count; i++)
                 {
+                    var record = records[i];
+                    if (record != null && record.Id != null && record.isSet(field) && record.get(field) == null)
+                    {
+                        if (allOrNone) throw new DmlException("Upsert failed. First exception on row " + i + "; first error: MISSING_ARGUMENT, " + field + " not specified: []");
+                        missing[i] = any = true;
+                        continue;
+                    }
                     ResolveExternalId(record, field);
+                }
+
+                if (any)
+                {
+                    var kept = new List<SObject>(records.Where((_, i) => !missing[i]));
+                    var saved = upsert(kept, false);
+                    if (kept.Count == 0) Limits.recordDml(records.Count); else Limits.AddDmlRows(records.Count - kept.Count);
+                    var merged = new List<UpsertResult>();
+                    var cursor = 0;
+                    for (var i = 0; i < records.Count; i++)
+                    {
+                        if (!missing[i]) { merged.add(saved.get(cursor++)); continue; }
+                        var failed = new UpsertResult { success = false };
+                        failed.errors.add(new Error { statusCode = "MISSING_ARGUMENT", message = field + " not specified" });
+                        merged.add(failed);
+                    }
+                    return merged;
                 }
             }
         }
@@ -199,7 +235,7 @@ public partial class Database
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         if (records != null)
         {
             foreach (var record in records)
@@ -239,7 +275,7 @@ public partial class Database
     public static List<DeleteResult> delete(List<SObject> records) => delete(records, true);
     public static List<DeleteResult> delete(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckDelete(records, allOrNone);
         return DmlErrors.Run("Delete", records, () => TriggerDispatcher.Delete(records, allOrNone, DataCompatRuntime.Delete));
     }
@@ -248,7 +284,7 @@ public partial class Database
     public static List<UndeleteResult> undelete(List<SObject> records) => undelete(records, true);
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         return TriggerDispatcher.Undelete(records, allOrNone, DataCompatRuntime.Undelete);
     }
     public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(LocalDatabase.GetById(id), allOrNone);
@@ -270,9 +306,9 @@ public partial class Database
         public string message { get; set; }
         public string statusCode { get; set; }
         public string getMessage() => message;
-        private List<string> errorFields;
-        internal void AddField(string field) => (errorFields ??= new List<string>()).add(field);
-        public List<string> getFields() => errorFields == null ? new() : new List<string>(errorFields);
+        public List<string> fields { get; set; } = new();
+        internal void AddField(string field) => (fields ??= new List<string>()).add(field);
+        public List<string> getFields() => fields == null ? new() : new List<string>(fields);
         public string getStatusCode() => statusCode;
     }
 
@@ -739,7 +775,7 @@ public partial class Database
     public static ID executeBatch(object batch, int? scope) => executeBatch(batch, scope ?? 200);
     public static ID executeBatch(object batch, int scope)
     {
-        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, batch?.GetType().Name, null);
+        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
         Limits.recordQueueable();
         AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));
         return jobId;
@@ -765,13 +801,14 @@ public partial class Database
         AsyncRuntime.Run(AsyncJobKind.Batch, () => CorpusApiRuntime.RunBatch(batch, jobId, () =>
         {
             var context = new JobContext(jobId);
-            var start = batch.GetType().GetMethod("start")?.Invoke(batch, new object[] { context });
+            var start = AsyncCompat.BatchMethod(batch, "start")?.Invoke(batch, new object[] { context });
             var rows = AsyncCompat.BatchRows(start);
-            var execute = batch.GetType().GetMethod("execute");
+            var execute = AsyncCompat.BatchMethod(batch, "execute");
             var size = scope <= 0 ? 200 : scope;
             AsyncCompat.RunChunks(batch, context, execute, rows, size);
 
-            batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
+            AsyncRuntime.StampCompletion(jobId);
+            AsyncCompat.BatchMethod(batch, "finish")?.Invoke(batch, new object[] { context });
         }));
     }
 

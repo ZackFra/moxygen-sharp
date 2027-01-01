@@ -165,6 +165,41 @@ internal static class RuntimeCompatSupport
                 edits.Add((name.Index, name.Length, Rt + "ApexIterable.Concat(" + name.Value + ")"));
             }
 
+            // A List<SObject> built in Apex has no SObjectType.
+            foreach (Match m in Regex.Matches(masked, @"\bnew\s+List<SObject>\s*(?=[({])"))
+            {
+                var end = SourceScanner.FindClose(masked, m.Index + m.Length);
+                if (end < 0) continue;
+                var next = SourceScanner.NextNonSpace(masked, end + 1);
+                if (next < masked.Length && masked[next] == '{') end = SourceScanner.FindClose(masked, next);
+                if (end < 0) continue;
+                edits.Add((m.Index, 0, Rt + "GenericRows.Of("));
+                edits.Insert(0, (end + 1, 0, ")"));
+            }
+
+            // An Id held as Object can be cast to String.
+            foreach (Match m in Regex.Matches(masked, @"(?<![\w)\]])\(string\)\s*(?=(?:this\.)?@?\w+(?:\.@?\w+)*\.get\()"))
+            {
+                var start = m.Index + m.Length;
+                var end = SourceScanner.FindClose(masked, masked.IndexOf('(', start));
+                if (end < 0) continue;
+                var next = SourceScanner.NextNonSpace(masked, end + 1);
+                if (next < masked.Length && masked[next] is '.' or '[' or '?' or '(') continue;
+                edits.Add((m.Index, m.Length, Rt + "GenericRows.Text("));
+                edits.Insert(0, (end + 1, 0, ")"));
+            }
+
+            // Integer.valueOf(Object) returns null for null.
+            foreach (Match m in Regex.Matches(masked, @"(?<![=!<>])=\s*(?<call>Integer\.valueOf)\("))
+            {
+                var end = SourceScanner.FindClose(masked, m.Index + m.Length - 1);
+                if (end < 0) continue;
+                var next = SourceScanner.NextNonSpace(masked, end + 1);
+                if (next >= masked.Length || masked[next] != ';') continue;
+                var call = m.Groups["call"];
+                edits.Add((call.Index, call.Length, Rt + "GenericRows.Int"));
+            }
+
             // An Id is also an instance of String.
             if (!Regex.IsMatch(masked, @"\bis\s+ID\b"))
                 foreach (Match m in Regex.Matches(masked, @"(?<=[\w)\]]\s+is\s+)string\b(?!\s*(?:[\[?@A-Za-z_]))"))
@@ -266,11 +301,14 @@ internal static class RuntimeCompatSupport
         return masked.Length;
     }
 
-    public static string EmitSources(List<string> classFiles, List<string> sources)
+    public static string EmitSources(List<string> classFiles, List<string> sources, List<string> triggerFiles)
     {
-        if (!sources.Take(classFiles.Count).Any(s => s.Contains("ApexClass", StringComparison.OrdinalIgnoreCase))) return null;
         var bodies = new Dictionary<string, string>();
-        for (var i = 0; i < classFiles.Count; i++) bodies[Path.GetFileNameWithoutExtension(classFiles[i])] = sources[i];
+        if (sources.Take(classFiles.Count).Any(s => s.Contains("ApexClass", StringComparison.OrdinalIgnoreCase)))
+            for (var i = 0; i < classFiles.Count; i++) bodies[Path.GetFileNameWithoutExtension(classFiles[i])] = sources[i];
+        if (sources.Take(classFiles.Count).Any(s => s.Contains("ApexTrigger", StringComparison.OrdinalIgnoreCase)))
+            for (var i = 0; i < triggerFiles.Count; i++) bodies[Path.GetFileName(triggerFiles[i])] = sources[classFiles.Count + i];
+        if (bodies.Count == 0) return null;
         using var buffer = new MemoryStream();
         using (var zip = new GZipStream(buffer, CompressionLevel.Fastest, true)) zip.Write(JsonSerializer.SerializeToUtf8Bytes(bodies));
         return "internal static class MoxygenApexSources\n{\n    [global::System.Runtime.CompilerServices.ModuleInitializer]\n    internal static void Register() => " +

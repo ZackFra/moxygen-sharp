@@ -35,6 +35,8 @@ public static class ApexTranspiler
     public static string ConvertToCSharp(string apexCode, string ns)
     {
         RegisterCanonicalTypes(StandardTypeNames);
+        apexCode = MultilineStringSupport.Rewrite(apexCode);
+        apexCode = LanguageFormsSupport.RenameSharingMethods(apexCode, ns);
         apexCode = NameResolutionSupport.Preprocess(ClassStructureSupport.Preprocess(apexCode, ns), ns);
         apexCode = StdlibCompatSupport.Preprocess(CorpusApiSupport.Preprocess(apexCode, ns), ns);
         apexCode = AsyncCompatSupport.Preprocess(apexCode, ns);
@@ -42,7 +44,7 @@ public static class ApexTranspiler
         return ConfigCompatSupport.Postprocess(SecuritySupport.Postprocess(SoqlCompatSupport.Convert(apexCode, ns, prepared => DataCompatSupport.Convert(prepared, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
         var generated = ClassStructureSupport.Generate(PlatformCompatSupport.Preprocess(apexCode, ns), ns);
-        return NameResolutionSupport.Postprocess(FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(StdlibCompatSupport.FixInitializers(PostProcess(generated), ns)))), ns); }))));
+        return NameResolutionSupport.Postprocess(FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(StdlibCompatSupport.FixInitializers(PostProcess(generated), ns), ns != "Moxygen"))), ns); }))));
     }
 
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
@@ -56,7 +58,7 @@ public static class ApexTranspiler
         var roots = SourceRoots(apexDir).ToList();
         var classFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.cls", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
         var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
-        var apexSources = classFiles.Concat(triggerFiles).Select(File.ReadAllText).ToList();
+        var apexSources = classFiles.Concat(triggerFiles).Select(f => LanguageFormsSupport.RenameSharingMethods(MultilineStringSupport.Rewrite(File.ReadAllText(f)), ns)).ToList();
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
         if (ns != "Moxygen") { CustomObjectSupport.AddShares(customObjects, roots, apexSources); DataWeaveSupport.Begin(roots, apexSources); NameResolutionSupport.ExtendRuntime(); }
         ClassStructureSupport.Begin(apexSources, ns);
@@ -105,7 +107,7 @@ public static class ApexTranspiler
 
             try
             {
-                var rewritten = TriggerSupport.Rewrite(File.ReadAllText(file));
+                var rewritten = TriggerSupport.Rewrite(MultilineStringSupport.Rewrite(File.ReadAllText(file)));
                 triggers.Add(rewritten);
                 var csharp = ConvertToCSharp(rewritten.ClassSource, ns);
                 File.WriteAllText(output, csharp);
@@ -153,10 +155,12 @@ public static class ApexTranspiler
         NameResolutionSupport.End();
         CovarianceSupport.Postprocess(results, ns);
         RuntimeCompatSupport.Postprocess(results, ns);
-        WriteOrDelete(Path.Combine(csharpDir, "MoxygenApexSources.cs"), ns == "Moxygen" ? null : RuntimeCompatSupport.EmitSources(classFiles, apexSources));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenApexSources.cs"), ns == "Moxygen" ? null : RuntimeCompatSupport.EmitSources(classFiles, apexSources, triggerFiles));
         NullablePrimitiveSupport.Apply(results, ns);
+        TypeWideningSupport.Apply(results, ns);
         KeywordMemberSupport.Apply(results, ns);
         CovarianceSupport.MakeEnumsNullable(results, ns);
+        ApexSemanticsSupport.Apply(results, ns);
         return results;
     }
 
@@ -366,7 +370,7 @@ public static class ApexTranspiler
                 code = SourceScanner.Apply(code, Regex.Matches(SourceScanner.Mask(code, true), @"\bTrigger\.new\b").Select(m => (m.Index, m.Length, "Trigger.@new")).ToList());
             if (code.Contains("Database.Batchable<"))
             {
-                code = Regex.Replace(code, @"public\s+[\w.<>,]+\s+start\(Database\.BatchableContext", "public object start(Database.BatchableContext");
+                code = Regex.Replace(code, @"public\s+[\w.]+(?:<[\w.<>,\s]+>)?\s+start\(Database\.BatchableContext", "public object start(Database.BatchableContext");
             }
 
             code = RewriteFutureMethods(code);

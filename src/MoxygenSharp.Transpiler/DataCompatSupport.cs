@@ -11,6 +11,7 @@ internal static class DataCompatSupport
     private static readonly Regex InlineQuery = new(@"(?<![\w\.])Soql\.(?:query<(?<type>[\w\.]+)>|(?<agg>queryAggregate))\(@""", RegexOptions.Compiled);
     private static readonly Regex DynamicQuery = new(@"(?<![\w\.])(?:System\.)?(?:Database\s*\.\s*(?<fn>query|countQuery|getQueryLocator)|Search\s*\.\s*(?<fn>query|find))\s*\(", I);
     private static readonly Regex GlobalDescribe = new(@"(?<![\w\.])Schema\s*\.\s*getGlobalDescribe\s*\(", I);
+    private static readonly Regex DescribeMap = new(@"(?<=\.)(?:fields|fieldSets)\s*\.\s*(getMap)\s*\(\s*\)(?!\s*\.\s*get\s*\(\s*\u0001)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex DescribeToken = new(@"(?<![\w\.])SObjectType\s*\.\s*(?<obj>[A-Za-z_]\w*)\b(?!\s*\()", RegexOptions.Compiled);
     private static readonly Regex DescribeField = new(@"\G\s*\.\s*fields\s*\.\s*(?<field>[A-Za-z_]\w*)\b(?!\s*\()", I);
     private static readonly Regex AggregateCall = new(@"(?<![\w\.])(COUNT_DISTINCT|COUNT|SUM|AVG|MIN|MAX|GROUPING)\s*\(", I);
@@ -101,6 +102,12 @@ internal static class DataCompatSupport
         {
             code = SourceScanner.Apply(code, GlobalDescribe.Matches(SourceScanner.Mask(code, true))
                 .Select(m => (m.Index, m.Length, "Schema.UserGlobalDescribe(")).ToList());
+        }
+
+        if (code.Contains("getMap", StringComparison.Ordinal))
+        {
+            code = SourceScanner.Apply(code, DescribeMap.Matches(SourceScanner.Mask(code, true))
+                .Select(m => (m.Groups[1].Index, m.Groups[1].Length, "UserMap")).ToList());
         }
 
         if (!code.Contains("SObjectType", StringComparison.Ordinal)) return code;
@@ -339,7 +346,9 @@ internal static class DataCompatSupport
         {
             CollectLocals(masked, braces[b], at, locals);
             var (header, start) = Header(masked, braces[b]);
-            var open = header.IndexOf('(');
+            // Skip attributes such as [SuppressWarnings("...")].
+            var lead = Regex.Match(header, @"^\s*(\[[^\]]*\]\s*)*").Length;
+            var open = header.IndexOf('(', lead);
             if (open < 0 || (b < classIndex - 1 && !Regex.IsMatch(header, @"^\s*(?:else\s+)?(?:foreach|for|catch)\s*\("))) continue;
             var close = SourceScanner.FindClose(masked, start + open);
             if (close < 0) continue;

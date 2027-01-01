@@ -127,7 +127,7 @@ public with sharing class HavingParser extends SubParser {
         query = consume(query, Token.LPAREN);
         Intermediary subExpr = parseHavingConditionalExpr(query);
         query = subExpr.subquery;
-        query = consume(query, Token.RPAREN);
+        query = consume(skipWhitespace(query), Token.RPAREN);
         return new Intermediary(
             new NodeBuilder()
                 .setId(NodeType.CONDITONAL_SUBEXPRESSION)
@@ -145,7 +145,7 @@ public with sharing class HavingParser extends SubParser {
      * @exception ParsingException
      */
     private Intermediary parseHavingConditionalOperationExpr(String query) {
-        if (isNext(query, Token.XNOT)) {
+        if (isNextKeyword(query, Token.XNOT)) {
             return parseHavingNot(query);
         }
         Intermediary nextItem;

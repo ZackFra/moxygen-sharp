@@ -118,6 +118,7 @@ internal sealed partial class StandardFieldRewriter
         foreach (var (file, code) in candidates)
         {
             var updated = rewriter.relPattern.IsMatch(code) ? rewriter.RewriteRelFile(code) : code;
+            updated = rewriter.RewriteNullFieldReads(updated);
             updated = rewriter.InitLocals(updated);
             updated = rewriter.RewriteRelInitializers(updated, 0);
             if (updated != code) File.WriteAllText(file, updated);
@@ -222,7 +223,9 @@ internal sealed partial class StandardFieldRewriter
                     : AssignedTo(masked, start, after, rel.Target);
             }
             else needed = false;
-            var through = !safe && !rel.Children && next.Success && ReadsThrough(masked, rel.Target, after);
+            var through = !rel.Children && next.Success && ReadsThrough(masked, rel.Target, after);
+            // A safe-navigated chain still reads null through a missing parent.
+            if (safe && through && !needed && next.Value.TrimStart().StartsWith('?')) through = false;
             if (!needed)
             {
                 if (!through) continue;
@@ -237,7 +240,7 @@ internal sealed partial class StandardFieldRewriter
             {
                 // Keep null propagation for the rest of the chain.
                 opens.Add((start, after, ""));
-                closes.Add((end + 1, start, $"?.{(rel.Children ? "MxChildren" : "MxParent")}<{target}>(\"{rel.Name}\")"));
+                closes.Add((end + 1, start, $"?.{(rel.Children ? "MxChildren" : through ? "MxThrough" : "MxParent")}<{target}>(\"{rel.Name}\")"));
             }
             else
             {

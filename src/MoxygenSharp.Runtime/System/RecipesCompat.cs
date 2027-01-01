@@ -29,6 +29,16 @@ internal static class DmlErrors
         }
     }
 
+    public static void CheckInsert(List<SObject> records, bool allOrNone)
+    {
+        if (!allOrNone || records == null) return;
+        for (var i = 0; i < records.Count; i++)
+            if (records[i]?.ApiName == "ContentVersion" && records[i].GetStoredField("VersionData") is Blob data && data.bytes().Length == 0)
+                throw Fail("Insert", i, null, StatusCode.REQUIRED_FIELD_MISSING, "Required fields are missing: [VersionData]");
+            else if (records[i]?.ApiName == "ContentVersion" && records[i].GetStoredField("PathOnClient") is string { Length: 0 })
+                throw Fail("Insert", i, null, StatusCode.REQUIRED_FIELD_MISSING, "Required fields are missing: [PathOnClient]");
+    }
+
     public static void CheckUpdate(List<SObject> records, bool allOrNone)
     {
         if (!allOrNone || records == null || CorpusApiRuntime.IsDeletedHandler == null) return;

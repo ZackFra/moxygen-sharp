@@ -161,6 +161,8 @@ public partial class Type
     internal static string LiteralName(ClrType type) =>
         type == typeof(int) ? "Integer" : type == typeof(long) ? "Long" :
         type.DeclaringType?.Name == "MoxygenFlowInterviews" ? (type.IsDefined(typeof(MissingFlowAttribute), false) ? "Flow.Interview" : "Flow.Interview." + type.Name) :
+        type.DeclaringType == typeof(Database) ? "Database." + type.Name :
+        type.Assembly == typeof(Type).Assembly && typeof(Exception).IsAssignableFrom(type) ? ApexExceptions.TypeName(type) :
         type.IsNested && type.Assembly != typeof(Type).Assembly ? ApexExceptions.QualifiedName(type) : type.Name;
 
     internal object Construct()

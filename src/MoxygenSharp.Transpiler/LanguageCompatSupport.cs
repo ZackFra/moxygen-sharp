@@ -287,6 +287,7 @@ internal static partial class LanguageCompatSupport
             updated = RewriteEnums(updated, symbols);
             updated = RewriteEnumSafeCalls(updated, symbols);
             updated = RenameReusedLoopVariables(updated);
+            updated = RenameReusedBlockLocals(updated);
             updated = ApexTranspiler.ExtendStringCasts(updated);
             updated = RewriteExactEquality(updated);
             updated = RewriteStringOrder(updated, symbols);
@@ -349,7 +350,10 @@ internal static partial class LanguageCompatSupport
         var iface = Regex.Match(type.Header, @"(?<iface>(?:Database\.)?Batchable)<(?<t>[\w.]+)>");
         if (!iface.Success) return;
         var declared = iface.Groups["t"].Value;
-        foreach (var member in type.Members.Where(x => x.IsMethod && x.Name == "execute" && !x.Has("static")))
+        var executes = type.Members.Where(x => x.IsMethod && x.Name == "execute" && !x.Has("static")).ToList();
+        // An overload that already matches the interface needs no bridge.
+        if (executes.Any(x => Regex.IsMatch(m.Substring(x.Paren + 1, x.ParenEnd - x.Paren - 1), @"^\s*(?:Database\.)?BatchableContext\s+\S+\s*,\s*List<\s*" + Regex.Escape(declared) + @"\s*>"))) return;
+        foreach (var member in executes)
         {
             var args = SourceScanner.SplitArgs(m.Substring(member.Paren + 1, member.ParenEnd - member.Paren - 1), true);
             if (args.Count != 2) continue;
@@ -449,7 +453,7 @@ internal static partial class LanguageCompatSupport
         if (m[after] != ')') return false;
         var next = SourceScanner.NextNonSpace(m, after + 1);
         var prior = SourceScanner.PrevNonSpace(m, before - 1);
-        return next < m.Length && m[next] == '(' && (prior < 0 || !SourceScanner.IsIdent(m[prior]) || m.Substring(0, prior + 1).EndsWith("return"));
+        return next < m.Length && (m[next] == '(' || (SourceScanner.IsIdent(m[next]) && !char.IsDigit(m[next]) && !Regex.IsMatch(m.Substring(next, Math.Min(5, m.Length - next)), @"^(is|as)\b"))) && (prior < 0 || !SourceScanner.IsIdent(m[prior]) || m.Substring(0, prior + 1).EndsWith("return"));
     }
 
     private static readonly Regex EnumSafeRx = new(@"\?\.\s*(?<fn>name|ordinal)\s*\(\s*\)");
@@ -518,6 +522,53 @@ internal static partial class LanguageCompatSupport
         }
 
         return Apply(code, edits);
+    }
+
+    // Apex lets a method declare a local after a nested block declared one of the same name.
+    private static string RenameReusedBlockLocals(string code)
+    {
+        var m = SourceScanner.Mask(code, true);
+        var edits = new List<(int, int, string)>();
+        foreach (var member in Scan(m, false).SelectMany(t => t.Members).Where(x => x.Body >= 0))
+        {
+            var locals = Locals(m, member.Body, member.BodyEnd).Where(l =>
+            {
+                var next = m[SourceScanner.NextNonSpace(m, l.At + m.Substring(l.At, l.Name.Length + 1).IndexOf(l.Name, StringComparison.Ordinal) + l.Name.Length)];
+                if (next is not ('=' or ';')) return false;
+                var start = m.LastIndexOf(l.Type, l.At, StringComparison.Ordinal);
+                return start > member.Body && m[SourceScanner.PrevNonSpace(m, start - 1)] is '{' or ';' or '}';
+            }).ToList();
+            foreach (var group in locals.GroupBy(l => l.Name).Where(g => g.Count() > 1))
+            {
+                var done = -1;
+                foreach (var l in group)
+                {
+                    if (l.At < done) continue;
+                    var open = -1;
+                    var depth = 0;
+                    for (var i = l.At - 1; i > member.Body; i--)
+                    {
+                        if (m[i] == '}') depth++;
+                        else if (m[i] == '{' && depth-- == 0) { open = i; break; }
+                    }
+                    if (open < 0) continue;
+                    var end = SourceScanner.FindClose(m, open);
+                    if (end < 0 || !group.Any(o => o.At > end && Encloses(m, member.Body, open, o.At))) continue;
+                    done = end;
+                    var renamed = l.Name + "Block" + l.At;
+                    foreach (Match r in Regex.Matches(m.Substring(l.At, end - l.At), @"(?<![\w.@])" + Regex.Escape(l.Name) + @"(?![\w])(?!\s*\()"))
+                    {
+                        var pos = l.At + r.Index;
+                        var before = SourceScanner.PrevNonSpace(m, pos - 1);
+                        var after = SourceScanner.NextNonSpace(m, pos + r.Length);
+                        if (m[before] is '{' or ',' && m[after] == '=' && m[after + 1] != '=' && InInitializer(m, open, pos)) continue;
+                        edits.Add((pos, r.Length, renamed));
+                    }
+                }
+            }
+        }
+
+        return edits.Count == 0 ? code : Apply(code, edits);
     }
 
     // True when the block holding `later` also holds `inner`.
@@ -844,7 +895,7 @@ internal static partial class LanguageCompatSupport
                 s.Fields.Add(n);
             }
 
-            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "Compression.Level", "Compression.Method", "FormulaEval.FormulaReturnType", "Cache.Visibility", "Apex.System.System.AccessLevel", "System.AccessLevel" })
+            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "Compression.Level", "Compression.Method", "FormulaEval.FormulaReturnType", "Cache.Visibility", "Apex.System.System.AccessLevel", "System.AccessLevel", "Reports.ColumnDataType", "Reports.ColumnSortOrder", "Reports.ReportFormat", "Metadata.MetadataType", "Metadata.DeployStatus", "Metadata.StatusCode", "Metadata.SortOrder", "Metadata.PlatformActionTypeEnum", "Metadata.PlatformActionListContextEnum" })
             {
                 s.Enums.Add(e);
             }

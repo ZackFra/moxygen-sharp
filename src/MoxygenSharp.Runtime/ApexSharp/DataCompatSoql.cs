@@ -33,6 +33,14 @@ public static partial class Soql
         soql = SecurityEnforcement.Prepare(soql, level);
         SoqlCompat.ValidateCustomFields(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
+        return dynamicQueryWithBinds(soql, binds, level);
+    }
+
+    public static QueryRows dynamicQueryWithBinds(string soql, Map<string, object> binds, AccessLevel? level) =>
+        dynamicQueryWithBinds(soql, binds, level ?? throw new NullPointerException("Attempt to de-reference a null object"));
+
+    public static QueryRows dynamicQueryWithBinds(string soql, Map<string, object> binds, AccessLevel level)
+    {
         if (!DataCompatRuntime.IsAggregate(soql)) return Database.queryWithBinds(soql, binds, level);
         var rows = new QueryRows();
         foreach (var aggregate in Database.aggregateQueryWithBinds(soql, binds))

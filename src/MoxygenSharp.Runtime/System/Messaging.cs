@@ -40,6 +40,9 @@ public partial class Messaging
     private static int massEmailRecipientsUsed;
     private static global::System.DateTime? massEmailDayUtc;
     private static int singleEmailRecipientsUsed;
+    private static int singleEmailReserved;
+    internal const int SingleEmailLimit = DailySingleEmailLimit;
+    internal static int SingleEmailUsed => singleEmailRecipientsUsed;
     private static global::System.DateTime? singleEmailDayUtc;
 
     public static List<SingleEmailMessage> sentEmails() => new(Sent);
@@ -53,6 +56,7 @@ public partial class Messaging
         massEmailRecipientsUsed = 0;
         massEmailDayUtc = null;
         singleEmailRecipientsUsed = 0;
+        singleEmailReserved = 0;
         singleEmailDayUtc = null;
         Limits.resetEmailInvocations();
     }
@@ -65,10 +69,13 @@ public partial class Messaging
             throw new IllegalArgumentException("amountReserved must be zero or greater.");
         }
 
-        if (singleEmailRecipientsUsed + amountReserved > DailySingleEmailLimit)
+        // Reservations accumulate within a transaction.
+        if (singleEmailRecipientsUsed + (long)singleEmailReserved + amountReserved > DailySingleEmailLimit)
         {
             throw new HandledException("The daily limit for the org would be exceeded by this request.");
         }
+
+        singleEmailReserved += amountReserved;
     }
 
     public static void reserveMassEmailCapacity(int amountReserved)

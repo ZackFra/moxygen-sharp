@@ -92,7 +92,7 @@ public static class CustomShareRuntime
     public static List<T> Children<T>(SObject parent) where T : SObject
     {
         var rows = parent.getSObjects("Shares");
-        return rows == null ? null : new List<T>(rows.OfType<T>());
+        return rows == null ? new List<T>() : new List<T>(rows.OfType<T>());
     }
 }
 

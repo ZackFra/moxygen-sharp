@@ -216,8 +216,9 @@ public static class ApexValues
 
     private sealed class ValueComparer<T> : IEqualityComparer<T>
     {
-        public bool Equals(T x, T y) => Same(x, y);
-        public int GetHashCode(T obj) => Hash(obj);
+        // Hashed collections keep the identity hash of a class that declares equals without hashCode.
+        public bool Equals(T x, T y) => ReferenceEquals(x, y) || (!Unhashed(x) && Same(x, y));
+        public int GetHashCode(T obj) => Unhashed(obj) ? obj.GetHashCode() : Hash(obj);
     }
 
     // Keys of type object match whether they arrive wrapped or plain.
@@ -226,6 +227,9 @@ public static class ApexValues
         public bool Equals(T x, T y) => global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
         public int GetHashCode(T obj) => ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
     }
+
+    private static bool Unhashed(object value) =>
+        value != null && value is not IApexCollection && value is not SObject && value.GetType().Namespace != "Moxygen" && Custom(value.GetType()) is { Hash: null };
 
     public static bool Same(object left, object right)
     {

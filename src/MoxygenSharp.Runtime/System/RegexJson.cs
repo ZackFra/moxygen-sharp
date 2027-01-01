@@ -1131,8 +1131,22 @@ public static class JSON
                 continue;
             }
 
-            sobj.put(key, value);
+            sobj.put(key, value is string quoted ? QuotedNumber(sobj, key, quoted) : value);
         }
+    }
+
+    // Numeric fields accept their value as a JSON string.
+    private static object QuotedNumber(SObject sobj, string key, string text)
+    {
+        if (text.Length == 0 || !(char.IsDigit(text[0]) || text[0] == '-')) return text;
+        switch (SoqlCompat.Field(sobj.ApiName, key)?.getType())
+        {
+            case DisplayType.INTEGER when int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i): return i;
+            case DisplayType.LONG when long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l): return l;
+            case DisplayType.DOUBLE or DisplayType.CURRENCY or DisplayType.PERCENT
+                when decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d): return d;
+        }
+        return text;
     }
 
     private static bool IsKnownSObjectJsonName(SObject sobj, string key)
@@ -1201,22 +1215,32 @@ public static class JSON
                     };
                 }
 
-                dict["attributes"] = new Dictionary<string, object> { ["type"] = sobj.ApiName };
+                var attributes = new Dictionary<string, object> { ["type"] = sobj.ApiName };
+                if (sobj.Id != null) attributes["url"] = "/services/data/v68.0/sobjects/" + sobj.ApiName + "/" + sobj.Id;
+                dict["attributes"] = attributes;
                 return dict;
+            case SObjectField or SObjectType:
+                throw new JSONException("Apex Type unsupported in JSON: Schema." + value.GetType().Name);
+            case DescribeSObjectResult described:
+                return new Dictionary<string, object> { ["name"] = described.getName(), ["label"] = described.getLabel(), ["keyPrefix"] = described.getKeyPrefix(), ["custom"] = described.isCustom() };
+            case DescribeFieldResult describedField:
+                return new Dictionary<string, object> { ["name"] = describedField.getName(), ["label"] = describedField.getLabel(), ["type"] = describedField.getType().ToString().ToLowerInvariant() };
             case Blob blob: return Convert.ToBase64String(blob.bytes());
             case ID id: return id.ToString();
+            case AggregateResult aggregate: return ToPlain((SObject)aggregate, visiting, suppressApexObjectNulls);
+            case UUID uuid: return uuid.ToString();
             case Date d: return d.format();
             case Datetime dt: return FormatJsonDateTime(dt);
             case Time t: return t.toString();
             case Map<string, object> map:
                 var m = new Dictionary<string, object>();
-                foreach (var key in map.keySet()) m[key] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
+                foreach (var key in map.keySet()) m[key ?? throw new JSONException("Unable to serialize a map with a null key.")] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
                 return m;
             case IDictionary dictionary:
                 var mapped = new Dictionary<string, object>();
                 foreach (DictionaryEntry entry in dictionary)
                 {
-                    mapped[MapKey(entry.Key, visiting, suppressApexObjectNulls)] = ToPlain(entry.Value, visiting, suppressApexObjectNulls);
+                    mapped[MapKey(entry.Key, visiting, suppressApexObjectNulls) ?? "null"] = ToPlain(entry.Value, visiting, suppressApexObjectNulls);
                 }
 
                 return mapped;
@@ -1238,6 +1262,7 @@ public static class JSON
     private static string MapKey(object key, HashSet<object> visiting, bool suppressApexObjectNulls)
     {
         if (key == null) return "null";
+        if (key is SObjectField or SObjectType) return key.ToString();
         var plain = ToPlain(key, visiting, suppressApexObjectNulls);
         if (plain is bool flag) return flag ? "true" : "false";
         return Convert.ToString(plain, CultureInfo.InvariantCulture);

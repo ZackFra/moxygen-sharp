@@ -314,7 +314,7 @@ public static class Dom
             var parsed = new X.XmlDocument { XmlResolver = null, PreserveWhitespace = true };
             try
             {
-                using var reader = X.XmlReader.Create(new StringReader(xml.TrimStart('\uFEFF')), ApexXml.Settings());
+                using var reader = X.XmlReader.Create(new StringReader(xml.TrimStart('\uFEFF', ' ', '\t', '\r', '\n')), ApexXml.Settings());
                 parsed.Load(reader);
             }
             catch (X.XmlException e)

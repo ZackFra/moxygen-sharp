@@ -299,7 +299,7 @@ public static partial class TriggerDispatcher
     private static Map<ID, SObject> BuildMap(List<SObject> records)
     {
         if (records == null) return null;
-        var map = new Map<ID, SObject>();
+        var map = new Map<ID, SObject> { TypedValues = true };
         foreach (var record in records)
         {
             if (record?.Id != null) map.put(record.Id, record);

@@ -153,7 +153,7 @@ public abstract class SubParser {
     protected Boolean isProtectedKeyword(String query) {
         query = skipWhitespace(query);
         for (String keyword : Token.PROTECTED_KEYWORDS) {
-            if (isNext(query, keyword)) {
+            if (isNextKeyword(query, keyword)) {
                 return true;
             }
         }

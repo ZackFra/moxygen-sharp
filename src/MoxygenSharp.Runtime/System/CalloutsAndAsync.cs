@@ -79,16 +79,7 @@ public partial class HttpRequest
     public void setCompressed(bool value) => compressed = value;
     public void setHeader(string key, string value) => headers.put(key, value);
     public string getHeader(string key) => headers.get(key);
-    public List<string> getHeaderKeys()
-    {
-        var keys = new List<string>();
-        foreach (var key in headers.keySet())
-        {
-            keys.add(key);
-        }
-
-        return keys;
-    }
+    public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
 
 public partial class HttpResponse
@@ -107,16 +98,7 @@ public partial class HttpResponse
     public Blob getBodyAsBlob() => Blob.valueOf(body);
     public void setHeader(string key, string value) => headers.put(key, value);
     public string getHeader(string key) => headers.get(key);
-    public List<string> getHeaderKeys()
-    {
-        var keys = new List<string>();
-        foreach (var key in headers.keySet())
-        {
-            keys.add(key);
-        }
-
-        return keys;
-    }
+    public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
 
 public interface HttpCalloutMock
@@ -378,6 +360,14 @@ public static class AsyncRuntime
         return ID.valueOf("707" + jobCount.ToString("000000000000"));
     }
 
+    // AsyncApexJob rows point at the top-level class.
+    internal static string JobClassName(object job)
+    {
+        var type = job?.GetType();
+        while (type?.DeclaringType != null) type = type.DeclaringType;
+        return type?.Name;
+    }
+
     public static ID BeginJob(AsyncJobKind kind, string className, string methodName, ID cronTriggerId = null)
     {
         var jobId = NextJobId();
@@ -504,6 +494,12 @@ public static class AsyncRuntime
         return null;
     }
 
+    // finish() already sees the job's CompletedDate.
+    internal static void StampCompletion(ID jobId)
+    {
+        foreach (var job in History) if (job.Id == jobId) job.CompletedDate = Datetime.now();
+    }
+
     private static void Mark(ID jobId, string status, string error = null)
     {
         if (jobId == null)
@@ -521,7 +517,7 @@ public static class AsyncRuntime
             job.Status = status;
             if (status == "Completed" || status == "Failed")
             {
-                job.CompletedDate = Datetime.now();
+                job.CompletedDate ??= Datetime.now();
                 job.JobItemsProcessed = status == "Completed" ? (job.TotalJobItems > 0 ? job.TotalJobItems : 1) : job.JobItemsProcessed;
                 job.NumberOfErrors = status == "Failed" ? 1 : 0;
                 job.ExtendedStatus = error;

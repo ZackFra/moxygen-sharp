@@ -117,7 +117,7 @@ public with sharing class WhereParser extends SubParser {
     private Intermediary parseConditionalSubExpr(String query) {
         query = consume(query, Token.LPAREN);
         Intermediary subExpr = parseConditionalExpr(query);
-        query = subExpr.subquery;
+        query = skipWhitespace(subExpr.subquery);
         query = consume(query, Token.RPAREN);
         return new Intermediary(
             new NodeBuilder()
@@ -131,7 +131,7 @@ public with sharing class WhereParser extends SubParser {
 
     private Boolean isNextDateFunc(String query) {
         for (String token : Token.DATE_FUNCS) {
-            if (isNext(query, token)) {
+            if (isNextKeyword(query, token)) {
                 return true;
             }
         }
@@ -139,7 +139,7 @@ public with sharing class WhereParser extends SubParser {
     }
 
     private Intermediary parseConditionalOperationExpr(String query) {
-        if (isNext(query, Token.XNOT)) {
+        if (isNextKeyword(query, Token.XNOT)) {
             return parseNot(query);
         }
         Intermediary fieldIntermediary;

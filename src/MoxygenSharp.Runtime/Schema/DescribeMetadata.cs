@@ -174,7 +174,7 @@ public partial class DescribeFieldResult
         return field.Nillable && !meta.Required && !field.MasterDetail && !meta.AutoNumber && field.Type != DisplayType.BOOLEAN;
     }
 
-    internal bool SchemaCreateable => field.Createable && !isCalculated() && !isAutoNumber() && !IsId;
+    internal bool SchemaCreateable => field.Createable && !isCalculated() && !isAutoNumber() && !IsId && field.Name is not ("ReplayId" or "EventUuid");
     internal bool SchemaUpdateable => field.Updateable && SchemaCreateable;
     public bool isCreateable() => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
     public bool isUpdateable() => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
@@ -185,20 +185,19 @@ public partial class DescribeFieldResult
     public int getLength()
     {
         var meta = Metadata;
-        if (meta == null)
+        if (meta != null)
         {
-            return field.Type == DisplayType.STRING ? 255 : 0;
+            if (meta.Length is > 0)
+            {
+                return meta.Length.Value;
+            }
+
+            if (meta.AutoNumber) return 30;
+            if (meta.IsNameField) return 80;
+            if (isCalculated() && field.Type == DisplayType.STRING) return 1300;
+            if (IsLongText) return 32768;
         }
 
-        if (meta.Length is > 0)
-        {
-            return meta.Length.Value;
-        }
-
-        if (meta.AutoNumber) return 30;
-        if (meta.IsNameField) return 80;
-        if (isCalculated() && field.Type == DisplayType.STRING) return 1300;
-        if (IsLongText) return 32768;
         return field.Type switch
         {
             DisplayType.STRING or DisplayType.TEXTAREA or DisplayType.PICKLIST or DisplayType.COMBOBOX or DisplayType.URL => 255,

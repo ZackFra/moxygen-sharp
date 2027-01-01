@@ -1893,7 +1893,7 @@ public static partial class FormulaRuntime
             {
                 profileRow = row;
             }
-            else if (MatchesSetupOwner(owner, organizationId) || MatchesSetupOwner(name, organizationId) || string.Equals(name, "Org", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesSetupOwner(owner, organizationId) || MatchesSetupOwner(name, organizationId) || string.Equals(name, "Org", StringComparison.OrdinalIgnoreCase) || (string.IsNullOrWhiteSpace(owner) && !CustomSettingRuntime.LooksLikeId(name)))
             {
                 organizationRow = row;
             }

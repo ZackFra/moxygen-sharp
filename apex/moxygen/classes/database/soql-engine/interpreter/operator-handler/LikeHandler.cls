@@ -43,6 +43,17 @@ public class LikeHandler implements IOperatorHandler {
             throw new QueryException('invalid operator');
         }
 
+        Boolean isList = fieldValue instanceof List<Object>;
+        if (isList) {
+            List<Object> patterns = (List<Object>) fieldValue;
+            for (Object pattern : patterns) {
+                if (pattern != null && handle(sObjectFieldValue, pattern)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         String regexPattern = String.valueOf(fieldValue)
             .toLowerCase()
             .replaceAll('%', '.*')

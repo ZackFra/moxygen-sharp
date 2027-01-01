@@ -1025,8 +1025,8 @@ internal static class ClassStructureSupport
             case ';' or ',': return true;
             case '?': return next != '.' && next != '[';
             case ':': return prev != ':' && next != ':';
-            case '&': return next == '&' || prev == '&';
-            case '|': return next == '|' || prev == '|';
+            // Apex binds &, | and ^ more loosely than equality.
+            case '&' or '|' or '^': return true;
             case '=':
                 if (next == '=' || prev is '=' or '!') return false;
                 return true;

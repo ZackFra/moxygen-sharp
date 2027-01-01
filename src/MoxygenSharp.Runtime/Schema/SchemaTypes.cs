@@ -232,6 +232,16 @@ public class FieldMapView
     private readonly Map<string, SObjectField> map;
     public FieldMapView(Map<string, SObjectField> map) { this.map = map; }
     public Map<string, SObjectField> getMap() => map;
+
+    private Map<string, SObjectField> userMap;
+    // Salesforce returns lowercase keys and looks them up case-insensitively.
+    public Map<string, SObjectField> UserMap()
+    {
+        if (userMap != null && userMap.Count == map.Count) return userMap;
+        var lower = new Map<string, SObjectField>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in map) lower.put(pair.Key.ToLowerInvariant(), pair.Value);
+        return userMap = lower;
+    }
 }
 
 public partial class DescribeFieldResult

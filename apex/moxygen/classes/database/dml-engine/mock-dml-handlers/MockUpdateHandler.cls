@@ -69,6 +69,10 @@ public with sharing class MockUpdateHandler extends MockDMLHandler {
 
         for (String field : recordToUpdate.getPopulatedFieldsAsMap().keySet()) {
             Schema.SObjectField sObjField = SchemaService.getField(sot, field);
+            // Queried relationships are populated but are not fields.
+            if (sObjField == null) {
+                continue;
+            }
             Schema.DescribeFieldResult sObjFieldDescribe = SchemaService.describeField(
                 sObjField
             );

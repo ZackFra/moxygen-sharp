@@ -50,7 +50,9 @@ public with sharing class PrimitiveParserFactory {
     }
 
     private static Boolean isSoqlDateOrDateTime(String query) {
-        return isSoqlDate(query) || isSoqlDateTime(query);
+        return isSoqlDate(query) ||
+            isSoqlDateTime(query) ||
+            query.length() >= 13 && new Regex().matches(query.left(13), '^([0-9]{2}):([0-9]{2}):([0-9]{2})\\.([0-9]{3})Z');
     }
 
     private static Boolean isSoqlDateTime(String query) {

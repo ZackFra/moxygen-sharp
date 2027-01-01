@@ -3499,6 +3499,177 @@ public partial class ContactPointPhoneHistory : SObject
     public Apex.SObjects.ContactPointPhone ContactPointPhone { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointPhone>(this, "ContactPointPhone"); set => AssignParent("ContactPointPhone", value); }
 }
 
+public partial class Report : SObject
+{
+    public Report() : base("Report") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Report");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string DeveloperName { get => GeneratedFieldAccess.Text(get("DeveloperName")); set => put("DeveloperName", value); }
+    public string NamespacePrefix { get => GeneratedFieldAccess.Text(get("NamespacePrefix")); set => put("NamespacePrefix", value); }
+    public string FolderName { get => GeneratedFieldAccess.Text(get("FolderName")); set => put("FolderName", value); }
+    public string Format { get => GeneratedFieldAccess.Text(get("Format")); set => put("Format", value); }
+    public string ReportTypeApiName { get => GeneratedFieldAccess.Text(get("ReportTypeApiName")); set => put("ReportTypeApiName", value); }
+    public Datetime LastRunDate { get => GeneratedFieldAccess.Stamp(get("LastRunDate")); set => put("LastRunDate", value); }
+    public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
+    public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
+}
+
+public partial class ListView : SObject
+{
+    public ListView() : base("ListView") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ListView");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string DeveloperName { get => GeneratedFieldAccess.Text(get("DeveloperName")); set => put("DeveloperName", value); }
+    public string NamespacePrefix { get => GeneratedFieldAccess.Text(get("NamespacePrefix")); set => put("NamespacePrefix", value); }
+    public string SobjectType { get => GeneratedFieldAccess.Text(get("SobjectType")); set => put("SobjectType", value); }
+    public bool? IsSoqlCompatible { get => GeneratedFieldAccess.Flag(get("IsSoqlCompatible")); set => put("IsSoqlCompatible", value); }
+    public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
+    public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
+}
+
+public partial class AiJobRun : SObject
+{
+    public AiJobRun() : base("AiJobRun") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("AiJobRun");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string Label { get => GeneratedFieldAccess.Text(get("Label")); set => put("Label", value); }
+    public string JobType { get => GeneratedFieldAccess.Text(get("JobType")); set => put("JobType", value); }
+    public string Target { get => GeneratedFieldAccess.Text(get("Target")); set => put("Target", value); }
+    public Datetime StartTime { get => GeneratedFieldAccess.Stamp(get("StartTime")); set => put("StartTime", value); }
+    public Datetime EndTime { get => GeneratedFieldAccess.Stamp(get("EndTime")); set => put("EndTime", value); }
+    public string ErrorMessage { get => GeneratedFieldAccess.Text(get("ErrorMessage")); set => put("ErrorMessage", value); }
+    public string Input { get => GeneratedFieldAccess.Text(get("Input")); set => put("Input", value); }
+    public int? TotalInputSize { get => GeneratedFieldAccess.Int(get("TotalInputSize")); set => put("TotalInputSize", value); }
+    public Apex.System.List<Apex.SObjects.AiJobRunItem> AiJobRunItems => StandardCustomFieldAccess.Children<Apex.SObjects.AiJobRunItem>(this, "AiJobRunItems");
+}
+
+public partial class AiJobRunItem : SObject
+{
+    public AiJobRunItem() : base("AiJobRunItem") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("AiJobRunItem");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID AiJobRunId { get => GeneratedFieldAccess.Ref(get("AiJobRunId")); set => put("AiJobRunId", value); }
+    public string Input { get => GeneratedFieldAccess.Text(get("Input")); set => put("Input", value); }
+    public string PreprocessedInput { get => GeneratedFieldAccess.Text(get("PreprocessedInput")); set => put("PreprocessedInput", value); }
+    public string Response { get => GeneratedFieldAccess.Text(get("Response")); set => put("Response", value); }
+    public string ErrorMessage { get => GeneratedFieldAccess.Text(get("ErrorMessage")); set => put("ErrorMessage", value); }
+    public string ErrorCode { get => GeneratedFieldAccess.Text(get("ErrorCode")); set => put("ErrorCode", value); }
+    public Apex.SObjects.AiJobRun AiJobRun { get => GeneratedFieldAccess.Parent<Apex.SObjects.AiJobRun>(this, "AiJobRun"); set => AssignParent("AiJobRun", value); }
+}
+
+public partial class ApexTypeImplementor : SObject
+{
+    public ApexTypeImplementor() : base("ApexTypeImplementor") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ApexTypeImplementor");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string DurableId { get => GeneratedFieldAccess.Text(get("DurableId")); set => put("DurableId", value); }
+    public ID ApexClassId { get => GeneratedFieldAccess.Ref(get("ApexClassId")); set => put("ApexClassId", value); }
+    public string ClassName { get => GeneratedFieldAccess.Text(get("ClassName")); set => put("ClassName", value); }
+    public string ClassNamespacePrefix { get => GeneratedFieldAccess.Text(get("ClassNamespacePrefix")); set => put("ClassNamespacePrefix", value); }
+    public ID InterfaceApexClassId { get => GeneratedFieldAccess.Ref(get("InterfaceApexClassId")); set => put("InterfaceApexClassId", value); }
+    public string InterfaceName { get => GeneratedFieldAccess.Text(get("InterfaceName")); set => put("InterfaceName", value); }
+    public string InterfaceNamespacePrefix { get => GeneratedFieldAccess.Text(get("InterfaceNamespacePrefix")); set => put("InterfaceNamespacePrefix", value); }
+    public bool? IsConcrete { get => GeneratedFieldAccess.Flag(get("IsConcrete")); set => put("IsConcrete", value); }
+    public Apex.SObjects.ApexClass ApexClass { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "ApexClass"); set => AssignParent("ApexClass", value); }
+    public Apex.SObjects.ApexClass InterfaceApexClass { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "InterfaceApexClass"); set => AssignParent("InterfaceApexClass", value); }
+}
+
+public partial class LocationSObject : SObject
+{
+    public LocationSObject() : base("Location") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Location");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string LocationType { get => GeneratedFieldAccess.Text(get("LocationType")); set => put("LocationType", value); }
+    public string ExternalReference { get => GeneratedFieldAccess.Text(get("ExternalReference")); set => put("ExternalReference", value); }
+    public bool? IsInventoryLocation { get => GeneratedFieldAccess.Flag(get("IsInventoryLocation")); set => put("IsInventoryLocation", value); }
+    public bool? IsMobile { get => GeneratedFieldAccess.Flag(get("IsMobile")); set => put("IsMobile", value); }
+    public Date ConstructionStartDate { get => GeneratedFieldAccess.Day(get("ConstructionStartDate")); set => put("ConstructionStartDate", value); }
+    public Date ConstructionEndDate { get => GeneratedFieldAccess.Day(get("ConstructionEndDate")); set => put("ConstructionEndDate", value); }
+    public Date OpenDate { get => GeneratedFieldAccess.Day(get("OpenDate")); set => put("OpenDate", value); }
+    public Date CloseDate { get => GeneratedFieldAccess.Day(get("CloseDate")); set => put("CloseDate", value); }
+    public Date PossessionDate { get => GeneratedFieldAccess.Day(get("PossessionDate")); set => put("PossessionDate", value); }
+    public Date RemodelStartDate { get => GeneratedFieldAccess.Day(get("RemodelStartDate")); set => put("RemodelStartDate", value); }
+    public Date RemodelEndDate { get => GeneratedFieldAccess.Day(get("RemodelEndDate")); set => put("RemodelEndDate", value); }
+    public string TimeZone { get => GeneratedFieldAccess.Text(get("TimeZone")); set => put("TimeZone", value); }
+    public decimal? Latitude { get => GeneratedFieldAccess.Number(get("Latitude")); set => put("Latitude", value); }
+    public decimal? Longitude { get => GeneratedFieldAccess.Number(get("Longitude")); set => put("Longitude", value); }
+    public int? LocationLevel { get => GeneratedFieldAccess.Int(get("LocationLevel")); set => put("LocationLevel", value); }
+    public ID ParentLocationId { get => GeneratedFieldAccess.Ref(get("ParentLocationId")); set => put("ParentLocationId", value); }
+    public ID RootLocationId { get => GeneratedFieldAccess.Ref(get("RootLocationId")); set => put("RootLocationId", value); }
+    public ID VisitorAddressId { get => GeneratedFieldAccess.Ref(get("VisitorAddressId")); set => put("VisitorAddressId", value); }
+    public Apex.SObjects.LocationSObject ParentLocation { get => GeneratedFieldAccess.Parent<Apex.SObjects.LocationSObject>(this, "ParentLocation"); set => AssignParent("ParentLocation", value); }
+    public Apex.SObjects.LocationSObject RootLocation { get => GeneratedFieldAccess.Parent<Apex.SObjects.LocationSObject>(this, "RootLocation"); set => AssignParent("RootLocation", value); }
+    public Apex.SObjects.AddressSObject VisitorAddress { get => GeneratedFieldAccess.Parent<Apex.SObjects.AddressSObject>(this, "VisitorAddress"); set => AssignParent("VisitorAddress", value); }
+}
+
+public partial class AddressSObject : SObject
+{
+    public AddressSObject() : base("Address") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Address");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID ParentId { get => GeneratedFieldAccess.Ref(get("ParentId")); set => put("ParentId", value); }
+    public string LocationType { get => GeneratedFieldAccess.Text(get("LocationType")); set => put("LocationType", value); }
+    public string AddressType { get => GeneratedFieldAccess.Text(get("AddressType")); set => put("AddressType", value); }
+    public string Street { get => GeneratedFieldAccess.Text(get("Street")); set => put("Street", value); }
+    public string City { get => GeneratedFieldAccess.Text(get("City")); set => put("City", value); }
+    public string State { get => GeneratedFieldAccess.Text(get("State")); set => put("State", value); }
+    public string PostalCode { get => GeneratedFieldAccess.Text(get("PostalCode")); set => put("PostalCode", value); }
+    public string Country { get => GeneratedFieldAccess.Text(get("Country")); set => put("Country", value); }
+    public string StateCode { get => GeneratedFieldAccess.Text(get("StateCode")); set => put("StateCode", value); }
+    public string CountryCode { get => GeneratedFieldAccess.Text(get("CountryCode")); set => put("CountryCode", value); }
+    public decimal? Latitude { get => GeneratedFieldAccess.Number(get("Latitude")); set => put("Latitude", value); }
+    public decimal? Longitude { get => GeneratedFieldAccess.Number(get("Longitude")); set => put("Longitude", value); }
+    public string GeocodeAccuracy { get => GeneratedFieldAccess.Text(get("GeocodeAccuracy")); set => put("GeocodeAccuracy", value); }
+    public string DrivingDirections { get => GeneratedFieldAccess.Text(get("DrivingDirections")); set => put("DrivingDirections", value); }
+    public string TimeZone { get => GeneratedFieldAccess.Text(get("TimeZone")); set => put("TimeZone", value); }
+    public Apex.SObjects.LocationSObject Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.LocationSObject>(this, "Parent"); set => AssignParent("Parent", value); }
+}
+
+public partial class NamedCredential : SObject
+{
+    public NamedCredential() : base("NamedCredential") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("NamedCredential");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string DeveloperName { get => GeneratedFieldAccess.Text(get("DeveloperName")); set => put("DeveloperName", value); }
+    public string MasterLabel { get => GeneratedFieldAccess.Text(get("MasterLabel")); set => put("MasterLabel", value); }
+    public string NamespacePrefix { get => GeneratedFieldAccess.Text(get("NamespacePrefix")); set => put("NamespacePrefix", value); }
+    public string Language { get => GeneratedFieldAccess.Text(get("Language")); set => put("Language", value); }
+    public string Endpoint { get => GeneratedFieldAccess.Text(get("Endpoint")); set => put("Endpoint", value); }
+    public string PrincipalType { get => GeneratedFieldAccess.Text(get("PrincipalType")); set => put("PrincipalType", value); }
+    public bool? CalloutOptionsGenerateAuthorizationHeader { get => GeneratedFieldAccess.Flag(get("CalloutOptionsGenerateAuthorizationHeader")); set => put("CalloutOptionsGenerateAuthorizationHeader", value); }
+    public bool? CalloutOptionsAllowMergeFieldsInHeader { get => GeneratedFieldAccess.Flag(get("CalloutOptionsAllowMergeFieldsInHeader")); set => put("CalloutOptionsAllowMergeFieldsInHeader", value); }
+    public bool? CalloutOptionsAllowMergeFieldsInBody { get => GeneratedFieldAccess.Flag(get("CalloutOptionsAllowMergeFieldsInBody")); set => put("CalloutOptionsAllowMergeFieldsInBody", value); }
+}
+
+public partial class NavigationLinkSet : SObject
+{
+    public NavigationLinkSet() : base("NavigationLinkSet") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("NavigationLinkSet");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string DeveloperName { get => GeneratedFieldAccess.Text(get("DeveloperName")); set => put("DeveloperName", value); }
+    public string MasterLabel { get => GeneratedFieldAccess.Text(get("MasterLabel")); set => put("MasterLabel", value); }
+    public string NamespacePrefix { get => GeneratedFieldAccess.Text(get("NamespacePrefix")); set => put("NamespacePrefix", value); }
+    public ID NetworkId { get => GeneratedFieldAccess.Ref(get("NetworkId")); set => put("NetworkId", value); }
+}
+
+public partial class NavigationMenuItem : SObject
+{
+    public NavigationMenuItem() : base("NavigationMenuItem") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("NavigationMenuItem");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string Label { get => GeneratedFieldAccess.Text(get("Label")); set => put("Label", value); }
+    public string Target { get => GeneratedFieldAccess.Text(get("Target")); set => put("Target", value); }
+    public ID DefaultListViewId { get => GeneratedFieldAccess.Ref(get("DefaultListViewId")); set => put("DefaultListViewId", value); }
+    public string AccessRestriction { get => GeneratedFieldAccess.Text(get("AccessRestriction")); set => put("AccessRestriction", value); }
+    public ID ParentId { get => GeneratedFieldAccess.Ref(get("ParentId")); set => put("ParentId", value); }
+    public int? Position { get => GeneratedFieldAccess.Int(get("Position")); set => put("Position", value); }
+    public string TargetPrefs { get => GeneratedFieldAccess.Text(get("TargetPrefs")); set => put("TargetPrefs", value); }
+    public ID NavigationLinkSetId { get => GeneratedFieldAccess.Ref(get("NavigationLinkSetId")); set => put("NavigationLinkSetId", value); }
+    public Apex.SObjects.ListView DefaultListView { get => GeneratedFieldAccess.Parent<Apex.SObjects.ListView>(this, "DefaultListView"); set => AssignParent("DefaultListView", value); }
+    public Apex.SObjects.NavigationMenuItem Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.NavigationMenuItem>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.NavigationLinkSet NavigationLinkSet { get => GeneratedFieldAccess.Parent<Apex.SObjects.NavigationLinkSet>(this, "NavigationLinkSet"); set => AssignParent("NavigationLinkSet", value); }
+}
+
 public partial class AccountChangeEvent : SObject
 {
     public AccountChangeEvent() : base("AccountChangeEvent") { }

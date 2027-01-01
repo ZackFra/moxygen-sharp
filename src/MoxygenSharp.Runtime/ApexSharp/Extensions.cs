@@ -515,6 +515,9 @@ public static class ApexLists
 
 public static class ApexCast
 {
+    // An Id held in an Object can be cast to String.
+    public static string ToString(object value) => value is ID id ? id.ToString() : (string)value;
+
     public static T To<T>(object value)
     {
         value = ApexBoxing.Unbox(value);
@@ -529,9 +532,11 @@ public static class ApexCast
             return typed;
         }
 
+        if (typeof(T) == typeof(Apex.System.Datetime) && value is Apex.System.Date date) return (T)(object)date.toDatetime();
         if (typeof(T) == typeof(string) && value is ID id) return (T)(object)id.ToString();
+        if (typeof(T) == typeof(ID) && value is string idText) return (T)(object)ID.valueOf(idText);
 
-        throw new Apex.System.TypeException("Invalid conversion from runtime type " + RuntimeTypeName(value) + " to " + ApexTypeName(typeof(T)));
+        throw new Apex.System.TypeException("Invalid conversion from runtime type " + CastSource(value) + " to " + ApexTypeName(typeof(T)));
     }
 
     public static string RuntimeTypeName(object value)
@@ -556,7 +561,12 @@ public static class ApexCast
         return value.GetType().Name;
     }
 
-    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : type.Name;
+    private static string CastSource(object value) => value is Apex.System.SObject ? RuntimeTypeName(value) : value.GetType().IsNested ? UserName(value.GetType()) : RuntimeTypeName(value);
+
+    private static string UserName(global::System.Type type) =>
+        type.IsNested && type.Assembly != typeof(Apex.System.ID).Assembly ? Apex.System.ApexExceptions.QualifiedName(type) : type.Name;
+
+    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : UserName(type);
 }
 
 public static class ApexUnbox
@@ -580,12 +590,20 @@ public static class ApexEquals
             return string.Equals(leftText, rightText, StringComparison.OrdinalIgnoreCase);
         }
 
+        // Equals(string, ID) is asymmetric; compare through the Id either way.
+        if ((left is string && right is ID) || (left is ID && right is string))
+        {
+            var (id, text) = left is ID l ? (l, (string)right) : ((ID)right, (string)left);
+            return text.Trim().Length is 15 or 18 && id.Equals(text);
+        }
+
         if (IsNumber(left) && IsNumber(right))
         {
             return global::System.Convert.ToDecimal(left) == global::System.Convert.ToDecimal(right);
         }
 
         if (left is SObject record && right is SObject other) return record.SameRecord(other);
+        if (left is string idText && right is ID rightId) return idText.Trim().Length is 15 or 18 && rightId.Equals(idText);
 
         return Equals(left, right);
     }

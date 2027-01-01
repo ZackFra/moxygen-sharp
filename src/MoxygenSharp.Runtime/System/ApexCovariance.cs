@@ -215,6 +215,9 @@ public static partial class ApexCovariance
         if (root.CollectionType == target) return (T)root;
         var existing = view.Group?.Find(target);
         if (existing != null) return (T)existing;
+        if (target == typeof(List<AggregateResult>) && root is IList records && root.CollectionType == typeof(List<SObject>) &&
+            records.Cast<object>().All(r => r is SObject { ApiName: "AggregateResult" }))
+            return (T)(object)(List<AggregateResult>)new QueryRows(records.Cast<SObject>());
         if (view.Group == null && value is T same) return same;
 
         switch (Classify(root, target))
@@ -298,7 +301,8 @@ public static partial class ApexCovariance
 
         var found = group.Find(target);
         if (found != null) return found;
-        var view = (IApexView)Activator.CreateInstance(target);
+        var view = (IApexView)(group.Root is IKeyComparerSource { IgnoresCase: true } && target.GetGenericArguments()[0] == typeof(string)
+            ? Activator.CreateInstance(target, StringComparer.OrdinalIgnoreCase) : Activator.CreateInstance(target));
         view.CopyFrom(group.Root);
         view.Group = group;
         group.Views.Add(view);
@@ -411,6 +415,7 @@ public static partial class ApexCovariance
             catch (OverflowException) { return false; }
         }
 
+        if (type == typeof(AggregateResult) && value is SObject { ApiName: "AggregateResult" } agg) { result = AggregateResult.From(agg); return true; }
         if (type == typeof(string) && value is ID id) { result = id.ToString(); return true; }
         if (type == typeof(ID) && value is string text)
         {

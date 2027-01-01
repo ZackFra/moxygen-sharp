@@ -125,6 +125,6 @@ public static partial class RelationshipAccess
     public static List<T> Children<T>(SObject record, string relationship) where T : SObject
     {
         var records = record.getSObjects(relationship);
-        return records == null ? null : new List<T>(records.Select(As<T>));
+        return records == null ? new List<T>() : new List<T>(records.Select(As<T>));
     }
 }
