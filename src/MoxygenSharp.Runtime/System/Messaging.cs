@@ -24,8 +24,23 @@ public class Messaging
     // and this runtime has no org edition.
     private const int MassEmailTargetIdLimit = 250;
     private const int DailyMassEmailLimit = 5000;
+    private const int SingleEmailRecipientLimit = 150;
+    private const int SingleEmailToLimit = 100;
+    private const int SingleEmailCcLimit = 25;
+    private const int SingleEmailBccLimit = 25;
+    // Apex and SOAP docs cap each of toAddresses, ccAddresses, and bccAddresses
+    // at 4,000 bytes and do not name an encoding. Salesforce string fields are
+    // stored as Unicode and Blob.valueOf uses UTF-8, so this runtime measures
+    // UTF-8 bytes. EmailMessage stores those recipient lists as a
+    // semicolon-separated string, so the serialized address list includes the
+    // ';' separators. A field of exactly 4,000 bytes still sends.
+    private const int SingleEmailAddressFieldByteLimit = 4000;
+    private const string SingleEmailAddressSeparator = ";";
+    private const int DailySingleEmailLimit = 5000;
     private static int massEmailRecipientsUsed;
     private static global::System.DateTime? massEmailDayUtc;
+    private static int singleEmailRecipientsUsed;
+    private static global::System.DateTime? singleEmailDayUtc;
 
     public static List<SingleEmailMessage> sentEmails() => new(Sent);
 
@@ -37,6 +52,23 @@ public class Messaging
         SentMass.clear();
         massEmailRecipientsUsed = 0;
         massEmailDayUtc = null;
+        singleEmailRecipientsUsed = 0;
+        singleEmailDayUtc = null;
+        Limits.resetEmailInvocations();
+    }
+
+    public static void reserveSingleEmailCapacity(int amountReserved)
+    {
+        EnsureSingleEmailDay();
+        if (amountReserved < 0)
+        {
+            throw new IllegalArgumentException("amountReserved must be zero or greater.");
+        }
+
+        if (singleEmailRecipientsUsed + amountReserved > DailySingleEmailLimit)
+        {
+            throw new HandledException("The daily limit for the org would be exceeded by this request.");
+        }
     }
 
     public static void reserveMassEmailCapacity(int amountReserved)
@@ -128,16 +160,27 @@ public class Messaging
 
     public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
     {
+        Limits.recordEmailInvocation();
+        EnsureSingleEmailDay();
         var results = new List<SendEmailResult>();
-        var deliveries = new List<SingleEmailMessage>();
+        var deliveries = new List<(SingleEmailMessage Message, int Billable)>();
         var filterPlans = new List<OptOutFilterPlan>();
         SendEmailResult firstFailure = null;
+        var pendingBillable = 0;
         if (messages != null)
         {
             foreach (var message in messages)
             {
                 ApplyTemplateIfNeeded(message);
                 ApplyTreatBodiesAsTemplate(message);
+                var limitFailure = EvaluateSingleEmailLimits(message, pendingBillable);
+                if (limitFailure != null)
+                {
+                    results.add(limitFailure);
+                    firstFailure ??= limitFailure;
+                    continue;
+                }
+
                 var evaluation = EvaluateOptOut(message);
                 if (evaluation.Failure != null)
                 {
@@ -146,7 +189,9 @@ public class Messaging
                     continue;
                 }
 
-                deliveries.add(message);
+                var billable = CountBillableSingleRecipients(message);
+                pendingBillable += billable;
+                deliveries.add((message, billable));
                 filterPlans.add(evaluation.FilterPlan);
                 results.add(new SendEmailResult { success = true });
             }
@@ -159,10 +204,11 @@ public class Messaging
 
         for (var i = 0; i < deliveries.size(); i++)
         {
-            var message = deliveries[i];
-            ApplyFilterPlan(message, filterPlans[i]);
-            SaveActivityIfNeeded(message);
-            Sent.add(message);
+            var delivery = deliveries[i];
+            ApplyFilterPlan(delivery.Message, filterPlans[i]);
+            SaveActivityIfNeeded(delivery.Message);
+            Sent.add(delivery.Message);
+            singleEmailRecipientsUsed += delivery.Billable;
         }
 
         return results.ToArray();
@@ -188,6 +234,7 @@ public class Messaging
 
     public static SendEmailResult[] sendEmail(List<MassEmailMessage> messages, bool allOrNothing)
     {
+        Limits.recordEmailInvocation();
         EnsureMassEmailDay();
         var results = new List<SendEmailResult>();
         var deliveries = new List<(MassEmailMessage Message, int Billable)>();
@@ -914,12 +961,132 @@ public class Messaging
         massEmailRecipientsUsed = 0;
     }
 
+    private static void EnsureSingleEmailDay()
+    {
+        var today = global::System.DateTime.UtcNow.Date;
+        if (singleEmailDayUtc == today)
+        {
+            return;
+        }
+
+        singleEmailDayUtc = today;
+        singleEmailRecipientsUsed = 0;
+    }
+
+    private static SendEmailResult EvaluateSingleEmailLimits(SingleEmailMessage message, int pendingBillable)
+    {
+        var toCount = AddressCount(message?.getToAddresses());
+        var ccCount = AddressCount(message?.getCcAddresses());
+        var bccCount = AddressCount(message?.getBccAddresses());
+        if (toCount > SingleEmailToLimit ||
+            ccCount > SingleEmailCcLimit ||
+            bccCount > SingleEmailBccLimit ||
+            toCount + ccCount + bccCount > SingleEmailRecipientLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "Too many recipients.");
+        }
+
+        var byteFailure = EvaluateSingleEmailAddressBytes(message);
+        if (byteFailure != null)
+        {
+            return byteFailure;
+        }
+
+        var billable = CountBillableSingleRecipients(message);
+        if (singleEmailRecipientsUsed + pendingBillable + billable > DailySingleEmailLimit)
+        {
+            return MassEmailFailure(
+                "SINGLE_EMAIL_LIMIT_EXCEEDED",
+                "The daily single email limit for the org would be exceeded by this request.");
+        }
+
+        return null;
+    }
+
+    private static int CountBillableSingleRecipients(SingleEmailMessage message)
+    {
+        if (message == null)
+        {
+            return 0;
+        }
+
+        // Every To/Cc/Bcc entry counts, including duplicates and internal-user emails.
+        var count = AddressCount(message.getToAddresses()) +
+                    AddressCount(message.getCcAddresses()) +
+                    AddressCount(message.getBccAddresses());
+
+        // An internal user's Id in setTargetObjectId is exempt. Other treated targets count.
+        if (message.getTreatTargetObjectAsRecipient() &&
+            TryParseRecipientId(message.getTargetObjectId(), out var targetId) &&
+            !IsInternalUserRecipient(targetId))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    private static int AddressCount(List<string> addresses) => addresses?.size() ?? 0;
+
+    private static SendEmailResult EvaluateSingleEmailAddressBytes(SingleEmailMessage message)
+    {
+        if (AddressFieldUtf8Bytes(message?.getToAddresses()) > SingleEmailAddressFieldByteLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "The toAddresses field exceeds 4,000 bytes.");
+        }
+
+        if (AddressFieldUtf8Bytes(message?.getCcAddresses()) > SingleEmailAddressFieldByteLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "The ccAddresses field exceeds 4,000 bytes.");
+        }
+
+        if (AddressFieldUtf8Bytes(message?.getBccAddresses()) > SingleEmailAddressFieldByteLimit)
+        {
+            return MassEmailFailure("LIMIT_EXCEEDED", "The bccAddresses field exceeds 4,000 bytes.");
+        }
+
+        return null;
+    }
+
+    private static int AddressFieldUtf8Bytes(List<string> addresses)
+    {
+        if (addresses == null || addresses.size() == 0)
+        {
+            return 0;
+        }
+
+        var serialized = new global::System.Text.StringBuilder();
+        for (var i = 0; i < addresses.size(); i++)
+        {
+            if (i > 0)
+            {
+                serialized.Append(SingleEmailAddressSeparator);
+            }
+
+            serialized.Append(addresses[i] ?? string.Empty);
+        }
+
+        return global::System.Text.Encoding.UTF8.GetByteCount(serialized.ToString());
+    }
+
     private static SendEmailResult EvaluateMassEmailLimits(MassEmailMessage message, int pendingBillable)
     {
         var targets = message?.getTargetObjectIds() ?? new List<ID>();
         if (targets.size() > MassEmailTargetIdLimit)
         {
             return MassEmailFailure("LIMIT_EXCEEDED", "Too many target object ids.");
+        }
+
+        var recipientFailure = EvaluateMassEmailRecipientTypes(targets);
+        if (recipientFailure != null)
+        {
+            return recipientFailure;
+        }
+
+        var whatIdFailure = EvaluateMassEmailWhatIds(message, targets);
+        if (whatIdFailure != null)
+        {
+            return whatIdFailure;
         }
 
         var billable = CountBillableMassRecipients(message);
@@ -931,6 +1098,126 @@ public class Messaging
         }
 
         return null;
+    }
+
+    private static SendEmailResult EvaluateMassEmailRecipientTypes(List<ID> targets)
+    {
+        string recipientType = null;
+        foreach (var target in targets)
+        {
+            var typeName = EmailRecordTypeName(target);
+            if (!IsMassEmailRecipientType(typeName))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "targetObjectIds must be contacts, leads, or users.");
+            }
+
+            if (recipientType == null)
+            {
+                recipientType = typeName;
+            }
+            else if (!string.Equals(recipientType, typeName, StringComparison.OrdinalIgnoreCase))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "All targetObjectIds for an email must be of the same type.");
+            }
+        }
+
+        return null;
+    }
+
+    private static SendEmailResult EvaluateMassEmailWhatIds(MassEmailMessage message, List<ID> targets)
+    {
+        var whatIds = message?.getWhatIds() ?? new List<ID>();
+        if (whatIds.size() == 0)
+        {
+            return null;
+        }
+
+        if (whatIds.size() != targets.size())
+        {
+            return MassEmailFailure(
+                "INVALID_ID_FIELD",
+                "If you specify whatIds, specify one for each targetObjectId.");
+        }
+
+        // SOAP sendEmail and Apex MassEmailMessage allow whatIds only with contacts.
+        foreach (var target in targets)
+        {
+            var typeName = EmailRecordTypeName(target);
+            if (string.Equals(typeName, "User", StringComparison.OrdinalIgnoreCase))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "WhatId is not available for sending emails to UserIds.");
+            }
+
+            if (!string.Equals(typeName, "Contact", StringComparison.OrdinalIgnoreCase))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "whatIds can be specified only when targetObjectIds are contacts.");
+            }
+        }
+
+        foreach (var whatId in whatIds)
+        {
+            if (!IsMassEmailWhatIdType(EmailRecordTypeName(whatId)))
+            {
+                return MassEmailFailure(
+                    "INVALID_ID_FIELD",
+                    "Only contracts, cases, products and opportunities allowed for whatIds.");
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsMassEmailRecipientType(string typeName) =>
+        string.Equals(typeName, "Contact", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Lead", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "User", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsMassEmailWhatIdType(string typeName) =>
+        string.Equals(typeName, "Contract", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Case", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Opportunity", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Product", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(typeName, "Product2", StringComparison.OrdinalIgnoreCase);
+
+    private static string EmailRecordTypeName(ID id)
+    {
+        if (id == null)
+        {
+            return null;
+        }
+
+        var record = LoadRecord(id);
+        if (record != null)
+        {
+            return record.ApiName;
+        }
+
+        var value = id.ToString();
+        if (string.IsNullOrEmpty(value) || value.Length < 3)
+        {
+            return null;
+        }
+
+        // TypeFromId falls back to Account for unknown prefixes. Keep that
+        // fallback from treating an unrecognized id as a real Account.
+        var prefix = value.Substring(0, 3);
+        var type = id.getSObjectType();
+        var typeName = type?.getDescribe()?.getName();
+        if (string.Equals(typeName, "Account", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(prefix, "001", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return typeName;
     }
 
     private static int CountBillableMassRecipients(MassEmailMessage message)

@@ -61,12 +61,12 @@ internal static class RollupRuntime
         }
 
         TrySplit(describe.getSummarizedField(), out _, out var summarizedField);
-        TrySplit(describe.getSummaryFilterField(), out _, out var filterField);
-        var children = LoadChildren(childObject, foreignKey, parentId, summarizedField, filterField);
+        var filters = ReadFilters(describe);
+        var children = LoadChildren(childObject, foreignKey, parentId, summarizedField, filters);
         var matching = new List<SObject>();
         foreach (var child in children)
         {
-            if (MatchesFilter(child, describe, filterField))
+            if (MatchesFilters(child, filters))
             {
                 matching.Add(child);
             }
@@ -129,11 +129,14 @@ internal static class RollupRuntime
         return TryNumber(best, out var extreme) ? RoundNumber(extreme, describe) : best;
     }
 
-    private static List<SObject> LoadChildren(string childObject, string foreignKey, ID parentId, string summarizedField, string filterField)
+    private static List<SObject> LoadChildren(string childObject, string foreignKey, ID parentId, string summarizedField, List<RollupFilter> filters)
     {
         var selected = new List<string> { "Id", foreignKey };
         AddSelect(selected, summarizedField);
-        AddSelect(selected, filterField);
+        foreach (var filter in filters)
+        {
+            AddSelect(selected, filter.FieldName);
+        }
         var rows = Query("SELECT " + string.Join(", ", selected) + " FROM " + childObject) ?? new List<SObject>();
         var matching = new List<SObject>();
         foreach (var row in rows)
@@ -164,21 +167,126 @@ internal static class RollupRuntime
         }
     }
 
-    private static bool MatchesFilter(SObject child, DescribeFieldResult describe, string filterField)
+    private static List<RollupFilter> ReadFilters(DescribeFieldResult describe)
     {
-        var operation = describe.getSummaryFilterOperation();
-        if (string.IsNullOrWhiteSpace(describe.getSummaryFilterField()) && string.IsNullOrWhiteSpace(operation))
+        var filters = new List<RollupFilter>();
+        var encoded = describe.getSummaryFilters();
+        if (!string.IsNullOrWhiteSpace(encoded))
         {
-            return true;
+            foreach (var item in encoded.Split('\u001e'))
+            {
+                var parts = item.Split('\u001f');
+                if (parts.Length < 2 || string.IsNullOrWhiteSpace(parts[0]))
+                {
+                    continue;
+                }
+
+                TrySplit(parts[0], out _, out var fieldName);
+                filters.Add(new RollupFilter(fieldName, parts[1], parts.Length > 2 ? parts[2] : null));
+            }
+
+            return filters;
         }
 
-        if (!string.Equals(operation, "equals", StringComparison.OrdinalIgnoreCase) || string.IsNullOrWhiteSpace(filterField))
+        if (string.IsNullOrWhiteSpace(describe.getSummaryFilterField()) && string.IsNullOrWhiteSpace(describe.getSummaryFilterOperation()))
+        {
+            return filters;
+        }
+
+        TrySplit(describe.getSummaryFilterField(), out _, out var singleField);
+        filters.Add(new RollupFilter(singleField, describe.getSummaryFilterOperation(), describe.getSummaryFilterValue()));
+        return filters;
+    }
+
+    private static bool MatchesFilters(SObject child, List<RollupFilter> filters)
+    {
+        foreach (var filter in filters)
+        {
+            if (!MatchesFilter(child, filter))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool MatchesFilter(SObject child, RollupFilter filter)
+    {
+        if (string.IsNullOrWhiteSpace(filter.FieldName) || string.IsNullOrWhiteSpace(filter.Operation))
         {
             return false;
         }
 
-        return EqualsFilter(ChildValue(child, filterField), describe.getSummaryFilterValue());
+        var actual = ChildValue(child, filter.FieldName);
+        var operation = filter.Operation.Trim();
+        if (string.Equals(operation, "equals", StringComparison.OrdinalIgnoreCase))
+        {
+            return EqualsFilter(actual, filter.Value);
+        }
+
+        if (string.Equals(operation, "notEqual", StringComparison.OrdinalIgnoreCase))
+        {
+            return !EqualsFilter(actual, filter.Value);
+        }
+
+        if (string.Equals(operation, "contains", StringComparison.OrdinalIgnoreCase))
+        {
+            return Text(actual).Contains(filter.Value ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (string.Equals(operation, "notContain", StringComparison.OrdinalIgnoreCase))
+        {
+            return !Text(actual).Contains(filter.Value ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (string.Equals(operation, "startsWith", StringComparison.OrdinalIgnoreCase))
+        {
+            return Text(actual).StartsWith(filter.Value ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var compared = CompareFilter(actual, filter.Value);
+        if (compared == null)
+        {
+            return false;
+        }
+
+        return operation.ToLowerInvariant() switch
+        {
+            "lessthan" => compared < 0,
+            "greaterthan" => compared > 0,
+            "lessorequal" => compared <= 0,
+            "greaterorequal" => compared >= 0,
+            _ => false
+        };
     }
+
+    private static int? CompareFilter(object actual, string expected)
+    {
+        if (IsBlank(actual) || string.IsNullOrWhiteSpace(expected))
+        {
+            return null;
+        }
+
+        if (TryNumber(actual, out var actualNumber) && decimal.TryParse(expected, NumberStyles.Number, CultureInfo.InvariantCulture, out var expectedNumber))
+        {
+            return actualNumber.CompareTo(expectedNumber);
+        }
+
+        var actualDate = AsDatetime(actual) ?? AsDate(actual)?.toDatetime();
+        var expectedDate = AsDatetime(expected) ?? AsDate(expected)?.toDatetime();
+        if (actualDate != null && expectedDate != null)
+        {
+            return actualDate.getTime().CompareTo(expectedDate.getTime());
+        }
+
+        return string.Compare(Text(actual), expected, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Text(object value) =>
+        value == null ? string.Empty : Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private readonly record struct RollupFilter(string FieldName, string Operation, string Value);
 
     private static bool EqualsFilter(object actual, string expected)
     {

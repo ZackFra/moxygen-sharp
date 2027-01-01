@@ -157,10 +157,118 @@ public static class UserInfo
     public static string getSessionId() => "local-session";
     public static bool isMultiCurrencyOrganization() => false;
     public static string getUserType() => "Standard";
-    public static ID getUserRoleId() => null;
+    public static ID getUserRoleId() => ID.valueOf("00E000000000001");
     public static bool isCurrentUserLicensed(string namespacePrefix) => true;
     public static string getUiTheme() => "Theme4d";
     public static string getUiThemeDisplayed() => "Theme4d";
+}
+
+// Custom permission store for $Permission and FeatureManagement.checkPermission.
+// A permission is true when Test.assignCustomPermission assigned the name, or when
+// the current user has a PermissionSetAssignment whose permission set has a
+// SetupEntityAccess row for that CustomPermission. Names match case-insensitively.
+public static class CustomPermissionRuntime
+{
+    private static readonly HashSet<string> Assigned = new(StringComparer.OrdinalIgnoreCase);
+
+    public static bool Has(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return false;
+        }
+
+        return Assigned.Contains(name) || HasAssignedThroughPermissionSet(name);
+    }
+
+    public static void Assign(string name)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            Assigned.Add(name);
+        }
+    }
+
+    public static void Reset() => Assigned.Clear();
+
+    private static bool HasAssignedThroughPermissionSet(string name)
+    {
+        if (LocalDatabase.QueryHandler == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            var permissionIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var permission in Query("SELECT Id, DeveloperName FROM CustomPermission"))
+            {
+                var developerName = permission.get("DeveloperName") as string;
+                if (string.Equals(developerName, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    var id = ReadId(permission, "Id");
+                    if (id != null)
+                    {
+                        permissionIds.Add(id.to15());
+                    }
+                }
+            }
+
+            if (permissionIds.Count == 0)
+            {
+                return false;
+            }
+
+            var currentUserId = UserInfo.getUserId();
+            var assignedPermissionSets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var assignment in Query("SELECT AssigneeId, PermissionSetId FROM PermissionSetAssignment"))
+            {
+                var assigneeId = ReadId(assignment, "AssigneeId");
+                var permissionSetId = ReadId(assignment, "PermissionSetId");
+                if (assigneeId != null && permissionSetId != null && assigneeId == currentUserId)
+                {
+                    assignedPermissionSets.Add(permissionSetId.to15());
+                }
+            }
+
+            if (assignedPermissionSets.Count == 0)
+            {
+                return false;
+            }
+
+            foreach (var access in Query("SELECT ParentId, SetupEntityId FROM SetupEntityAccess"))
+            {
+                var parentId = ReadId(access, "ParentId");
+                var setupEntityId = ReadId(access, "SetupEntityId");
+                if (parentId != null && setupEntityId != null
+                    && assignedPermissionSets.Contains(parentId.to15())
+                    && permissionIds.Contains(setupEntityId.to15()))
+                {
+                    return true;
+                }
+            }
+        }
+        catch (global::System.Exception)
+        {
+            return false;
+        }
+
+        return false;
+    }
+
+    private static List<SObject> Query(string query) =>
+        LocalDatabase.QueryHandler(query, new Map<string, object>()) ?? new List<SObject>();
+
+    private static ID ReadId(SObject record, string field)
+    {
+        var value = record?.get(field);
+        if (value is ID id)
+        {
+            return id;
+        }
+
+        return value is string text && text.Length is 15 or 18 ? ID.valueOf(text) : null;
+    }
 }
 
 public class TimeZone
@@ -209,6 +317,10 @@ public static class Test
     {
         handler?.onInstall(new LocalInstallContext(version, version != null, isPush));
     }
+
+    // Local hook that grants a custom permission to the current user without
+    // inserting SetupEntityAccess and PermissionSetAssignment rows.
+    public static void assignCustomPermission(string name) => CustomPermissionRuntime.Assign(name);
 }
 
 public class Type

@@ -11,6 +11,9 @@ public sealed class CustomField
     public string ReferenceTo { get; init; }
     public string RelationshipName { get; init; }
     public string[] PicklistValues { get; init; }
+    public string[] PicklistLabels { get; init; }
+    public string PicklistDefault { get; init; }
+    public bool[] PicklistActive { get; init; }
     public string Formula { get; init; }
     public bool TreatBlanksAsZero { get; init; }
     public int Scale { get; set; }
@@ -20,12 +23,14 @@ public sealed class CustomField
     public string SummaryFilterField { get; init; }
     public string SummaryFilterOperation { get; init; }
     public string SummaryFilterValue { get; init; }
+    public string SummaryFilters { get; init; }
     public string ReturnType { get; set; }
 }
 
 public sealed class CustomObject
 {
     public string Name { get; init; }
+    public string CustomSettingsType { get; set; }
     public List<CustomField> Fields { get; } = new();
 }
 
@@ -52,6 +57,12 @@ public static class CustomObjectSupport
             {
                 var name = Path.GetFileName(meta).Replace(".object-meta.xml", "", StringComparison.OrdinalIgnoreCase);
                 var custom = Get(objects, name);
+                var settingsType = ReadCustomSettingsType(meta);
+                if (!string.IsNullOrWhiteSpace(settingsType))
+                {
+                    custom.CustomSettingsType = settingsType;
+                }
+
                 var folder = Path.GetDirectoryName(meta);
                 var fieldsDir = Path.Combine(folder ?? root, "fields");
                 if (!Directory.Exists(fieldsDir))
@@ -96,6 +107,18 @@ public static class CustomObjectSupport
 
         foreach (var custom in objects.Values)
         {
+            if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase)
+                && custom.Fields.All(existing => !string.Equals(existing.Name, "SetupOwnerId", StringComparison.OrdinalIgnoreCase)))
+            {
+                custom.Fields.Add(new CustomField
+                {
+                    Name = "SetupOwnerId",
+                    Type = "Lookup",
+                    ReferenceTo = "User,Profile,Organization",
+                    RelationshipName = "SetupOwner"
+                });
+            }
+
             foreach (var field in custom.Fields)
             {
                 ResolveSummaryType(objects, custom, field);
@@ -152,8 +175,11 @@ public static class CustomObjectSupport
                 Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) +
                 ", " + Quote(field.Formula) + ", " + (field.TreatBlanksAsZero ? "true" : "false") + ", " + field.Scale +
                 ", " + Quote(field.SummaryOperation) + ", " + Quote(field.SummaryForeignKey) + ", " + Quote(field.SummarizedField) +
-                ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) + ")"));
-            builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "());");
+                ", " + Quote(field.SummaryFilterField) + ", " + Quote(field.SummaryFilterOperation) + ", " + Quote(field.SummaryFilterValue) +
+                ", true, true, " + (string.Equals(field.Type, "MasterDetail", StringComparison.OrdinalIgnoreCase) ? "true" : "false") +
+                ", " + Quote(field.SummaryFilters) + ", " + PicklistLiteral(field.PicklistLabels) +
+                ", " + Quote(field.PicklistDefault) + ", " + BoolLiteral(field.PicklistActive) + ")"));
+            builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "(), " + Quote(custom.CustomSettingsType) + ");");
             prefix++;
         }
 
@@ -188,46 +214,64 @@ public static class CustomObjectSupport
                 builder.AppendLine("    public string Label { get => get(\"Label\") as string; set => put(\"Label\", value); }");
                 builder.AppendLine("    public static " + custom.Name + " getInstance(string developerName) => First(developerName);");
             }
-            else
+            else if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase))
             {
-                builder.AppendLine("    public static " + custom.Name + " getInstance() => getOrgDefaults();");
-                builder.AppendLine("    public static " + custom.Name + " getOrgDefaults() => First(null);");
-                builder.AppendLine("    public static " + custom.Name + " getValues(string owner) => First(owner);");
-                builder.AppendLine("    public static " + custom.Name + " getInstance(string owner) => First(owner);");
+                builder.AppendLine("    public static " + custom.Name + " getInstance() => (" + custom.Name + ") CustomSettingRuntime.GetInstance(\"" + custom.Name + "\");");
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string owner) => (" + custom.Name + ") CustomSettingRuntime.GetInstance(\"" + custom.Name + "\", owner);");
+                builder.AppendLine("    public static " + custom.Name + " getOrgDefaults() => (" + custom.Name + ") CustomSettingRuntime.GetOrgDefaults(\"" + custom.Name + "\");");
+                builder.AppendLine("    public static " + custom.Name + " getValues(string owner) => (" + custom.Name + ") CustomSettingRuntime.GetValues(\"" + custom.Name + "\", owner);");
             }
-            builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
-            builder.AppendLine("    {");
-            builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
-            builder.AppendLine("        foreach (var row in Database.query(\"SELECT Id, Name FROM " + custom.Name + "\"))");
-            builder.AppendLine("        {");
-            builder.AppendLine("            var typed = row as " + custom.Name + " ?? new " + custom.Name + "();");
-            builder.AppendLine("            if (row is not " + custom.Name + ") { foreach (var field in row.getPopulatedFieldsAsMap()) typed.put(field.Key, field.Value); }");
-            builder.AppendLine("            all.put(typed.Name, typed);");
-            builder.AppendLine("        }");
-            builder.AppendLine("        return all;");
-            builder.AppendLine("    }");
-            builder.AppendLine("    private static " + custom.Name + " First(string name)");
-            builder.AppendLine("    {");
-            builder.AppendLine("        var query = \"SELECT Id, Name\" + FieldList() + \" FROM " + custom.Name + "\";");
-            builder.AppendLine("        if (!string.IsNullOrEmpty(name)) query += \" WHERE " + (metadata ? "DeveloperName" : "Name") + " = '\" + name.Replace(\"'\", \"\\\\'\") + \"'\";");
-            builder.AppendLine("        query += \" LIMIT 1\";");
-            builder.AppendLine("        var rows = Database.query(query);");
-            builder.AppendLine("        if (rows.size() == 0) return new " + custom.Name + "();");
-            builder.AppendLine("        if (rows[0] is " + custom.Name + " typed) return typed;");
-            builder.AppendLine("        var copy = new " + custom.Name + "();");
-            builder.AppendLine("        foreach (var field in rows[0].getPopulatedFieldsAsMap()) copy.put(field.Key, field.Value);");
-            builder.AppendLine("        return copy;");
-            builder.AppendLine("    }");
-            builder.AppendLine("    private static string FieldList()");
-            builder.AppendLine("    {");
-            builder.AppendLine("        var fields = SchemaCatalog.GetType(\"" + custom.Name + "\").getDescribe().fields.getMap();");
-            builder.AppendLine("        var names = new List<string>();");
-            builder.AppendLine("        foreach (var field in fields.keySet())");
-            builder.AppendLine("        {");
-            builder.AppendLine("            if (!string.Equals(field, \"Id\", StringComparison.OrdinalIgnoreCase) && !string.Equals(field, \"Name\", StringComparison.OrdinalIgnoreCase)) names.add(field);");
-            builder.AppendLine("        }");
-            builder.AppendLine("        return names.size() == 0 ? string.Empty : \", \" + string.Join(\", \", names);");
-            builder.AppendLine("    }");
+            else if (string.Equals(custom.CustomSettingsType, "List", StringComparison.OrdinalIgnoreCase))
+            {
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string dataSetName) => (" + custom.Name + ") CustomSettingRuntime.GetListValue(\"" + custom.Name + "\", dataSetName);");
+                builder.AppendLine("    public static " + custom.Name + " getValues(string dataSetName) => (" + custom.Name + ") CustomSettingRuntime.GetListValue(\"" + custom.Name + "\", dataSetName);");
+                builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
+                builder.AppendLine("    {");
+                builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
+                builder.AppendLine("        foreach (var pair in CustomSettingRuntime.GetListAll(\"" + custom.Name + "\"))");
+                builder.AppendLine("        {");
+                builder.AppendLine("            all.put(pair.Key, pair.Value as " + custom.Name + ");");
+                builder.AppendLine("        }");
+                builder.AppendLine("        return all;");
+                builder.AppendLine("    }");
+            }
+
+            if (metadata)
+            {
+                builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
+                builder.AppendLine("    {");
+                builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
+                builder.AppendLine("        foreach (var row in Database.query(\"SELECT Id, Name FROM " + custom.Name + "\"))");
+                builder.AppendLine("        {");
+                builder.AppendLine("            var typed = row as " + custom.Name + " ?? new " + custom.Name + "();");
+                builder.AppendLine("            if (row is not " + custom.Name + ") { foreach (var field in row.getPopulatedFieldsAsMap()) typed.put(field.Key, field.Value); }");
+                builder.AppendLine("            all.put(typed.Name, typed);");
+                builder.AppendLine("        }");
+                builder.AppendLine("        return all;");
+                builder.AppendLine("    }");
+                builder.AppendLine("    private static " + custom.Name + " First(string name)");
+                builder.AppendLine("    {");
+                builder.AppendLine("        var query = \"SELECT Id, Name\" + FieldList() + \" FROM " + custom.Name + "\";");
+                builder.AppendLine("        if (!string.IsNullOrEmpty(name)) query += \" WHERE DeveloperName = '\" + name.Replace(\"'\", \"\\\\'\") + \"'\";");
+                builder.AppendLine("        query += \" LIMIT 1\";");
+                builder.AppendLine("        var rows = Database.query(query);");
+                builder.AppendLine("        if (rows.size() == 0) return new " + custom.Name + "();");
+                builder.AppendLine("        if (rows[0] is " + custom.Name + " typed) return typed;");
+                builder.AppendLine("        var copy = new " + custom.Name + "();");
+                builder.AppendLine("        foreach (var field in rows[0].getPopulatedFieldsAsMap()) copy.put(field.Key, field.Value);");
+                builder.AppendLine("        return copy;");
+                builder.AppendLine("    }");
+                builder.AppendLine("    private static string FieldList()");
+                builder.AppendLine("    {");
+                builder.AppendLine("        var fields = SchemaCatalog.GetType(\"" + custom.Name + "\").getDescribe().fields.getMap();");
+                builder.AppendLine("        var names = new List<string>();");
+                builder.AppendLine("        foreach (var field in fields.keySet())");
+                builder.AppendLine("        {");
+                builder.AppendLine("            if (!string.Equals(field, \"Id\", StringComparison.OrdinalIgnoreCase) && !string.Equals(field, \"Name\", StringComparison.OrdinalIgnoreCase)) names.add(field);");
+                builder.AppendLine("        }");
+                builder.AppendLine("        return names.size() == 0 ? string.Empty : \", \" + string.Join(\", \", names);");
+                builder.AppendLine("    }");
+            }
             foreach (var field in custom.Fields)
             {
                 if (string.Equals(field.Name, custom.Name, StringComparison.OrdinalIgnoreCase))
@@ -242,10 +286,53 @@ public static class CustomObjectSupport
 
                 var clr = ClrType(EffectiveType(field));
                 builder.AppendLine("    public " + clr + " " + field.Name + " { get => " + Getter(field) + "; set => put(\"" + field.Name + "\", value); }");
-                if (!string.IsNullOrWhiteSpace(field.RelationshipName) && field.RelationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase))
+                if (!string.IsNullOrWhiteSpace(field.ReferenceTo) && field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
                 {
-                    builder.AppendLine("    public SObject " + field.RelationshipName + " => getSObject(\"" + field.RelationshipName + "\");");
+                    var parentRelationship = field.Name.Substring(0, field.Name.Length - 3) + "__r";
+                    builder.AppendLine("    public SObject " + parentRelationship + " => getSObject(\"" + parentRelationship + "\");");
                 }
+            }
+
+            foreach (var child in objects)
+            {
+                foreach (var field in child.Fields)
+                {
+                    if (string.IsNullOrWhiteSpace(field.ReferenceTo) || string.IsNullOrWhiteSpace(field.RelationshipName))
+                    {
+                        continue;
+                    }
+
+                    var targets = field.ReferenceTo.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                    if (!targets.Any(target => string.Equals(target, custom.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
+                    var childRelationship = field.RelationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase)
+                        ? field.RelationshipName
+                        : field.RelationshipName + "__r";
+                    builder.AppendLine("    public List<" + child.Name + "> " + childRelationship + " => CastChildren<" + child.Name + ">(getSObjects(\"" + childRelationship + "\"));");
+                }
+            }
+
+            if (objects.Any(child => child.Fields.Any(field =>
+                !string.IsNullOrWhiteSpace(field.ReferenceTo)
+                && field.ReferenceTo.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Any(target => string.Equals(target, custom.Name, StringComparison.OrdinalIgnoreCase)))))
+            {
+                builder.AppendLine("    private static List<T> CastChildren<T>(List<SObject> records) where T : SObject");
+                builder.AppendLine("    {");
+                builder.AppendLine("        if (records == null)");
+                builder.AppendLine("        {");
+                builder.AppendLine("            return null;");
+                builder.AppendLine("        }");
+                builder.AppendLine("        var result = new List<T>();");
+                builder.AppendLine("        foreach (var record in records)");
+                builder.AppendLine("        {");
+                builder.AppendLine("            result.add(record as T);");
+                builder.AppendLine("        }");
+                builder.AppendLine("        return result;");
+                builder.AppendLine("    }");
             }
 
             builder.AppendLine("}");
@@ -266,6 +353,13 @@ public static class CustomObjectSupport
         return custom;
     }
 
+    private static string ReadCustomSettingsType(string path)
+    {
+        var document = XDocument.Load(path);
+        var ns = document.Root?.Name.Namespace ?? XNamespace.None;
+        return document.Root?.Element(ns + "customSettingsType")?.Value;
+    }
+
     private static CustomField ReadField(string path)
     {
         var document = XDocument.Load(path);
@@ -274,11 +368,22 @@ public static class CustomObjectSupport
         var type = document.Root?.Element(ns + "type")?.Value ?? "Text";
         var reference = document.Root?.Element(ns + "referenceTo")?.Value;
         var relationship = document.Root?.Element(ns + "relationshipName")?.Value;
-        var picklist = document.Descendants(ns + "value")
-            .Select(value => value.Element(ns + "fullName")?.Value ?? value.Element(ns + "label")?.Value)
-            .Where(value => !string.IsNullOrWhiteSpace(value))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+        var picklistEntries = document.Descendants(ns + "value")
+            .Select(value => new
+            {
+                Value = value.Element(ns + "fullName")?.Value ?? value.Element(ns + "label")?.Value,
+                Label = value.Element(ns + "label")?.Value,
+                Default = string.Equals(value.Element(ns + "default")?.Value, "true", StringComparison.OrdinalIgnoreCase),
+                Active = !string.Equals(value.Element(ns + "isActive")?.Value, "false", StringComparison.OrdinalIgnoreCase)
+            })
+            .Where(value => !string.IsNullOrWhiteSpace(value.Value))
+            .GroupBy(value => value.Value, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
             .ToArray();
+        var picklist = picklistEntries.Select(value => value.Value).ToArray();
+        var picklistLabels = picklistEntries.Select(value => string.IsNullOrWhiteSpace(value.Label) ? value.Value : value.Label).ToArray();
+        var picklistActive = picklistEntries.Select(value => value.Active).ToArray();
+        var picklistDefault = picklistEntries.FirstOrDefault(value => value.Default)?.Value;
         var formula = document.Root?.Element(ns + "formula")?.Value;
         var treatBlanks = document.Root?.Element(ns + "formulaTreatBlanksAs")?.Value;
         var scaleText = document.Root?.Element(ns + "scale")?.Value;
@@ -294,13 +399,19 @@ public static class CustomObjectSupport
         string filterField = null;
         string filterOperation = null;
         string filterValue = null;
-        var filter = document.Root?.Elements(ns + "summaryFilterItems").FirstOrDefault();
+        var filters = document.Root?.Elements(ns + "summaryFilterItems").ToList() ?? new List<XElement>();
+        var filter = filters.FirstOrDefault();
         if (filter != null)
         {
             filterField = filter.Element(ns + "field")?.Value;
             filterOperation = filter.Element(ns + "operation")?.Value;
             filterValue = filter.Element(ns + "value")?.Value;
         }
+
+        var encodedFilters = string.Join("\u001e", filters.Select(item =>
+            (item.Element(ns + "field")?.Value ?? string.Empty) + "\u001f" +
+            (item.Element(ns + "operation")?.Value ?? string.Empty) + "\u001f" +
+            (item.Element(ns + "value")?.Value ?? string.Empty)));
 
         return new CustomField
         {
@@ -309,6 +420,9 @@ public static class CustomObjectSupport
             ReferenceTo = reference,
             RelationshipName = relationship,
             PicklistValues = picklist.Length == 0 ? null : picklist,
+            PicklistLabels = picklist.Length == 0 ? null : picklistLabels,
+            PicklistDefault = picklistDefault,
+            PicklistActive = picklist.Length == 0 ? null : picklistActive,
             Formula = string.IsNullOrWhiteSpace(formula) ? null : formula,
             TreatBlanksAsZero = string.Equals(treatBlanks, "BlankAsZero", StringComparison.OrdinalIgnoreCase),
             Scale = scale,
@@ -317,7 +431,8 @@ public static class CustomObjectSupport
             SummarizedField = string.IsNullOrWhiteSpace(summarizedField) ? null : summarizedField.Trim(),
             SummaryFilterField = string.IsNullOrWhiteSpace(filterField) ? null : filterField.Trim(),
             SummaryFilterOperation = string.IsNullOrWhiteSpace(filterOperation) ? null : filterOperation.Trim(),
-            SummaryFilterValue = filterValue
+            SummaryFilterValue = filterValue,
+            SummaryFilters = string.IsNullOrWhiteSpace(encodedFilters) ? null : encodedFilters
         };
     }
 
@@ -411,6 +526,12 @@ public static class CustomObjectSupport
     {
         if (values == null || values.Length == 0) return "null";
         return "new[] { " + string.Join(", ", values.Select(value => "\"" + value.Replace("\"", "\\\"") + "\"")) + " }";
+    }
+
+    private static string BoolLiteral(bool[] values)
+    {
+        if (values == null || values.Length == 0) return "null";
+        return "new[] { " + string.Join(", ", values.Select(value => value ? "true" : "false")) + " }";
     }
 
     private static string Literal(string value)

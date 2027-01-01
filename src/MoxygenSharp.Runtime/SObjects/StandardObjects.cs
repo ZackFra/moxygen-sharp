@@ -153,6 +153,9 @@ public class User : SObject
     public string EmailEncodingKey { get => get("EmailEncodingKey") as string; set => put("EmailEncodingKey", value); }
     public string LanguageLocaleKey { get => get("LanguageLocaleKey") as string; set => put("LanguageLocaleKey", value); }
     public ID ProfileId { get => get("ProfileId") as ID; set => put("ProfileId", value); }
+    public ID UserRoleId { get => get("UserRoleId") as ID; set => put("UserRoleId", value); }
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
 }
 
 public class Organization : SObject
@@ -171,11 +174,13 @@ public class Task : SObject
     public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
     public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
     public ID WhoId { get => get("WhoId") as ID; set => put("WhoId", value); }
+    public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public new string Status { get => get("Status") as string; set => put("Status", value); }
     public string Priority { get => get("Priority") as string; set => put("Priority", value); }
     public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
     public SObject What => getSObject("What");
     public SObject Who => getSObject("Who");
+    public SObject Account => getSObject("Account");
     public Datetime CompletedDateTime { get => get("CompletedDateTime") as Datetime; set => put("CompletedDateTime", value); }
 }
 
@@ -187,9 +192,13 @@ public class Event : SObject
     public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
     public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
     public ID WhoId { get => get("WhoId") as ID; set => put("WhoId", value); }
+    public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public Datetime StartDateTime { get => get("StartDateTime") as Datetime; set => put("StartDateTime", value); }
     public Datetime EndDateTime { get => get("EndDateTime") as Datetime; set => put("EndDateTime", value); }
     public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
+    public SObject What => getSObject("What");
+    public SObject Who => getSObject("Who");
+    public SObject Account => getSObject("Account");
 }
 public class Campaign : SObject { public Campaign() : base("Campaign") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Campaign"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public class Product2 : SObject
@@ -321,6 +330,15 @@ public class RecordType : SObject
     public new string Name { get => get("Name") as string; set => put("Name", value); }
     public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
     public string SobjectType { get => get("SobjectType") as string; set => put("SobjectType", value); }
+    public bool? IsActive { get => AsBool(get("IsActive")); set => put("IsActive", value); }
+    public new string Description { get => get("Description") as string; set => put("Description", value); }
+    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+
+    private static bool? AsBool(object value)
+    {
+        if (value is bool flag) return flag;
+        return value == null ? null : Convert.ToBoolean(value);
+    }
 }
 public class Profile : SObject
 {
@@ -463,6 +481,33 @@ public class PermissionSetAssignment : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID AssigneeId { get => get("AssigneeId") as ID; set => put("AssigneeId", value); }
     public ID PermissionSetId { get => get("PermissionSetId") as ID; set => put("PermissionSetId", value); }
+}
+public class CustomPermission : SObject
+{
+    public CustomPermission() : base("CustomPermission") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CustomPermission");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
+    public string MasterLabel { get => get("MasterLabel") as string; set => put("MasterLabel", value); }
+    public string Label { get => get("Label") as string; set => put("Label", value); }
+    public new string Description { get => get("Description") as string; set => put("Description", value); }
+    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+}
+public class SetupEntityAccess : SObject
+{
+    public SetupEntityAccess() : base("SetupEntityAccess") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("SetupEntityAccess");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public ID ParentId { get => AsId(get("ParentId")); set => put("ParentId", value); }
+    public ID SetupEntityId { get => AsId(get("SetupEntityId")); set => put("SetupEntityId", value); }
+    public string SetupEntityType { get => get("SetupEntityType") as string; set => put("SetupEntityType", value); }
+    public SObject Parent => getSObject("Parent");
+
+    private static ID AsId(object value)
+    {
+        if (value is ID id) return id;
+        return value is string text && !string.IsNullOrWhiteSpace(text) ? ID.valueOf(text) : null;
+    }
 }
 public class EmailMessage : SObject
 {

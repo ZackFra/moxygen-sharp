@@ -11,6 +11,12 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.428
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
       - name: Run ApexSharp parser tests
         run: dotnet test third_party/apexparser/ApexSharp.ApexParser.Tests/ApexSharp.ApexParser.Tests.csproj --nologo
       - name: Run moxygen-sharp tests

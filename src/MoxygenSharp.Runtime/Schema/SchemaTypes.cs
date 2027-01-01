@@ -31,11 +31,20 @@ public class Schema
     {
         private readonly string value;
         private readonly string label;
-        public PicklistEntry(string value, string label) { this.value = value; this.label = label ?? value; }
+        private readonly bool active;
+        private readonly bool defaultValue;
+        public PicklistEntry(string value, string label) : this(value, label, true, false) { }
+        public PicklistEntry(string value, string label, bool active, bool defaultValue)
+        {
+            this.value = value;
+            this.label = label ?? value;
+            this.active = active;
+            this.defaultValue = defaultValue;
+        }
         public string getValue() => value;
         public string getLabel() => label;
-        public bool isActive() => true;
-        public bool isDefaultValue() => false;
+        public bool isActive() => active;
+        public bool isDefaultValue() => defaultValue;
     }
 }
 
@@ -146,17 +155,67 @@ public class DescribeSObjectResult
     public bool isQueryable() => true;
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
+
+    internal void AddChildRelationship(ChildRelationshipDef child)
+    {
+        if (child == null || string.IsNullOrWhiteSpace(child.RelationshipName))
+        {
+            return;
+        }
+
+        foreach (var existing in children)
+        {
+            if (string.Equals(existing.getRelationshipName(), child.RelationshipName, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(existing.getChildSObject()?.ToString(), child.ChildObject, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+
+        children.Add(new ChildRelationship(child, token));
+    }
+
+    public List<RecordTypeInfo> getRecordTypeInfos()
+    {
+        var list = new List<RecordTypeInfo>();
+        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        {
+            list.add(new RecordTypeInfo(info));
+        }
+
+        return list;
+    }
+
     public Map<string, RecordTypeInfo> getRecordTypeInfosByDeveloperName()
     {
-        var map = new Map<string, RecordTypeInfo>();
-        map.put("Master", new RecordTypeInfo());
+        var map = new Map<string, RecordTypeInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        {
+            map.put(info.DeveloperName, new RecordTypeInfo(info));
+        }
+
         return map;
     }
 
     public Map<string, RecordTypeInfo> getRecordTypeInfosByName()
     {
-        var map = new Map<string, RecordTypeInfo>();
-        map.put("Master", new RecordTypeInfo());
+        var map = new Map<string, RecordTypeInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        {
+            map.put(info.Label, new RecordTypeInfo(info));
+        }
+
+        return map;
+    }
+
+    public Map<ID, RecordTypeInfo> getRecordTypeInfosById()
+    {
+        var map = new Map<ID, RecordTypeInfo>();
+        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        {
+            map.put(info.Id, new RecordTypeInfo(info));
+        }
+
         return map;
     }
 }
@@ -183,11 +242,26 @@ public class DescribeFieldResult
     public string getLabel() => field.Name;
     public DisplayType getType() => field.Type;
     public bool isNillable() => field.Nillable;
-    public bool isCreateable() => !isCalculated() && !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
-    public bool isUpdateable() => isCreateable();
+    public bool isCreateable() => field.Createable && !isCalculated() && !string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
+    public bool isUpdateable() => field.Updateable && isCreateable();
+    public bool isMasterDetail() => field.MasterDetail;
     public bool isAccessible() => true;
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
-    public string getRelationshipName() => field.RelationshipName;
+    public string getRelationshipName()
+    {
+        if (!string.IsNullOrWhiteSpace(field.ReferenceTo)
+            && field.Name != null
+            && field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+        {
+            return field.Name.Substring(0, field.Name.Length - 3) + "__r";
+        }
+
+        return field.RelationshipName;
+    }
+
+    internal string MetadataRelationshipName() => field.RelationshipName;
+
+    internal string MetadataReferenceTo() => field.ReferenceTo;
     public SObjectType getSObjectType() => objectType;
     public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
     public bool isFilterable() => true;
@@ -204,6 +278,7 @@ public class DescribeFieldResult
     public string getSummaryFilterField() => field.SummaryFilterField;
     public string getSummaryFilterOperation() => field.SummaryFilterOperation;
     public string getSummaryFilterValue() => field.SummaryFilterValue;
+    public string getSummaryFilters() => field.SummaryFilters;
     public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
     public bool isAutoNumber() => false;
     public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);
@@ -214,9 +289,22 @@ public class DescribeFieldResult
     public List<Schema.PicklistEntry> getPicklistValues()
     {
         var values = new List<Schema.PicklistEntry>();
-        foreach (var value in field.PicklistValues ?? Array.Empty<string>())
+        var picklistValues = field.PicklistValues ?? Array.Empty<string>();
+        for (var i = 0; i < picklistValues.Length; i++)
         {
-            values.add(new Schema.PicklistEntry(value, value));
+            var active = field.PicklistActive == null || i >= field.PicklistActive.Length || field.PicklistActive[i];
+            if (!active)
+            {
+                continue;
+            }
+
+            var value = picklistValues[i];
+            var label = field.PicklistLabels != null && i < field.PicklistLabels.Length && !string.IsNullOrWhiteSpace(field.PicklistLabels[i])
+                ? field.PicklistLabels[i]
+                : value;
+            var isDefault = !string.IsNullOrWhiteSpace(field.PicklistDefault)
+                && string.Equals(value, field.PicklistDefault, StringComparison.OrdinalIgnoreCase);
+            values.add(new Schema.PicklistEntry(value, label, true, isDefault));
         }
 
         return values;
@@ -248,11 +336,22 @@ public class ChildRelationship
 
 public class RecordTypeInfo
 {
-    public string getName() => "Master";
-    public string getDeveloperName() => "Master";
-    public bool isMaster() => true;
-    public bool isAvailable() => true;
-    public ID getRecordTypeId() => ID.valueOf("012000000000000AAA");
+    private readonly RecordTypeDef info;
+
+    public RecordTypeInfo() : this(RecordTypeCatalog.InfosFor("Account")[0]) { }
+
+    public RecordTypeInfo(RecordTypeDef info)
+    {
+        this.info = info ?? RecordTypeCatalog.InfosFor("Account")[0];
+    }
+
+    public string getName() => info.Label;
+    public string getDeveloperName() => info.DeveloperName;
+    public bool isMaster() => info.Master;
+    public bool isActive() => info.Active;
+    public bool isAvailable() => RecordTypeCatalog.IsAvailable(info);
+    public bool isDefaultRecordTypeMapping() => RecordTypeCatalog.IsDefaultRecordTypeMapping(info);
+    public ID getRecordTypeId() => info.Id;
 }
 
 public static class SchemaDescribe

@@ -48,6 +48,7 @@ public static class TriggerDispatcher
 
     public static List<Database.SaveResult> Insert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.SaveResult>> handler)
     {
+        RecordTypeRuntime.AssignInsertDefaults(records);
         return RunSave(records, allOrNone, "insert", handler, beforeNeedsOld: false, afterUsesNew: true);
     }
 
@@ -58,6 +59,7 @@ public static class TriggerDispatcher
 
     public static List<Database.UpsertResult> Upsert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UpsertResult>> handler)
     {
+        RecordTypeRuntime.AssignInsertDefaultsForUpsert(records);
         if (records == null || !HasRelevant(records, "insert") && !HasRelevant(records, "update"))
         {
             return handler(records, allOrNone);

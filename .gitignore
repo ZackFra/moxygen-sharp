@@ -7,5 +7,6 @@ TestResults/
 .dotnet/
 artifacts/
 **/generated/**/*.cs
+**/generated/**/.transpile-stamp
 !**/generated/.gitkeep
 **/generated-tests/**/*.cs

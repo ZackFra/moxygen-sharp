@@ -3,8 +3,9 @@ private class CoverageHolidayTest {
     // Recurring Holiday rows expand from RecurrenceType and the related
     // recurrence fields into the dates BusinessHours closes. A blank
     // RecurrenceEndDateOnly continues until the evaluated dates end.
-    // Salesforce does not expose the Holiday-to-BusinessHours junction, so
-    // every Holiday suspends every non-24-hour BusinessHours record in this runtime.
+    // Salesforce does not expose the Holiday-to-BusinessHours junction on the
+    // Holiday sObject. A Holiday with no BusinessHoursSettings association still
+    // suspends every non-24-hour BusinessHours record in this runtime.
     // Business hours set to 24 hours stay open on holidays.
 
     @IsTest

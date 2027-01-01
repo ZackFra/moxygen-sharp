@@ -14,12 +14,16 @@ public static class MoxygenBootstrap
     private static bool staticResourcesLoaded;
     private static bool organizationLoaded;
     private static bool profileLoaded;
+    private static bool userRoleLoaded;
+    private static bool userLoaded;
     private static bool metadataSeeded;
     private static bool apexClassesLoaded;
     private static bool apexTriggersLoaded;
     private static bool apexPagesLoaded;
     private static bool userLicenseLoaded;
     private static bool businessHoursLoaded;
+    private static bool recordTypesLoaded;
+    private static bool customPermissionsLoaded;
     private static readonly System.Collections.Generic.Dictionary<string, ID> ApexClassIds = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Reset()
@@ -28,11 +32,15 @@ public static class MoxygenBootstrap
         staticResourcesLoaded = false;
         organizationLoaded = false;
         profileLoaded = false;
+        userRoleLoaded = false;
+        userLoaded = false;
         apexClassesLoaded = false;
         apexTriggersLoaded = false;
         apexPagesLoaded = false;
         userLicenseLoaded = false;
         businessHoursLoaded = false;
+        recordTypesLoaded = false;
+        customPermissionsLoaded = false;
         ApexClassIds.Clear();
         ClearStaticCollection(typeof(DataStore), "mockRecords");
         ClearStaticCollection(typeof(DataStore), "deletedRecords");
@@ -49,6 +57,7 @@ public static class MoxygenBootstrap
         Test.CalloutMock = null;
         Messaging.reset();
         Test.FixedSearchResults = null;
+        CustomPermissionRuntime.Reset();
         metadataSeeded = false;
         Initialize();
     }
@@ -111,7 +120,17 @@ public static class MoxygenBootstrap
         LocalDatabase.UpsertHandler = (records, allOrNone) => MockDatabase.doUpsert(records, null, allOrNone);
         LocalDatabase.DeleteHandler = (records, allOrNone) => MockDatabase.doDelete(records, allOrNone);
         LocalDatabase.UndeleteHandler = (records, allOrNone) => MockDatabase.doUndelete(records, allOrNone);
-        LocalDatabase.GetByIdHandler = id => DataStore.getById(id);
+        LocalDatabase.GetByIdHandler = id =>
+        {
+            // Formula and relationship reads load RecordType by id without a
+            // RecordType query, so seed those setup rows before the lookup.
+            if (id != null && id.ToString().StartsWith("012", StringComparison.Ordinal))
+            {
+                SeedRecordTypes();
+            }
+
+            return DataStore.getById(id);
+        };
         LocalDatabase.SetSavepointHandler = CaptureSavepoint;
         LocalDatabase.RollbackHandler = RestoreSavepoint;
         LocalDatabase.SeedStandardPricebookHandler = SeedStandardPricebook;
@@ -219,6 +238,16 @@ public static class MoxygenBootstrap
             LoadProfile();
         }
 
+        if (query != null && query.Contains("UserRole", StringComparison.OrdinalIgnoreCase))
+        {
+            LoadUserRole();
+        }
+
+        if (query != null && IsCurrentUserQuery(query))
+        {
+            LoadCurrentUser();
+        }
+
         if (query != null && (query.Contains("ApexClass", StringComparison.OrdinalIgnoreCase) ||
                               query.Contains("AsyncApexJob", StringComparison.OrdinalIgnoreCase)))
         {
@@ -255,6 +284,87 @@ public static class MoxygenBootstrap
         {
             SeedBusinessHours();
         }
+
+        if (query != null && IsRecordTypeQuery(query))
+        {
+            SeedRecordTypes();
+        }
+
+        if (query != null && query.Contains("CustomPermission", StringComparison.OrdinalIgnoreCase))
+        {
+            SeedCustomPermissions();
+        }
+    }
+
+    private static void SeedCustomPermissions()
+    {
+        if (customPermissionsLoaded)
+        {
+            return;
+        }
+
+        var permissions = new System.Collections.Generic.Dictionary<string, DiscoveredCustomPermission>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in FindApexFiles("*.customPermission-meta.xml"))
+        {
+            var discovered = ParseCustomPermission(file);
+            if (discovered != null && !string.IsNullOrWhiteSpace(discovered.DeveloperName))
+            {
+                permissions[discovered.DeveloperName] = discovered;
+            }
+        }
+
+        if (!permissions.ContainsKey("CoverageAccess"))
+        {
+            permissions["CoverageAccess"] = new DiscoveredCustomPermission
+            {
+                DeveloperName = "CoverageAccess",
+                Label = "Coverage Access"
+            };
+        }
+
+        var index = 1;
+        foreach (var permission in permissions.Values.OrderBy(item => item.DeveloperName, StringComparer.OrdinalIgnoreCase))
+        {
+            var label = string.IsNullOrWhiteSpace(permission.Label) ? permission.DeveloperName : permission.Label;
+            UpsertSetupRecord(new CustomPermission
+            {
+                Id = ID.valueOf("0CP" + index.ToString("000000000000")),
+                DeveloperName = permission.DeveloperName,
+                MasterLabel = label,
+                Label = label,
+                Description = permission.Description,
+                NamespacePrefix = null
+            });
+            index++;
+        }
+
+        customPermissionsLoaded = true;
+    }
+
+    private static DiscoveredCustomPermission ParseCustomPermission(string file)
+    {
+        var fileName = Path.GetFileName(file) ?? string.Empty;
+        const string suffix = ".customPermission-meta.xml";
+        if (!fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) || fileName.Length <= suffix.Length)
+        {
+            return null;
+        }
+
+        var developerName = fileName.Substring(0, fileName.Length - suffix.Length);
+        var meta = File.Exists(file) ? File.ReadAllText(file) : string.Empty;
+        return new DiscoveredCustomPermission
+        {
+            DeveloperName = developerName,
+            Label = XmlValue(meta, "label") ?? developerName,
+            Description = XmlValue(meta, "description")
+        };
+    }
+
+    private sealed class DiscoveredCustomPermission
+    {
+        public string DeveloperName { get; set; }
+        public string Label { get; set; }
+        public string Description { get; set; }
     }
 
     private static void SeedApexClasses()
@@ -640,6 +750,27 @@ public static class MoxygenBootstrap
         businessHoursLoaded = true;
     }
 
+    private static bool IsRecordTypeQuery(string query) =>
+        System.Text.RegularExpressions.Regex.IsMatch(
+            query,
+            @"(?<![A-Za-z0-9_])RecordType(?![A-Za-z0-9_])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static void SeedRecordTypes()
+    {
+        if (recordTypesLoaded)
+        {
+            return;
+        }
+
+        foreach (var info in RecordTypeCatalog.AllQueryRows())
+        {
+            UpsertSetupRecord(RecordTypeCatalog.ToRecord(info));
+        }
+
+        recordTypesLoaded = true;
+    }
+
     private static void UpsertSetupRecord(SObject record)
     {
         DataStore.put(record);
@@ -673,6 +804,86 @@ public static class MoxygenBootstrap
         profile.DeveloperName = "System_Administrator";
         UpsertSetupRecord(profile);
         profileLoaded = true;
+    }
+
+    private static bool IsCurrentUserQuery(string query) =>
+        System.Text.RegularExpressions.Regex.IsMatch(
+            query,
+            @"(?<![A-Za-z0-9_])User(?![A-Za-z0-9_])",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static void LoadUserRole()
+    {
+        if (userRoleLoaded)
+        {
+            AssignCurrentUserRole();
+            return;
+        }
+
+        var role = new UserRole();
+        role.Id = UserInfo.getUserRoleId();
+        role.Name = "CEO";
+        role.DeveloperName = "CEO";
+        UpsertSetupRecord(role);
+        userRoleLoaded = true;
+        AssignCurrentUserRole();
+    }
+
+    private static void LoadCurrentUser()
+    {
+        LoadUserRole();
+        if (userLoaded)
+        {
+            AssignCurrentUserRole();
+            return;
+        }
+
+        var existing = FindStoredRecord(User.SObjectType, UserInfo.getUserId());
+        if (existing == null)
+        {
+            var user = new User();
+            user.Id = UserInfo.getUserId();
+            user.FirstName = UserInfo.getFirstName();
+            user.LastName = UserInfo.getLastName();
+            user.Name = UserInfo.getName();
+            user.Username = UserInfo.getUserName();
+            user.Email = UserInfo.getUserEmail();
+            user.Alias = "local";
+            user.IsActive = true;
+            user.ProfileId = UserInfo.getProfileId();
+            user.UserRoleId = UserInfo.getUserRoleId();
+            user.TimeZoneSidKey = UserInfo.getTimeZone()?.getID();
+            user.LocaleSidKey = UserInfo.getLocale();
+            user.LanguageLocaleKey = UserInfo.getLanguage();
+            UpsertSetupRecord(user);
+        }
+        else
+        {
+            existing.put("UserRoleId", UserInfo.getUserRoleId());
+            if (existing.get("ProfileId") == null)
+            {
+                existing.put("ProfileId", UserInfo.getProfileId());
+            }
+        }
+
+        userLoaded = true;
+    }
+
+    private static void AssignCurrentUserRole()
+    {
+        var user = FindStoredRecord(User.SObjectType, UserInfo.getUserId());
+        user?.put("UserRoleId", UserInfo.getUserRoleId());
+    }
+
+    private static SObject FindStoredRecord(SObjectType sot, ID id)
+    {
+        if (sot == null || id == null)
+        {
+            return null;
+        }
+
+        var records = DataStore.getAllBySot(sot);
+        return records != null && records.containsKey(id) ? records.get(id) : null;
     }
 
     private static Map<string, object> NormalizeBinds(Map<string, object> binds)

@@ -91,6 +91,14 @@ public static class MetadataSupport
             builder.AppendLine("    public static string " + label.Key + " => \"" + (label.Value ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"") + "\";");
         }
 
+        builder.AppendLine("    public static class c");
+        builder.AppendLine("    {");
+        foreach (var label in labels.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            builder.AppendLine("        public static string " + label.Key + " => Label." + label.Key + ";");
+        }
+
+        builder.AppendLine("    }");
         builder.AppendLine("}");
         return builder.ToString();
     }

@@ -301,6 +301,17 @@ public static class FormulaRuntime
             return;
         }
 
+        if (IsSyntheticGlobal(globalName))
+        {
+            var syntheticField = CanonicalSyntheticGlobalField(globalName, member);
+            if (!properties.ContainsKey(syntheticField))
+            {
+                properties[syntheticField] = GlobalMemberType(globalName, syntheticField);
+            }
+
+            return;
+        }
+
         var globalField = CanonicalGlobalField(globalName, member);
         if (!properties.ContainsKey(globalField))
         {
@@ -315,7 +326,8 @@ public static class FormulaRuntime
             return UserFieldTypes();
         }
 
-        if (string.Equals(globalName, "$Setup", StringComparison.Ordinal))
+        if (string.Equals(globalName, "$Setup", StringComparison.Ordinal)
+            || IsSyntheticGlobal(globalName))
         {
             return new Dictionary<string, object>(StringComparer.Ordinal);
         }
@@ -327,6 +339,17 @@ public static class FormulaRuntime
 
     private static Dictionary<string, object> GlobalMemberType(string globalName, string fieldName)
     {
+        if (string.Equals(globalName, "$System", StringComparison.Ordinal)
+            && string.Equals(fieldName, "OriginDateTime", StringComparison.Ordinal))
+        {
+            return new Dictionary<string, object> { ["type"] = "datetime" };
+        }
+
+        if (string.Equals(globalName, "$Permission", StringComparison.Ordinal))
+        {
+            return new Dictionary<string, object> { ["type"] = "boolean" };
+        }
+
         if (!TryGlobalSObject(globalName, out var objectName))
         {
             return new Dictionary<string, object> { ["type"] = "string" };
@@ -408,7 +431,8 @@ public static class FormulaRuntime
                 return;
             }
 
-            if (!TryRelationshipOnAny(currentTargets, part, out var relationshipName, out var nextTargets))
+            if (!TryRelationshipOnAny(currentTargets, part, out var relationshipName, out var nextTargets)
+                && !TryTypeQualifier(currentTargets, part, out relationshipName, out nextTargets))
             {
                 return;
             }
@@ -562,11 +586,18 @@ public static class FormulaRuntime
         {
             var relationshipName = CanonicalRelationshipName(currentRecord?.ApiName, parts[index]) ?? parts[index];
             var related = LoadRelated(currentRecord, relationshipName);
+            if (related == null && TryBindTypeQualifier(currentRecord, parts[index], out var typeName))
+            {
+                relationshipName = typeName;
+                related = currentRecord;
+            }
+
             if (related == null)
             {
-                if (!currentContext.ContainsKey(relationshipName))
+                var missingName = CanonicalTypeName(parts[index]) ?? relationshipName;
+                if (!currentContext.ContainsKey(missingName))
                 {
-                    currentContext[relationshipName] = null;
+                    currentContext[missingName] = null;
                 }
 
                 return;
@@ -636,6 +667,13 @@ public static class FormulaRuntime
         if (string.Equals(globalName, "$Setup", StringComparison.Ordinal))
         {
             AddSetupContext(nested, parts);
+            return;
+        }
+
+        if (IsSyntheticGlobal(globalName))
+        {
+            var syntheticField = CanonicalSyntheticGlobalField(globalName, member);
+            nested[syntheticField] = ContextValue(SyntheticGlobalValue(globalName, syntheticField), SyntheticGlobalDisplayType(globalName, syntheticField));
             return;
         }
 
@@ -834,6 +872,24 @@ public static class FormulaRuntime
                 }
                 else if (afterDot && string.Equals(pathObject, "$Label", StringComparison.Ordinal))
                 {
+                    if (nextIsDot && IsLabelNamespace(identifier))
+                    {
+                        pathObject = "$Label";
+                        pathTargets = new[] { "$Label" };
+                        while (index < formula.Length && char.IsWhiteSpace(formula[index]))
+                        {
+                            index++;
+                        }
+
+                        if (index < formula.Length && formula[index] == '.')
+                        {
+                            index++;
+                        }
+
+                        afterDot = true;
+                        continue;
+                    }
+
                     output.Append(CanonicalLabelName(identifier));
                     pathObject = objectName;
                     pathTargets = new[] { objectName };
@@ -845,6 +901,13 @@ public static class FormulaRuntime
                     output.Append(settingName);
                     pathObject = settingName;
                     pathTargets = new[] { settingName };
+                    afterDot = false;
+                }
+                else if (afterDot && IsSyntheticGlobal(pathObject))
+                {
+                    output.Append(CanonicalSyntheticGlobalField(pathObject, identifier));
+                    pathObject = objectName;
+                    pathTargets = new[] { objectName };
                     afterDot = false;
                 }
                 else if (afterDot && TryGlobalSObject(pathObject, out _))
@@ -859,6 +922,13 @@ public static class FormulaRuntime
                     output.Append(relationshipName);
                     pathTargets = nextTargets;
                     pathObject = nextTargets[0];
+                    afterDot = false;
+                }
+                else if (nextIsDot && TryTypeQualifier(afterDot ? pathTargets : new[] { objectName }, identifier, out var typeName, out var typeTargets))
+                {
+                    output.Append(typeName);
+                    pathTargets = typeTargets;
+                    pathObject = typeName;
                     afterDot = false;
                 }
                 else if (TryFieldNameOnAny(afterDot ? pathTargets : new[] { pathObject }, identifier, out var canonicalField))
@@ -1099,7 +1169,177 @@ public static class FormulaRuntime
             return true;
         }
 
+        if (string.Equals(identifier, "$Api", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$Api";
+            return true;
+        }
+
+        if (string.Equals(identifier, "$System", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$System";
+            return true;
+        }
+
+        if (string.Equals(identifier, "$Permission", StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = "$Permission";
+            return true;
+        }
+
         return false;
+    }
+
+    private static bool IsSyntheticGlobal(string globalName) =>
+        string.Equals(globalName, "$Api", StringComparison.Ordinal)
+        || string.Equals(globalName, "$System", StringComparison.Ordinal)
+        || string.Equals(globalName, "$Permission", StringComparison.Ordinal);
+
+    private static string CanonicalSyntheticGlobalField(string globalName, string identifier)
+    {
+        if (string.Equals(globalName, "$Api", StringComparison.Ordinal))
+        {
+            return CanonicalApiField(identifier);
+        }
+
+        if (string.Equals(globalName, "$System", StringComparison.Ordinal)
+            && string.Equals(identifier, "OriginDateTime", StringComparison.OrdinalIgnoreCase))
+        {
+            return "OriginDateTime";
+        }
+
+        return identifier;
+    }
+
+    private static string CanonicalApiField(string identifier)
+    {
+        if (string.Equals(identifier, "Session_ID", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Session_ID";
+        }
+
+        if (TryApiServerUrl(identifier, out var kind, out var versionCode))
+        {
+            return kind + "_" + versionCode;
+        }
+
+        return identifier;
+    }
+
+    // Salesforce encodes the SOAP API version in the merge-field suffix:
+    // $Api.Enterprise_Server_URL_140 is version 14.0 and $Api.Partner_Server_URL_90 is version 9.0.
+    private static bool TryApiServerUrl(string identifier, out string kind, out string versionCode)
+    {
+        kind = null;
+        versionCode = null;
+        if (string.IsNullOrWhiteSpace(identifier))
+        {
+            return false;
+        }
+
+        const string enterprise = "Enterprise_Server_URL_";
+        const string partner = "Partner_Server_URL_";
+        string prefix = null;
+        if (identifier.StartsWith(enterprise, StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = enterprise;
+            kind = "Enterprise_Server_URL";
+        }
+        else if (identifier.StartsWith(partner, StringComparison.OrdinalIgnoreCase))
+        {
+            prefix = partner;
+            kind = "Partner_Server_URL";
+        }
+
+        if (prefix == null)
+        {
+            return false;
+        }
+
+        versionCode = identifier.Substring(prefix.Length);
+        if (versionCode.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var character in versionCode)
+        {
+            if (!char.IsDigit(character))
+            {
+                kind = null;
+                versionCode = null;
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static DisplayType SyntheticGlobalDisplayType(string globalName, string fieldName)
+    {
+        if (string.Equals(globalName, "$System", StringComparison.Ordinal)
+            && string.Equals(fieldName, "OriginDateTime", StringComparison.Ordinal))
+        {
+            return DisplayType.DATETIME;
+        }
+
+        if (string.Equals(globalName, "$Permission", StringComparison.Ordinal))
+        {
+            return DisplayType.BOOLEAN;
+        }
+
+        return DisplayType.STRING;
+    }
+
+    private static object SyntheticGlobalValue(string globalName, string fieldName)
+    {
+        if (string.Equals(globalName, "$System", StringComparison.Ordinal)
+            && string.Equals(fieldName, "OriginDateTime", StringComparison.Ordinal))
+        {
+            return Datetime.newInstanceGmt(1900, 1, 1, 0, 0, 0);
+        }
+
+        if (string.Equals(globalName, "$Api", StringComparison.Ordinal))
+        {
+            return CurrentApiValue(fieldName);
+        }
+
+        if (string.Equals(globalName, "$Permission", StringComparison.Ordinal))
+        {
+            return CustomPermissionRuntime.Has(fieldName);
+        }
+
+        return null;
+    }
+
+    private static object CurrentApiValue(string fieldName)
+    {
+        if (string.Equals(fieldName, "Session_ID", StringComparison.OrdinalIgnoreCase))
+        {
+            return UserInfo.getSessionId();
+        }
+
+        if (!TryApiServerUrl(fieldName, out var kind, out var versionCode)
+            || !TryApiVersion(versionCode, out var version))
+        {
+            return null;
+        }
+
+        var soapKind = string.Equals(kind, "Enterprise_Server_URL", StringComparison.Ordinal) ? "c" : "u";
+        var organizationId = UserInfo.getOrganizationId()?.ToString() ?? "00D000000000001";
+        return "https://local.moxygen.sharp/services/Soap/" + soapKind + "/" + version + "/" + organizationId;
+    }
+
+    private static bool TryApiVersion(string versionCode, out string version)
+    {
+        version = null;
+        if (!int.TryParse(versionCode, NumberStyles.None, CultureInfo.InvariantCulture, out var encoded) || encoded <= 0)
+        {
+            return false;
+        }
+
+        version = (encoded / 10).ToString(CultureInfo.InvariantCulture) + "." + (encoded % 10).ToString(CultureInfo.InvariantCulture);
+        return true;
     }
 
     private static bool TryGlobalSObject(string globalName, out string objectName)
@@ -1167,6 +1407,11 @@ public static class FormulaRuntime
 
     private static string CanonicalLabelName(string identifier) =>
         TryFindLabel(identifier, out var canonical, out _) ? canonical : identifier;
+
+    // Unpackaged orgs address custom labels as $Label.c.labelName. This runtime
+    // has no managed namespace, so c is the only namespace that resolves.
+    private static bool IsLabelNamespace(string identifier) =>
+        string.Equals(identifier, "c", StringComparison.OrdinalIgnoreCase);
 
     private static object CurrentUserValue(string fieldName)
     {
@@ -1571,14 +1816,20 @@ public static class FormulaRuntime
         return describe?.getName() ?? identifier;
     }
 
-    // Hierarchy custom settings are stored as ordinary custom-object rows.
-    // The schema catalog does not record customSettingsType or SetupOwnerId, so
-    // $Setup reads those stored rows and prefers user, profile, then org owners
+    // $Setup reads hierarchy custom settings only. Salesforce documents $Setup
+    // as a hierarchy custom setting merge field, and formula fields cannot use
+    // list custom settings. Ordinary custom objects are ignored even when a
+    // stored row exists. Hierarchy rows still merge user, profile, then org
     // when SetupOwnerId or Name identifies them. A single unlabeled org row,
     // which is how coverage currently stores CoverageSetting__c, is used as-is.
     private static SObject LoadSetupRecord(string settingName)
     {
         if (string.IsNullOrWhiteSpace(settingName) || SchemaCatalog.GetType(settingName) == null)
+        {
+            return null;
+        }
+
+        if (!SchemaCatalog.IsHierarchyCustomSetting(settingName))
         {
             return null;
         }
@@ -1885,6 +2136,54 @@ public static class FormulaRuntime
     private static string CanonicalRelationshipName(string objectName, string identifier) =>
         TryRelationship(objectName, identifier, out var relationshipName, out _) ? relationshipName : identifier;
 
+    // Polymorphic formula paths can name a lookup target after the relationship,
+    // for example What.Account.Name or Who.Contact.Email.
+    private static bool TryTypeQualifier(string[] objectNames, string identifier, out string canonicalName, out string[] targetObjects)
+    {
+        canonicalName = null;
+        targetObjects = Array.Empty<string>();
+        if (string.IsNullOrWhiteSpace(identifier) || objectNames == null || objectNames.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var objectName in objectNames)
+        {
+            if (!string.Equals(objectName, identifier, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            canonicalName = CanonicalTypeName(objectName) ?? objectName;
+            targetObjects = new[] { canonicalName };
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool TryBindTypeQualifier(SObject record, string identifier, out string canonicalName)
+    {
+        canonicalName = null;
+        if (record == null || string.IsNullOrWhiteSpace(identifier) || !string.Equals(record.ApiName, identifier, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        canonicalName = CanonicalTypeName(record.ApiName) ?? record.ApiName;
+        return true;
+    }
+
+    private static string CanonicalTypeName(string identifier)
+    {
+        if (string.IsNullOrWhiteSpace(identifier) || !SchemaCatalog.Contains(identifier))
+        {
+            return null;
+        }
+
+        return SchemaCatalog.GetType(identifier)?.getDescribe()?.getName();
+    }
+
     // Custom lookup values can be stored as strings after SOQL. Resolve those
     // ids here so formula reads can load the parent without changing SObject.
     // Polymorphic lookups such as Task.WhatId load whichever target type the id identifies.
@@ -1895,18 +2194,21 @@ public static class FormulaRuntime
             return null;
         }
 
-        var related = record.getSObject(relationshipName);
-        if (related == null)
+        var lookupField = LookupFieldName(record.ApiName, relationshipName);
+        var raw = record.GetStoredField(lookupField) ?? record.get(lookupField);
+        ID relatedId = raw as ID;
+        if (relatedId == null && raw is string text && text.Length is 15 or 18)
         {
-            var lookupField = LookupFieldName(record.ApiName, relationshipName);
-            var raw = record.GetStoredField(lookupField) ?? record.get(lookupField);
-            ID relatedId = raw as ID;
-            if (relatedId == null && raw is string text && text.Length is 15 or 18)
-            {
-                relatedId = ID.valueOf(text);
-            }
+            relatedId = ID.valueOf(text);
+        }
 
-            related = relatedId == null ? null : LocalDatabase.GetById(relatedId);
+        // Prefer the stored related row. SOQL parent projections can omit
+        // fields such as Account.BillingCity even when Account.Name was selected.
+        var related = relatedId == null ? null : LocalDatabase.GetById(relatedId);
+        related ??= record.getSObject(relationshipName);
+        if (related != null && related.Id != null)
+        {
+            related = LocalDatabase.GetById(related.Id) ?? related;
         }
 
         return related != null && LookupAllows(record.ApiName, relationshipName, related.ApiName) ? related : null;

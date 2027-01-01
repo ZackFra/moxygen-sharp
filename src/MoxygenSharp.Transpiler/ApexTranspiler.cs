@@ -118,6 +118,8 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects, roots) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenRecordTypes.cs"), RecordTypeSupport.Emit(RecordTypeSupport.Discover(roots)));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         return results;
     }
@@ -576,7 +578,7 @@ public static class ApexTranspiler
         "CampaignMember", "CampaignMemberStatus", "OpportunityContactRole", "OpportunityTeamMember",
         "OpportunityCompetitor", "OpportunityHistory", "AccountContactRelation", "AccountContactRole",
         "AccountTeamMember", "CaseContactRole", "CaseTeamMember", "GroupMember", "PermissionSet",
-        "PermissionSetAssignment", "EmailMessage", "EmailTemplate", "Quote", "QuoteLineItem", "QuoteDocument",
+        "PermissionSetAssignment", "CustomPermission", "SetupEntityAccess", "EmailMessage", "EmailTemplate", "Quote", "QuoteLineItem", "QuoteDocument",
         "FeedComment", "Partner", "TaskRelation", "EventRelation", "Topic", "TopicAssignment", "WorkOrder",
         "Entitlement", "Solution", "ServiceContract", "ContractLineItem", "AssetRelationship", "Document", "Folder",
         "ApexClass", "ApexTrigger", "ApexPage", "AsyncApexJob", "CronTrigger", "CronJobDetail", "UserLicense", "BusinessHours", "Holiday"

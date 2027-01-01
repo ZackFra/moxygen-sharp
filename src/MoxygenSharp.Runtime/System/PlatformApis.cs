@@ -349,7 +349,7 @@ public static class Network
 
 public static class FeatureManagement
 {
-    public static bool checkPermission(string name) => true;
+    public static bool checkPermission(string name) => CustomPermissionRuntime.Has(name);
     public static int checkPackageIntegerValue(string name) => 0;
 }
 

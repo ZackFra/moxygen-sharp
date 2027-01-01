@@ -66,6 +66,7 @@ public class SObject
     }
 
     public SObject Owner => getSObject("Owner");
+    public RecordType RecordType => getSObject("RecordType") as RecordType;
 
     public string Name { get => get("Name") as string; set => put("Name", value); }
     public string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
@@ -174,7 +175,34 @@ public class SObject
             return Datetime.valueOf(text);
         }
 
+        if (display is DisplayType.REFERENCE or DisplayType.ID && text.Length is 15 or 18)
+        {
+            return ID.valueOf(text);
+        }
+
         return value;
+    }
+
+    private bool IsIdField(string fieldName)
+    {
+        if (fieldName != null && fieldName.EndsWith("Id", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var display = SchemaCatalog.GetType(ApiName)?.getDescribe()?.fields?.getMap()?.get(fieldName)?.getDescribe()?.getType();
+        return display is DisplayType.REFERENCE or DisplayType.ID;
+    }
+
+    private static ID AsRelatedId(object value)
+    {
+        if (value is ID id)
+        {
+            return id;
+        }
+
+        var text = Convert.ToString(value);
+        return text != null && text.Length is 15 or 18 ? ID.valueOf(text) : null;
     }
 
     private static Time ParseTime(string text)
@@ -198,7 +226,7 @@ public class SObject
     public object put(string fieldName, object value)
     {
         fields.TryGetValue(fieldName, out var previous);
-        if (value is string s && fieldName.EndsWith("Id", StringComparison.OrdinalIgnoreCase) && s.Length is 15 or 18)
+        if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName))
         {
             value = ID.valueOf(s);
         }
@@ -224,7 +252,7 @@ public class SObject
             fieldName = "OwnerId";
         }
 
-        var relatedId = get(fieldName) as ID ?? (get(relationshipName + "Id") as ID);
+        var relatedId = AsRelatedId(get(fieldName)) ?? AsRelatedId(get(relationshipName + "Id"));
         return relatedId == null ? null : LocalDatabase.GetById(relatedId);
     }
 

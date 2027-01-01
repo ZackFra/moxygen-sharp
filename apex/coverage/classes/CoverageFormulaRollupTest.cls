@@ -49,6 +49,8 @@ private class CoverageFormulaRollupTest {
         Assert.areEqual(4, found.LowestAmount__c, 'lowest after insert');
         Assert.areEqual(10, found.HighestAmount__c, 'highest after insert');
         Assert.areEqual(1, found.OpenCount__c, 'equals filter keeps open lines');
+        Assert.areEqual(1, found.OpenAmountCount__c, 'and filters keep the open line above 5');
+        Assert.areEqual(1, found.ClosedOrBlankCount__c, 'notEqual keeps the closed line');
         Assert.areEqual(Date.newInstance(2026, 1, 10), found.EarliestDue__c, 'earliest date');
         Assert.areEqual(Date.newInstance(2026, 2, 1), found.LatestDue__c, 'latest date');
         Assert.areEqual(7, found.AverageAmount__c, 'formula divides roll-up sum by count');
@@ -110,5 +112,37 @@ private class CoverageFormulaRollupTest {
         Assert.areEqual(8, found.HighestAmount__c, 'highest ignores blank amount');
         Assert.areEqual(Date.newInstance(2026, 3, 5), found.EarliestDue__c, 'earliest date ignores blank due');
         Assert.areEqual(Date.newInstance(2026, 3, 5), found.LatestDue__c, 'latest date ignores blank due');
+    }
+
+    @IsTest
+    static void andFiltersAndNotEqualFollowChildValues() {
+        CoverageRollup__c parent = new CoverageRollup__c();
+        parent.Name = 'Filtered';
+        insert parent;
+
+        CoverageRollupLine__c openHigh = new CoverageRollupLine__c();
+        openHigh.Name = 'Open High';
+        openHigh.Parent__c = parent.Id;
+        openHigh.Amount__c = 10;
+        openHigh.Status__c = 'Open';
+        insert openHigh;
+
+        CoverageRollupLine__c openLow = new CoverageRollupLine__c();
+        openLow.Name = 'Open Low';
+        openLow.Parent__c = parent.Id;
+        openLow.Amount__c = 4;
+        openLow.Status__c = 'Open';
+        insert openLow;
+
+        CoverageRollupLine__c closed = new CoverageRollupLine__c();
+        closed.Name = 'Closed';
+        closed.Parent__c = parent.Id;
+        closed.Amount__c = 9;
+        closed.Status__c = 'Closed';
+        insert closed;
+
+        CoverageRollup__c found = [SELECT OpenAmountCount__c, ClosedOrBlankCount__c FROM CoverageRollup__c WHERE Id = :parent.Id];
+        Assert.areEqual(1, found.OpenAmountCount__c, 'and filters require open status and amount above 5');
+        Assert.areEqual(1, found.ClosedOrBlankCount__c, 'notEqual keeps lines whose status is not Open');
     }
 }

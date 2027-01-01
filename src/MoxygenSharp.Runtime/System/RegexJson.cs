@@ -52,21 +52,34 @@ public class JSONParser
     private readonly List<(JSONToken Token, string Text, string Name, int Start, int End)> tokens = new();
     private int index = -1;
     private bool currentCleared;
+    private bool tokensReady;
     private JSONToken? lastClearedToken;
 
     public JSONParser(string json)
     {
         utf8 = global::System.Text.Encoding.UTF8.GetBytes(json ?? "null");
+    }
+
+    private void EnsureTokens()
+    {
+        if (tokensReady)
+        {
+            return;
+        }
+
         try
         {
             ReadTokens();
+            tokensReady = true;
         }
         catch (JSONException)
         {
+            tokens.Clear();
             throw;
         }
         catch (global::System.Exception ex)
         {
+            tokens.Clear();
             throw new JSONException(ex.Message, ex);
         }
     }
@@ -114,8 +127,11 @@ public class JSONParser
                     tokens.Add((JSONToken.VALUE_STRING, reader.GetString(), contexts[^1], start, end));
                     break;
                 case JsonTokenType.Number:
-                    var raw = reader.GetDecimal().ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-                    tokens.Add((raw.Contains('.') ? JSONToken.VALUE_NUMBER_FLOAT : JSONToken.VALUE_NUMBER_INT, raw, contexts[^1], start, end));
+                    var raw = global::System.Text.Encoding.UTF8.GetString(reader.ValueSpan);
+                    var numberToken = raw.IndexOfAny(new[] { '.', 'e', 'E' }) >= 0
+                        ? JSONToken.VALUE_NUMBER_FLOAT
+                        : JSONToken.VALUE_NUMBER_INT;
+                    tokens.Add((numberToken, raw, contexts[^1], start, end));
                     break;
                 case JsonTokenType.True:
                     tokens.Add((JSONToken.VALUE_TRUE, "true", contexts[^1], start, end));
@@ -132,6 +148,7 @@ public class JSONParser
 
     public JSONToken? nextToken()
     {
+        EnsureTokens();
         index++;
         currentCleared = false;
         return index < tokens.Count ? tokens[index].Token : null;
@@ -187,7 +204,7 @@ public class JSONParser
         RequireNumericToken("Decimal", JSONToken.VALUE_NUMBER_INT, JSONToken.VALUE_NUMBER_FLOAT);
         try
         {
-            return decimal.Parse(getText(), CultureInfo.InvariantCulture);
+            return decimal.Parse(getText(), NumberStyles.Float, CultureInfo.InvariantCulture);
         }
         catch (Exception ex)
         {
@@ -462,7 +479,22 @@ public static class JSON
         generator.writeObject(ToPlain(value, suppressApexObjectNulls));
         return generator.getAsString();
     }
-    public static object deserializeUntyped(string json) => FromElement(JsonDocument.Parse(json).RootElement);
+    public static object deserializeUntyped(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return FromElement(document.RootElement);
+        }
+        catch (JSONException)
+        {
+            throw;
+        }
+        catch (global::System.Exception ex)
+        {
+            throw new JSONException(ex.Message, ex);
+        }
+    }
 
     public static object deserialize(string json, Type apexType) => Deserialize(json, apexType, false);
 
