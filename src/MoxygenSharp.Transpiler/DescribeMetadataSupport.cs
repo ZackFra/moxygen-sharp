@@ -58,6 +58,10 @@ public static class DescribeMetadataSupport
         if (valueSet != null)
         {
             Flag(values, "Restricted", valueSet, "restricted");
+            if (GlobalValueSetSupport.IsRestricted(valueSet))
+            {
+                values["Restricted"] = true;
+            }
         }
 
         return values;

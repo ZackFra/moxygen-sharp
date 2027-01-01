@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Std_Score_Positive</fullName>
+    <active>true</active>
+    <errorConditionFormula>StdScore__c &lt; 0</errorConditionFormula>
+    <errorDisplayField>StdScore__c</errorDisplayField>
+    <errorMessage>Score cannot be negative</errorMessage>
+</ValidationRule>

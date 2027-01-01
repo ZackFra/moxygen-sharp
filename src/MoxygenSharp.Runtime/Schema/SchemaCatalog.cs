@@ -3,7 +3,7 @@ using Apex.System;
 
 namespace Apex.System;
 
-public static class SchemaCatalog
+public static partial class SchemaCatalog
 {
     private static readonly Dictionary<string, SObjectType> Types = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, string> PrefixToName = new(StringComparer.Ordinal);
@@ -288,7 +288,7 @@ public static class SchemaCatalog
         foreach (var childType in Types.Values.ToArray())
         {
             var childName = childType.ToString();
-            if (string.IsNullOrWhiteSpace(childName) || !childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(childName) || (!childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !HasStandardCustomFields(childName)))
             {
                 continue;
             }

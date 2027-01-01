@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customValue>
+        <fullName>WEST</fullName>
+        <default>false</default>
+        <label>Western</label>
+    </customValue>
+    <customValue>
+        <fullName>EAST</fullName>
+        <default>false</default>
+        <label>Eastern</label>
+    </customValue>
+    <customValue>
+        <fullName>GONE</fullName>
+        <default>false</default>
+        <isActive>false</isActive>
+        <label>Gone</label>
+    </customValue>
+    <masterLabel>Std Region</masterLabel>
+    <sorted>false</sorted>
+</GlobalValueSet>

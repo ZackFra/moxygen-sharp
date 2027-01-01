@@ -13,10 +13,12 @@ internal static class FieldConstraints
 
     internal static void ResetAutoNumbers() => Counters.Clear();
 
+    internal static void Invalidate(string name) => Cache.Remove(name);
+
     internal static DescribeFieldResult[] For(SObject record)
     {
         var name = record?.ApiName;
-        if (name == null || !name.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+        if (name == null || (!name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !SchemaCatalog.HasStandardCustomFields(name)))
         {
             return null;
         }
