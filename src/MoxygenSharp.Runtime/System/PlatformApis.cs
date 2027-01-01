@@ -1,5 +1,7 @@
 using System.IO;
+using System.Reflection;
 using System.Security.Cryptography;
+using System.Xml;
 
 namespace Apex.System;
 
@@ -374,6 +376,93 @@ public static class Flow
         public static Interview createInterview(string name, Map<string, object> inputs) => new(inputs);
         public void start() { }
         public object getVariableValue(string name) => values.get(name);
+    }
+}
+
+public interface StubProvider
+{
+    object handleMethodCall(object stubbedObject, string stubbedMethodName, Type returnType, List<Type> listOfParamTypes, List<string> listOfParamNames, List<object> listOfArgs);
+}
+
+public static class StubFactory
+{
+    public static object Create(global::System.Type type, StubProvider provider)
+    {
+        if (type == null) return null;
+        if (type.IsInterface)
+        {
+            var proxy = DispatchProxy.Create(type, typeof(StubDispatchProxy));
+            ((StubDispatchProxy)proxy).Provider = provider;
+            ((StubDispatchProxy)proxy).StubType = type;
+            return proxy;
+        }
+
+        return Activator.CreateInstance(type);
+    }
+}
+
+public class StubDispatchProxy : DispatchProxy
+{
+    public StubProvider Provider { get; set; }
+    public global::System.Type StubType { get; set; }
+
+    protected override object Invoke(global::System.Reflection.MethodInfo targetMethod, object[] args)
+    {
+        if (Provider == null) return targetMethod.ReturnType.IsValueType ? Activator.CreateInstance(targetMethod.ReturnType) : null;
+        var paramTypes = new List<Type>();
+        var paramNames = new List<string>();
+        var paramValues = new List<object>();
+        foreach (var parameter in targetMethod.GetParameters())
+        {
+            paramTypes.add(parameter.ParameterType);
+            paramNames.add(parameter.Name);
+        }
+
+        if (args != null)
+        {
+            foreach (var arg in args) paramValues.add(arg);
+        }
+
+        return Provider.handleMethodCall(this, targetMethod.Name, targetMethod.ReturnType, paramTypes, paramNames, paramValues);
+    }
+}
+
+public class Continuation
+{
+    public int timeout { get; set; }
+    public string continuationMethod { get; set; }
+    public object state { get; set; }
+    public Continuation(int timeout) { this.timeout = timeout; }
+    public string addHttpRequest(HttpRequest request) => "callout-1";
+    public HttpResponse getResponse(string label) => new();
+}
+
+public static class Dom
+{
+    public class Document
+    {
+        private XmlElement root;
+        public void load(string xml)
+        {
+            var document = new global::System.Xml.XmlDocument();
+            document.LoadXml(xml ?? "<root />");
+            root = new XmlElement(document.DocumentElement);
+        }
+
+        public XmlElement getRootElement() => root;
+    }
+
+    public class XmlElement
+    {
+        private readonly global::System.Xml.XmlElement element;
+        public XmlElement(global::System.Xml.XmlElement element) { this.element = element; }
+        public string getName() => element?.Name;
+        public string getText() => element?.InnerText;
+        public XmlElement getChildElement(string name, string ns)
+        {
+            var child = element?[name];
+            return child == null ? null : new XmlElement(child);
+        }
     }
 }
 

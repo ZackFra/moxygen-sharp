@@ -198,6 +198,15 @@ public class Attachment : SObject
     public Blob Body { get => get("Body") as Blob; set => put("Body", value); }
 }
 
+public class ContentDocument : SObject
+{
+    public ContentDocument() : base("ContentDocument") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContentDocument");
+    public string Title { get => get("Title") as string; set => put("Title", value); }
+    public string FileExtension { get => get("FileExtension") as string; set => put("FileExtension", value); }
+    public ID LatestPublishedVersionId { get => get("LatestPublishedVersionId") as ID; set => put("LatestPublishedVersionId", value); }
+}
+
 public class ContentVersion : SObject
 {
     public ContentVersion() : base("ContentVersion") { }

@@ -23,6 +23,15 @@ public static class Soql
         return typed;
     }
 
+    public static Apex.System.List<AggregateResult> queryAggregate(string soql, params object[] parameters)
+    {
+        soql = StripAccessClauses(soql);
+        var binds = BuildBinds(ref soql, parameters);
+        return binds.size() == 0
+            ? Database.aggregateQuery(soql)
+            : Database.aggregateQueryWithBinds(soql, binds);
+    }
+
     public static int countQuery(string soql, params object[] parameters)
     {
         soql = StripAccessClauses(soql);

@@ -35,6 +35,7 @@ public static class SchemaCatalog
         RegisterStandard("QuickText", "574", QuickTextFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Attachment", "00P", AttachmentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("ContentVersion", "068", ContentVersionFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ContentDocument", "069", ContentDocumentFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("AggregateResult", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Name", "000", PolymorphicNameFields(), Array.Empty<ChildRelationshipDef>());
     }
@@ -100,6 +101,7 @@ public static class SchemaCatalog
             "StaticResource" => new StaticResource(),
             "Attachment" => new Attachment(),
             "ContentVersion" => new ContentVersion(),
+            "ContentDocument" => new ContentDocument(),
             "QuickText" => new QuickText(),
             _ => new SObject(apiName)
         };
@@ -171,6 +173,7 @@ public static class SchemaCatalog
     {
         Field(objectName, "Id", DisplayType.ID),
         Field(objectName, "OwnerId", DisplayType.REFERENCE, "Owner", "User"),
+        Field(objectName, "RecordTypeId", DisplayType.REFERENCE, "RecordType", "RecordType"),
         Field(objectName, "CreatedDate", DisplayType.DATETIME),
         Field(objectName, "CreatedById", DisplayType.REFERENCE, "CreatedBy", "User"),
         Field(objectName, "LastModifiedDate", DisplayType.DATETIME),
@@ -208,6 +211,13 @@ public static class SchemaCatalog
         Field("Attachment", "Name", DisplayType.STRING),
         Field("Attachment", "ParentId", DisplayType.REFERENCE, "Parent", "Account"),
         Field("Attachment", "Body", DisplayType.BASE64)
+    }).ToArray();
+
+    private static FieldDef[] ContentDocumentFields() => CommonFields("ContentDocument").Concat(new[]
+    {
+        Field("ContentDocument", "Title", DisplayType.STRING),
+        Field("ContentDocument", "FileExtension", DisplayType.STRING),
+        Field("ContentDocument", "LatestPublishedVersionId", DisplayType.REFERENCE, "LatestPublishedVersion", "ContentVersion")
     }).ToArray();
 
     private static FieldDef[] ContentVersionFields() => CommonFields("ContentVersion").Concat(new[]
