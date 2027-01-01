@@ -44,7 +44,7 @@ public partial class Account
     public string ShippingCountryCode { get => GeneratedFieldAccess.Text(get("ShippingCountryCode")); set => put("ShippingCountryCode", value); }
     public string ShippingStateCode { get => GeneratedFieldAccess.Text(get("ShippingStateCode")); set => put("ShippingStateCode", value); }
     public string NameLocal { get => GeneratedFieldAccess.Text(get("NameLocal")); set => put("NameLocal", value); }
-    public Apex.SObjects.Account MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "MasterRecord"); set => putSObject("MasterRecord", value); }
+    public Apex.SObjects.Account MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "MasterRecord"); set => AssignParent("MasterRecord", value); }
     public Apex.System.List<Apex.SObjects.Case> Cases => StandardCustomFieldAccess.Children<Apex.SObjects.Case>(this, "Cases");
     public Apex.System.List<Apex.SObjects.Event> Events => StandardCustomFieldAccess.Children<Apex.SObjects.Event>(this, "Events");
     public Apex.System.List<Apex.SObjects.Account> ChildAccounts => StandardCustomFieldAccess.Children<Apex.SObjects.Account>(this, "ChildAccounts");
@@ -137,9 +137,9 @@ public partial class Contact
     public Datetime LastCUUpdateDate { get => GeneratedFieldAccess.Stamp(get("LastCUUpdateDate")); set => put("LastCUUpdateDate", value); }
     public string FirstNameLocal { get => GeneratedFieldAccess.Text(get("FirstNameLocal")); set => put("FirstNameLocal", value); }
     public string LastNameLocal { get => GeneratedFieldAccess.Text(get("LastNameLocal")); set => put("LastNameLocal", value); }
-    public Apex.SObjects.Contact MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "MasterRecord"); set => putSObject("MasterRecord", value); }
-    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => putSObject("Individual", value); }
-    public Apex.SObjects.Contact ReportsTo { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ReportsTo"); set => putSObject("ReportsTo", value); }
+    public Apex.SObjects.Contact MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "MasterRecord"); set => AssignParent("MasterRecord", value); }
+    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => AssignParent("Individual", value); }
+    public Apex.SObjects.Contact ReportsTo { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ReportsTo"); set => AssignParent("ReportsTo", value); }
     public Apex.System.List<Apex.SObjects.Case> Cases => StandardCustomFieldAccess.Children<Apex.SObjects.Case>(this, "Cases");
     public Apex.System.List<Apex.SObjects.Task> Tasks => StandardCustomFieldAccess.Children<Apex.SObjects.Task>(this, "Tasks");
     public Apex.System.List<Apex.SObjects.Event> Events => StandardCustomFieldAccess.Children<Apex.SObjects.Event>(this, "Events");
@@ -198,12 +198,12 @@ public partial class Opportunity
     public int? PushCount { get => GeneratedFieldAccess.Int(get("PushCount")); set => put("PushCount", value); }
     public decimal? TotalOpportunityQuantity { get => GeneratedFieldAccess.Number(get("TotalOpportunityQuantity")); set => put("TotalOpportunityQuantity", value); }
     public ID SyncedQuoteId { get => GeneratedFieldAccess.Ref(get("SyncedQuoteId")); set => put("SyncedQuoteId", value); }
-    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => putSObject("Pricebook2", value); }
-    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => putSObject("Campaign", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.Contract Contract { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contract>(this, "Contract"); set => putSObject("Contract", value); }
-    public Apex.SObjects.Account PartnerAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "PartnerAccount"); set => putSObject("PartnerAccount", value); }
-    public Apex.SObjects.Quote SyncedQuote { get => GeneratedFieldAccess.Parent<Apex.SObjects.Quote>(this, "SyncedQuote"); set => putSObject("SyncedQuote", value); }
+    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => AssignParent("Pricebook2", value); }
+    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => AssignParent("Campaign", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.Contract Contract { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contract>(this, "Contract"); set => AssignParent("Contract", value); }
+    public Apex.SObjects.Account PartnerAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "PartnerAccount"); set => AssignParent("PartnerAccount", value); }
+    public Apex.SObjects.Quote SyncedQuote { get => GeneratedFieldAccess.Parent<Apex.SObjects.Quote>(this, "SyncedQuote"); set => AssignParent("SyncedQuote", value); }
     public Apex.System.List<Apex.SObjects.OpportunityLineItem> OpportunityLineItems => StandardCustomFieldAccess.Children<Apex.SObjects.OpportunityLineItem>(this, "OpportunityLineItems");
     public Apex.System.List<Apex.SObjects.OpportunityContactRole> OpportunityContactRoles => StandardCustomFieldAccess.Children<Apex.SObjects.OpportunityContactRole>(this, "OpportunityContactRoles");
     public Apex.System.List<Apex.SObjects.OpportunityTeamMember> OpportunityTeamMembers => StandardCustomFieldAccess.Children<Apex.SObjects.OpportunityTeamMember>(this, "OpportunityTeamMembers");
@@ -266,12 +266,12 @@ public partial class Lead
     public string CompanyLocal { get => GeneratedFieldAccess.Text(get("CompanyLocal")); set => put("CompanyLocal", value); }
     public string FirstNameLocal { get => GeneratedFieldAccess.Text(get("FirstNameLocal")); set => put("FirstNameLocal", value); }
     public string LastNameLocal { get => GeneratedFieldAccess.Text(get("LastNameLocal")); set => put("LastNameLocal", value); }
-    public Apex.SObjects.Lead MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "MasterRecord"); set => putSObject("MasterRecord", value); }
-    public Apex.SObjects.Account ConvertedAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "ConvertedAccount"); set => putSObject("ConvertedAccount", value); }
-    public Apex.SObjects.Contact ConvertedContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ConvertedContact"); set => putSObject("ConvertedContact", value); }
-    public Apex.SObjects.Opportunity ConvertedOpportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "ConvertedOpportunity"); set => putSObject("ConvertedOpportunity", value); }
-    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => putSObject("Individual", value); }
-    public Apex.SObjects.Account PartnerAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "PartnerAccount"); set => putSObject("PartnerAccount", value); }
+    public Apex.SObjects.Lead MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "MasterRecord"); set => AssignParent("MasterRecord", value); }
+    public Apex.SObjects.Account ConvertedAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "ConvertedAccount"); set => AssignParent("ConvertedAccount", value); }
+    public Apex.SObjects.Contact ConvertedContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ConvertedContact"); set => AssignParent("ConvertedContact", value); }
+    public Apex.SObjects.Opportunity ConvertedOpportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "ConvertedOpportunity"); set => AssignParent("ConvertedOpportunity", value); }
+    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => AssignParent("Individual", value); }
+    public Apex.SObjects.Account PartnerAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "PartnerAccount"); set => AssignParent("PartnerAccount", value); }
     public Apex.System.List<Apex.SObjects.CampaignMember> CampaignMembers => StandardCustomFieldAccess.Children<Apex.SObjects.CampaignMember>(this, "CampaignMembers");
     public Apex.System.List<Apex.SObjects.Task> Tasks => StandardCustomFieldAccess.Children<Apex.SObjects.Task>(this, "Tasks");
     public Apex.System.List<Apex.SObjects.Event> Events => StandardCustomFieldAccess.Children<Apex.SObjects.Event>(this, "Events");
@@ -323,14 +323,14 @@ public partial class Case
     public ID EntitlementId { get => GeneratedFieldAccess.Ref(get("EntitlementId")); set => put("EntitlementId", value); }
     public Datetime SlaExitDate { get => GeneratedFieldAccess.Stamp(get("SlaExitDate")); set => put("SlaExitDate", value); }
     public string MilestoneStatus { get => GeneratedFieldAccess.Text(get("MilestoneStatus")); set => put("MilestoneStatus", value); }
-    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => putSObject("BusinessHours", value); }
-    public Apex.SObjects.FeedItem FeedItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.FeedItem>(this, "FeedItem"); set => putSObject("FeedItem", value); }
-    public Apex.SObjects.Case MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "MasterRecord"); set => putSObject("MasterRecord", value); }
-    public Apex.SObjects.Case Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Parent"); set => putSObject("Parent", value); }
-    public Apex.SObjects.ServiceContract ServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ServiceContract"); set => putSObject("ServiceContract", value); }
-    public SObject Source { get => GeneratedFieldAccess.Parent<SObject>(this, "Source"); set => putSObject("Source", value); }
-    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => putSObject("Asset", value); }
-    public Apex.SObjects.Entitlement Entitlement { get => GeneratedFieldAccess.Parent<Apex.SObjects.Entitlement>(this, "Entitlement"); set => putSObject("Entitlement", value); }
+    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => AssignParent("BusinessHours", value); }
+    public Apex.SObjects.FeedItem FeedItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.FeedItem>(this, "FeedItem"); set => AssignParent("FeedItem", value); }
+    public Apex.SObjects.Case MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "MasterRecord"); set => AssignParent("MasterRecord", value); }
+    public Apex.SObjects.Case Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.ServiceContract ServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ServiceContract"); set => AssignParent("ServiceContract", value); }
+    public SObject Source { get => GeneratedFieldAccess.Parent<SObject>(this, "Source"); set => AssignParent("Source", value); }
+    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => AssignParent("Asset", value); }
+    public Apex.SObjects.Entitlement Entitlement { get => GeneratedFieldAccess.Parent<Apex.SObjects.Entitlement>(this, "Entitlement"); set => AssignParent("Entitlement", value); }
     public Apex.System.List<Apex.SObjects.CaseComment> CaseComments => StandardCustomFieldAccess.Children<Apex.SObjects.CaseComment>(this, "CaseComments");
     public Apex.System.List<Apex.SObjects.CaseContactRole> CaseContactRoles => StandardCustomFieldAccess.Children<Apex.SObjects.CaseContactRole>(this, "CaseContactRoles");
     public Apex.System.List<Apex.SObjects.CaseTeamMember> TeamMembers => StandardCustomFieldAccess.Children<Apex.SObjects.CaseTeamMember>(this, "TeamMembers");
@@ -420,14 +420,14 @@ public partial class User
     public string MiddleName { get => GeneratedFieldAccess.Text(get("MiddleName")); set => put("MiddleName", value); }
     public string StateCode { get => GeneratedFieldAccess.Text(get("StateCode")); set => put("StateCode", value); }
     public string Suffix { get => GeneratedFieldAccess.Text(get("Suffix")); set => put("Suffix", value); }
-    public Apex.SObjects.Profile Profile { get => GeneratedFieldAccess.Parent<Apex.SObjects.Profile>(this, "Profile"); set => putSObject("Profile", value); }
-    public Apex.SObjects.UserRole UserRole { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserRole>(this, "UserRole"); set => putSObject("UserRole", value); }
-    public Apex.SObjects.User Manager { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Manager"); set => putSObject("Manager", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.CallCenter CallCenter { get => GeneratedFieldAccess.Parent<Apex.SObjects.CallCenter>(this, "CallCenter"); set => putSObject("CallCenter", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public SObject DelegatedApprover { get => GeneratedFieldAccess.Parent<SObject>(this, "DelegatedApprover"); set => putSObject("DelegatedApprover", value); }
-    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => putSObject("Individual", value); }
+    public Apex.SObjects.Profile Profile { get => GeneratedFieldAccess.Parent<Apex.SObjects.Profile>(this, "Profile"); set => AssignParent("Profile", value); }
+    public Apex.SObjects.UserRole UserRole { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserRole>(this, "UserRole"); set => AssignParent("UserRole", value); }
+    public Apex.SObjects.User Manager { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Manager"); set => AssignParent("Manager", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.CallCenter CallCenter { get => GeneratedFieldAccess.Parent<Apex.SObjects.CallCenter>(this, "CallCenter"); set => AssignParent("CallCenter", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public SObject DelegatedApprover { get => GeneratedFieldAccess.Parent<SObject>(this, "DelegatedApprover"); set => AssignParent("DelegatedApprover", value); }
+    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => AssignParent("Individual", value); }
     public Apex.System.List<Apex.SObjects.PermissionSetAssignment> PermissionSetAssignments => StandardCustomFieldAccess.Children<Apex.SObjects.PermissionSetAssignment>(this, "PermissionSetAssignments");
     public Apex.System.List<Apex.SObjects.AuthorizationFormConsent> AuthorizationFormConsents => StandardCustomFieldAccess.Children<Apex.SObjects.AuthorizationFormConsent>(this, "AuthorizationFormConsents");
     public Apex.System.List<Apex.SObjects.CollaborationGroupMember> GroupMemberships => StandardCustomFieldAccess.Children<Apex.SObjects.CollaborationGroupMember>(this, "GroupMemberships");
@@ -527,7 +527,7 @@ public partial class Task
     public Apex.System.List<string> TaskWhoIds { get => GeneratedFieldAccess.Strings(get("TaskWhoIds")); set => put("TaskWhoIds", value); }
     public int? WhatCount { get => GeneratedFieldAccess.Int(get("WhatCount")); set => put("WhatCount", value); }
     public int? WhoCount { get => GeneratedFieldAccess.Int(get("WhoCount")); set => put("WhoCount", value); }
-    public Apex.SObjects.Task RecurrenceActivity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Task>(this, "RecurrenceActivity"); set => putSObject("RecurrenceActivity", value); }
+    public Apex.SObjects.Task RecurrenceActivity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Task>(this, "RecurrenceActivity"); set => AssignParent("RecurrenceActivity", value); }
     public Apex.System.List<Apex.SObjects.Task> RecurringTasks => StandardCustomFieldAccess.Children<Apex.SObjects.Task>(this, "RecurringTasks");
 }
 
@@ -577,7 +577,7 @@ public partial class Event
     public Apex.System.List<string> UndecidedEventInviteeIds { get => GeneratedFieldAccess.Strings(get("UndecidedEventInviteeIds")); set => put("UndecidedEventInviteeIds", value); }
     public int? WhatCount { get => GeneratedFieldAccess.Int(get("WhatCount")); set => put("WhatCount", value); }
     public int? WhoCount { get => GeneratedFieldAccess.Int(get("WhoCount")); set => put("WhoCount", value); }
-    public Apex.SObjects.Event RecurrenceActivity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Event>(this, "RecurrenceActivity"); set => putSObject("RecurrenceActivity", value); }
+    public Apex.SObjects.Event RecurrenceActivity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Event>(this, "RecurrenceActivity"); set => AssignParent("RecurrenceActivity", value); }
 }
 
 public partial class Campaign
@@ -616,9 +616,9 @@ public partial class Campaign
     public decimal? NumberSent { get => GeneratedFieldAccess.Number(get("NumberSent")); set => put("NumberSent", value); }
     public ID ParentId { get => GeneratedFieldAccess.Ref(get("ParentId")); set => put("ParentId", value); }
     public Date StartDate { get => GeneratedFieldAccess.Day(get("StartDate")); set => put("StartDate", value); }
-    public Apex.SObjects.ContentDocument CampaignImage { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "CampaignImage"); set => putSObject("CampaignImage", value); }
-    public Apex.SObjects.RecordType CampaignMemberRecordType { get => GeneratedFieldAccess.Parent<Apex.SObjects.RecordType>(this, "CampaignMemberRecordType"); set => putSObject("CampaignMemberRecordType", value); }
-    public Apex.SObjects.Campaign Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Parent"); set => putSObject("Parent", value); }
+    public Apex.SObjects.ContentDocument CampaignImage { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "CampaignImage"); set => AssignParent("CampaignImage", value); }
+    public Apex.SObjects.RecordType CampaignMemberRecordType { get => GeneratedFieldAccess.Parent<Apex.SObjects.RecordType>(this, "CampaignMemberRecordType"); set => AssignParent("CampaignMemberRecordType", value); }
+    public Apex.SObjects.Campaign Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Parent"); set => AssignParent("Parent", value); }
     public Apex.System.List<Apex.SObjects.CampaignMember> CampaignMembers => StandardCustomFieldAccess.Children<Apex.SObjects.CampaignMember>(this, "CampaignMembers");
     public Apex.System.List<Apex.SObjects.CampaignMemberStatus> CampaignMemberStatuses => StandardCustomFieldAccess.Children<Apex.SObjects.CampaignMemberStatus>(this, "CampaignMemberStatuses");
     public Apex.System.List<Apex.SObjects.Campaign> ChildCampaigns => StandardCustomFieldAccess.Children<Apex.SObjects.Campaign>(this, "ChildCampaigns");
@@ -668,8 +668,8 @@ public partial class PricebookEntry
 {
     public string ProductCode { get => GeneratedFieldAccess.Text(get("ProductCode")); set => put("ProductCode", value); }
     public bool? IsArchived { get => GeneratedFieldAccess.Flag(get("IsArchived")); set => put("IsArchived", value); }
-    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => putSObject("Pricebook2", value); }
-    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => putSObject("Product2", value); }
+    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => AssignParent("Pricebook2", value); }
+    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => AssignParent("Product2", value); }
     public Apex.System.List<Apex.SObjects.OpportunityLineItem> OpportunityLineItems => StandardCustomFieldAccess.Children<Apex.SObjects.OpportunityLineItem>(this, "OpportunityLineItems");
     public Apex.System.List<Apex.SObjects.OrderItem> OrderItems => StandardCustomFieldAccess.Children<Apex.SObjects.OrderItem>(this, "OrderItems");
     public Apex.System.List<Apex.SObjects.QuoteLineItem> QuoteLineItems => StandardCustomFieldAccess.Children<Apex.SObjects.QuoteLineItem>(this, "QuoteLineItems");
@@ -691,16 +691,16 @@ public partial class OpportunityLineItem
     public Date ServiceDate { get => GeneratedFieldAccess.Day(get("ServiceDate")); set => put("ServiceDate", value); }
     public int? SortOrder { get => GeneratedFieldAccess.Int(get("SortOrder")); set => put("SortOrder", value); }
     public decimal? Subtotal { get => GeneratedFieldAccess.Number(get("Subtotal")); set => put("Subtotal", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
-    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => putSObject("PricebookEntry", value); }
-    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => putSObject("Product2", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
+    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => AssignParent("PricebookEntry", value); }
+    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => AssignParent("Product2", value); }
     public Apex.System.List<Apex.SObjects.OpportunityLineItemSchedule> OpportunityLineItemSchedules => StandardCustomFieldAccess.Children<Apex.SObjects.OpportunityLineItemSchedule>(this, "OpportunityLineItemSchedules");
 }
 
 public partial class ContentDocumentLink
 {
-    public Apex.SObjects.ContentDocument ContentDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "ContentDocument"); set => putSObject("ContentDocument", value); }
-    public Apex.SObjects.Account LinkedEntity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "LinkedEntity"); set => putSObject("LinkedEntity", value); }
+    public Apex.SObjects.ContentDocument ContentDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "ContentDocument"); set => AssignParent("ContentDocument", value); }
+    public Apex.SObjects.Account LinkedEntity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "LinkedEntity"); set => AssignParent("LinkedEntity", value); }
 }
 
 public partial class Order
@@ -748,18 +748,18 @@ public partial class Order
     public ID ShipToContactId { get => GeneratedFieldAccess.Ref(get("ShipToContactId")); set => put("ShipToContactId", value); }
     public string StatusCode { get => GeneratedFieldAccess.Text(get("StatusCode")); set => put("StatusCode", value); }
     public decimal? TotalAmount { get => GeneratedFieldAccess.Number(get("TotalAmount")); set => put("TotalAmount", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => putSObject("Pricebook2", value); }
-    public Apex.SObjects.User ActivatedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ActivatedBy"); set => putSObject("ActivatedBy", value); }
-    public Apex.SObjects.Contact BillToContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "BillToContact"); set => putSObject("BillToContact", value); }
-    public Apex.SObjects.User CompanyAuthorizedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "CompanyAuthorizedBy"); set => putSObject("CompanyAuthorizedBy", value); }
-    public Apex.SObjects.Contract Contract { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contract>(this, "Contract"); set => putSObject("Contract", value); }
-    public Apex.SObjects.Contact CustomerAuthorizedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "CustomerAuthorizedBy"); set => putSObject("CustomerAuthorizedBy", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
-    public Apex.SObjects.Order OriginalOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "OriginalOrder"); set => putSObject("OriginalOrder", value); }
-    public Apex.SObjects.Quote Quote { get => GeneratedFieldAccess.Parent<Apex.SObjects.Quote>(this, "Quote"); set => putSObject("Quote", value); }
-    public Apex.SObjects.Order RelatedOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "RelatedOrder"); set => putSObject("RelatedOrder", value); }
-    public Apex.SObjects.Contact ShipToContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ShipToContact"); set => putSObject("ShipToContact", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => AssignParent("Pricebook2", value); }
+    public Apex.SObjects.User ActivatedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ActivatedBy"); set => AssignParent("ActivatedBy", value); }
+    public Apex.SObjects.Contact BillToContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "BillToContact"); set => AssignParent("BillToContact", value); }
+    public Apex.SObjects.User CompanyAuthorizedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "CompanyAuthorizedBy"); set => AssignParent("CompanyAuthorizedBy", value); }
+    public Apex.SObjects.Contract Contract { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contract>(this, "Contract"); set => AssignParent("Contract", value); }
+    public Apex.SObjects.Contact CustomerAuthorizedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "CustomerAuthorizedBy"); set => AssignParent("CustomerAuthorizedBy", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
+    public Apex.SObjects.Order OriginalOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "OriginalOrder"); set => AssignParent("OriginalOrder", value); }
+    public Apex.SObjects.Quote Quote { get => GeneratedFieldAccess.Parent<Apex.SObjects.Quote>(this, "Quote"); set => AssignParent("Quote", value); }
+    public Apex.SObjects.Order RelatedOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "RelatedOrder"); set => AssignParent("RelatedOrder", value); }
+    public Apex.SObjects.Contact ShipToContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "ShipToContact"); set => AssignParent("ShipToContact", value); }
     public Apex.System.List<Apex.SObjects.OrderItem> OrderItems => StandardCustomFieldAccess.Children<Apex.SObjects.OrderItem>(this, "OrderItems");
     public Apex.System.List<Apex.SObjects.EmailMessage> Emails => StandardCustomFieldAccess.Children<Apex.SObjects.EmailMessage>(this, "Emails");
     public Apex.System.List<Apex.SObjects.Order> Orders => StandardCustomFieldAccess.Children<Apex.SObjects.Order>(this, "Orders");
@@ -777,11 +777,11 @@ public partial class OrderItem
     public ID QuoteLineItemId { get => GeneratedFieldAccess.Ref(get("QuoteLineItemId")); set => put("QuoteLineItemId", value); }
     public Date ServiceDate { get => GeneratedFieldAccess.Day(get("ServiceDate")); set => put("ServiceDate", value); }
     public decimal? TotalPrice { get => GeneratedFieldAccess.Number(get("TotalPrice")); set => put("TotalPrice", value); }
-    public Apex.SObjects.Order Order { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "Order"); set => putSObject("Order", value); }
-    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => putSObject("PricebookEntry", value); }
-    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => putSObject("Product2", value); }
-    public Apex.SObjects.OrderItem OriginalOrderItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.OrderItem>(this, "OriginalOrderItem"); set => putSObject("OriginalOrderItem", value); }
-    public Apex.SObjects.QuoteLineItem QuoteLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.QuoteLineItem>(this, "QuoteLineItem"); set => putSObject("QuoteLineItem", value); }
+    public Apex.SObjects.Order Order { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "Order"); set => AssignParent("Order", value); }
+    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => AssignParent("PricebookEntry", value); }
+    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => AssignParent("Product2", value); }
+    public Apex.SObjects.OrderItem OriginalOrderItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.OrderItem>(this, "OriginalOrderItem"); set => AssignParent("OriginalOrderItem", value); }
+    public Apex.SObjects.QuoteLineItem QuoteLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.QuoteLineItem>(this, "QuoteLineItem"); set => AssignParent("QuoteLineItem", value); }
     public Apex.System.List<Apex.SObjects.OrderItem> ChildOrderItems => StandardCustomFieldAccess.Children<Apex.SObjects.OrderItem>(this, "ChildOrderItems");
 }
 
@@ -789,13 +789,13 @@ public partial class CaseComment
 {
     public bool? IsNotificationSelected { get => GeneratedFieldAccess.Flag(get("IsNotificationSelected")); set => put("IsNotificationSelected", value); }
     public bool? IsPublished { get => GeneratedFieldAccess.Flag(get("IsPublished")); set => put("IsPublished", value); }
-    public Apex.SObjects.Case Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Parent"); set => putSObject("Parent", value); }
+    public Apex.SObjects.Case Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Parent"); set => AssignParent("Parent", value); }
 }
 
 public partial class Note
 {
     public bool? IsPrivate { get => GeneratedFieldAccess.Flag(get("IsPrivate")); set => put("IsPrivate", value); }
-    public Apex.SObjects.Account Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Parent"); set => putSObject("Parent", value); }
+    public Apex.SObjects.Account Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Parent"); set => AssignParent("Parent", value); }
 }
 
 public partial class FeedItem
@@ -823,11 +823,11 @@ public partial class FeedItem
     public int? Revision { get => GeneratedFieldAccess.Int(get("Revision")); set => put("Revision", value); }
     public string Title { get => GeneratedFieldAccess.Text(get("Title")); set => put("Title", value); }
     public string Visibility { get => GeneratedFieldAccess.Text(get("Visibility")); set => put("Visibility", value); }
-    public Apex.SObjects.Account Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Parent"); set => putSObject("Parent", value); }
-    public Apex.SObjects.FeedComment BestComment { get => GeneratedFieldAccess.Parent<Apex.SObjects.FeedComment>(this, "BestComment"); set => putSObject("BestComment", value); }
-    public Apex.SObjects.User InsertedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "InsertedBy"); set => putSObject("InsertedBy", value); }
-    public Apex.SObjects.User LastEditBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "LastEditBy"); set => putSObject("LastEditBy", value); }
-    public Apex.SObjects.ContentVersion RelatedRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "RelatedRecord"); set => putSObject("RelatedRecord", value); }
+    public Apex.SObjects.Account Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.FeedComment BestComment { get => GeneratedFieldAccess.Parent<Apex.SObjects.FeedComment>(this, "BestComment"); set => AssignParent("BestComment", value); }
+    public Apex.SObjects.User InsertedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "InsertedBy"); set => AssignParent("InsertedBy", value); }
+    public Apex.SObjects.User LastEditBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "LastEditBy"); set => AssignParent("LastEditBy", value); }
+    public Apex.SObjects.ContentVersion RelatedRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "RelatedRecord"); set => AssignParent("RelatedRecord", value); }
     public Apex.System.List<Apex.SObjects.FeedComment> FeedComments => StandardCustomFieldAccess.Children<Apex.SObjects.FeedComment>(this, "FeedComments");
 }
 
@@ -864,13 +864,13 @@ public partial class Asset
     public string Street { get => GeneratedFieldAccess.Text(get("Street")); set => put("Street", value); }
     public Date UsageEndDate { get => GeneratedFieldAccess.Day(get("UsageEndDate")); set => put("UsageEndDate", value); }
     public string Uuid { get => GeneratedFieldAccess.Text(get("Uuid")); set => put("Uuid", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => putSObject("Product2", value); }
-    public Apex.SObjects.Account AssetProvidedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "AssetProvidedBy"); set => putSObject("AssetProvidedBy", value); }
-    public Apex.SObjects.Account AssetServicedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "AssetServicedBy"); set => putSObject("AssetServicedBy", value); }
-    public Apex.SObjects.Asset Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Parent"); set => putSObject("Parent", value); }
-    public Apex.SObjects.Asset RootAsset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "RootAsset"); set => putSObject("RootAsset", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => AssignParent("Product2", value); }
+    public Apex.SObjects.Account AssetProvidedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "AssetProvidedBy"); set => AssignParent("AssetProvidedBy", value); }
+    public Apex.SObjects.Account AssetServicedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "AssetServicedBy"); set => AssignParent("AssetServicedBy", value); }
+    public Apex.SObjects.Asset Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.Asset RootAsset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "RootAsset"); set => AssignParent("RootAsset", value); }
     public Apex.System.List<Apex.SObjects.AssetRelationship> PrimaryAssets => StandardCustomFieldAccess.Children<Apex.SObjects.AssetRelationship>(this, "PrimaryAssets");
     public Apex.System.List<Apex.SObjects.AssetRelationship> RelatedAssets => StandardCustomFieldAccess.Children<Apex.SObjects.AssetRelationship>(this, "RelatedAssets");
     public Apex.System.List<Apex.SObjects.Asset> ChildAssets => StandardCustomFieldAccess.Children<Apex.SObjects.Asset>(this, "ChildAssets");
@@ -925,11 +925,11 @@ public partial class Contract
     public string ShippingStreet { get => GeneratedFieldAccess.Text(get("ShippingStreet")); set => put("ShippingStreet", value); }
     public string SpecialTerms { get => GeneratedFieldAccess.Text(get("SpecialTerms")); set => put("SpecialTerms", value); }
     public string StatusCode { get => GeneratedFieldAccess.Text(get("StatusCode")); set => put("StatusCode", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.User ActivatedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ActivatedBy"); set => putSObject("ActivatedBy", value); }
-    public Apex.SObjects.User CompanySigned { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "CompanySigned"); set => putSObject("CompanySigned", value); }
-    public Apex.SObjects.Contact CustomerSigned { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "CustomerSigned"); set => putSObject("CustomerSigned", value); }
-    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => putSObject("Pricebook2", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.User ActivatedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ActivatedBy"); set => AssignParent("ActivatedBy", value); }
+    public Apex.SObjects.User CompanySigned { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "CompanySigned"); set => AssignParent("CompanySigned", value); }
+    public Apex.SObjects.Contact CustomerSigned { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "CustomerSigned"); set => AssignParent("CustomerSigned", value); }
+    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => AssignParent("Pricebook2", value); }
     public Apex.System.List<Apex.SObjects.Task> Tasks => StandardCustomFieldAccess.Children<Apex.SObjects.Task>(this, "Tasks");
     public Apex.System.List<Apex.SObjects.Event> Events => StandardCustomFieldAccess.Children<Apex.SObjects.Event>(this, "Events");
     public Apex.System.List<Apex.SObjects.ContractHistory> Histories => StandardCustomFieldAccess.Children<Apex.SObjects.ContractHistory>(this, "Histories");
@@ -949,7 +949,7 @@ public partial class Profile
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
     public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
     public bool? IsSsoEnabled { get => GeneratedFieldAccess.Flag(get("IsSsoEnabled")); set => put("IsSsoEnabled", value); }
-    public Apex.SObjects.UserLicense UserLicense { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserLicense>(this, "UserLicense"); set => putSObject("UserLicense", value); }
+    public Apex.SObjects.UserLicense UserLicense { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserLicense>(this, "UserLicense"); set => AssignParent("UserLicense", value); }
     public Apex.System.List<Apex.SObjects.User> Users => StandardCustomFieldAccess.Children<Apex.SObjects.User>(this, "Users");
 }
 
@@ -966,10 +966,10 @@ public partial class UserRole
     public string PortalRole { get => GeneratedFieldAccess.Text(get("PortalRole")); set => put("PortalRole", value); }
     public string PortalType { get => GeneratedFieldAccess.Text(get("PortalType")); set => put("PortalType", value); }
     public string RollupDescription { get => GeneratedFieldAccess.Text(get("RollupDescription")); set => put("RollupDescription", value); }
-    public Apex.SObjects.User ForecastUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ForecastUser"); set => putSObject("ForecastUser", value); }
-    public Apex.SObjects.UserRole ParentRole { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserRole>(this, "ParentRole"); set => putSObject("ParentRole", value); }
-    public Apex.SObjects.Account PortalAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "PortalAccount"); set => putSObject("PortalAccount", value); }
-    public Apex.SObjects.User PortalAccountOwner { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "PortalAccountOwner"); set => putSObject("PortalAccountOwner", value); }
+    public Apex.SObjects.User ForecastUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ForecastUser"); set => AssignParent("ForecastUser", value); }
+    public Apex.SObjects.UserRole ParentRole { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserRole>(this, "ParentRole"); set => AssignParent("ParentRole", value); }
+    public Apex.SObjects.Account PortalAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "PortalAccount"); set => AssignParent("PortalAccount", value); }
+    public Apex.SObjects.User PortalAccountOwner { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "PortalAccountOwner"); set => AssignParent("PortalAccountOwner", value); }
     public Apex.System.List<Apex.SObjects.User> Users => StandardCustomFieldAccess.Children<Apex.SObjects.User>(this, "Users");
 }
 
@@ -994,25 +994,25 @@ public partial class CampaignMember
     public string State { get => GeneratedFieldAccess.Text(get("State")); set => put("State", value); }
     public string Street { get => GeneratedFieldAccess.Text(get("Street")); set => put("Street", value); }
     public string Title { get => GeneratedFieldAccess.Text(get("Title")); set => put("Title", value); }
-    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => putSObject("Campaign", value); }
-    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => putSObject("Lead", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public SObject LeadOrContact { get => GeneratedFieldAccess.Parent<SObject>(this, "LeadOrContact"); set => putSObject("LeadOrContact", value); }
-    public SObject LeadOrContactOwner { get => GeneratedFieldAccess.Parent<SObject>(this, "LeadOrContactOwner"); set => putSObject("LeadOrContactOwner", value); }
+    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => AssignParent("Campaign", value); }
+    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => AssignParent("Lead", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public SObject LeadOrContact { get => GeneratedFieldAccess.Parent<SObject>(this, "LeadOrContact"); set => AssignParent("LeadOrContact", value); }
+    public SObject LeadOrContactOwner { get => GeneratedFieldAccess.Parent<SObject>(this, "LeadOrContactOwner"); set => AssignParent("LeadOrContactOwner", value); }
     public Apex.System.Address Address => Apex.System.Address.FromRecord(this, "");
 }
 
 public partial class CampaignMemberStatus
 {
     public int? SortOrder { get => GeneratedFieldAccess.Int(get("SortOrder")); set => put("SortOrder", value); }
-    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => putSObject("Campaign", value); }
+    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => AssignParent("Campaign", value); }
 }
 
 public partial class OpportunityContactRole
 {
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
 }
 
 public partial class OpportunityTeamMember
@@ -1020,15 +1020,15 @@ public partial class OpportunityTeamMember
     public string OpportunityAccessLevel { get => GeneratedFieldAccess.Text(get("OpportunityAccessLevel")); set => put("OpportunityAccessLevel", value); }
     public string PhotoURL { get => GeneratedFieldAccess.Text(get("PhotoURL")); set => put("PhotoURL", value); }
     public string Title { get => GeneratedFieldAccess.Text(get("Title")); set => put("Title", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
-    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
 }
 
 public partial class OpportunityCompetitor
 {
     public string Strengths { get => GeneratedFieldAccess.Text(get("Strengths")); set => put("Strengths", value); }
     public string Weaknesses { get => GeneratedFieldAccess.Text(get("Weaknesses")); set => put("Weaknesses", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
 }
 
 public partial class OpportunityHistory
@@ -1040,7 +1040,7 @@ public partial class OpportunityHistory
     public decimal? PrevAmount { get => GeneratedFieldAccess.Number(get("PrevAmount")); set => put("PrevAmount", value); }
     public Date PrevCloseDate { get => GeneratedFieldAccess.Day(get("PrevCloseDate")); set => put("PrevCloseDate", value); }
     public int? Probability { get => GeneratedFieldAccess.Int(get("Probability")); set => put("Probability", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
 }
 
 public partial class AccountContactRelation
@@ -1053,14 +1053,14 @@ public partial class AccountContactRelation
     public bool? IsPrimaryMember { get => GeneratedFieldAccess.Flag(get("IsPrimaryMember")); set => put("IsPrimaryMember", value); }
     public Date StartDate { get => GeneratedFieldAccess.Day(get("StartDate")); set => put("StartDate", value); }
     public string AccountContactRelationshipCurrency { get => GeneratedFieldAccess.Text(get("AccountContactRelationshipCurrency")); set => put("AccountContactRelationshipCurrency", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
 }
 
 public partial class AccountContactRole
 {
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
 }
 
 public partial class AccountTeamMember
@@ -1071,27 +1071,27 @@ public partial class AccountTeamMember
     public string OpportunityAccessLevel { get => GeneratedFieldAccess.Text(get("OpportunityAccessLevel")); set => put("OpportunityAccessLevel", value); }
     public string PhotoURL { get => GeneratedFieldAccess.Text(get("PhotoURL")); set => put("PhotoURL", value); }
     public string Title { get => GeneratedFieldAccess.Text(get("Title")); set => put("Title", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
 }
 
 public partial class CaseContactRole
 {
-    public Apex.SObjects.Case Cases { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Cases"); set => putSObject("Cases", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
+    public Apex.SObjects.Case Cases { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Cases"); set => AssignParent("Cases", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
 }
 
 public partial class CaseTeamMember
 {
-    public Apex.SObjects.Case Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Parent"); set => putSObject("Parent", value); }
-    public Apex.SObjects.User Member { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Member"); set => putSObject("Member", value); }
-    public Apex.SObjects.CaseTeamRole TeamRole { get => GeneratedFieldAccess.Parent<Apex.SObjects.CaseTeamRole>(this, "TeamRole"); set => putSObject("TeamRole", value); }
+    public Apex.SObjects.Case Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.User Member { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Member"); set => AssignParent("Member", value); }
+    public Apex.SObjects.CaseTeamRole TeamRole { get => GeneratedFieldAccess.Parent<Apex.SObjects.CaseTeamRole>(this, "TeamRole"); set => AssignParent("TeamRole", value); }
 }
 
 public partial class GroupMember
 {
-    public Apex.SObjects.Group Group { get => GeneratedFieldAccess.Parent<Apex.SObjects.Group>(this, "Group"); set => putSObject("Group", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Group Group { get => GeneratedFieldAccess.Parent<Apex.SObjects.Group>(this, "Group"); set => AssignParent("Group", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class PermissionSet
@@ -1100,8 +1100,8 @@ public partial class PermissionSet
     public string NamespacePrefix { get => GeneratedFieldAccess.Text(get("NamespacePrefix")); set => put("NamespacePrefix", value); }
     public bool? HasActivationRequired { get => GeneratedFieldAccess.Flag(get("HasActivationRequired")); set => put("HasActivationRequired", value); }
     public ID PermissionSetGroupId { get => GeneratedFieldAccess.Ref(get("PermissionSetGroupId")); set => put("PermissionSetGroupId", value); }
-    public Apex.SObjects.UserLicense License { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserLicense>(this, "License"); set => putSObject("License", value); }
-    public Apex.SObjects.PermissionSetGroup PermissionSetGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSetGroup>(this, "PermissionSetGroup"); set => putSObject("PermissionSetGroup", value); }
+    public Apex.SObjects.UserLicense License { get => GeneratedFieldAccess.Parent<Apex.SObjects.UserLicense>(this, "License"); set => AssignParent("License", value); }
+    public Apex.SObjects.PermissionSetGroup PermissionSetGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSetGroup>(this, "PermissionSetGroup"); set => AssignParent("PermissionSetGroup", value); }
     public Apex.System.List<Apex.SObjects.PermissionSetAssignment> Assignments => StandardCustomFieldAccess.Children<Apex.SObjects.PermissionSetAssignment>(this, "Assignments");
     public Apex.System.List<Apex.SObjects.SetupEntityAccess> SetupEntityAccessItems => StandardCustomFieldAccess.Children<Apex.SObjects.SetupEntityAccess>(this, "SetupEntityAccessItems");
     public Apex.System.List<Apex.SObjects.PermissionSetGroupComponent> PermissionSetGroupComponents => StandardCustomFieldAccess.Children<Apex.SObjects.PermissionSetGroupComponent>(this, "PermissionSetGroupComponents");
@@ -1113,7 +1113,7 @@ public partial class PermissionSetAssignment
     public bool? IsActive { get => GeneratedFieldAccess.Flag(get("IsActive")); set => put("IsActive", value); }
     public ID PermissionSetGroupId { get => GeneratedFieldAccess.Ref(get("PermissionSetGroupId")); set => put("PermissionSetGroupId", value); }
     public bool? IsRevoked { get => GeneratedFieldAccess.Flag(get("IsRevoked")); set => put("IsRevoked", value); }
-    public Apex.SObjects.PermissionSetGroup PermissionSetGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSetGroup>(this, "PermissionSetGroup"); set => putSObject("PermissionSetGroup", value); }
+    public Apex.SObjects.PermissionSetGroup PermissionSetGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSetGroup>(this, "PermissionSetGroup"); set => AssignParent("PermissionSetGroup", value); }
 }
 
 public partial class EmailMessage
@@ -1156,12 +1156,12 @@ public partial class EmailMessage
     public bool? IsLinkClicked { get => GeneratedFieldAccess.Flag(get("IsLinkClicked")); set => put("IsLinkClicked", value); }
     public bool? IsLinkTracked { get => GeneratedFieldAccess.Flag(get("IsLinkTracked")); set => put("IsLinkTracked", value); }
     public Datetime LastLinkClickedDate { get => GeneratedFieldAccess.Stamp(get("LastLinkClickedDate")); set => put("LastLinkClickedDate", value); }
-    public Apex.SObjects.Case Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Parent"); set => putSObject("Parent", value); }
-    public Apex.SObjects.Task Activity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Task>(this, "Activity"); set => putSObject("Activity", value); }
-    public Apex.SObjects.EmailTemplate EmailTemplate { get => GeneratedFieldAccess.Parent<Apex.SObjects.EmailTemplate>(this, "EmailTemplate"); set => putSObject("EmailTemplate", value); }
-    public SObject From { get => GeneratedFieldAccess.Parent<SObject>(this, "From"); set => putSObject("From", value); }
-    public SObject RelatedTo { get => GeneratedFieldAccess.Parent<SObject>(this, "RelatedTo"); set => putSObject("RelatedTo", value); }
-    public Apex.SObjects.EmailMessage ReplyToEmailMessage { get => GeneratedFieldAccess.Parent<Apex.SObjects.EmailMessage>(this, "ReplyToEmailMessage"); set => putSObject("ReplyToEmailMessage", value); }
+    public Apex.SObjects.Case Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.Task Activity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Task>(this, "Activity"); set => AssignParent("Activity", value); }
+    public Apex.SObjects.EmailTemplate EmailTemplate { get => GeneratedFieldAccess.Parent<Apex.SObjects.EmailTemplate>(this, "EmailTemplate"); set => AssignParent("EmailTemplate", value); }
+    public SObject From { get => GeneratedFieldAccess.Parent<SObject>(this, "From"); set => AssignParent("From", value); }
+    public SObject RelatedTo { get => GeneratedFieldAccess.Parent<SObject>(this, "RelatedTo"); set => AssignParent("RelatedTo", value); }
+    public Apex.SObjects.EmailMessage ReplyToEmailMessage { get => GeneratedFieldAccess.Parent<Apex.SObjects.EmailMessage>(this, "ReplyToEmailMessage"); set => AssignParent("ReplyToEmailMessage", value); }
     public Apex.System.List<Apex.SObjects.Case> Cases => StandardCustomFieldAccess.Children<Apex.SObjects.Case>(this, "Cases");
     public Apex.System.List<Apex.SObjects.EmailMessageRelation> EmailMessageRelations => StandardCustomFieldAccess.Children<Apex.SObjects.EmailMessageRelation>(this, "EmailMessageRelations");
 }
@@ -1191,7 +1191,7 @@ public partial class EmailTemplate
     public int? TotalOpens { get => GeneratedFieldAccess.Int(get("TotalOpens")); set => put("TotalOpens", value); }
     public int? TotalSent { get => GeneratedFieldAccess.Int(get("TotalSent")); set => put("TotalSent", value); }
     public int? TotalSoftBounced { get => GeneratedFieldAccess.Int(get("TotalSoftBounced")); set => put("TotalSoftBounced", value); }
-    public SObject Folder { get => GeneratedFieldAccess.Parent<SObject>(this, "Folder"); set => putSObject("Folder", value); }
+    public SObject Folder { get => GeneratedFieldAccess.Parent<SObject>(this, "Folder"); set => AssignParent("Folder", value); }
 }
 
 public partial class Quote
@@ -1261,13 +1261,13 @@ public partial class Quote
     public string QuoteToStateCode { get => GeneratedFieldAccess.Text(get("QuoteToStateCode")); set => put("QuoteToStateCode", value); }
     public string QuoteToCountryCode { get => GeneratedFieldAccess.Text(get("QuoteToCountryCode")); set => put("QuoteToCountryCode", value); }
     public string RecordSource { get => GeneratedFieldAccess.Text(get("RecordSource")); set => put("RecordSource", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
-    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => putSObject("Pricebook2", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact BillToContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "BillToContact"); set => putSObject("BillToContact", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.Contract Contract { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contract>(this, "Contract"); set => putSObject("Contract", value); }
-    public Apex.SObjects.Account QuoteAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "QuoteAccount"); set => putSObject("QuoteAccount", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
+    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => AssignParent("Pricebook2", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact BillToContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "BillToContact"); set => AssignParent("BillToContact", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.Contract Contract { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contract>(this, "Contract"); set => AssignParent("Contract", value); }
+    public Apex.SObjects.Account QuoteAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "QuoteAccount"); set => AssignParent("QuoteAccount", value); }
     public Apex.System.List<Apex.SObjects.QuoteLineItem> QuoteLineItems => StandardCustomFieldAccess.Children<Apex.SObjects.QuoteLineItem>(this, "QuoteLineItems");
     public Apex.System.List<Apex.SObjects.QuoteDocument> QuoteDocuments => StandardCustomFieldAccess.Children<Apex.SObjects.QuoteDocument>(this, "QuoteDocuments");
     public Apex.System.List<Apex.SObjects.Order> Orders => StandardCustomFieldAccess.Children<Apex.SObjects.Order>(this, "Orders");
@@ -1343,10 +1343,10 @@ public partial class QuoteLineItem
     public decimal? UnitCost { get => GeneratedFieldAccess.Number(get("UnitCost")); set => put("UnitCost", value); }
     public decimal? StandardTaxAmount { get => GeneratedFieldAccess.Number(get("StandardTaxAmount")); set => put("StandardTaxAmount", value); }
     public decimal? TotalPriceWithTax { get => GeneratedFieldAccess.Number(get("TotalPriceWithTax")); set => put("TotalPriceWithTax", value); }
-    public Apex.SObjects.Quote Quote { get => GeneratedFieldAccess.Parent<Apex.SObjects.Quote>(this, "Quote"); set => putSObject("Quote", value); }
-    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => putSObject("PricebookEntry", value); }
-    public Apex.SObjects.OpportunityLineItem OpportunityLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.OpportunityLineItem>(this, "OpportunityLineItem"); set => putSObject("OpportunityLineItem", value); }
-    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => putSObject("Product2", value); }
+    public Apex.SObjects.Quote Quote { get => GeneratedFieldAccess.Parent<Apex.SObjects.Quote>(this, "Quote"); set => AssignParent("Quote", value); }
+    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => AssignParent("PricebookEntry", value); }
+    public Apex.SObjects.OpportunityLineItem OpportunityLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.OpportunityLineItem>(this, "OpportunityLineItem"); set => AssignParent("OpportunityLineItem", value); }
+    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => AssignParent("Product2", value); }
     public Apex.System.List<Apex.SObjects.OrderItem> OrderItems => StandardCustomFieldAccess.Children<Apex.SObjects.OrderItem>(this, "OrderItems");
 }
 
@@ -1357,8 +1357,8 @@ public partial class QuoteDocument
     public Blob Document { get => get("Document") as Blob; set => put("Document", value); }
     public string DocumentTemplate { get => GeneratedFieldAccess.Text(get("DocumentTemplate")); set => put("DocumentTemplate", value); }
     public decimal? GrandTotal { get => GeneratedFieldAccess.Number(get("GrandTotal")); set => put("GrandTotal", value); }
-    public Apex.SObjects.Quote Quote { get => GeneratedFieldAccess.Parent<Apex.SObjects.Quote>(this, "Quote"); set => putSObject("Quote", value); }
-    public Apex.SObjects.ContentVersion ContentVersionDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "ContentVersionDocument"); set => putSObject("ContentVersionDocument", value); }
+    public Apex.SObjects.Quote Quote { get => GeneratedFieldAccess.Parent<Apex.SObjects.Quote>(this, "Quote"); set => AssignParent("Quote", value); }
+    public Apex.SObjects.ContentVersion ContentVersionDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "ContentVersionDocument"); set => AssignParent("ContentVersionDocument", value); }
 }
 
 public partial class FeedComment
@@ -1377,12 +1377,12 @@ public partial class FeedComment
     public Datetime ThreadLastUpdatedDate { get => GeneratedFieldAccess.Stamp(get("ThreadLastUpdatedDate")); set => put("ThreadLastUpdatedDate", value); }
     public int? ThreadLevel { get => GeneratedFieldAccess.Int(get("ThreadLevel")); set => put("ThreadLevel", value); }
     public ID ThreadParentId { get => GeneratedFieldAccess.Ref(get("ThreadParentId")); set => put("ThreadParentId", value); }
-    public Apex.SObjects.FeedItem FeedItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.FeedItem>(this, "FeedItem"); set => putSObject("FeedItem", value); }
-    public Apex.SObjects.User InsertedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "InsertedBy"); set => putSObject("InsertedBy", value); }
-    public Apex.SObjects.User LastEditBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "LastEditBy"); set => putSObject("LastEditBy", value); }
-    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => putSObject("Parent", value); }
-    public Apex.SObjects.ContentVersion RelatedRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "RelatedRecord"); set => putSObject("RelatedRecord", value); }
-    public Apex.SObjects.FeedComment ThreadParent { get => GeneratedFieldAccess.Parent<Apex.SObjects.FeedComment>(this, "ThreadParent"); set => putSObject("ThreadParent", value); }
+    public Apex.SObjects.FeedItem FeedItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.FeedItem>(this, "FeedItem"); set => AssignParent("FeedItem", value); }
+    public Apex.SObjects.User InsertedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "InsertedBy"); set => AssignParent("InsertedBy", value); }
+    public Apex.SObjects.User LastEditBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "LastEditBy"); set => AssignParent("LastEditBy", value); }
+    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.ContentVersion RelatedRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "RelatedRecord"); set => AssignParent("RelatedRecord", value); }
+    public Apex.SObjects.FeedComment ThreadParent { get => GeneratedFieldAccess.Parent<Apex.SObjects.FeedComment>(this, "ThreadParent"); set => AssignParent("ThreadParent", value); }
     public Apex.System.List<Apex.SObjects.FeedComment> FeedThreadedComments => StandardCustomFieldAccess.Children<Apex.SObjects.FeedComment>(this, "FeedThreadedComments");
 }
 
@@ -1390,9 +1390,9 @@ public partial class TaskRelation
 {
     public ID AccountId { get => GeneratedFieldAccess.Ref(get("AccountId")); set => put("AccountId", value); }
     public bool? IsWhat { get => GeneratedFieldAccess.Flag(get("IsWhat")); set => put("IsWhat", value); }
-    public Apex.SObjects.Task Task { get => GeneratedFieldAccess.Parent<Apex.SObjects.Task>(this, "Task"); set => putSObject("Task", value); }
-    public SObject Relation { get => GeneratedFieldAccess.Parent<SObject>(this, "Relation"); set => putSObject("Relation", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
+    public Apex.SObjects.Task Task { get => GeneratedFieldAccess.Parent<Apex.SObjects.Task>(this, "Task"); set => AssignParent("Task", value); }
+    public SObject Relation { get => GeneratedFieldAccess.Parent<SObject>(this, "Relation"); set => AssignParent("Relation", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
 }
 
 public partial class EventRelation
@@ -1403,9 +1403,9 @@ public partial class EventRelation
     public bool? IsWhat { get => GeneratedFieldAccess.Flag(get("IsWhat")); set => put("IsWhat", value); }
     public Datetime RespondedDate { get => GeneratedFieldAccess.Stamp(get("RespondedDate")); set => put("RespondedDate", value); }
     public string Response { get => GeneratedFieldAccess.Text(get("Response")); set => put("Response", value); }
-    public Apex.SObjects.Event Event { get => GeneratedFieldAccess.Parent<Apex.SObjects.Event>(this, "Event"); set => putSObject("Event", value); }
-    public SObject Relation { get => GeneratedFieldAccess.Parent<SObject>(this, "Relation"); set => putSObject("Relation", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
+    public Apex.SObjects.Event Event { get => GeneratedFieldAccess.Parent<Apex.SObjects.Event>(this, "Event"); set => AssignParent("Event", value); }
+    public SObject Relation { get => GeneratedFieldAccess.Parent<SObject>(this, "Relation"); set => AssignParent("Relation", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
 }
 
 public partial class Topic
@@ -1419,8 +1419,8 @@ public partial class TopicAssignment
 {
     public string EntityKeyPrefix { get => GeneratedFieldAccess.Text(get("EntityKeyPrefix")); set => put("EntityKeyPrefix", value); }
     public string EntityType { get => GeneratedFieldAccess.Text(get("EntityType")); set => put("EntityType", value); }
-    public Apex.SObjects.Topic Topic { get => GeneratedFieldAccess.Parent<Apex.SObjects.Topic>(this, "Topic"); set => putSObject("Topic", value); }
-    public Apex.SObjects.Account Entity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Entity"); set => putSObject("Entity", value); }
+    public Apex.SObjects.Topic Topic { get => GeneratedFieldAccess.Parent<Apex.SObjects.Topic>(this, "Topic"); set => AssignParent("Topic", value); }
+    public Apex.SObjects.Account Entity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Entity"); set => AssignParent("Entity", value); }
 }
 
 public partial class WorkOrder
@@ -1475,16 +1475,16 @@ public partial class WorkOrder
     public string ServiceDocumentTemplate { get => GeneratedFieldAccess.Text(get("ServiceDocumentTemplate")); set => put("ServiceDocumentTemplate", value); }
     public string StateCode { get => GeneratedFieldAccess.Text(get("StateCode")); set => put("StateCode", value); }
     public string CountryCode { get => GeneratedFieldAccess.Text(get("CountryCode")); set => put("CountryCode", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => putSObject("Case", value); }
-    public Apex.SObjects.Entitlement Entitlement { get => GeneratedFieldAccess.Parent<Apex.SObjects.Entitlement>(this, "Entitlement"); set => putSObject("Entitlement", value); }
-    public Apex.SObjects.ServiceContract ServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ServiceContract"); set => putSObject("ServiceContract", value); }
-    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => putSObject("Asset", value); }
-    public Apex.SObjects.WorkOrder RootWorkOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrder>(this, "RootWorkOrder"); set => putSObject("RootWorkOrder", value); }
-    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => putSObject("Pricebook2", value); }
-    public Apex.SObjects.WorkOrder ParentWorkOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrder>(this, "ParentWorkOrder"); set => putSObject("ParentWorkOrder", value); }
-    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => putSObject("BusinessHours", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => AssignParent("Case", value); }
+    public Apex.SObjects.Entitlement Entitlement { get => GeneratedFieldAccess.Parent<Apex.SObjects.Entitlement>(this, "Entitlement"); set => AssignParent("Entitlement", value); }
+    public Apex.SObjects.ServiceContract ServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ServiceContract"); set => AssignParent("ServiceContract", value); }
+    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => AssignParent("Asset", value); }
+    public Apex.SObjects.WorkOrder RootWorkOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrder>(this, "RootWorkOrder"); set => AssignParent("RootWorkOrder", value); }
+    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => AssignParent("Pricebook2", value); }
+    public Apex.SObjects.WorkOrder ParentWorkOrder { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrder>(this, "ParentWorkOrder"); set => AssignParent("ParentWorkOrder", value); }
+    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => AssignParent("BusinessHours", value); }
     public Apex.System.List<Apex.SObjects.ContactRequest> ContactRequests => StandardCustomFieldAccess.Children<Apex.SObjects.ContactRequest>(this, "ContactRequests");
     public Apex.System.List<Apex.SObjects.EntityMilestone> EntityMilestones => StandardCustomFieldAccess.Children<Apex.SObjects.EntityMilestone>(this, "EntityMilestones");
     public Apex.System.List<Apex.SObjects.ServiceAppointment> ServiceAppointments => StandardCustomFieldAccess.Children<Apex.SObjects.ServiceAppointment>(this, "ServiceAppointments");
@@ -1508,12 +1508,12 @@ public partial class Entitlement
     public ID ServiceContractId { get => GeneratedFieldAccess.Ref(get("ServiceContractId")); set => put("ServiceContractId", value); }
     public ID SlaProcessId { get => GeneratedFieldAccess.Ref(get("SlaProcessId")); set => put("SlaProcessId", value); }
     public int? WorkOrdersPerEntitlement { get => GeneratedFieldAccess.Int(get("WorkOrdersPerEntitlement")); set => put("WorkOrdersPerEntitlement", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => putSObject("Asset", value); }
-    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => putSObject("BusinessHours", value); }
-    public Apex.SObjects.ContractLineItem ContractLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContractLineItem>(this, "ContractLineItem"); set => putSObject("ContractLineItem", value); }
-    public Apex.SObjects.ServiceContract ServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ServiceContract"); set => putSObject("ServiceContract", value); }
-    public Apex.SObjects.SlaProcess SlaProcess { get => GeneratedFieldAccess.Parent<Apex.SObjects.SlaProcess>(this, "SlaProcess"); set => putSObject("SlaProcess", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => AssignParent("Asset", value); }
+    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => AssignParent("BusinessHours", value); }
+    public Apex.SObjects.ContractLineItem ContractLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContractLineItem>(this, "ContractLineItem"); set => AssignParent("ContractLineItem", value); }
+    public Apex.SObjects.ServiceContract ServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ServiceContract"); set => AssignParent("ServiceContract", value); }
+    public Apex.SObjects.SlaProcess SlaProcess { get => GeneratedFieldAccess.Parent<Apex.SObjects.SlaProcess>(this, "SlaProcess"); set => AssignParent("SlaProcess", value); }
     public Apex.System.List<Apex.SObjects.Case> Cases => StandardCustomFieldAccess.Children<Apex.SObjects.Case>(this, "Cases");
     public Apex.System.List<Apex.SObjects.EmailMessage> Emails => StandardCustomFieldAccess.Children<Apex.SObjects.EmailMessage>(this, "Emails");
     public Apex.System.List<Apex.SObjects.EntitySubscription> FeedSubscriptionsForEntity => StandardCustomFieldAccess.Children<Apex.SObjects.EntitySubscription>(this, "FeedSubscriptionsForEntity");
@@ -1534,7 +1534,7 @@ public partial class Solution
     public string SolutionNote { get => GeneratedFieldAccess.Text(get("SolutionNote")); set => put("SolutionNote", value); }
     public string SolutionNumber { get => GeneratedFieldAccess.Text(get("SolutionNumber")); set => put("SolutionNumber", value); }
     public int? TimesUsed { get => GeneratedFieldAccess.Int(get("TimesUsed")); set => put("TimesUsed", value); }
-    public Apex.SObjects.Solution Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Solution>(this, "Parent"); set => putSObject("Parent", value); }
+    public Apex.SObjects.Solution Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Solution>(this, "Parent"); set => AssignParent("Parent", value); }
 }
 
 public partial class ServiceContract
@@ -1580,11 +1580,11 @@ public partial class ServiceContract
     public string BillingGeocodeAccuracy { get => GeneratedFieldAccess.Text(get("BillingGeocodeAccuracy")); set => put("BillingGeocodeAccuracy", value); }
     public string ShippingGeocodeAccuracy { get => GeneratedFieldAccess.Text(get("ShippingGeocodeAccuracy")); set => put("ShippingGeocodeAccuracy", value); }
     public decimal? ShippingHandling { get => GeneratedFieldAccess.Number(get("ShippingHandling")); set => put("ShippingHandling", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.ServiceContract ParentServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ParentServiceContract"); set => putSObject("ParentServiceContract", value); }
-    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => putSObject("Pricebook2", value); }
-    public Apex.SObjects.ServiceContract RootServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "RootServiceContract"); set => putSObject("RootServiceContract", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.ServiceContract ParentServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ParentServiceContract"); set => AssignParent("ParentServiceContract", value); }
+    public Apex.SObjects.Pricebook2 Pricebook2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Pricebook2>(this, "Pricebook2"); set => AssignParent("Pricebook2", value); }
+    public Apex.SObjects.ServiceContract RootServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "RootServiceContract"); set => AssignParent("RootServiceContract", value); }
     public Apex.System.List<Apex.SObjects.ContractLineItem> ContractLineItems => StandardCustomFieldAccess.Children<Apex.SObjects.ContractLineItem>(this, "ContractLineItems");
     public Apex.System.List<Apex.SObjects.Case> Cases => StandardCustomFieldAccess.Children<Apex.SObjects.Case>(this, "Cases");
     public Apex.System.List<Apex.SObjects.Entitlement> Entitlements => StandardCustomFieldAccess.Children<Apex.SObjects.Entitlement>(this, "Entitlements");
@@ -1612,12 +1612,12 @@ public partial class ContractLineItem
     public decimal? Subtotal { get => GeneratedFieldAccess.Number(get("Subtotal")); set => put("Subtotal", value); }
     public decimal? TotalPrice { get => GeneratedFieldAccess.Number(get("TotalPrice")); set => put("TotalPrice", value); }
     public decimal? UnitPrice { get => GeneratedFieldAccess.Number(get("UnitPrice")); set => put("UnitPrice", value); }
-    public Apex.SObjects.ServiceContract ServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ServiceContract"); set => putSObject("ServiceContract", value); }
-    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => putSObject("PricebookEntry", value); }
-    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => putSObject("Asset", value); }
-    public Apex.SObjects.ContractLineItem ParentContractLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContractLineItem>(this, "ParentContractLineItem"); set => putSObject("ParentContractLineItem", value); }
-    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => putSObject("Product2", value); }
-    public Apex.SObjects.ContractLineItem RootContractLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContractLineItem>(this, "RootContractLineItem"); set => putSObject("RootContractLineItem", value); }
+    public Apex.SObjects.ServiceContract ServiceContract { get => GeneratedFieldAccess.Parent<Apex.SObjects.ServiceContract>(this, "ServiceContract"); set => AssignParent("ServiceContract", value); }
+    public Apex.SObjects.PricebookEntry PricebookEntry { get => GeneratedFieldAccess.Parent<Apex.SObjects.PricebookEntry>(this, "PricebookEntry"); set => AssignParent("PricebookEntry", value); }
+    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => AssignParent("Asset", value); }
+    public Apex.SObjects.ContractLineItem ParentContractLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContractLineItem>(this, "ParentContractLineItem"); set => AssignParent("ParentContractLineItem", value); }
+    public Apex.SObjects.Product2 Product2 { get => GeneratedFieldAccess.Parent<Apex.SObjects.Product2>(this, "Product2"); set => AssignParent("Product2", value); }
+    public Apex.SObjects.ContractLineItem RootContractLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContractLineItem>(this, "RootContractLineItem"); set => AssignParent("RootContractLineItem", value); }
     public Apex.System.List<Apex.SObjects.ContractLineItem> ChildContractLineItems => StandardCustomFieldAccess.Children<Apex.SObjects.ContractLineItem>(this, "ChildContractLineItems");
     public Apex.System.List<Apex.SObjects.ContractLineItem> DescendantContractLineItems => StandardCustomFieldAccess.Children<Apex.SObjects.ContractLineItem>(this, "DescendantContractLineItems");
     public Apex.System.List<Apex.SObjects.EmailMessage> Emails => StandardCustomFieldAccess.Children<Apex.SObjects.EmailMessage>(this, "Emails");
@@ -1638,8 +1638,8 @@ public partial class AssetRelationship
     public Datetime ToDate { get => GeneratedFieldAccess.Stamp(get("ToDate")); set => put("ToDate", value); }
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
     public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
-    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => putSObject("Asset", value); }
-    public Apex.SObjects.Asset RelatedAsset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "RelatedAsset"); set => putSObject("RelatedAsset", value); }
+    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => AssignParent("Asset", value); }
+    public Apex.SObjects.Asset RelatedAsset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "RelatedAsset"); set => AssignParent("RelatedAsset", value); }
     public Apex.System.List<Apex.SObjects.EmailMessage> Emails => StandardCustomFieldAccess.Children<Apex.SObjects.EmailMessage>(this, "Emails");
     public Apex.System.List<Apex.SObjects.EntitySubscription> FeedSubscriptionsForEntity => StandardCustomFieldAccess.Children<Apex.SObjects.EntitySubscription>(this, "FeedSubscriptionsForEntity");
 }
@@ -1658,8 +1658,8 @@ public partial class Document
     public bool? IsBodySearchable { get => GeneratedFieldAccess.Flag(get("IsBodySearchable")); set => put("IsBodySearchable", value); }
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
     public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
-    public Apex.SObjects.Folder Folder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Folder>(this, "Folder"); set => putSObject("Folder", value); }
-    public Apex.SObjects.User Author { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Author"); set => putSObject("Author", value); }
+    public Apex.SObjects.Folder Folder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Folder>(this, "Folder"); set => AssignParent("Folder", value); }
+    public Apex.SObjects.User Author { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Author"); set => AssignParent("Author", value); }
 }
 
 public partial class Folder
@@ -1668,7 +1668,7 @@ public partial class Folder
     public string AccessType { get => GeneratedFieldAccess.Text(get("AccessType")); set => put("AccessType", value); }
     public bool? IsReadonly { get => GeneratedFieldAccess.Flag(get("IsReadonly")); set => put("IsReadonly", value); }
     public string NamespacePrefix { get => GeneratedFieldAccess.Text(get("NamespacePrefix")); set => put("NamespacePrefix", value); }
-    public Apex.SObjects.Folder Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Folder>(this, "Parent"); set => putSObject("Parent", value); }
+    public Apex.SObjects.Folder Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Folder>(this, "Parent"); set => AssignParent("Parent", value); }
     public Apex.System.List<Apex.SObjects.Folder> SubFolders => StandardCustomFieldAccess.Children<Apex.SObjects.Folder>(this, "SubFolders");
     public Apex.System.List<Apex.SObjects.Macro> MacroFolders => StandardCustomFieldAccess.Children<Apex.SObjects.Macro>(this, "MacroFolders");
 }
@@ -1678,7 +1678,7 @@ public partial class Group
     public ID RelatedId { get => GeneratedFieldAccess.Ref(get("RelatedId")); set => put("RelatedId", value); }
     public bool? DoesSendEmailToMembers { get => GeneratedFieldAccess.Flag(get("DoesSendEmailToMembers")); set => put("DoesSendEmailToMembers", value); }
     public bool? DoesIncludeBosses { get => GeneratedFieldAccess.Flag(get("DoesIncludeBosses")); set => put("DoesIncludeBosses", value); }
-    public SObject Related { get => GeneratedFieldAccess.Parent<SObject>(this, "Related"); set => putSObject("Related", value); }
+    public SObject Related { get => GeneratedFieldAccess.Parent<SObject>(this, "Related"); set => AssignParent("Related", value); }
     public Apex.System.List<Apex.SObjects.GroupMember> GroupMembers => StandardCustomFieldAccess.Children<Apex.SObjects.GroupMember>(this, "GroupMembers");
     public Apex.System.List<Apex.SObjects.QueueSobject> QueueSobjects => StandardCustomFieldAccess.Children<Apex.SObjects.QueueSobject>(this, "QueueSobjects");
     public Apex.System.List<Apex.SObjects.User> DelegatedUsers => StandardCustomFieldAccess.Children<Apex.SObjects.User>(this, "DelegatedUsers");
@@ -1703,7 +1703,7 @@ public partial class QuickText
     public string Message { get => GeneratedFieldAccess.Text(get("Message")); set => put("Message", value); }
     public string SourceType { get => GeneratedFieldAccess.Text(get("SourceType")); set => put("SourceType", value); }
     public bool? ShouldPredictInRr { get => GeneratedFieldAccess.Flag(get("ShouldPredictInRr")); set => put("ShouldPredictInRr", value); }
-    public Apex.SObjects.Folder Folder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Folder>(this, "Folder"); set => putSObject("Folder", value); }
+    public Apex.SObjects.Folder Folder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Folder>(this, "Folder"); set => AssignParent("Folder", value); }
 }
 
 public partial class Attachment
@@ -1713,7 +1713,7 @@ public partial class Attachment
     public int? BodyLength { get => GeneratedFieldAccess.Int(get("BodyLength")); set => put("BodyLength", value); }
     public bool? IsEncrypted { get => GeneratedFieldAccess.Flag(get("IsEncrypted")); set => put("IsEncrypted", value); }
     public bool? IsPartnerShared { get => GeneratedFieldAccess.Flag(get("IsPartnerShared")); set => put("IsPartnerShared", value); }
-    public Apex.SObjects.Account Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Parent"); set => putSObject("Parent", value); }
+    public Apex.SObjects.Account Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Parent"); set => AssignParent("Parent", value); }
 }
 
 public partial class ContentVersion
@@ -1748,9 +1748,9 @@ public partial class ContentVersion
     public string TextPreview { get => GeneratedFieldAccess.Text(get("TextPreview")); set => put("TextPreview", value); }
     public int? VersionNumber { get => GeneratedFieldAccess.Int(get("VersionNumber")); set => put("VersionNumber", value); }
     public bool? IsEncrypted { get => GeneratedFieldAccess.Flag(get("IsEncrypted")); set => put("IsEncrypted", value); }
-    public Apex.SObjects.ContentDocument ContentDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "ContentDocument"); set => putSObject("ContentDocument", value); }
-    public Apex.SObjects.User ContentModifiedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ContentModifiedBy"); set => putSObject("ContentModifiedBy", value); }
-    public SObject FirstPublishLocation { get => GeneratedFieldAccess.Parent<SObject>(this, "FirstPublishLocation"); set => putSObject("FirstPublishLocation", value); }
+    public Apex.SObjects.ContentDocument ContentDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "ContentDocument"); set => AssignParent("ContentDocument", value); }
+    public Apex.SObjects.User ContentModifiedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ContentModifiedBy"); set => AssignParent("ContentModifiedBy", value); }
+    public SObject FirstPublishLocation { get => GeneratedFieldAccess.Parent<SObject>(this, "FirstPublishLocation"); set => AssignParent("FirstPublishLocation", value); }
     public Apex.System.List<Apex.SObjects.AuthorizationFormConsent> AuthorizationFormConsents => StandardCustomFieldAccess.Children<Apex.SObjects.AuthorizationFormConsent>(this, "AuthorizationFormConsents");
 }
 
@@ -1769,9 +1769,9 @@ public partial class ContentDocument
     public string PublishStatus { get => GeneratedFieldAccess.Text(get("PublishStatus")); set => put("PublishStatus", value); }
     public string SharingOption { get => GeneratedFieldAccess.Text(get("SharingOption")); set => put("SharingOption", value); }
     public string SharingPrivacy { get => GeneratedFieldAccess.Text(get("SharingPrivacy")); set => put("SharingPrivacy", value); }
-    public Apex.SObjects.ContentVersion LatestPublishedVersion { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "LatestPublishedVersion"); set => putSObject("LatestPublishedVersion", value); }
-    public Apex.SObjects.User ArchivedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ArchivedBy"); set => putSObject("ArchivedBy", value); }
-    public Apex.SObjects.ContentWorkspace Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentWorkspace>(this, "Parent"); set => putSObject("Parent", value); }
+    public Apex.SObjects.ContentVersion LatestPublishedVersion { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "LatestPublishedVersion"); set => AssignParent("LatestPublishedVersion", value); }
+    public Apex.SObjects.User ArchivedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ArchivedBy"); set => AssignParent("ArchivedBy", value); }
+    public Apex.SObjects.ContentWorkspace Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentWorkspace>(this, "Parent"); set => AssignParent("Parent", value); }
     public Apex.System.List<Apex.SObjects.ContentDocumentLink> ContentDocumentLinks => StandardCustomFieldAccess.Children<Apex.SObjects.ContentDocumentLink>(this, "ContentDocumentLinks");
     public Apex.System.List<Apex.SObjects.ContentDistribution> ContentDistributions => StandardCustomFieldAccess.Children<Apex.SObjects.ContentDistribution>(this, "ContentDistributions");
     public Apex.System.List<Apex.SObjects.ContentVersion> ContentVersions => StandardCustomFieldAccess.Children<Apex.SObjects.ContentVersion>(this, "ContentVersions");
@@ -1808,8 +1808,8 @@ public partial class AsyncApexJob
     public string LastProcessed { get => GeneratedFieldAccess.Text(get("LastProcessed")); set => put("LastProcessed", value); }
     public int? LastProcessedOffset { get => GeneratedFieldAccess.Int(get("LastProcessedOffset")); set => put("LastProcessedOffset", value); }
     public ID ParentJobId { get => GeneratedFieldAccess.Ref(get("ParentJobId")); set => put("ParentJobId", value); }
-    public Apex.SObjects.CronTrigger CronTrigger { get => GeneratedFieldAccess.Parent<Apex.SObjects.CronTrigger>(this, "CronTrigger"); set => putSObject("CronTrigger", value); }
-    public Apex.SObjects.AsyncApexJob ParentJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "ParentJob"); set => putSObject("ParentJob", value); }
+    public Apex.SObjects.CronTrigger CronTrigger { get => GeneratedFieldAccess.Parent<Apex.SObjects.CronTrigger>(this, "CronTrigger"); set => AssignParent("CronTrigger", value); }
+    public Apex.SObjects.AsyncApexJob ParentJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "ParentJob"); set => AssignParent("ParentJob", value); }
     public Apex.System.List<Apex.SObjects.ApexTestRunResult> AsyncApex => StandardCustomFieldAccess.Children<Apex.SObjects.ApexTestRunResult>(this, "AsyncApex");
 }
 
@@ -1856,8 +1856,8 @@ public partial class ContactPointAddress : SObject
     public string UsageType { get => GeneratedFieldAccess.Text(get("UsageType")); set => put("UsageType", value); }
     public string StateCode { get => GeneratedFieldAccess.Text(get("StateCode")); set => put("StateCode", value); }
     public string CountryCode { get => GeneratedFieldAccess.Text(get("CountryCode")); set => put("CountryCode", value); }
-    public Apex.SObjects.ContactPointPhone ContactPointPhone { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointPhone>(this, "ContactPointPhone"); set => putSObject("ContactPointPhone", value); }
-    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => putSObject("Parent", value); }
+    public Apex.SObjects.ContactPointPhone ContactPointPhone { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointPhone>(this, "ContactPointPhone"); set => AssignParent("ContactPointPhone", value); }
+    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => AssignParent("Parent", value); }
     public Apex.System.List<Apex.SObjects.ContactPointAddressHistory> Histories => StandardCustomFieldAccess.Children<Apex.SObjects.ContactPointAddressHistory>(this, "Histories");
     public Apex.System.List<Apex.SObjects.ContactPointConsent> ContactPointConsents => StandardCustomFieldAccess.Children<Apex.SObjects.ContactPointConsent>(this, "ContactPointConsents");
     public Apex.System.Address Address => Apex.System.Address.FromRecord(this, "");
@@ -1884,7 +1884,7 @@ public partial class ContactPointEmail : SObject
     public ID ParentId { get => GeneratedFieldAccess.Ref(get("ParentId")); set => put("ParentId", value); }
     public string UsageType { get => GeneratedFieldAccess.Text(get("UsageType")); set => put("UsageType", value); }
     public int? PreferenceRank { get => GeneratedFieldAccess.Int(get("PreferenceRank")); set => put("PreferenceRank", value); }
-    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => putSObject("Parent", value); }
+    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => AssignParent("Parent", value); }
     public Apex.System.List<Apex.SObjects.ContactPointConsent> ContactPointConsents => StandardCustomFieldAccess.Children<Apex.SObjects.ContactPointConsent>(this, "ContactPointConsents");
     public Apex.System.List<Apex.SObjects.ContactPointEmailHistory> Histories => StandardCustomFieldAccess.Children<Apex.SObjects.ContactPointEmailHistory>(this, "Histories");
 }
@@ -1914,7 +1914,7 @@ public partial class ContactPointPhone : SObject
     public int? PreferenceRank { get => GeneratedFieldAccess.Int(get("PreferenceRank")); set => put("PreferenceRank", value); }
     public string TelephoneNumber { get => GeneratedFieldAccess.Text(get("TelephoneNumber")); set => put("TelephoneNumber", value); }
     public string UsageType { get => GeneratedFieldAccess.Text(get("UsageType")); set => put("UsageType", value); }
-    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => putSObject("Parent", value); }
+    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => AssignParent("Parent", value); }
     public Apex.System.List<Apex.SObjects.ContactPointAddress> ContactPointAddresses => StandardCustomFieldAccess.Children<Apex.SObjects.ContactPointAddress>(this, "ContactPointAddresses");
     public Apex.System.List<Apex.SObjects.ContactPointConsent> ContactPointConsents => StandardCustomFieldAccess.Children<Apex.SObjects.ContactPointConsent>(this, "ContactPointConsents");
     public Apex.System.List<Apex.SObjects.ContactPointPhoneHistory> Histories => StandardCustomFieldAccess.Children<Apex.SObjects.ContactPointPhoneHistory>(this, "Histories");
@@ -1938,10 +1938,10 @@ public partial class ContactPointConsent : SObject
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
     public string PrivacyConsentStatus { get => GeneratedFieldAccess.Text(get("PrivacyConsentStatus")); set => put("PrivacyConsentStatus", value); }
     public ID PartyId { get => GeneratedFieldAccess.Ref(get("PartyId")); set => put("PartyId", value); }
-    public SObject ContactPoint { get => GeneratedFieldAccess.Parent<SObject>(this, "ContactPoint"); set => putSObject("ContactPoint", value); }
-    public Apex.SObjects.DataUsePurpose DataUsePurpose { get => GeneratedFieldAccess.Parent<Apex.SObjects.DataUsePurpose>(this, "DataUsePurpose"); set => putSObject("DataUsePurpose", value); }
-    public Apex.SObjects.EngagementChannelType EngagementChannelType { get => GeneratedFieldAccess.Parent<Apex.SObjects.EngagementChannelType>(this, "EngagementChannelType"); set => putSObject("EngagementChannelType", value); }
-    public Apex.SObjects.Individual Party { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Party"); set => putSObject("Party", value); }
+    public SObject ContactPoint { get => GeneratedFieldAccess.Parent<SObject>(this, "ContactPoint"); set => AssignParent("ContactPoint", value); }
+    public Apex.SObjects.DataUsePurpose DataUsePurpose { get => GeneratedFieldAccess.Parent<Apex.SObjects.DataUsePurpose>(this, "DataUsePurpose"); set => AssignParent("DataUsePurpose", value); }
+    public Apex.SObjects.EngagementChannelType EngagementChannelType { get => GeneratedFieldAccess.Parent<Apex.SObjects.EngagementChannelType>(this, "EngagementChannelType"); set => AssignParent("EngagementChannelType", value); }
+    public Apex.SObjects.Individual Party { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Party"); set => AssignParent("Party", value); }
 }
 
 public partial class ContactPointTypeConsent : SObject
@@ -1962,9 +1962,9 @@ public partial class ContactPointTypeConsent : SObject
     public ID PartyId { get => GeneratedFieldAccess.Ref(get("PartyId")); set => put("PartyId", value); }
     public string PrivacyConsentStatus { get => GeneratedFieldAccess.Text(get("PrivacyConsentStatus")); set => put("PrivacyConsentStatus", value); }
     public ID EngagementChannelTypeId { get => GeneratedFieldAccess.Ref(get("EngagementChannelTypeId")); set => put("EngagementChannelTypeId", value); }
-    public Apex.SObjects.DataUsePurpose DataUsePurpose { get => GeneratedFieldAccess.Parent<Apex.SObjects.DataUsePurpose>(this, "DataUsePurpose"); set => putSObject("DataUsePurpose", value); }
-    public Apex.SObjects.Individual Party { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Party"); set => putSObject("Party", value); }
-    public Apex.SObjects.EngagementChannelType EngagementChannelType { get => GeneratedFieldAccess.Parent<Apex.SObjects.EngagementChannelType>(this, "EngagementChannelType"); set => putSObject("EngagementChannelType", value); }
+    public Apex.SObjects.DataUsePurpose DataUsePurpose { get => GeneratedFieldAccess.Parent<Apex.SObjects.DataUsePurpose>(this, "DataUsePurpose"); set => AssignParent("DataUsePurpose", value); }
+    public Apex.SObjects.Individual Party { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Party"); set => AssignParent("Party", value); }
+    public Apex.SObjects.EngagementChannelType EngagementChannelType { get => GeneratedFieldAccess.Parent<Apex.SObjects.EngagementChannelType>(this, "EngagementChannelType"); set => AssignParent("EngagementChannelType", value); }
 }
 
 public partial class Individual : SObject
@@ -1996,7 +1996,7 @@ public partial class Individual : SObject
     public bool? ShouldForget { get => GeneratedFieldAccess.Flag(get("ShouldForget")); set => put("ShouldForget", value); }
     public string Website { get => GeneratedFieldAccess.Text(get("Website")); set => put("Website", value); }
     public bool? HasPrivacyHold { get => GeneratedFieldAccess.Flag(get("HasPrivacyHold")); set => put("HasPrivacyHold", value); }
-    public Apex.SObjects.Individual MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "MasterRecord"); set => putSObject("MasterRecord", value); }
+    public Apex.SObjects.Individual MasterRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "MasterRecord"); set => AssignParent("MasterRecord", value); }
     public Apex.System.List<Apex.SObjects.AuthorizationFormConsent> AuthorizationFormConsents => StandardCustomFieldAccess.Children<Apex.SObjects.AuthorizationFormConsent>(this, "AuthorizationFormConsents");
     public Apex.System.List<Apex.SObjects.Contact> Contacts => StandardCustomFieldAccess.Children<Apex.SObjects.Contact>(this, "Contacts");
     public Apex.System.List<Apex.SObjects.ContactPointAddress> ContactPointAddresses => StandardCustomFieldAccess.Children<Apex.SObjects.ContactPointAddress>(this, "ContactPointAddresses");
@@ -2025,7 +2025,7 @@ public partial class PartyConsent : SObject
     public Date EffectiveFrom { get => GeneratedFieldAccess.Day(get("EffectiveFrom")); set => put("EffectiveFrom", value); }
     public Date EffectiveTo { get => GeneratedFieldAccess.Day(get("EffectiveTo")); set => put("EffectiveTo", value); }
     public Datetime DoubleConsentCaptureDate { get => GeneratedFieldAccess.Stamp(get("DoubleConsentCaptureDate")); set => put("DoubleConsentCaptureDate", value); }
-    public Apex.SObjects.Individual Party { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Party"); set => putSObject("Party", value); }
+    public Apex.SObjects.Individual Party { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Party"); set => AssignParent("Party", value); }
 }
 
 public partial class DataUsePurpose : SObject
@@ -2038,8 +2038,8 @@ public partial class DataUsePurpose : SObject
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
     public ID LegalBasisId { get => GeneratedFieldAccess.Ref(get("LegalBasisId")); set => put("LegalBasisId", value); }
     public ID PurposeId { get => GeneratedFieldAccess.Ref(get("PurposeId")); set => put("PurposeId", value); }
-    public Apex.SObjects.DataUseLegalBasis LegalBasis { get => GeneratedFieldAccess.Parent<Apex.SObjects.DataUseLegalBasis>(this, "LegalBasis"); set => putSObject("LegalBasis", value); }
-    public SObject Purpose { get => GeneratedFieldAccess.Parent<SObject>(this, "Purpose"); set => putSObject("Purpose", value); }
+    public Apex.SObjects.DataUseLegalBasis LegalBasis { get => GeneratedFieldAccess.Parent<Apex.SObjects.DataUseLegalBasis>(this, "LegalBasis"); set => AssignParent("LegalBasis", value); }
+    public SObject Purpose { get => GeneratedFieldAccess.Parent<SObject>(this, "Purpose"); set => AssignParent("Purpose", value); }
 }
 
 public partial class DataUseLegalBasis : SObject
@@ -2093,10 +2093,10 @@ public partial class AuthorizationFormConsent : SObject
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
     public ID RelatedRecordId { get => GeneratedFieldAccess.Ref(get("RelatedRecordId")); set => put("RelatedRecordId", value); }
     public ID PartyId { get => GeneratedFieldAccess.Ref(get("PartyId")); set => put("PartyId", value); }
-    public SObject ConsentGiver { get => GeneratedFieldAccess.Parent<SObject>(this, "ConsentGiver"); set => putSObject("ConsentGiver", value); }
-    public Apex.SObjects.ContentVersion DocumentVersion { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "DocumentVersion"); set => putSObject("DocumentVersion", value); }
-    public Apex.SObjects.Account RelatedRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "RelatedRecord"); set => putSObject("RelatedRecord", value); }
-    public Apex.SObjects.Individual Party { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Party"); set => putSObject("Party", value); }
+    public SObject ConsentGiver { get => GeneratedFieldAccess.Parent<SObject>(this, "ConsentGiver"); set => AssignParent("ConsentGiver", value); }
+    public Apex.SObjects.ContentVersion DocumentVersion { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "DocumentVersion"); set => AssignParent("DocumentVersion", value); }
+    public Apex.SObjects.Account RelatedRecord { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "RelatedRecord"); set => AssignParent("RelatedRecord", value); }
+    public Apex.SObjects.Individual Party { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Party"); set => AssignParent("Party", value); }
 }
 
 public partial class ContactRequest : SObject
@@ -2115,8 +2115,8 @@ public partial class ContactRequest : SObject
     public ID WhoId { get => GeneratedFieldAccess.Ref(get("WhoId")); set => put("WhoId", value); }
     public int? AvailableCallbackAttempts { get => GeneratedFieldAccess.Int(get("AvailableCallbackAttempts")); set => put("AvailableCallbackAttempts", value); }
     public int? DelayBetweenCallbackAttempts { get => GeneratedFieldAccess.Int(get("DelayBetweenCallbackAttempts")); set => put("DelayBetweenCallbackAttempts", value); }
-    public SObject What { get => GeneratedFieldAccess.Parent<SObject>(this, "What"); set => putSObject("What", value); }
-    public SObject Who { get => GeneratedFieldAccess.Parent<SObject>(this, "Who"); set => putSObject("Who", value); }
+    public SObject What { get => GeneratedFieldAccess.Parent<SObject>(this, "What"); set => AssignParent("What", value); }
+    public SObject Who { get => GeneratedFieldAccess.Parent<SObject>(this, "Who"); set => AssignParent("Who", value); }
     public Apex.System.List<Apex.SObjects.EmailMessage> Emails => StandardCustomFieldAccess.Children<Apex.SObjects.EmailMessage>(this, "Emails");
 }
 
@@ -2141,7 +2141,7 @@ public partial class AccountBrand : SObject
     public string Website { get => GeneratedFieldAccess.Text(get("Website")); set => put("Website", value); }
     public string StateCode { get => GeneratedFieldAccess.Text(get("StateCode")); set => put("StateCode", value); }
     public string CountryCode { get => GeneratedFieldAccess.Text(get("CountryCode")); set => put("CountryCode", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
     public Apex.System.Address Address => Apex.System.Address.FromRecord(this, "");
 }
 
@@ -2163,9 +2163,9 @@ public partial class AuthSession : SObject
     public string UserType { get => GeneratedFieldAccess.Text(get("UserType")); set => put("UserType", value); }
     public ID UsersId { get => GeneratedFieldAccess.Ref(get("UsersId")); set => put("UsersId", value); }
     public string LoginSubType { get => GeneratedFieldAccess.Text(get("LoginSubType")); set => put("LoginSubType", value); }
-    public Apex.SObjects.LoginHistory LoginHistory { get => GeneratedFieldAccess.Parent<Apex.SObjects.LoginHistory>(this, "LoginHistory"); set => putSObject("LoginHistory", value); }
-    public Apex.SObjects.AuthSession Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.AuthSession>(this, "Parent"); set => putSObject("Parent", value); }
-    public Apex.SObjects.User Users { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Users"); set => putSObject("Users", value); }
+    public Apex.SObjects.LoginHistory LoginHistory { get => GeneratedFieldAccess.Parent<Apex.SObjects.LoginHistory>(this, "LoginHistory"); set => AssignParent("LoginHistory", value); }
+    public Apex.SObjects.AuthSession Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.AuthSession>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.User Users { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Users"); set => AssignParent("Users", value); }
 }
 
 public partial class LoginHistory : SObject
@@ -2193,7 +2193,7 @@ public partial class LoginHistory : SObject
     public string TlsProtocol { get => GeneratedFieldAccess.Text(get("TlsProtocol")); set => put("TlsProtocol", value); }
     public ID UserId { get => GeneratedFieldAccess.Ref(get("UserId")); set => put("UserId", value); }
     public string AuthContextClassRef { get => GeneratedFieldAccess.Text(get("AuthContextClassRef")); set => put("AuthContextClassRef", value); }
-    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
 }
 
 public partial class FlowDefinitionView : SObject
@@ -2255,7 +2255,7 @@ public partial class ApexEmailNotification : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ApexEmailNotification");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID UserId { get => GeneratedFieldAccess.Ref(get("UserId")); set => put("UserId", value); }
-    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
 }
 
 public partial class PermissionSetGroup : SObject
@@ -2280,8 +2280,8 @@ public partial class PermissionSetGroupComponent : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID PermissionSetGroupId { get => GeneratedFieldAccess.Ref(get("PermissionSetGroupId")); set => put("PermissionSetGroupId", value); }
     public ID PermissionSetId { get => GeneratedFieldAccess.Ref(get("PermissionSetId")); set => put("PermissionSetId", value); }
-    public Apex.SObjects.PermissionSetGroup PermissionSetGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSetGroup>(this, "PermissionSetGroup"); set => putSObject("PermissionSetGroup", value); }
-    public Apex.SObjects.PermissionSet PermissionSet { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSet>(this, "PermissionSet"); set => putSObject("PermissionSet", value); }
+    public Apex.SObjects.PermissionSetGroup PermissionSetGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSetGroup>(this, "PermissionSetGroup"); set => AssignParent("PermissionSetGroup", value); }
+    public Apex.SObjects.PermissionSet PermissionSet { get => GeneratedFieldAccess.Parent<Apex.SObjects.PermissionSet>(this, "PermissionSet"); set => AssignParent("PermissionSet", value); }
 }
 
 public partial class ContentDistribution : SObject
@@ -2308,9 +2308,9 @@ public partial class ContentDistribution : SObject
     public bool? PreferencesPasswordRequired { get => GeneratedFieldAccess.Flag(get("PreferencesPasswordRequired")); set => put("PreferencesPasswordRequired", value); }
     public ID RelatedRecordId { get => GeneratedFieldAccess.Ref(get("RelatedRecordId")); set => put("RelatedRecordId", value); }
     public int? ViewCount { get => GeneratedFieldAccess.Int(get("ViewCount")); set => put("ViewCount", value); }
-    public Apex.SObjects.ContentDocument ContentDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "ContentDocument"); set => putSObject("ContentDocument", value); }
-    public Apex.SObjects.ContentVersion ContentVersion { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "ContentVersion"); set => putSObject("ContentVersion", value); }
-    public SObject RelatedRecord { get => GeneratedFieldAccess.Parent<SObject>(this, "RelatedRecord"); set => putSObject("RelatedRecord", value); }
+    public Apex.SObjects.ContentDocument ContentDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "ContentDocument"); set => AssignParent("ContentDocument", value); }
+    public Apex.SObjects.ContentVersion ContentVersion { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentVersion>(this, "ContentVersion"); set => AssignParent("ContentVersion", value); }
+    public SObject RelatedRecord { get => GeneratedFieldAccess.Parent<SObject>(this, "RelatedRecord"); set => AssignParent("RelatedRecord", value); }
 }
 
 public partial class ContentWorkspace : SObject
@@ -2327,7 +2327,7 @@ public partial class ContentWorkspace : SObject
     public string TagModel { get => GeneratedFieldAccess.Text(get("TagModel")); set => put("TagModel", value); }
     public string WorkspaceType { get => GeneratedFieldAccess.Text(get("WorkspaceType")); set => put("WorkspaceType", value); }
     public Datetime LastWorkspaceActivityDate { get => GeneratedFieldAccess.Stamp(get("LastWorkspaceActivityDate")); set => put("LastWorkspaceActivityDate", value); }
-    public Apex.SObjects.RecordType DefaultRecordType { get => GeneratedFieldAccess.Parent<Apex.SObjects.RecordType>(this, "DefaultRecordType"); set => putSObject("DefaultRecordType", value); }
+    public Apex.SObjects.RecordType DefaultRecordType { get => GeneratedFieldAccess.Parent<Apex.SObjects.RecordType>(this, "DefaultRecordType"); set => AssignParent("DefaultRecordType", value); }
     public Apex.System.List<Apex.SObjects.ContentWorkspaceMember> ContentWorkspaceMembers => StandardCustomFieldAccess.Children<Apex.SObjects.ContentWorkspaceMember>(this, "ContentWorkspaceMembers");
 }
 
@@ -2339,8 +2339,8 @@ public partial class ContentWorkspaceMember : SObject
     public ID ContentWorkspaceId { get => GeneratedFieldAccess.Ref(get("ContentWorkspaceId")); set => put("ContentWorkspaceId", value); }
     public ID MemberId { get => GeneratedFieldAccess.Ref(get("MemberId")); set => put("MemberId", value); }
     public string MemberType { get => GeneratedFieldAccess.Text(get("MemberType")); set => put("MemberType", value); }
-    public Apex.SObjects.ContentWorkspace ContentWorkspace { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentWorkspace>(this, "ContentWorkspace"); set => putSObject("ContentWorkspace", value); }
-    public SObject Member { get => GeneratedFieldAccess.Parent<SObject>(this, "Member"); set => putSObject("Member", value); }
+    public Apex.SObjects.ContentWorkspace ContentWorkspace { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentWorkspace>(this, "ContentWorkspace"); set => AssignParent("ContentWorkspace", value); }
+    public SObject Member { get => GeneratedFieldAccess.Parent<SObject>(this, "Member"); set => AssignParent("Member", value); }
 }
 
 public partial class CurrencyType : SObject
@@ -2425,7 +2425,7 @@ public partial class PlatformCachePartitionType : SObject
     public int? AllocatedPurchasedCapacity { get => GeneratedFieldAccess.Int(get("AllocatedPurchasedCapacity")); set => put("AllocatedPurchasedCapacity", value); }
     public int? AllocatedTrialCapacity { get => GeneratedFieldAccess.Int(get("AllocatedTrialCapacity")); set => put("AllocatedTrialCapacity", value); }
     public int? AllocatedPartnerCapacity { get => GeneratedFieldAccess.Int(get("AllocatedPartnerCapacity")); set => put("AllocatedPartnerCapacity", value); }
-    public Apex.SObjects.PlatformCachePartition PlatformCachePartition { get => GeneratedFieldAccess.Parent<Apex.SObjects.PlatformCachePartition>(this, "PlatformCachePartition"); set => putSObject("PlatformCachePartition", value); }
+    public Apex.SObjects.PlatformCachePartition PlatformCachePartition { get => GeneratedFieldAccess.Parent<Apex.SObjects.PlatformCachePartition>(this, "PlatformCachePartition"); set => AssignParent("PlatformCachePartition", value); }
 }
 
 public partial class EmailMessageRelation : SObject
@@ -2439,8 +2439,8 @@ public partial class EmailMessageRelation : SObject
     public string RelationObjectType { get => GeneratedFieldAccess.Text(get("RelationObjectType")); set => put("RelationObjectType", value); }
     public string RelationType { get => GeneratedFieldAccess.Text(get("RelationType")); set => put("RelationType", value); }
     public string DeliveryResponse { get => GeneratedFieldAccess.Text(get("DeliveryResponse")); set => put("DeliveryResponse", value); }
-    public Apex.SObjects.EmailMessage EmailMessage { get => GeneratedFieldAccess.Parent<Apex.SObjects.EmailMessage>(this, "EmailMessage"); set => putSObject("EmailMessage", value); }
-    public SObject Relation { get => GeneratedFieldAccess.Parent<SObject>(this, "Relation"); set => putSObject("Relation", value); }
+    public Apex.SObjects.EmailMessage EmailMessage { get => GeneratedFieldAccess.Parent<Apex.SObjects.EmailMessage>(this, "EmailMessage"); set => AssignParent("EmailMessage", value); }
+    public SObject Relation { get => GeneratedFieldAccess.Parent<SObject>(this, "Relation"); set => AssignParent("Relation", value); }
 }
 
 public partial class ListEmail : SObject
@@ -2484,8 +2484,8 @@ public partial class ListEmail : SObject
     public string CcAddress { get => GeneratedFieldAccess.Text(get("CcAddress")); set => put("CcAddress", value); }
     public ID RelatedToId { get => GeneratedFieldAccess.Ref(get("RelatedToId")); set => put("RelatedToId", value); }
     public string ReplyToName { get => GeneratedFieldAccess.Text(get("ReplyToName")); set => put("ReplyToName", value); }
-    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => putSObject("Campaign", value); }
-    public SObject RelatedTo { get => GeneratedFieldAccess.Parent<SObject>(this, "RelatedTo"); set => putSObject("RelatedTo", value); }
+    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => AssignParent("Campaign", value); }
+    public SObject RelatedTo { get => GeneratedFieldAccess.Parent<SObject>(this, "RelatedTo"); set => AssignParent("RelatedTo", value); }
     public Apex.System.List<Apex.SObjects.EmailMessage> Emails => StandardCustomFieldAccess.Children<Apex.SObjects.EmailMessage>(this, "Emails");
 }
 
@@ -2496,7 +2496,7 @@ public partial class QueueSobject : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID QueueId { get => GeneratedFieldAccess.Ref(get("QueueId")); set => put("QueueId", value); }
     public string SobjectType { get => GeneratedFieldAccess.Text(get("SobjectType")); set => put("SobjectType", value); }
-    public Apex.SObjects.Group Queue { get => GeneratedFieldAccess.Parent<Apex.SObjects.Group>(this, "Queue"); set => putSObject("Queue", value); }
+    public Apex.SObjects.Group Queue { get => GeneratedFieldAccess.Parent<Apex.SObjects.Group>(this, "Queue"); set => AssignParent("Queue", value); }
 }
 
 public partial class OrgWideEmailAddress : SObject
@@ -2519,7 +2519,7 @@ public partial class UserPreference : SObject
     public string Preference { get => GeneratedFieldAccess.Text(get("Preference")); set => put("Preference", value); }
     public ID UserId { get => GeneratedFieldAccess.Ref(get("UserId")); set => put("UserId", value); }
     public string Value { get => GeneratedFieldAccess.Text(get("Value")); set => put("Value", value); }
-    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
 }
 
 public partial class EntitySubscription : SObject
@@ -2529,8 +2529,8 @@ public partial class EntitySubscription : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID ParentId { get => GeneratedFieldAccess.Ref(get("ParentId")); set => put("ParentId", value); }
     public ID SubscriberId { get => GeneratedFieldAccess.Ref(get("SubscriberId")); set => put("SubscriberId", value); }
-    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => putSObject("Parent", value); }
-    public Apex.SObjects.User Subscriber { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Subscriber"); set => putSObject("Subscriber", value); }
+    public SObject Parent { get => GeneratedFieldAccess.Parent<SObject>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.User Subscriber { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Subscriber"); set => AssignParent("Subscriber", value); }
 }
 
 public partial class SetupAuditTrail : SObject
@@ -2561,7 +2561,7 @@ public partial class ApexLog : SObject
     public string Request { get => GeneratedFieldAccess.Text(get("Request")); set => put("Request", value); }
     public string RequestIdentifier { get => GeneratedFieldAccess.Text(get("RequestIdentifier")); set => put("RequestIdentifier", value); }
     public Datetime StartTime { get => GeneratedFieldAccess.Stamp(get("StartTime")); set => put("StartTime", value); }
-    public Apex.SObjects.User LogUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "LogUser"); set => putSObject("LogUser", value); }
+    public Apex.SObjects.User LogUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "LogUser"); set => AssignParent("LogUser", value); }
 }
 
 public partial class ApexTestQueueItem : SObject
@@ -2574,9 +2574,9 @@ public partial class ApexTestQueueItem : SObject
     public ID ParentJobId { get => GeneratedFieldAccess.Ref(get("ParentJobId")); set => put("ParentJobId", value); }
     public bool? ShouldSkipCodeCoverage { get => GeneratedFieldAccess.Flag(get("ShouldSkipCodeCoverage")); set => put("ShouldSkipCodeCoverage", value); }
     public ID TestRunResultId { get => GeneratedFieldAccess.Ref(get("TestRunResultId")); set => put("TestRunResultId", value); }
-    public Apex.SObjects.ApexClass ApexClass { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "ApexClass"); set => putSObject("ApexClass", value); }
-    public Apex.SObjects.AsyncApexJob ParentJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "ParentJob"); set => putSObject("ParentJob", value); }
-    public Apex.SObjects.ApexTestRunResult TestRunResult { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexTestRunResult>(this, "TestRunResult"); set => putSObject("TestRunResult", value); }
+    public Apex.SObjects.ApexClass ApexClass { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "ApexClass"); set => AssignParent("ApexClass", value); }
+    public Apex.SObjects.AsyncApexJob ParentJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "ParentJob"); set => AssignParent("ParentJob", value); }
+    public Apex.SObjects.ApexTestRunResult TestRunResult { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexTestRunResult>(this, "TestRunResult"); set => AssignParent("TestRunResult", value); }
 }
 
 public partial class ApexTestResult : SObject
@@ -2599,11 +2599,11 @@ public partial class ApexTestResult : SObject
     public string TestCategory { get => GeneratedFieldAccess.Text(get("TestCategory")); set => put("TestCategory", value); }
     public string TestName { get => GeneratedFieldAccess.Text(get("TestName")); set => put("TestName", value); }
     public string TestNamespace { get => GeneratedFieldAccess.Text(get("TestNamespace")); set => put("TestNamespace", value); }
-    public Apex.SObjects.ApexClass ApexClass { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "ApexClass"); set => putSObject("ApexClass", value); }
-    public Apex.SObjects.ApexLog ApexLog { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexLog>(this, "ApexLog"); set => putSObject("ApexLog", value); }
-    public Apex.SObjects.ApexTestRunResult ApexTestRunResult { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexTestRunResult>(this, "ApexTestRunResult"); set => putSObject("ApexTestRunResult", value); }
-    public Apex.SObjects.AsyncApexJob AsyncApexJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "AsyncApexJob"); set => putSObject("AsyncApexJob", value); }
-    public Apex.SObjects.ApexTestQueueItem QueueItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexTestQueueItem>(this, "QueueItem"); set => putSObject("QueueItem", value); }
+    public Apex.SObjects.ApexClass ApexClass { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexClass>(this, "ApexClass"); set => AssignParent("ApexClass", value); }
+    public Apex.SObjects.ApexLog ApexLog { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexLog>(this, "ApexLog"); set => AssignParent("ApexLog", value); }
+    public Apex.SObjects.ApexTestRunResult ApexTestRunResult { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexTestRunResult>(this, "ApexTestRunResult"); set => AssignParent("ApexTestRunResult", value); }
+    public Apex.SObjects.AsyncApexJob AsyncApexJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "AsyncApexJob"); set => AssignParent("AsyncApexJob", value); }
+    public Apex.SObjects.ApexTestQueueItem QueueItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.ApexTestQueueItem>(this, "QueueItem"); set => AssignParent("QueueItem", value); }
 }
 
 public partial class ApexTestRunResult : SObject
@@ -2625,8 +2625,8 @@ public partial class ApexTestRunResult : SObject
     public int? TestSetupTime { get => GeneratedFieldAccess.Int(get("TestSetupTime")); set => put("TestSetupTime", value); }
     public int? TestTime { get => GeneratedFieldAccess.Int(get("TestTime")); set => put("TestTime", value); }
     public ID UserId { get => GeneratedFieldAccess.Ref(get("UserId")); set => put("UserId", value); }
-    public Apex.SObjects.AsyncApexJob AsyncApexJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "AsyncApexJob"); set => putSObject("AsyncApexJob", value); }
-    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
+    public Apex.SObjects.AsyncApexJob AsyncApexJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "AsyncApexJob"); set => AssignParent("AsyncApexJob", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
 }
 
 public partial class DuplicateRecordSet : SObject
@@ -2647,8 +2647,8 @@ public partial class DuplicateRecordItem : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID DuplicateRecordSetId { get => GeneratedFieldAccess.Ref(get("DuplicateRecordSetId")); set => put("DuplicateRecordSetId", value); }
     public ID RecordId { get => GeneratedFieldAccess.Ref(get("RecordId")); set => put("RecordId", value); }
-    public Apex.SObjects.DuplicateRecordSet DuplicateRecordSet { get => GeneratedFieldAccess.Parent<Apex.SObjects.DuplicateRecordSet>(this, "DuplicateRecordSet"); set => putSObject("DuplicateRecordSet", value); }
-    public SObject Record { get => GeneratedFieldAccess.Parent<SObject>(this, "Record"); set => putSObject("Record", value); }
+    public Apex.SObjects.DuplicateRecordSet DuplicateRecordSet { get => GeneratedFieldAccess.Parent<Apex.SObjects.DuplicateRecordSet>(this, "DuplicateRecordSet"); set => AssignParent("DuplicateRecordSet", value); }
+    public SObject Record { get => GeneratedFieldAccess.Parent<SObject>(this, "Record"); set => AssignParent("Record", value); }
 }
 
 public partial class CollaborationGroup : SObject
@@ -2687,8 +2687,8 @@ public partial class CollaborationGroupMember : SObject
     public Datetime LastFeedAccessDate { get => GeneratedFieldAccess.Stamp(get("LastFeedAccessDate")); set => put("LastFeedAccessDate", value); }
     public ID MemberId { get => GeneratedFieldAccess.Ref(get("MemberId")); set => put("MemberId", value); }
     public string NotificationFrequency { get => GeneratedFieldAccess.Text(get("NotificationFrequency")); set => put("NotificationFrequency", value); }
-    public Apex.SObjects.CollaborationGroup CollaborationGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.CollaborationGroup>(this, "CollaborationGroup"); set => putSObject("CollaborationGroup", value); }
-    public Apex.SObjects.User Member { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Member"); set => putSObject("Member", value); }
+    public Apex.SObjects.CollaborationGroup CollaborationGroup { get => GeneratedFieldAccess.Parent<Apex.SObjects.CollaborationGroup>(this, "CollaborationGroup"); set => AssignParent("CollaborationGroup", value); }
+    public Apex.SObjects.User Member { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "Member"); set => AssignParent("Member", value); }
 }
 
 public partial class OpportunityStage : SObject
@@ -2786,9 +2786,9 @@ public partial class OpportunitySplit : SObject
     public ID SplitOwnerId { get => GeneratedFieldAccess.Ref(get("SplitOwnerId")); set => put("SplitOwnerId", value); }
     public decimal? SplitPercentage { get => GeneratedFieldAccess.Number(get("SplitPercentage")); set => put("SplitPercentage", value); }
     public ID SplitTypeId { get => GeneratedFieldAccess.Ref(get("SplitTypeId")); set => put("SplitTypeId", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
-    public Apex.SObjects.User SplitOwner { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "SplitOwner"); set => putSObject("SplitOwner", value); }
-    public Apex.SObjects.OpportunitySplitType SplitType { get => GeneratedFieldAccess.Parent<Apex.SObjects.OpportunitySplitType>(this, "SplitType"); set => putSObject("SplitType", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
+    public Apex.SObjects.User SplitOwner { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "SplitOwner"); set => AssignParent("SplitOwner", value); }
+    public Apex.SObjects.OpportunitySplitType SplitType { get => GeneratedFieldAccess.Parent<Apex.SObjects.OpportunitySplitType>(this, "SplitType"); set => AssignParent("SplitType", value); }
 }
 
 public partial class OpportunitySplitType : SObject
@@ -2816,7 +2816,7 @@ public partial class OpportunityLineItemSchedule : SObject
     public decimal? Quantity { get => GeneratedFieldAccess.Number(get("Quantity")); set => put("Quantity", value); }
     public decimal? Revenue { get => GeneratedFieldAccess.Number(get("Revenue")); set => put("Revenue", value); }
     public Date ScheduleDate { get => GeneratedFieldAccess.Day(get("ScheduleDate")); set => put("ScheduleDate", value); }
-    public Apex.SObjects.OpportunityLineItem OpportunityLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.OpportunityLineItem>(this, "OpportunityLineItem"); set => putSObject("OpportunityLineItem", value); }
+    public Apex.SObjects.OpportunityLineItem OpportunityLineItem { get => GeneratedFieldAccess.Parent<Apex.SObjects.OpportunityLineItem>(this, "OpportunityLineItem"); set => AssignParent("OpportunityLineItem", value); }
 }
 
 public partial class CallCenter : SObject
@@ -2842,7 +2842,7 @@ public partial class Macro : SObject
     public Datetime LastReferencedDate { get => GeneratedFieldAccess.Stamp(get("LastReferencedDate")); set => put("LastReferencedDate", value); }
     public Datetime LastViewedDate { get => GeneratedFieldAccess.Stamp(get("LastViewedDate")); set => put("LastViewedDate", value); }
     public string StartingContext { get => GeneratedFieldAccess.Text(get("StartingContext")); set => put("StartingContext", value); }
-    public Apex.SObjects.Folder Folder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Folder>(this, "Folder"); set => putSObject("Folder", value); }
+    public Apex.SObjects.Folder Folder { get => GeneratedFieldAccess.Parent<Apex.SObjects.Folder>(this, "Folder"); set => AssignParent("Folder", value); }
 }
 
 public partial class CaseTeamRole : SObject
@@ -2884,8 +2884,8 @@ public partial class CaseMilestone : SObject
     public int? ActualElapsedTimeInMins { get => GeneratedFieldAccess.Int(get("ActualElapsedTimeInMins")); set => put("ActualElapsedTimeInMins", value); }
     public int? ActualElapsedTimeInHrs { get => GeneratedFieldAccess.Int(get("ActualElapsedTimeInHrs")); set => put("ActualElapsedTimeInHrs", value); }
     public int? ActualElapsedTimeInDays { get => GeneratedFieldAccess.Int(get("ActualElapsedTimeInDays")); set => put("ActualElapsedTimeInDays", value); }
-    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => putSObject("BusinessHours", value); }
-    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => putSObject("Case", value); }
+    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => AssignParent("BusinessHours", value); }
+    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => AssignParent("Case", value); }
 }
 
 public partial class EntityMilestone : SObject
@@ -2919,9 +2919,9 @@ public partial class EntityMilestone : SObject
     public string TimeSinceTargetInDays { get => GeneratedFieldAccess.Text(get("TimeSinceTargetInDays")); set => put("TimeSinceTargetInDays", value); }
     public string TimeSinceTargetInHrs { get => GeneratedFieldAccess.Text(get("TimeSinceTargetInHrs")); set => put("TimeSinceTargetInHrs", value); }
     public string TimeSinceTargetInMins { get => GeneratedFieldAccess.Text(get("TimeSinceTargetInMins")); set => put("TimeSinceTargetInMins", value); }
-    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => putSObject("BusinessHours", value); }
-    public Apex.SObjects.WorkOrder ParentEntity { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrder>(this, "ParentEntity"); set => putSObject("ParentEntity", value); }
-    public Apex.SObjects.SlaProcess SlaProcess { get => GeneratedFieldAccess.Parent<Apex.SObjects.SlaProcess>(this, "SlaProcess"); set => putSObject("SlaProcess", value); }
+    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => AssignParent("BusinessHours", value); }
+    public Apex.SObjects.WorkOrder ParentEntity { get => GeneratedFieldAccess.Parent<Apex.SObjects.WorkOrder>(this, "ParentEntity"); set => AssignParent("ParentEntity", value); }
+    public Apex.SObjects.SlaProcess SlaProcess { get => GeneratedFieldAccess.Parent<Apex.SObjects.SlaProcess>(this, "SlaProcess"); set => AssignParent("SlaProcess", value); }
 }
 
 public partial class SlaProcess : SObject
@@ -2938,7 +2938,7 @@ public partial class SlaProcess : SObject
     public string VersionMaster { get => GeneratedFieldAccess.Text(get("VersionMaster")); set => put("VersionMaster", value); }
     public string VersionNotes { get => GeneratedFieldAccess.Text(get("VersionNotes")); set => put("VersionNotes", value); }
     public int? VersionNumber { get => GeneratedFieldAccess.Int(get("VersionNumber")); set => put("VersionNumber", value); }
-    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => putSObject("BusinessHours", value); }
+    public Apex.SObjects.BusinessHours BusinessHours { get => GeneratedFieldAccess.Parent<Apex.SObjects.BusinessHours>(this, "BusinessHours"); set => AssignParent("BusinessHours", value); }
     public Apex.System.List<Apex.SObjects.EntityMilestone> EntityMilestones => StandardCustomFieldAccess.Children<Apex.SObjects.EntityMilestone>(this, "EntityMilestones");
 }
 
@@ -2979,10 +2979,10 @@ public partial class LiveChatTranscript : SObject
     public ID ContactId { get => GeneratedFieldAccess.Ref(get("ContactId")); set => put("ContactId", value); }
     public ID LeadId { get => GeneratedFieldAccess.Ref(get("LeadId")); set => put("LeadId", value); }
     public ID CaseId { get => GeneratedFieldAccess.Ref(get("CaseId")); set => put("CaseId", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => putSObject("Lead", value); }
-    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => putSObject("Case", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => AssignParent("Lead", value); }
+    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => AssignParent("Case", value); }
 }
 
 public partial class MessagingSession : SObject
@@ -3017,13 +3017,13 @@ public partial class MessagingSession : SObject
     public ID TargetUserId { get => GeneratedFieldAccess.Ref(get("TargetUserId")); set => put("TargetUserId", value); }
     public string ChannelGroup { get => GeneratedFieldAccess.Text(get("ChannelGroup")); set => put("ChannelGroup", value); }
     public string ChannelIntent { get => GeneratedFieldAccess.Text(get("ChannelIntent")); set => put("ChannelIntent", value); }
-    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => putSObject("Case", value); }
-    public Apex.SObjects.Account EndUserAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "EndUserAccount"); set => putSObject("EndUserAccount", value); }
-    public Apex.SObjects.Contact EndUserContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "EndUserContact"); set => putSObject("EndUserContact", value); }
-    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => putSObject("Lead", value); }
-    public Apex.SObjects.MessagingEndUser MessagingEndUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.MessagingEndUser>(this, "MessagingEndUser"); set => putSObject("MessagingEndUser", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
-    public Apex.SObjects.User TargetUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "TargetUser"); set => putSObject("TargetUser", value); }
+    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => AssignParent("Case", value); }
+    public Apex.SObjects.Account EndUserAccount { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "EndUserAccount"); set => AssignParent("EndUserAccount", value); }
+    public Apex.SObjects.Contact EndUserContact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "EndUserContact"); set => AssignParent("EndUserContact", value); }
+    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => AssignParent("Lead", value); }
+    public Apex.SObjects.MessagingEndUser MessagingEndUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.MessagingEndUser>(this, "MessagingEndUser"); set => AssignParent("MessagingEndUser", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
+    public Apex.SObjects.User TargetUser { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "TargetUser"); set => AssignParent("TargetUser", value); }
     public Apex.System.List<Apex.SObjects.Case> Cases => StandardCustomFieldAccess.Children<Apex.SObjects.Case>(this, "Cases");
 }
 
@@ -3048,9 +3048,9 @@ public partial class MessagingEndUser : SObject
     public string MessagingPlatformKey { get => GeneratedFieldAccess.Text(get("MessagingPlatformKey")); set => put("MessagingPlatformKey", value); }
     public string ProfilePictureUrl { get => GeneratedFieldAccess.Text(get("ProfilePictureUrl")); set => put("ProfilePictureUrl", value); }
     public string MessagingExternalUserKey { get => GeneratedFieldAccess.Text(get("MessagingExternalUserKey")); set => put("MessagingExternalUserKey", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => putSObject("Lead", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => AssignParent("Lead", value); }
     public Apex.System.List<Apex.SObjects.MessagingSession> MessagingSessions => StandardCustomFieldAccess.Children<Apex.SObjects.MessagingSession>(this, "MessagingSessions");
 }
 
@@ -3109,10 +3109,10 @@ public partial class ServiceAppointment : SObject
     public Datetime CheckedInTime { get => GeneratedFieldAccess.Stamp(get("CheckedInTime")); set => put("CheckedInTime", value); }
     public ID EngagementChannelTypeId { get => GeneratedFieldAccess.Ref(get("EngagementChannelTypeId")); set => put("EngagementChannelTypeId", value); }
     public string GroupAppointmentAccessType { get => GeneratedFieldAccess.Text(get("GroupAppointmentAccessType")); set => put("GroupAppointmentAccessType", value); }
-    public SObject ParentRecord { get => GeneratedFieldAccess.Parent<SObject>(this, "ParentRecord"); set => putSObject("ParentRecord", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public Apex.SObjects.EngagementChannelType EngagementChannelType { get => GeneratedFieldAccess.Parent<Apex.SObjects.EngagementChannelType>(this, "EngagementChannelType"); set => putSObject("EngagementChannelType", value); }
+    public SObject ParentRecord { get => GeneratedFieldAccess.Parent<SObject>(this, "ParentRecord"); set => AssignParent("ParentRecord", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public Apex.SObjects.EngagementChannelType EngagementChannelType { get => GeneratedFieldAccess.Parent<Apex.SObjects.EngagementChannelType>(this, "EngagementChannelType"); set => AssignParent("EngagementChannelType", value); }
     public Apex.System.Address Address => Apex.System.Address.FromRecord(this, "");
 }
 
@@ -3128,8 +3128,8 @@ public partial class AccountShare : SObject
     public string OpportunityAccessLevel { get => GeneratedFieldAccess.Text(get("OpportunityAccessLevel")); set => put("OpportunityAccessLevel", value); }
     public string RowCause { get => GeneratedFieldAccess.Text(get("RowCause")); set => put("RowCause", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class ContactShare : SObject
@@ -3141,8 +3141,8 @@ public partial class ContactShare : SObject
     public string ContactAccessLevel { get => GeneratedFieldAccess.Text(get("ContactAccessLevel")); set => put("ContactAccessLevel", value); }
     public string RowCause { get => GeneratedFieldAccess.Text(get("RowCause")); set => put("RowCause", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class LeadShare : SObject
@@ -3154,8 +3154,8 @@ public partial class LeadShare : SObject
     public ID LeadId { get => GeneratedFieldAccess.Ref(get("LeadId")); set => put("LeadId", value); }
     public string RowCause { get => GeneratedFieldAccess.Text(get("RowCause")); set => put("RowCause", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => putSObject("Lead", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => AssignParent("Lead", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class OpportunityShare : SObject
@@ -3167,8 +3167,8 @@ public partial class OpportunityShare : SObject
     public ID OpportunityId { get => GeneratedFieldAccess.Ref(get("OpportunityId")); set => put("OpportunityId", value); }
     public string RowCause { get => GeneratedFieldAccess.Text(get("RowCause")); set => put("RowCause", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class CaseShare : SObject
@@ -3180,8 +3180,8 @@ public partial class CaseShare : SObject
     public ID CaseId { get => GeneratedFieldAccess.Ref(get("CaseId")); set => put("CaseId", value); }
     public string RowCause { get => GeneratedFieldAccess.Text(get("RowCause")); set => put("RowCause", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => putSObject("Case", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => AssignParent("Case", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class CampaignShare : SObject
@@ -3193,8 +3193,8 @@ public partial class CampaignShare : SObject
     public string CampaignAccessLevel { get => GeneratedFieldAccess.Text(get("CampaignAccessLevel")); set => put("CampaignAccessLevel", value); }
     public string RowCause { get => GeneratedFieldAccess.Text(get("RowCause")); set => put("RowCause", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => putSObject("Campaign", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Campaign Campaign { get => GeneratedFieldAccess.Parent<Apex.SObjects.Campaign>(this, "Campaign"); set => AssignParent("Campaign", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class UserShare : SObject
@@ -3207,8 +3207,8 @@ public partial class UserShare : SObject
     public string UserAccessLevel { get => GeneratedFieldAccess.Text(get("UserAccessLevel")); set => put("UserAccessLevel", value); }
     public ID UserId { get => GeneratedFieldAccess.Ref(get("UserId")); set => put("UserId", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class AssetShare : SObject
@@ -3220,8 +3220,8 @@ public partial class AssetShare : SObject
     public ID AssetId { get => GeneratedFieldAccess.Ref(get("AssetId")); set => put("AssetId", value); }
     public string RowCause { get => GeneratedFieldAccess.Text(get("RowCause")); set => put("RowCause", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => putSObject("Asset", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Asset Asset { get => GeneratedFieldAccess.Parent<Apex.SObjects.Asset>(this, "Asset"); set => AssignParent("Asset", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class OrderShare : SObject
@@ -3233,8 +3233,8 @@ public partial class OrderShare : SObject
     public ID OrderId { get => GeneratedFieldAccess.Ref(get("OrderId")); set => put("OrderId", value); }
     public string RowCause { get => GeneratedFieldAccess.Text(get("RowCause")); set => put("RowCause", value); }
     public ID UserOrGroupId { get => GeneratedFieldAccess.Ref(get("UserOrGroupId")); set => put("UserOrGroupId", value); }
-    public Apex.SObjects.Order Order { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "Order"); set => putSObject("Order", value); }
-    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => putSObject("UserOrGroup", value); }
+    public Apex.SObjects.Order Order { get => GeneratedFieldAccess.Parent<Apex.SObjects.Order>(this, "Order"); set => AssignParent("Order", value); }
+    public SObject UserOrGroup { get => GeneratedFieldAccess.Parent<SObject>(this, "UserOrGroup"); set => AssignParent("UserOrGroup", value); }
 }
 
 public partial class BatchApexErrorEvent : SObject
@@ -3252,7 +3252,7 @@ public partial class BatchApexErrorEvent : SObject
     public string Phase { get => GeneratedFieldAccess.Text(get("Phase")); set => put("Phase", value); }
     public string RequestId { get => GeneratedFieldAccess.Text(get("RequestId")); set => put("RequestId", value); }
     public string StackTrace { get => GeneratedFieldAccess.Text(get("StackTrace")); set => put("StackTrace", value); }
-    public Apex.SObjects.AsyncApexJob AsyncApexJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "AsyncApexJob"); set => putSObject("AsyncApexJob", value); }
+    public Apex.SObjects.AsyncApexJob AsyncApexJob { get => GeneratedFieldAccess.Parent<Apex.SObjects.AsyncApexJob>(this, "AsyncApexJob"); set => AssignParent("AsyncApexJob", value); }
 }
 
 public partial class UserRecordAccess : SObject
@@ -3268,7 +3268,7 @@ public partial class UserRecordAccess : SObject
     public bool? HasTransferAccess { get => GeneratedFieldAccess.Flag(get("HasTransferAccess")); set => put("HasTransferAccess", value); }
     public bool? HasAllAccess { get => GeneratedFieldAccess.Flag(get("HasAllAccess")); set => put("HasAllAccess", value); }
     public string MaxAccessLevel { get => GeneratedFieldAccess.Text(get("MaxAccessLevel")); set => put("MaxAccessLevel", value); }
-    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => putSObject("User", value); }
+    public Apex.SObjects.User User { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "User"); set => AssignParent("User", value); }
 }
 
 public partial class EntityDefinition : SObject
@@ -3366,9 +3366,9 @@ public partial class FieldDefinition : SObject
     public string BusinessStatus { get => GeneratedFieldAccess.Text(get("BusinessStatus")); set => put("BusinessStatus", value); }
     public string SecurityClassification { get => GeneratedFieldAccess.Text(get("SecurityClassification")); set => put("SecurityClassification", value); }
     public string ComplianceGroup { get => GeneratedFieldAccess.Text(get("ComplianceGroup")); set => put("ComplianceGroup", value); }
-    public Apex.SObjects.EntityDefinition EntityDefinition { get => GeneratedFieldAccess.Parent<Apex.SObjects.EntityDefinition>(this, "EntityDefinition"); set => putSObject("EntityDefinition", value); }
-    public Apex.SObjects.FieldDefinition ControllingFieldDefinition { get => GeneratedFieldAccess.Parent<Apex.SObjects.FieldDefinition>(this, "ControllingFieldDefinition"); set => putSObject("ControllingFieldDefinition", value); }
-    public SObject BusinessOwner { get => GeneratedFieldAccess.Parent<SObject>(this, "BusinessOwner"); set => putSObject("BusinessOwner", value); }
+    public Apex.SObjects.EntityDefinition EntityDefinition { get => GeneratedFieldAccess.Parent<Apex.SObjects.EntityDefinition>(this, "EntityDefinition"); set => AssignParent("EntityDefinition", value); }
+    public Apex.SObjects.FieldDefinition ControllingFieldDefinition { get => GeneratedFieldAccess.Parent<Apex.SObjects.FieldDefinition>(this, "ControllingFieldDefinition"); set => AssignParent("ControllingFieldDefinition", value); }
+    public SObject BusinessOwner { get => GeneratedFieldAccess.Parent<SObject>(this, "BusinessOwner"); set => AssignParent("BusinessOwner", value); }
 }
 
 public partial class AccountHistory : SObject
@@ -3381,7 +3381,7 @@ public partial class AccountHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => putSObject("Account", value); }
+    public Apex.SObjects.Account Account { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Account"); set => AssignParent("Account", value); }
 }
 
 public partial class ContactHistory : SObject
@@ -3394,7 +3394,7 @@ public partial class ContactHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => putSObject("Contact", value); }
+    public Apex.SObjects.Contact Contact { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contact>(this, "Contact"); set => AssignParent("Contact", value); }
 }
 
 public partial class LeadHistory : SObject
@@ -3407,7 +3407,7 @@ public partial class LeadHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => putSObject("Lead", value); }
+    public Apex.SObjects.Lead Lead { get => GeneratedFieldAccess.Parent<Apex.SObjects.Lead>(this, "Lead"); set => AssignParent("Lead", value); }
 }
 
 public partial class CaseHistory : SObject
@@ -3420,7 +3420,7 @@ public partial class CaseHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => putSObject("Case", value); }
+    public Apex.SObjects.Case Case { get => GeneratedFieldAccess.Parent<Apex.SObjects.Case>(this, "Case"); set => AssignParent("Case", value); }
 }
 
 public partial class ContractHistory : SObject
@@ -3433,7 +3433,7 @@ public partial class ContractHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.Contract Contract { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contract>(this, "Contract"); set => putSObject("Contract", value); }
+    public Apex.SObjects.Contract Contract { get => GeneratedFieldAccess.Parent<Apex.SObjects.Contract>(this, "Contract"); set => AssignParent("Contract", value); }
 }
 
 public partial class OpportunityFieldHistory : SObject
@@ -3446,7 +3446,7 @@ public partial class OpportunityFieldHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => putSObject("Opportunity", value); }
+    public Apex.SObjects.Opportunity Opportunity { get => GeneratedFieldAccess.Parent<Apex.SObjects.Opportunity>(this, "Opportunity"); set => AssignParent("Opportunity", value); }
 }
 
 public partial class IndividualHistory : SObject
@@ -3459,7 +3459,7 @@ public partial class IndividualHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => putSObject("Individual", value); }
+    public Apex.SObjects.Individual Individual { get => GeneratedFieldAccess.Parent<Apex.SObjects.Individual>(this, "Individual"); set => AssignParent("Individual", value); }
 }
 
 public partial class ContactPointAddressHistory : SObject
@@ -3472,7 +3472,7 @@ public partial class ContactPointAddressHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.ContactPointAddress ContactPointAddress { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointAddress>(this, "ContactPointAddress"); set => putSObject("ContactPointAddress", value); }
+    public Apex.SObjects.ContactPointAddress ContactPointAddress { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointAddress>(this, "ContactPointAddress"); set => AssignParent("ContactPointAddress", value); }
 }
 
 public partial class ContactPointEmailHistory : SObject
@@ -3485,7 +3485,7 @@ public partial class ContactPointEmailHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.ContactPointEmail ContactPointEmail { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointEmail>(this, "ContactPointEmail"); set => putSObject("ContactPointEmail", value); }
+    public Apex.SObjects.ContactPointEmail ContactPointEmail { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointEmail>(this, "ContactPointEmail"); set => AssignParent("ContactPointEmail", value); }
 }
 
 public partial class ContactPointPhoneHistory : SObject
@@ -3498,7 +3498,7 @@ public partial class ContactPointPhoneHistory : SObject
     public string DataType { get => GeneratedFieldAccess.Text(get("DataType")); set => put("DataType", value); }
     public object OldValue { get => get("OldValue"); set => put("OldValue", value); }
     public object NewValue { get => get("NewValue"); set => put("NewValue", value); }
-    public Apex.SObjects.ContactPointPhone ContactPointPhone { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointPhone>(this, "ContactPointPhone"); set => putSObject("ContactPointPhone", value); }
+    public Apex.SObjects.ContactPointPhone ContactPointPhone { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContactPointPhone>(this, "ContactPointPhone"); set => AssignParent("ContactPointPhone", value); }
 }
 
 public partial class AccountChangeEvent : SObject

@@ -200,7 +200,7 @@ public static partial class CustomObjectSupport
             switch (member.Kind)
             {
                 case StandardMemberKind.Parent:
-                    builder.AppendLine(prefix + " { get => " + access + "Parent<" + member.Type + ">(record, " + key + "); set => record.putSObject(" + key + ", value); }");
+                    builder.AppendLine(prefix + " { get => " + access + "Parent<" + member.Type + ">(record, " + key + "); set => record.AssignParent(" + key + ", value); }");
                     break;
                 case StandardMemberKind.Children:
                     builder.AppendLine(prefix + " => " + access + "Children<" + member.Target + ">(record, " + key + ");");

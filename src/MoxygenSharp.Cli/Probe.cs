@@ -162,7 +162,7 @@ internal static class Probe
 
     private static bool IsMultiFileCase(string dir)
     {
-        if (Directory.Exists(Path.Combine(dir, "classes"))) return true;
+        if (Directory.Exists(Path.Combine(dir, "classes")) || Directory.Exists(Path.Combine(dir, "objects"))) return true;
         foreach (var file in Directory.GetFiles(dir))
         {
             if (file.EndsWith(".trigger", StringComparison.OrdinalIgnoreCase)) return true;

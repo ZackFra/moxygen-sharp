@@ -17,6 +17,8 @@ internal static class CorpusApiBridge
         };
         var query = LocalDatabase.QueryHandler;
         var count = LocalDatabase.CountHandler;
+        var fetch = SoqlCompat.Fetch;
+        SoqlCompat.Fetch = (q, b) => { CorpusApiRuntime.Prepare(q, b); return fetch(q, b); };
         LocalDatabase.QueryHandler = (q, b) => { CorpusApiRuntime.Prepare(q, b); return query(q, b); };
         LocalDatabase.CountHandler = (q, b) => { CorpusApiRuntime.Prepare(q, b); return count(q, b); };
     }

@@ -312,7 +312,7 @@ public static partial class CustomObjectSupport
                 if (!string.IsNullOrWhiteSpace(field.ReferenceTo) && field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
                 {
                     var parentRelationship = field.Name.Substring(0, field.Name.Length - 3) + "__r";
-                    builder.AppendLine("    public SObject " + parentRelationship + " => getSObject(\"" + parentRelationship + "\");");
+                    builder.AppendLine("    public SObject " + parentRelationship + " { get => getSObject(\"" + parentRelationship + "\"); set => AssignParent(\"" + parentRelationship + "\", value); }");
                 }
             }
 

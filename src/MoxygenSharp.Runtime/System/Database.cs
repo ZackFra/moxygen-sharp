@@ -119,6 +119,7 @@ public partial class Database
         Limits.recordDml(records?.size() ?? 0);
         return SaveHolidays(records, allOrNone, updating: false, (ready, flag) =>
         {
+            RelationshipAccess.Resolve(ready);
             ActivityAccountRuntime.Prepare(ready);
             return TriggerDispatcher.Insert(ready, flag, InsertActivities);
         });
@@ -146,6 +147,7 @@ public partial class Database
     {
         return SaveHolidays(records, allOrNone, updating: true, (ready, flag) =>
         {
+            RelationshipAccess.Resolve(ready);
             ActivityAccountRuntime.Prepare(ready);
             return TriggerDispatcher.Update(ready, flag, UpdateActivities);
         });
@@ -206,6 +208,7 @@ public partial class Database
             }
         }
 
+        RelationshipAccess.Resolve(records);
         ActivityAccountRuntime.Prepare(records);
         return TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities);
     }

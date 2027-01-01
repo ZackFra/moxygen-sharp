@@ -38,10 +38,10 @@ public static class ApexTranspiler
         apexCode = NameResolutionSupport.Preprocess(apexCode, ns);
         apexCode = CorpusApiSupport.Preprocess(apexCode, ns);
         apexCode = FlowSupport.Preprocess(LanguageCompatSupport.Preprocess(SecuritySupport.Preprocess(apexCode, ns), ns));
-        return SecuritySupport.Postprocess(DataCompatSupport.Convert(apexCode, ns, code => { apexCode = code;
+        return SecuritySupport.Postprocess(SoqlCompatSupport.Convert(apexCode, ns, prepared => DataCompatSupport.Convert(prepared, ns, code => { apexCode = code;
         apexCode = InlineSoqlSupport.Preprocess(LanguageFormsSupport.Preprocess(apexCode));
         var generated = ApexToCSharpHelpers.ConvertToCSharp(apexCode, ns);
-        return NameResolutionSupport.Postprocess(FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))), ns); }));
+        return NameResolutionSupport.Postprocess(FlowSupport.Postprocess(LanguageFormsSupport.Postprocess(InlineSoqlSupport.Postprocess(PostProcess(generated)))), ns); })));
     }
 
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
@@ -136,6 +136,7 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProfileRecordTypes.cs"), ProfileRecordTypeSupport.Emit(ProfileRecordTypeSupport.Discover(roots)));
 
         LanguageCompatSupport.Postprocess(results, csharpDir, ns);
+        if (ns != "Moxygen") StandardFieldRewriter.RewriteRelationships(customObjects, CustomObjectSupport.StandardObjects, results);
         NameResolutionSupport.End();
         return results;
     }

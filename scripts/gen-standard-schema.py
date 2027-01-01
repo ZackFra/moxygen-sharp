@@ -341,7 +341,7 @@ def generate():
             rel = f[:-2]
             target = r if ',' not in r and r in classes else 'SObject'
             clr = 'Apex.SObjects.' + target if target != 'SObject' else 'SObject'
-            add(rel, f'    public {clr} {rel} {{ get => GeneratedFieldAccess.Parent<{clr}>(this, "{rel}"); set => putSObject("{rel}", value); }}')
+            add(rel, f'    public {clr} {rel} {{ get => GeneratedFieldAccess.Parent<{clr}>(this, "{rel}"); set => AssignParent("{rel}", value); }}')
         for rel, c in kids:
             if c in classes:
                 add(rel, f'    public Apex.System.List<Apex.SObjects.{c}> {rel} => StandardCustomFieldAccess.Children<Apex.SObjects.{c}>(this, "{rel}");')
