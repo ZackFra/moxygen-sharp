@@ -33,8 +33,9 @@ private class CoverageFormulaRecordTypeTest {
     }
 
     @IsTest
-    static void blankRecordTypeLeavesFormulaBlank() {
-        CoverageFormula__c record = new CoverageFormula__c(Name = 'Untyped Formula');
+    static void blankRecordTypeUsesDefaultMapping() {
+        Id defaultId = CoverageFormula__c.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName().get('Master').getRecordTypeId();
+        CoverageFormula__c record = new CoverageFormula__c(Name = 'Default Formula');
         insert record;
 
         CoverageFormula__c found = [
@@ -42,8 +43,8 @@ private class CoverageFormulaRecordTypeTest {
             FROM CoverageFormula__c
             WHERE Id = :record.Id
         ];
-        Assert.areEqual(null, found.RecordTypeId, 'insert without a record type stays blank');
-        Assert.areEqual(null, found.RecordTypeName__c, 'blank record type name formula');
-        Assert.areEqual(null, found.RecordTypeDeveloper__c, 'blank record type developer formula');
+        Assert.areEqual(defaultId, found.RecordTypeId, 'insert without a record type uses the default mapping');
+        Assert.areEqual('Master', found.RecordTypeName__c, 'default record type name formula');
+        Assert.areEqual('Master', found.RecordTypeDeveloper__c, 'default record type developer formula');
     }
 }
