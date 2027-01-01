@@ -4,7 +4,9 @@ namespace Apex.System;
 
 // Insert defaulting follows Salesforce create behavior: a blank RecordTypeId
 // receives the available default mapping before before-insert triggers run.
-// Objects with no custom record types keep RecordTypeId null.
+// That mapping comes from the current profile recordTypeVisibilities default
+// when profile metadata is loaded. Objects with no custom record types keep
+// RecordTypeId null.
 internal static class RecordTypeRuntime
 {
     public static void AssignInsertDefaults(List<SObject> records)

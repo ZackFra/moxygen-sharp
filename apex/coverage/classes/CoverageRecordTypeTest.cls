@@ -15,8 +15,8 @@ private class CoverageRecordTypeTest {
         Assert.areEqual('Master', master.getDeveloperName(), 'account master developer name');
         Assert.isTrue(master.isMaster(), 'account master flag');
         Assert.isTrue(master.isActive(), 'account master active');
-        Assert.isTrue(master.isAvailable(), 'account master available');
-        Assert.isTrue(master.isDefaultRecordTypeMapping(), 'account master default mapping');
+        Assert.isFalse(master.isAvailable(), 'account master is not assigned on the current profile');
+        Assert.isFalse(master.isDefaultRecordTypeMapping(), 'account master is not the profile default mapping');
         Assert.areEqual('012000000000000AAA', String.valueOf(master.getRecordTypeId()), 'account master id');
 
         Assert.areEqual('Business Account', business.getName(), 'business label');
@@ -24,7 +24,7 @@ private class CoverageRecordTypeTest {
         Assert.isFalse(business.isMaster(), 'business is custom');
         Assert.isTrue(business.isActive(), 'business active');
         Assert.isTrue(business.isAvailable(), 'business available');
-        Assert.isFalse(business.isDefaultRecordTypeMapping(), 'business is not the default mapping');
+        Assert.isTrue(business.isDefaultRecordTypeMapping(), 'business is the profile default mapping');
         Assert.areNotEqual(master.getRecordTypeId(), business.getRecordTypeId(), 'business id differs from master');
         Assert.isTrue(String.valueOf(business.getRecordTypeId()).startsWith('012'), 'business id prefix');
 
@@ -48,6 +48,8 @@ private class CoverageRecordTypeTest {
         Schema.RecordTypeInfo master = contactTypes.get('Master');
         Assert.areEqual('Master', master.getName(), 'contact master name');
         Assert.isTrue(master.isMaster(), 'contact master flag');
+        Assert.isTrue(master.isAvailable(), 'contact master stays available as the only type');
+        Assert.isTrue(master.isDefaultRecordTypeMapping(), 'contact master stays the default mapping');
         Assert.areEqual(master.getRecordTypeId(), Contact.SObjectType.getDescribe().getRecordTypeInfosById().get(master.getRecordTypeId()).getRecordTypeId(), 'contact id map');
     }
 
@@ -119,13 +121,35 @@ private class CoverageRecordTypeTest {
     @IsTest
     static void insertAccountWithoutRecordTypeIdGetsDefaultMapping() {
         Id defaultId = defaultAvailableMapping(Account.SObjectType.getDescribe());
-        Assert.areEqual('012000000000000AAA', String.valueOf(defaultId), 'account default stays master');
+        Id businessId = Account.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName().get('Business').getRecordTypeId();
+        Assert.areEqual(businessId, defaultId, 'account default is the profile Business mapping');
 
         Account account = new Account(Name = 'Need Default Record Type');
         insert account;
         Account stored = [SELECT RecordTypeId FROM Account WHERE Id = :account.Id];
         Assert.areEqual(defaultId, stored.RecordTypeId, 'account insert uses default mapping');
         Assert.areEqual(defaultId, account.RecordTypeId, 'inserted account keeps default mapping');
+    }
+
+    @IsTest
+    static void profileAssignmentMakesBusinessTheAccountDefault() {
+        Schema.RecordTypeInfo business = Account.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName().get('Business');
+        Schema.RecordTypeInfo legacy = Account.SObjectType.getDescribe().getRecordTypeInfosByDeveloperName().get('Legacy');
+        Assert.isTrue(business.isAvailable(), 'profile marks Business visible');
+        Assert.isTrue(business.isDefaultRecordTypeMapping(), 'profile marks Business default');
+        Assert.isFalse(legacy.isAvailable(), 'profile leaves Legacy unavailable');
+        Assert.isFalse(legacy.isActive(), 'legacy stays inactive');
+
+        Account account = new Account(Name = 'Profile Default Account');
+        insert account;
+        Account stored = [SELECT RecordTypeId FROM Account WHERE Id = :account.Id];
+        Assert.areEqual(business.getRecordTypeId(), stored.RecordTypeId, 'blank Account RecordTypeId stores the Business id');
+        Assert.areEqual(business.getRecordTypeId(), account.RecordTypeId, 'inserted Account keeps the Business id');
+
+        Contact contact = new Contact(LastName = 'Profile Master Contact');
+        insert contact;
+        Contact storedContact = [SELECT RecordTypeId FROM Contact WHERE Id = :contact.Id];
+        Assert.areEqual(null, storedContact.RecordTypeId, 'contact with only Master still leaves RecordTypeId null');
     }
 
     @IsTest
