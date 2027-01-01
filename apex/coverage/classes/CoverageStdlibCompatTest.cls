@@ -71,8 +71,11 @@ private class CoverageStdlibCompatTest {
         List<Integer> b = new List<Integer>{1, 2};
         Assert.isTrue(a == b);
         Assert.areEqual(a, b);
-        Assert.isTrue(a != new List<Integer>{2, 1});
-        Assert.isTrue(new Set<String>{'x', 'y'} == new Set<String>{'y', 'x'});
+        List<Integer> c = new List<Integer>{2, 1};
+        Assert.isTrue(a != c);
+        Set<String> s1 = new Set<String>{'x', 'y'};
+        Set<String> s2 = new Set<String>{'y', 'x'};
+        Assert.isTrue(s1 == s2);
         Map<String, List<Integer>> m1 = new Map<String, List<Integer>>{ 'k' => a };
         Map<String, List<Integer>> m2 = new Map<String, List<Integer>>{ 'k' => b };
         Assert.isTrue(m1 == m2);
@@ -141,6 +144,11 @@ private class CoverageStdlibCompatTest {
         Assert.areEqual('payload', Crypto.decrypt('AES128', key, iv, cipher).toString());
         Blob sig = Crypto.signWithCertificate('RSA-SHA256', data, 'LocalCert');
         Assert.isTrue(Crypto.verify('RSA-SHA256', data, sig, 'LocalCert'));
+        Dom.Document doc = new Dom.Document();
+        Dom.XmlNode root = doc.createRootElement('root', null, null);
+        root.setAttribute('ID', 'r1');
+        Assert.isTrue(Crypto.signXml('RSA-SHA256', root, 'ID', 'LocalCert').contains('SignatureValue'));
+        Assert.areEqual(1, root.getChildElements().size());
         Assert.areEqual(EncodingUtil.convertToHex(mac), EncodingUtil.convertToHex(EncodingUtil.base64Decode(EncodingUtil.base64Encode(mac))));
         Assert.areEqual('a+b%26c%7E*', EncodingUtil.urlEncode('a b&c~*', 'UTF-8'));
         Assert.areEqual('a b&c', EncodingUtil.urlDecode('a+b%26c', 'UTF-8'));
@@ -180,7 +188,7 @@ private class CoverageStdlibCompatTest {
         Assert.areEqual('AB', String.fromCharArray('AB'.getChars()));
         Assert.areEqual(2, 'a,b,,'.split(',').size());
         Assert.areEqual(4, 'a,b,,'.split(',', -1).size());
-        Assert.areEqual('i am', String.getCommonPrefix(new List<String>{'i am a', 'i am b'}));
+        Assert.areEqual('i am ', String.getCommonPrefix(new List<String>{'i am a', 'i am b'}));
         Assert.isFalse(String.isNotEmpty(''));
         Assert.areEqual('1-2', String.join(new List<Integer>{1, 2}, '-'));
         Assert.areEqual('abcXef', 'abcdef'.overlay('X', 3, 4));

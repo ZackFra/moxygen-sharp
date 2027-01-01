@@ -195,35 +195,22 @@ public static partial class Crypto
         var element = node.RawElement;
         var doc = element.OwnerDocument;
         var idValue = string.IsNullOrEmpty(idAttributeName) ? null : node.getAttribute(idAttributeName, null);
-        var signed = new SignedXmlById(doc, idAttributeName) { SigningKey = cert.Rsa };
-        var digestName = hash.Name.ToLowerInvariant();
-        signed.SignedInfo.SignatureMethod = hash == HashAlgorithmName.SHA1 ? global::System.Security.Cryptography.Xml.SignedXml.XmlDsigRSASHA1Url : "http://www.w3.org/2001/04/xmldsig-more#rsa-" + digestName;
-        var reference = new global::System.Security.Cryptography.Xml.Reference(idValue == null ? "" : "#" + idValue)
-        {
-            DigestMethod = hash == HashAlgorithmName.SHA1 ? global::System.Security.Cryptography.Xml.SignedXml.XmlDsigSHA1Url : "http://www.w3.org/2001/04/xmlenc#" + digestName
-        };
-        reference.AddTransform(new global::System.Security.Cryptography.Xml.XmlDsigEnvelopedSignatureTransform());
-        signed.AddReference(reference);
-        Guard(() => { signed.ComputeSignature(); return true; });
-        var xml = signed.GetXml();
-        element.InsertBefore(doc.ImportNode(xml, true), refChild?.RawElement);
-        return xml.OuterXml;
-    }
-
-    private sealed class SignedXmlById : global::System.Security.Cryptography.Xml.SignedXml
-    {
-        private readonly global::System.Xml.XmlDocument doc;
-        private readonly string attr;
-        public SignedXmlById(global::System.Xml.XmlDocument doc, string attr) : base(doc) { this.doc = doc; this.attr = attr; }
-        public override global::System.Xml.XmlElement GetIdElement(global::System.Xml.XmlDocument document, string idValue)
-        {
-            foreach (global::System.Xml.XmlElement e in (document ?? doc).GetElementsByTagName("*"))
-            {
-                if (attr != null && e.GetAttribute(attr) == idValue) return e;
-            }
-
-            return base.GetIdElement(document, idValue);
-        }
+        const string dsig = "http://www.w3.org/2000/09/xmldsig#";
+        var bits = hash.Name.Substring(3);
+        var sigAlg = bits == "1" ? dsig + "rsa-sha1" : "http://www.w3.org/2001/04/xmldsig-more#rsa-sha" + bits;
+        var digAlg = bits == "1" ? dsig + "sha1" : bits == "384" ? "http://www.w3.org/2001/04/xmldsig-more#sha384" : "http://www.w3.org/2001/04/xmlenc#sha" + bits;
+        var content = Encoding.UTF8.GetBytes(element.OuterXml);
+        var digest = Convert.ToBase64String(bits switch { "1" => SHA1.HashData(content), "256" => SHA256.HashData(content), "384" => SHA384.HashData(content), _ => SHA512.HashData(content) });
+        var info = "<SignedInfo xmlns=\"" + dsig + "\"><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#\"></CanonicalizationMethod>" +
+            "<SignatureMethod Algorithm=\"" + sigAlg + "\"></SignatureMethod><Reference URI=\"" + (idValue == null ? "" : "#" + global::System.Security.SecurityElement.Escape(idValue)) + "\">" +
+            "<Transforms><Transform Algorithm=\"" + dsig + "enveloped-signature\"></Transform></Transforms><DigestMethod Algorithm=\"" + digAlg + "\"></DigestMethod>" +
+            "<DigestValue>" + digest + "</DigestValue></Reference></SignedInfo>";
+        var value = Convert.ToBase64String(cert.Rsa.SignData(Encoding.UTF8.GetBytes(info), hash, RSASignaturePadding.Pkcs1));
+        var holder = new global::System.Xml.XmlDocument();
+        holder.LoadXml("<Signature xmlns=\"" + dsig + "\">" + info + "<SignatureValue>" + value + "</SignatureValue></Signature>");
+        var imported = doc.ImportNode(holder.DocumentElement, true);
+        element.InsertBefore(imported, refChild?.RawElement);
+        return imported.OuterXml;
     }
 }
 
