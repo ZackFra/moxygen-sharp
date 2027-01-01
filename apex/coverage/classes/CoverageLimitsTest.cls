@@ -58,11 +58,22 @@ private class CoverageLimitsTest {
 
     @IsTest
     static void queryRowsThrowWhenExceeded() {
-        insertTasks(Limits.getLimitQueryRows() + 1);
+        // The query row limit is cumulative, so repeated reads of a small set reach it.
+        Integer batchSize = 1000;
+        List<Contact> seeded = new List<Contact>();
+        for (Integer i = 0; i < batchSize; i++) {
+            seeded.add(new Contact(LastName = 'QueryRow ' + i));
+        }
+        insert seeded;
         Test.startTest();
+        Integer allowed = Limits.getLimitQueryRows() / batchSize;
+        for (Integer i = 0; i < allowed; i++) {
+            List<Contact> rows = [SELECT Id FROM Contact];
+        }
+        Assert.areEqual(allowed * batchSize, Limits.getQueryRows(), 'query rows accumulate');
         Boolean thrown = false;
         try {
-            List<Task> rows = [SELECT Id FROM Task];
+            List<Contact> rows = [SELECT Id FROM Contact];
         } catch (LimitException error) {
             thrown = true;
             Assert.isTrue(error.getMessage().contains('query rows'), 'query row exception');
@@ -143,21 +154,5 @@ private class CoverageLimitsTest {
         }
         Assert.isTrue(thrown, 'sosl limit throws');
         Test.stopTest();
-    }
-
-    static void insertTasks(Integer total) {
-        Integer inserted = 0;
-        while (inserted < total) {
-            Integer batchSize = Math.min(Limits.getLimitDmlRows(), total - inserted);
-            List<Task> rows = new List<Task>();
-            for (Integer i = 0; i < batchSize; i++) {
-                rows.add(new Task(Subject = 'QueryRow ' + (inserted + i), Status = 'Not Started'));
-            }
-            insert rows;
-            inserted += batchSize;
-            if (inserted < total) {
-                Test.startTest();
-            }
-        }
     }
 }

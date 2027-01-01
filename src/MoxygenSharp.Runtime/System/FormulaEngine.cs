@@ -80,10 +80,45 @@ public static class FormulaRuntime
             return;
         }
 
+        string lastType = null;
+        var lastHasCalculated = true;
         foreach (var row in rows)
         {
-            Apply(row);
+            if (row == null)
+            {
+                continue;
+            }
+
+            if (lastType == null || lastType != row.ApiName)
+            {
+                lastType = row.ApiName;
+                lastHasCalculated = HasCalculatedFields(row);
+            }
+
+            if (lastHasCalculated)
+            {
+                Apply(row);
+            }
         }
+    }
+
+    private static bool HasCalculatedFields(SObject row)
+    {
+        var fields = row.getSObjectType()?.getDescribe()?.fields?.getMap();
+        if (fields == null)
+        {
+            return false;
+        }
+
+        foreach (var name in fields.keySet())
+        {
+            if (fields.get(name)?.getDescribe()?.isCalculated() == true)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public static void Apply(SObject row)
@@ -2410,25 +2445,97 @@ internal static class SformulaHost
         }
     }
 
+    private static readonly Dictionary<string, int> CompiledIds = new(StringComparer.Ordinal);
+    private static readonly string[] CompileKeys = { "formula", "inputTypes", "blankAsZero", "returnType", "scale" };
+    private const int MaxCompiled = 512;
+
+    private static readonly Dictionary<string, (bool Ok, object Value)> Results = new(StringComparer.Ordinal);
+    private const int MaxResults = 20000;
+
     public static bool TryEvaluate(object request, out object value)
     {
         value = null;
-        var payload = JsonSerializer.Serialize(request);
-        if (!TryInvoke("moxygenEvaluate", payload, out var document))
+        lock (Gate)
         {
-            return false;
-        }
-
-        using (document)
-        {
-            if (!document.RootElement.GetProperty("ok").GetBoolean())
+            var payload = EvaluationPayload(request, out var resultKey);
+            if (resultKey != null && Results.TryGetValue(resultKey, out var cached))
             {
+                value = cached.Value;
+                return cached.Ok;
+            }
+
+            if (!TryInvoke("moxygenEvaluate", payload, out var document))
+            {
+                CompiledIds.Clear();
+                Results.Clear();
                 return false;
             }
 
-            value = ReadJson(document.RootElement.GetProperty("value"));
-            return true;
+            using (document)
+            {
+                var ok = document.RootElement.GetProperty("ok").GetBoolean();
+                if (ok)
+                {
+                    value = ReadJson(document.RootElement.GetProperty("value"));
+                }
+
+                if (resultKey != null)
+                {
+                    if (Results.Count >= MaxResults)
+                    {
+                        Results.Clear();
+                    }
+
+                    Results[resultKey] = (ok, value);
+                }
+
+                return ok;
+            }
         }
+    }
+
+    // Parsing a formula in Jint costs far more than evaluating it, so compiled
+    // formulas stay in the engine and later evaluations send only their id.
+    // Clock functions are already literals here, so equal inputs give equal results.
+    private static string EvaluationPayload(object request, out string resultKey)
+    {
+        resultKey = null;
+        if (request is not Dictionary<string, object> fields)
+        {
+            return JsonSerializer.Serialize(request);
+        }
+
+        var compile = new Dictionary<string, object>();
+        foreach (var key in CompileKeys)
+        {
+            if (fields.TryGetValue(key, out var field))
+            {
+                compile[key] = field;
+            }
+        }
+
+        var compileKey = JsonSerializer.Serialize(compile);
+        fields.TryGetValue("context", out var context);
+        if (CompiledIds.TryGetValue(compileKey, out var id))
+        {
+            resultKey = JsonSerializer.Serialize(new Dictionary<string, object> { ["id"] = id, ["context"] = context });
+            return resultKey;
+        }
+
+        var clear = CompiledIds.Count >= MaxCompiled;
+        if (clear)
+        {
+            CompiledIds.Clear();
+            Results.Clear();
+        }
+
+        id = CompiledIds.Count + 1;
+        CompiledIds[compileKey] = id;
+        resultKey = JsonSerializer.Serialize(new Dictionary<string, object> { ["id"] = id, ["context"] = context });
+        compile["id"] = id;
+        compile["clear"] = clear;
+        compile["context"] = context;
+        return JsonSerializer.Serialize(compile);
     }
 
     private static bool TryInvoke(string method, string payload, out JsonDocument document)
@@ -2491,10 +2598,23 @@ function moxygenCompile(payload) {
     });
   }
 }
+var moxygenCompiled = {};
 function moxygenEvaluate(payload) {
   var req = JSON.parse(payload);
   try {
-    var compiled = sformula.parseSync(req.formula, moxygenOptions(req));
+    if (req.clear) {
+      moxygenCompiled = {};
+    }
+    var compiled = req.id ? moxygenCompiled[req.id] : undefined;
+    if (!compiled) {
+      if (req.formula === undefined) {
+        return JSON.stringify({ ok: false, error: 'Formula is not compiled' });
+      }
+      compiled = sformula.parseSync(req.formula, moxygenOptions(req));
+      if (req.id) {
+        moxygenCompiled[req.id] = compiled;
+      }
+    }
     var value = compiled.evaluate(req.context || {});
     if (value instanceof Date) {
       value = value.toISOString();

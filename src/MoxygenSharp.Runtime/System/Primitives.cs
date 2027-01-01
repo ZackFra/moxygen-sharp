@@ -333,52 +333,79 @@ public class Type
         this.name = name;
     }
 
+    private static readonly object TypeIndexGate = new();
+    private static global::System.Collections.Generic.Dictionary<string, global::System.Type> typeIndex;
+    private static int indexedAssemblies = -1;
+
     public static Type forName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         var simple = name.Contains('.') ? name.Substring(name.LastIndexOf('.') + 1) : name;
 
-        global::System.Type fallback = null;
-        foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+        if (TypeIndex().TryGetValue(simple, out var match))
         {
-            global::System.Type[] types;
-            try
-            {
-                types = assembly.GetTypes();
-            }
-            catch
-            {
-                continue;
-            }
-
-            foreach (var match in types)
-            {
-                if (!string.Equals(match.Name, simple, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (typeof(SObject).IsAssignableFrom(match) && match != typeof(SObject))
-                {
-                    return new Type(match, match.Name);
-                }
-
-                if (fallback == null && match.Namespace != null &&
-                    !match.Namespace.StartsWith("System", StringComparison.Ordinal) &&
-                    !match.Namespace.StartsWith("MS.", StringComparison.Ordinal))
-                {
-                    fallback = match;
-                }
-            }
-        }
-
-        if (fallback != null)
-        {
-            return new Type(fallback, fallback.Name);
+            return new Type(match, match.Name);
         }
 
         var sobject = SchemaCatalog.NewSObject(simple);
         return new Type(sobject.GetType(), sobject.ApiName);
+    }
+
+    // Moxygen resolves a type for every queried row, so scan assemblies once
+    // and rebuild only when another assembly has been loaded.
+    private static global::System.Collections.Generic.Dictionary<string, global::System.Type> TypeIndex()
+    {
+        var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+        lock (TypeIndexGate)
+        {
+            if (typeIndex != null && indexedAssemblies == assemblies.Length)
+            {
+                return typeIndex;
+            }
+
+            var index = new global::System.Collections.Generic.Dictionary<string, global::System.Type>(StringComparer.OrdinalIgnoreCase);
+            var records = new global::System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var assembly in assemblies)
+            {
+                global::System.Type[] types;
+                try
+                {
+                    types = assembly.GetTypes();
+                }
+                catch
+                {
+                    continue;
+                }
+
+                foreach (var match in types)
+                {
+                    var typeName = match.Name;
+                    if (records.Contains(typeName))
+                    {
+                        continue;
+                    }
+
+                    if (typeof(SObject).IsAssignableFrom(match) && match != typeof(SObject))
+                    {
+                        index[typeName] = match;
+                        records.Add(typeName);
+                        continue;
+                    }
+
+                    var ns = match.Namespace;
+                    if (ns != null && !index.ContainsKey(typeName) &&
+                        !ns.StartsWith("System", StringComparison.Ordinal) &&
+                        !ns.StartsWith("MS.", StringComparison.Ordinal))
+                    {
+                        index[typeName] = match;
+                    }
+                }
+            }
+
+            typeIndex = index;
+            indexedAssemblies = assemblies.Length;
+            return typeIndex;
+        }
     }
 
     public object newInstance()
