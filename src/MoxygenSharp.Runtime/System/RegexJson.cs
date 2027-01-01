@@ -41,6 +41,7 @@ public static class JSON
 {
     public static JSONGenerator createGenerator(bool pretty) => new();
     public static string serialize(object value) => JsonSerializer.Serialize(ToPlain(value));
+    public static string serializePretty(object value) => JsonSerializer.Serialize(ToPlain(value), new JsonSerializerOptions { WriteIndented = true });
     public static object deserializeUntyped(string json) => FromElement(JsonDocument.Parse(json).RootElement);
 
     public static object deserialize(string json, Type apexType)

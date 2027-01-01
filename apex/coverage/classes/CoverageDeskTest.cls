@@ -150,6 +150,26 @@ private class CoverageDeskTest {
     }
 
     @IsTest
+    static void soslFindsAccountByName() {
+        CoverageDesk.createAccount('FindMe');
+        List<List<SObject>> found = [FIND 'FindMe' IN NAME FIELDS RETURNING Account(Id, Name)];
+        Assert.areEqual(1, found[0].size(), 'sosl hit');
+        Assert.areEqual('FindMe Triggered', ((Account) found[0][0]).Name, 'sosl name');
+    }
+
+    @IsTest
+    static void customSettingAndFieldDescribe() {
+        CoverageSetting__c setting = new CoverageSetting__c();
+        setting.Name = 'Org';
+        setting.Flag__c = 'On';
+        insert setting;
+        Assert.areEqual('On', CoverageSetting__c.getInstance().Flag__c, 'setting value');
+        Assert.areEqual('Industry', Account.Industry.getDescribe().getName(), 'field token');
+        Assert.isTrue(JSON.serializePretty(setting).contains('Flag__c'), 'pretty json');
+        Assert.areEqual('/apex/Home', new PageReference('/apex/Home').getUrl(), 'page url');
+    }
+
+    @IsTest
     static void timezoneAndLimitsAreReadable() {
         Assert.areEqual('America/Los_Angeles', UserInfo.getTimeZone().getID(), 'timezone');
         Assert.isTrue(Limits.getLimitQueries() > 0, 'query limit');

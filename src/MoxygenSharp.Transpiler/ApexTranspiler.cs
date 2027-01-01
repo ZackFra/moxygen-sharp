@@ -160,6 +160,98 @@ public static class ApexTranspiler
         }
     }
 
+    private static string RewriteFieldTokens(string code)
+    {
+        var types = StandardTypeNames
+            .Concat(CanonicalTypes.Where(name => name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) || name.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) || name.EndsWith("__e", StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(name => name.Length)
+            .ToList();
+        var builder = new StringBuilder(code.Length);
+        for (var i = 0; i < code.Length; i++)
+        {
+            if (code[i] == '"' || (code[i] == '@' && i + 1 < code.Length && code[i + 1] == '"'))
+            {
+                var verbatim = code[i] == '@';
+                var start = i;
+                i += verbatim ? 2 : 1;
+                while (i < code.Length)
+                {
+                    if (!verbatim && code[i] == '\\')
+                    {
+                        i += 2;
+                        continue;
+                    }
+
+                    if (code[i] == '"')
+                    {
+                        if (verbatim && i + 1 < code.Length && code[i + 1] == '"')
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        break;
+                    }
+
+                    i++;
+                }
+
+                builder.Append(code, start, Math.Min(i, code.Length - 1) - start + 1);
+                continue;
+            }
+
+            var matched = false;
+            foreach (var typeName in types)
+            {
+                if (i > 0 && (char.IsLetterOrDigit(code[i - 1]) || code[i - 1] == '_'))
+                {
+                    break;
+                }
+
+                if (i > 0 && code[i - 1] == '.' && !(i >= 7 && string.Compare(code, i - 7, "Schema.", 0, 7, StringComparison.Ordinal) == 0))
+                {
+                    break;
+                }
+
+                if (i + typeName.Length < code.Length &&
+                    string.Compare(code, i, typeName, 0, typeName.Length, StringComparison.Ordinal) == 0 &&
+                    code[i + typeName.Length] == '.')
+                {
+                    var memberStart = i + typeName.Length + 1;
+                    var memberEnd = memberStart;
+                    while (memberEnd < code.Length && (char.IsLetterOrDigit(code[memberEnd]) || code[memberEnd] == '_'))
+                    {
+                        memberEnd++;
+                    }
+
+                    var member = code.Substring(memberStart, memberEnd - memberStart);
+                    var next = memberEnd;
+                    while (next < code.Length && char.IsWhiteSpace(code[next])) next++;
+                    if (member.Length > 0 && member != "SObjectType" && (next >= code.Length || code[next] != '('))
+                    {
+                        if (i >= 7 && string.Compare(code, i - 7, "Schema.", 0, 7, StringComparison.Ordinal) == 0)
+                        {
+                            builder.Length -= 7;
+                        }
+
+                        builder.Append("SchemaCatalog.GetType(\"").Append(typeName).Append("\").getDescribe().fields.getMap().get(\"").Append(member).Append("\")");
+                        i = memberEnd - 1;
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!matched)
+            {
+                builder.Append(code[i]);
+            }
+        }
+
+        return builder.ToString();
+    }
+
     private static void WriteOrDelete(string path, string contents)
     {
         if (contents == null)
@@ -228,6 +320,8 @@ public static class ApexTranspiler
             }
 
             code = RewriteFutureMethods(code);
+            code = Regex.Replace(code, @"Soql\.query<>\(@""(FIND\b)", @"Sosl.find(@""$1");
+            code = RewriteFieldTokens(code);
             code = MakeTopLevelTypesPublic(code);
             code = MakeTestMethodsPublic(code);
             code = MakeMembersVisibleToTests(code);
