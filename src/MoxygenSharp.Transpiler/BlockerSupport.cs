@@ -27,6 +27,7 @@ internal static partial class CovarianceSupport
                 if (mem.IsCtor && mem.Body >= 0 && w.Base(t) != null) LoosenInheritedFinals(w, t, mem);
                 if (mem.Body < 0) continue;
                 QualifyShadowedFields(w, t, mem);
+                QualifyShadowedCalls(w, t, mem);
                 CopyAssignedLoopVariables(f, mem);
             }
         }
@@ -80,6 +81,49 @@ internal static partial class CovarianceSupport
             if (field == null || field.Owner == t || !field.Has("readonly")) continue;
             var at = field.ModAt("readonly");
             if (!field.Owner.File.Edits.Any(e => e.Item1 == at)) field.Owner.File.Edits.Add((at, 8, ""));
+        }
+    }
+
+    // A local or parameter named like a method does not hide calls to that method in Apex.
+    private static void QualifyShadowedCalls(World w, TypeDecl t, Member mem)
+    {
+        var m = t.File.Mask;
+        var names = new HashSet<string>(mem.Params.Select(p => p.Name));
+        var locals = BodyLocals(m, mem);
+        foreach (var l in locals) names.Add(l.Name);
+        // `Foo foo = ...; Foo.bar` reads the local, since Apex names ignore case.
+        foreach (var (n, type) in mem.Params.Select(p => (p.Name, p.Type)).Concat(locals.Select(l => (l.Name, m.Substring(l.Start, l.At - l.Start).Trim()))))
+        {
+            if (n == null || type == null || n == type || !n.Equals(type, StringComparison.OrdinalIgnoreCase) || !Regex.IsMatch(type, @"^\w+$")) continue;
+            var d = w.Find(type, t);
+            if (d == null || d.Kind != "class") continue;
+            foreach (Match x in Regex.Matches(mem.BodyText, @"(?<![\w@])" + type + @"\s*\.\s*(?<f>\w+)"))
+            {
+                var at = mem.Body + x.Index;
+                if (At(m, Prev(m, at - 1)) == '.') continue;
+                var f = x.Groups["f"];
+                var call = At(m, Next(m, mem.Body + f.Index + f.Length)) == '(';
+                var hit = w.Lookup(d, f.Value, call).FirstOrDefault();
+                if (hit != null && !hit.Has("static")) t.File.Edits.Add((at, type.Length, n));
+            }
+        }
+
+        foreach (var name in names)
+        {
+            if (string.IsNullOrEmpty(name) || name.StartsWith('@')) continue;
+            var targets = w.Lookup(t, name, true);
+            var target = targets.FirstOrDefault();
+            if (target == null || target.Owner.Kind != "class" || targets.Any(o => o.Has("static") != target.Has("static"))) continue;
+            var isStatic = target.Has("static");
+            if (!isStatic && (mem.Has("static") || target.Owner != t && !w.Chain(t).Contains(target.Owner))) continue;
+            var owner = isStatic ? target.Owner.Qualified : "this";
+            foreach (Match x in Regex.Matches(mem.BodyText, @"(?<![\w@])" + Regex.Escape(name) + @"(?=\s*\()"))
+            {
+                var at = mem.Body + x.Index;
+                var b = At(m, Prev(m, at - 1));
+                if (b == '.' || b == '>' || (Id(b) && WordBefore(m, at) is not ("return" or "in" or "else" or "throw"))) continue;
+                t.File.Edits.Add((at, 0, owner + "."));
+            }
         }
     }
 
@@ -216,7 +260,15 @@ internal static partial class CovarianceSupport
                         var at = mem.Body + x.Index;
                         var m = t.File.Mask;
                         var b = At(m, Prev(m, at - 1));
-                        if (b == '.' || At(m, Next(m, at + x.Length)) == '(' || IsNamedArg(m, mem.Body, at, x.Length)) continue;
+                        if (At(m, Next(m, at + x.Length)) == '(' || IsNamedArg(m, mem.Body, at, x.Length)) continue;
+                        if (b == '.')
+                        {
+                            var dot = Prev(m, at - 1);
+                            var recvAt = dot - 4;
+                            if (WordBefore(m, dot) == "this" && recvAt >= 0 && At(m, Prev(m, recvAt - 1)) != '.') t.File.Edits.Add((recvAt, 4, "base"));
+                            continue;
+                        }
+
                         if (Id(b) && WordBefore(m, at) is not ("return" or "in" or "else")) continue;
                         t.File.Edits.Add((at, 0, "base."));
                     }
@@ -228,6 +280,9 @@ internal static partial class CovarianceSupport
             var renamed = name + "_field";
             var roots = new HashSet<TypeDecl>(owners.Select(o => o.Root));
             bool Owns(TypeDecl t) => t != null && w.Chain(t).Any(owners.Contains);
+            // A subclass field that hides the renamed one must keep hiding it.
+            foreach (var t in w.All.Where(t => t.Kind == "class" && !owners.Contains(t) && Owns(t) && t.Members.Any(x => !x.IsMethod && x.Name == name)).ToList())
+                owners.Add(t);
             foreach (var t in w.All.Where(t => t.Kind == "class" && (roots.Contains(t.Root) || t.File.Code.Contains(name))))
             {
                 var f = t.File;

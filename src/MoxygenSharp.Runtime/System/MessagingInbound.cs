@@ -2,14 +2,14 @@ namespace Apex.System;
 
 public partial class Messaging
 {
-    public static SendEmailResult[] sendEmail(Email[] messages) => sendEmail(messages, true);
+    public static List<SendEmailResult> sendEmail(Email[] messages) => sendEmail(messages, true);
 
-    public static SendEmailResult[] sendEmail(List<Email> messages) => sendEmail(messages, true);
+    public static List<SendEmailResult> sendEmail(List<Email> messages) => sendEmail(messages, true);
 
-    public static SendEmailResult[] sendEmail(Email[] messages, bool allOrNothing) =>
+    public static List<SendEmailResult> sendEmail(Email[] messages, bool allOrNothing) =>
         sendEmail(messages == null ? null : new List<Email>(messages), allOrNothing);
 
-    public static SendEmailResult[] sendEmail(List<Email> messages, bool allOrNothing)
+    public static List<SendEmailResult> sendEmail(List<Email> messages, bool allOrNothing)
     {
         var all = messages ?? new List<Email>();
         var mass = new List<MassEmailMessage>(all.OfType<MassEmailMessage>());
@@ -19,17 +19,17 @@ public partial class Messaging
         var singleResults = sendEmail(single, allOrNothing);
         var massResults = sendEmail(mass, allOrNothing);
         int s = 0, k = 0;
-        return all.Select(m => m is MassEmailMessage ? massResults[k++] : singleResults[s++]).ToArray();
+        return new List<SendEmailResult>(all.Select(m => m is MassEmailMessage ? massResults[k++] : singleResults[s++]));
     }
 
     public abstract class Email
     {
-        private protected string templateId;
-        private protected string replyTo;
-        private protected string senderDisplayName;
-        private protected bool saveAsActivity = true;
-        private protected bool useSignature = true;
-        private protected bool bccSender;
+        public string templateId { get; set; }
+        public string replyTo { get; set; }
+        public string senderDisplayName { get; set; }
+        public bool saveAsActivity { get; set; } = true;
+        public bool useSignature { get; set; } = true;
+        public bool bccSender { get; set; }
 
         public void setBccSender(bool value) => bccSender = value;
         public bool getBccSender() => bccSender;

@@ -212,9 +212,46 @@ public static class ApexIterable
         public Iterator<object> iterator() => new(ApexCovariance.Enumerate(source).Cast<object>());
     }
 
-    public static bool Is(object value) => value is Iterable<object> || value is IApexCollection and global::System.Collections.IEnumerable and not global::System.Collections.IDictionary;
+    private sealed class UserView : Iterable<object>
+    {
+        private readonly object source;
+        public UserView(object source) => this.source = source;
+        public Iterator<object> iterator() => ApexCovariance.UpIterator<object>(Invoke(source, "iterator"));
+    }
 
-    public static Iterable<object> Of(object value) => value == null ? null : value as Iterable<object> ?? (Is(value) ? new View(value) : (Iterable<object>)value);
+    private static global::System.Type Generic(object value, global::System.Type definition)
+    {
+        if (value == null) return null;
+        for (var t = value.GetType(); t != null; t = t.BaseType)
+            if (t.IsGenericType && t.GetGenericTypeDefinition() == definition) return t;
+        return value.GetType().GetInterfaces().FirstOrDefault(t => t.IsGenericType && t.GetGenericTypeDefinition() == definition);
+    }
+
+    private static object Invoke(object value, string name)
+    {
+        try { return value.GetType().GetMethod(name, global::System.Type.EmptyTypes).Invoke(value, null); }
+        catch (global::System.Reflection.TargetInvocationException e) when (e.InnerException != null)
+        {
+            global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+            throw;
+        }
+    }
+
+    private static bool IsCollection(object value) => value is IApexCollection and global::System.Collections.IEnumerable and not global::System.Collections.IDictionary;
+
+    // Every Iterator<T> is an Iterator<Object> in Apex.
+    public static bool IsIterator(object value)
+    {
+        if (value == null) return false;
+        if (Generic(value, typeof(Iterator<>)) != null) return true;
+        var type = value.GetType();
+        return type.Namespace is not ("System" or "Apex.System" or "Apex.SObjects") &&
+            type.GetMethod("hasNext", global::System.Type.EmptyTypes) != null && type.GetMethod("next", global::System.Type.EmptyTypes) != null;
+    }
+
+    public static bool Is(object value) => value is Iterable<object> || IsCollection(value) || (value is not IApexCollection && Generic(value, typeof(Iterable<>)) != null);
+
+    public static Iterable<object> Of(object value) => value == null ? null : value as Iterable<object> ?? (IsCollection(value) ? new View(value) : Is(value) ? new UserView(value) : (Iterable<object>)value);
 
     // Concatenating null with a string yields the text "null".
     public static string Concat(object value) => value == null ? "null" : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : value.ToString();

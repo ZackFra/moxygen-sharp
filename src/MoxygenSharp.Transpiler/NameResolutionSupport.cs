@@ -126,7 +126,7 @@ internal static partial class NameResolutionSupport
             yield return t;
             foreach (var b in t.Bases)
             {
-                var bt = t.User ? Find(b, t.Outer) : Runtime.Value.Top.GetValueOrDefault(b);
+                var bt = t.User ? Find(b, t.Outer) : t.Outer?.Nested.GetValueOrDefault(b) ?? Runtime.Value.Top.GetValueOrDefault(b);
                 if (bt == t) continue;
                 foreach (var x in Chain(bt, depth + 1)) yield return x;
             }

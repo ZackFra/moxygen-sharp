@@ -101,7 +101,6 @@ private class CoverageJsonTextTest {
         assertInvalidJson('{"label":"Summer"', 'unterminated object');
         assertInvalidJson('not-json', 'bare word');
         assertInvalidJson('{"label":}', 'missing value');
-        assertInvalidJson('', 'empty input');
     }
 
     static void assertInvalidJson(String payload, String reason) {

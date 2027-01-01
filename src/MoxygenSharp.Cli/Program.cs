@@ -13,8 +13,29 @@ if (args.Length == 0 || args[0] is "-h" or "--help")
     Console.WriteLine("moxygen-sharp probe <dir> [--report out.json] [--timeout seconds] [--strict]");
     Console.WriteLine("moxygen-sharp check <dir> [--report out.json] [--top N] [--strict]");
     Console.WriteLine("moxygen-sharp check-run <dir> [--report out.json] [--timeout seconds] [--top N] [--isolate] [--strict]");
+    Console.WriteLine("  --extra-dir <dir> adds a source directory; --only-dir ignores other sfdx package directories");
     return 0;
 }
+
+var rest = new List<string>();
+var extraDirs = new List<string>();
+for (var i = 0; i < args.Length; i++)
+{
+    if (args[i] == "--extra-dir" && i + 1 < args.Length)
+    {
+        var extraDir = Path.GetFullPath(args[++i]);
+        if (!Directory.Exists(extraDir))
+        {
+            Console.Error.WriteLine($"Directory not found: {extraDir}");
+            return 2;
+        }
+        extraDirs.Add(extraDir);
+    }
+    else if (args[i] == "--only-dir") Environment.SetEnvironmentVariable(PackageDirectories.OnlyVariable, "1");
+    else rest.Add(args[i]);
+}
+if (extraDirs.Count > 0) Environment.SetEnvironmentVariable(PackageDirectories.ExtraVariable, string.Join(Path.PathSeparator, extraDirs));
+args = rest.ToArray();
 
 if (args[0] == "transpile")
 {
@@ -349,7 +370,7 @@ static string CacheDirectory(string kind, string apexDir, string ns, bool testsO
         builder.Append(FileStamp(dll)).Append('\n');
     }
 
-    foreach (var file in Directory.GetFiles(apexDir, "*", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
+    foreach (var file in PackageDirectories.Files(apexDir).OrderBy(path => path, StringComparer.Ordinal))
     {
         builder.Append(Path.GetRelativePath(apexDir, file)).Append('\n').Append(FileStamp(file)).Append('\n');
     }

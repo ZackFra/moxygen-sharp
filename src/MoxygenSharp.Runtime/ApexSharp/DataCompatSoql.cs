@@ -41,7 +41,12 @@ public static partial class Soql
 
     public static QueryRows dynamicQueryWithBinds(string soql, Map<string, object> binds, AccessLevel level)
     {
-        if (!DataCompatRuntime.IsAggregate(soql)) return Database.queryWithBinds(soql, binds, level);
+        if (!DataCompatRuntime.IsAggregate(soql))
+        {
+            var found = Database.queryWithBinds(soql, binds, level);
+            SObject.TrackSelected(soql, found);
+            return found;
+        }
         var rows = new QueryRows();
         foreach (var aggregate in Database.aggregateQueryWithBinds(soql, binds))
         {
@@ -93,7 +98,9 @@ public static partial class Soql
             if (!TryResolve(path, values, scope, out var value)) continue;
             var name = "p" + n++;
             var start = soql.IndexOf(':', m.Index);
-            sb.Append(soql, cursor, start - cursor).Append(':').Append(name);
+            sb.Append(soql, cursor, start - cursor);
+            if (start > 0 && char.IsLetter(soql[start - 1])) sb.Append(' ');
+            sb.Append(':').Append(name);
             cursor = m.Index + m.Length;
             binds.put(name, ApexBoxing.UnboxDeep(value));
         }

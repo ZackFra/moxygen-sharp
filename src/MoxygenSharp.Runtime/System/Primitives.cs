@@ -332,7 +332,7 @@ public partial class Type
         if (index.TryGetValue(simple, out var match))
         {
             if (!typeof(SObject).IsAssignableFrom(match) && SchemaCatalog.IsRegistered(simple) &&
-                (match.Assembly == typeof(Type).Assembly ? match.IsAbstract && match.IsSealed : match.IsNested || name.StartsWith("Schema.", StringComparison.OrdinalIgnoreCase)))
+                (match.Assembly == typeof(Type).Assembly ? (match.IsAbstract && match.IsSealed) || match == typeof(Location) || match == typeof(Address) : match.IsNested || name.StartsWith("Schema.", StringComparison.OrdinalIgnoreCase)))
             {
                 var record = SchemaCatalog.NewSObject(simple);
                 return new Type(record.GetType(), record.ApiName);
@@ -418,6 +418,8 @@ public partial class Type
     }
 
     public string getName() => name;
+
+    public string MxName() => getName();
     public global::System.Type clr() => clrType;
     public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, LiteralName(ApexBoxing.Clr(type)));
     public override bool Equals(object obj)
@@ -460,7 +462,7 @@ public partial class System
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(batch, jobName, minutesFromNow, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value.GetHashCode();
+    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value is IApexCollection collection ? collection.ApexHashCode() : value.GetHashCode();
     public static bool equals(object left, object right)
     {
         left = ApexBoxing.Unbox(left);

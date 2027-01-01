@@ -108,7 +108,7 @@ public static partial class SchemaCatalog
         return map;
     }
 
-    public static bool Contains(string apiName) => !string.IsNullOrWhiteSpace(apiName) && ((Types.ContainsKey(apiName) && Dormant.Count == 0) || Materialize(apiName));
+    public static bool Contains(string apiName) => (apiName = ProjectNamespace.Local(apiName)) != null && !string.IsNullOrWhiteSpace(apiName) && ((Types.ContainsKey(apiName) && Dormant.Count == 0) || Materialize(apiName));
 
     public static SObjectType GetType(string apiName)
     {
@@ -117,6 +117,7 @@ public static partial class SchemaCatalog
             return null;
         }
 
+        if (ProjectNamespace.Prefix != null) apiName = ProjectNamespace.Local(apiName);
         if (apiName is "LocationSObject" or "AddressSObject") apiName = apiName.Substring(0, apiName.Length - 7);
         if (Aliases.Count > 0 && Aliases.TryGetValue(apiName, out var aliased)) apiName = aliased;
         if (Types.TryGetValue(apiName, out var type))
@@ -133,6 +134,7 @@ public static partial class SchemaCatalog
 
     public static SObject NewSObject(string apiName)
     {
+        if (ProjectNamespace.Prefix != null) apiName = ProjectNamespace.Local(apiName);
         if (Aliases.Count > 0 && apiName != null && Aliases.TryGetValue(apiName, out var aliased)) apiName = aliased;
         if (apiName != null && !Types.ContainsKey(apiName)) Materialize(apiName);
         var canonical = Types.Keys.FirstOrDefault(k => string.Equals(k, apiName, StringComparison.OrdinalIgnoreCase)) ?? apiName;
@@ -576,7 +578,8 @@ public static partial class SchemaCatalog
 
     private static ChildRelationshipDef[] UserChildren() => new[]
     {
-        new ChildRelationshipDef("PermissionSetAssignments", "PermissionSetAssignment", "AssigneeId")
+        new ChildRelationshipDef("PermissionSetAssignments", "PermissionSetAssignment", "AssigneeId"),
+        new ChildRelationshipDef("ManagedUsers", "User", "ManagerId")
     };
 
     private static ChildRelationshipDef[] CampaignChildren() => new[]
@@ -718,7 +721,7 @@ public static partial class SchemaCatalog
     {
         Field("Case", "OwnerId", DisplayType.REFERENCE, "Owner", "User,Group"),
         Field("Case", "Subject", DisplayType.STRING),
-        Field("Case", "Status", DisplayType.PICKLIST),
+        Field("Case", "Status", DisplayType.PICKLIST) with { PicklistValues = new[] { "New", "Working", "Escalated", "Closed" } },
         Field("Case", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
         Field("Case", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
         Field("Case", "Origin", DisplayType.PICKLIST),

@@ -330,6 +330,12 @@ public class Address : Location
     public static Address FromRecord(SObject record, string prefix)
     {
         if (record == null) return null;
+        if (record.GetStoredField(prefix + "Address") is Map<string, object> json)
+        {
+            var parts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in json) parts[pair.Key] = pair.Value;
+            return new Address(p => parts.TryGetValue(p, out var v) ? v : null);
+        }
         if (!Parts.Any(p => record.GetStoredField(prefix + p) != null)) return null;
         return new Address(p => record.GetStoredField(prefix + p));
     }

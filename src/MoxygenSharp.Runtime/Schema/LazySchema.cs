@@ -17,7 +17,7 @@ public static partial class SchemaCatalog
             StandardCatalog.Get(parent) ?? (Types.TryGetValue(parent, out var t) && !t.isCustom() ? new StandardCatalog.Entry { Name = t.ToString() } : null));
     }
 
-    internal static bool IsRegistered(string name) => !string.IsNullOrWhiteSpace(name) && Types.ContainsKey(name) && !Dormant.Contains(name);
+    internal static bool IsRegistered(string name) => (name = ProjectNamespace.Local(name)) != null && !string.IsNullOrWhiteSpace(name) && Types.ContainsKey(name) && !Dormant.Contains(name);
 
     private static bool Materialize(string name, bool dormant = false)
     {

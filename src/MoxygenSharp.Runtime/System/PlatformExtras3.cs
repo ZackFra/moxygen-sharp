@@ -155,7 +155,7 @@ public partial class Database
         var ids = new List<ID>();
         foreach (var row in CorpusApiRuntime.All(sobjectType))
         {
-            var stamp = GeneratedFieldAccess.Stamp(row.get("SystemModstamp") ?? row.get("LastModifiedDate"));
+            var stamp = GeneratedFieldAccess.Stamp(row.Peek("SystemModstamp") ?? row.Peek("LastModifiedDate"));
             if (stamp != null && stamp.getTime() >= startDate.getTime() && stamp.getTime() <= endDate.getTime()) ids.add(row.Id);
         }
         return new GetUpdatedResult(ids);

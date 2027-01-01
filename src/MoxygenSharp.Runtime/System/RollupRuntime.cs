@@ -151,7 +151,7 @@ internal static partial class RollupRuntime
         var matching = new List<SObject>();
         foreach (var row in rows)
         {
-            if (SameId(row.GetStoredField(foreignKey) ?? row.get(foreignKey), parentId))
+            if (SameId(row.GetStoredField(foreignKey) ?? row.Peek(foreignKey), parentId))
             {
                 matching.Add(row);
             }
@@ -332,7 +332,7 @@ internal static partial class RollupRuntime
             return FormulaRuntime.Read(child, describe.getName());
         }
 
-        return child.GetStoredField(fieldName) ?? child.get(fieldName);
+        return child.GetStoredField(fieldName) ?? child.Peek(fieldName);
     }
 
     private static object EmptyValue(DescribeFieldResult describe)

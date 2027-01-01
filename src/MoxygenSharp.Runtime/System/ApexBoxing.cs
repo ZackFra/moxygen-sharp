@@ -105,7 +105,7 @@ public static partial class ApexBoxing
         {
             if (target == typeof(ApexInteger)) return new ApexInteger(Convert.ToInt32(o));
             if (target == typeof(ApexLong)) return new ApexLong(Convert.ToInt64(o));
-            if (target == typeof(ApexDecimal)) return new ApexDecimal(Convert.ToDecimal(o));
+            if (target == typeof(ApexDecimal)) return new ApexDecimal(o is double dbl ? DoubleDecimal.From(dbl) : Convert.ToDecimal(o));
             if (target == typeof(ApexDouble)) return new ApexDouble(Convert.ToDouble(o));
             if (target == typeof(ApexBoolean)) return new ApexBoolean(Convert.ToBoolean(o));
         }
@@ -381,7 +381,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static bool operator >(ApexInteger a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) > b.v;
     public static bool operator <=(ApexInteger a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) <= b.v;
     public static bool operator >=(ApexInteger a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) >= b.v;
-    public static bool operator ==(ApexInteger a, ApexDecimal b) => (a is null || b is null) ? (a is null) && (b is null) : (decimal)(a.v) == b.v;
+    public static bool operator ==(ApexInteger a, ApexDecimal b) => (a is null || b is null) ? (a is null) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b.v);
     public static bool operator !=(ApexInteger a, ApexDecimal b) => !(a == b);
     public static decimal operator +(ApexDecimal a, ApexInteger b) => ApexDecimal.V(a) + (decimal)(ApexInteger.V(b));
     public static decimal operator -(ApexDecimal a, ApexInteger b) => ApexDecimal.V(a) - (decimal)(ApexInteger.V(b));
@@ -392,7 +392,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static bool operator >(ApexDecimal a, ApexInteger b) => !(a is null || b is null) && a.v > (decimal)(b.v);
     public static bool operator <=(ApexDecimal a, ApexInteger b) => !(a is null || b is null) && a.v <= (decimal)(b.v);
     public static bool operator >=(ApexDecimal a, ApexInteger b) => !(a is null || b is null) && a.v >= (decimal)(b.v);
-    public static bool operator ==(ApexDecimal a, ApexInteger b) => (a is null || b is null) ? (a is null) && (b is null) : a.v == (decimal)(b.v);
+    public static bool operator ==(ApexDecimal a, ApexInteger b) => (a is null || b is null) ? (a is null) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a.v);
     public static bool operator !=(ApexDecimal a, ApexInteger b) => !(a == b);
     public static decimal operator +(ApexInteger a, decimal b) => (decimal)(ApexInteger.V(a)) + b;
     public static decimal operator -(ApexInteger a, decimal b) => (decimal)(ApexInteger.V(a)) - b;
@@ -403,7 +403,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static bool operator >(ApexInteger a, decimal b) => !(a is null) && (decimal)(a.v) > b;
     public static bool operator <=(ApexInteger a, decimal b) => !(a is null) && (decimal)(a.v) <= b;
     public static bool operator >=(ApexInteger a, decimal b) => !(a is null) && (decimal)(a.v) >= b;
-    public static bool operator ==(ApexInteger a, decimal b) => (a is null) ? (a is null) && (false) : (decimal)(a.v) == b;
+    public static bool operator ==(ApexInteger a, decimal b) => (a is null) ? (a is null) && (false) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b);
     public static bool operator !=(ApexInteger a, decimal b) => !(a == b);
     public static decimal operator +(decimal a, ApexInteger b) => a + (decimal)(ApexInteger.V(b));
     public static decimal operator -(decimal a, ApexInteger b) => a - (decimal)(ApexInteger.V(b));
@@ -414,7 +414,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static bool operator >(decimal a, ApexInteger b) => !(b is null) && a > (decimal)(b.v);
     public static bool operator <=(decimal a, ApexInteger b) => !(b is null) && a <= (decimal)(b.v);
     public static bool operator >=(decimal a, ApexInteger b) => !(b is null) && a >= (decimal)(b.v);
-    public static bool operator ==(decimal a, ApexInteger b) => (b is null) ? (false) && (b is null) : a == (decimal)(b.v);
+    public static bool operator ==(decimal a, ApexInteger b) => (b is null) ? (false) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a);
     public static bool operator !=(decimal a, ApexInteger b) => !(a == b);
     public static decimal operator +(ApexInteger a, decimal? b) => (decimal)(ApexInteger.V(a)) + ApexBoxing.V(b);
     public static decimal operator -(ApexInteger a, decimal? b) => (decimal)(ApexInteger.V(a)) - ApexBoxing.V(b);
@@ -425,7 +425,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static bool operator >(ApexInteger a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) > b.Value;
     public static bool operator <=(ApexInteger a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) <= b.Value;
     public static bool operator >=(ApexInteger a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) >= b.Value;
-    public static bool operator ==(ApexInteger a, decimal? b) => (a is null || !b.HasValue) ? (a is null) && (!b.HasValue) : (decimal)(a.v) == b.Value;
+    public static bool operator ==(ApexInteger a, decimal? b) => (a is null || !b.HasValue) ? (a is null) && (!b.HasValue) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b.Value);
     public static bool operator !=(ApexInteger a, decimal? b) => !(a == b);
     public static decimal operator +(decimal? a, ApexInteger b) => ApexBoxing.V(a) + (decimal)(ApexInteger.V(b));
     public static decimal operator -(decimal? a, ApexInteger b) => ApexBoxing.V(a) - (decimal)(ApexInteger.V(b));
@@ -436,7 +436,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static bool operator >(decimal? a, ApexInteger b) => !(!a.HasValue || b is null) && a.Value > (decimal)(b.v);
     public static bool operator <=(decimal? a, ApexInteger b) => !(!a.HasValue || b is null) && a.Value <= (decimal)(b.v);
     public static bool operator >=(decimal? a, ApexInteger b) => !(!a.HasValue || b is null) && a.Value >= (decimal)(b.v);
-    public static bool operator ==(decimal? a, ApexInteger b) => (!a.HasValue || b is null) ? (!a.HasValue) && (b is null) : a.Value == (decimal)(b.v);
+    public static bool operator ==(decimal? a, ApexInteger b) => (!a.HasValue || b is null) ? (!a.HasValue) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a.Value);
     public static bool operator !=(decimal? a, ApexInteger b) => !(a == b);
     public static int operator ~(ApexInteger a) => ~V(a);
     public static int operator <<(ApexInteger a, int b) => V(a) << b;
@@ -676,7 +676,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static bool operator >(ApexLong a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) > b.v;
     public static bool operator <=(ApexLong a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) <= b.v;
     public static bool operator >=(ApexLong a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) >= b.v;
-    public static bool operator ==(ApexLong a, ApexDecimal b) => (a is null || b is null) ? (a is null) && (b is null) : (decimal)(a.v) == b.v;
+    public static bool operator ==(ApexLong a, ApexDecimal b) => (a is null || b is null) ? (a is null) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b.v);
     public static bool operator !=(ApexLong a, ApexDecimal b) => !(a == b);
     public static decimal operator +(ApexDecimal a, ApexLong b) => ApexDecimal.V(a) + (decimal)(ApexLong.V(b));
     public static decimal operator -(ApexDecimal a, ApexLong b) => ApexDecimal.V(a) - (decimal)(ApexLong.V(b));
@@ -687,7 +687,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static bool operator >(ApexDecimal a, ApexLong b) => !(a is null || b is null) && a.v > (decimal)(b.v);
     public static bool operator <=(ApexDecimal a, ApexLong b) => !(a is null || b is null) && a.v <= (decimal)(b.v);
     public static bool operator >=(ApexDecimal a, ApexLong b) => !(a is null || b is null) && a.v >= (decimal)(b.v);
-    public static bool operator ==(ApexDecimal a, ApexLong b) => (a is null || b is null) ? (a is null) && (b is null) : a.v == (decimal)(b.v);
+    public static bool operator ==(ApexDecimal a, ApexLong b) => (a is null || b is null) ? (a is null) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a.v);
     public static bool operator !=(ApexDecimal a, ApexLong b) => !(a == b);
     public static decimal operator +(ApexLong a, decimal b) => (decimal)(ApexLong.V(a)) + b;
     public static decimal operator -(ApexLong a, decimal b) => (decimal)(ApexLong.V(a)) - b;
@@ -698,7 +698,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static bool operator >(ApexLong a, decimal b) => !(a is null) && (decimal)(a.v) > b;
     public static bool operator <=(ApexLong a, decimal b) => !(a is null) && (decimal)(a.v) <= b;
     public static bool operator >=(ApexLong a, decimal b) => !(a is null) && (decimal)(a.v) >= b;
-    public static bool operator ==(ApexLong a, decimal b) => (a is null) ? (a is null) && (false) : (decimal)(a.v) == b;
+    public static bool operator ==(ApexLong a, decimal b) => (a is null) ? (a is null) && (false) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b);
     public static bool operator !=(ApexLong a, decimal b) => !(a == b);
     public static decimal operator +(decimal a, ApexLong b) => a + (decimal)(ApexLong.V(b));
     public static decimal operator -(decimal a, ApexLong b) => a - (decimal)(ApexLong.V(b));
@@ -709,7 +709,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static bool operator >(decimal a, ApexLong b) => !(b is null) && a > (decimal)(b.v);
     public static bool operator <=(decimal a, ApexLong b) => !(b is null) && a <= (decimal)(b.v);
     public static bool operator >=(decimal a, ApexLong b) => !(b is null) && a >= (decimal)(b.v);
-    public static bool operator ==(decimal a, ApexLong b) => (b is null) ? (false) && (b is null) : a == (decimal)(b.v);
+    public static bool operator ==(decimal a, ApexLong b) => (b is null) ? (false) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a);
     public static bool operator !=(decimal a, ApexLong b) => !(a == b);
     public static decimal operator +(ApexLong a, decimal? b) => (decimal)(ApexLong.V(a)) + ApexBoxing.V(b);
     public static decimal operator -(ApexLong a, decimal? b) => (decimal)(ApexLong.V(a)) - ApexBoxing.V(b);
@@ -720,7 +720,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static bool operator >(ApexLong a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) > b.Value;
     public static bool operator <=(ApexLong a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) <= b.Value;
     public static bool operator >=(ApexLong a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) >= b.Value;
-    public static bool operator ==(ApexLong a, decimal? b) => (a is null || !b.HasValue) ? (a is null) && (!b.HasValue) : (decimal)(a.v) == b.Value;
+    public static bool operator ==(ApexLong a, decimal? b) => (a is null || !b.HasValue) ? (a is null) && (!b.HasValue) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b.Value);
     public static bool operator !=(ApexLong a, decimal? b) => !(a == b);
     public static decimal operator +(decimal? a, ApexLong b) => ApexBoxing.V(a) + (decimal)(ApexLong.V(b));
     public static decimal operator -(decimal? a, ApexLong b) => ApexBoxing.V(a) - (decimal)(ApexLong.V(b));
@@ -731,7 +731,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static bool operator >(decimal? a, ApexLong b) => !(!a.HasValue || b is null) && a.Value > (decimal)(b.v);
     public static bool operator <=(decimal? a, ApexLong b) => !(!a.HasValue || b is null) && a.Value <= (decimal)(b.v);
     public static bool operator >=(decimal? a, ApexLong b) => !(!a.HasValue || b is null) && a.Value >= (decimal)(b.v);
-    public static bool operator ==(decimal? a, ApexLong b) => (!a.HasValue || b is null) ? (!a.HasValue) && (b is null) : a.Value == (decimal)(b.v);
+    public static bool operator ==(decimal? a, ApexLong b) => (!a.HasValue || b is null) ? (!a.HasValue) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a.Value);
     public static bool operator !=(decimal? a, ApexLong b) => !(a == b);
     public static long operator ~(ApexLong a) => ~V(a);
     public static long operator <<(ApexLong a, int b) => V(a) << b;
@@ -751,23 +751,23 @@ public sealed class ApexDecimal : ApexValue, IEquatable<ApexDecimal>, IComparabl
     public static implicit operator decimal?(ApexDecimal x) => x is null ? null : x.v;
     public static bool operator ==(ApexDecimal a, ApexDecimal b) => a is null || b is null ? a is null && b is null : a.v == b.v;
     public static bool operator !=(ApexDecimal a, ApexDecimal b) => !(a == b);
-    public static string operator +(string a, ApexDecimal b) => a + ApexBoxing.Text(b);
-    public static string operator +(ApexDecimal a, string b) => ApexBoxing.Text(a) + b;
+    public static string operator +(string a, ApexDecimal b) => a + (b is null ? "null" : DoubleDecimal.Text(b.v));
+    public static string operator +(ApexDecimal a, string b) => (a is null ? "null" : DoubleDecimal.Text(a.v)) + b;
     public bool Equals(ApexDecimal o) => this == o;
     public override bool Equals(object o) => o is ApexDecimal x ? this == x : o != null && v.Equals(ApexBoxing.Unbox(o));
     public override int GetHashCode() => v.GetHashCode();
     public override string ToString() => v.ToString();
     public int CompareTo(ApexDecimal o) => o is null ? 1 : v.CompareTo(o.v);
     public int CompareTo(object o) => o is null ? 1 : v.CompareTo((decimal)ApexBoxing.Unbox(o));
-    public static implicit operator ApexDecimal(ApexInteger x) => x is null ? null : new ApexDecimal((decimal)x.v);
-    public static implicit operator ApexDecimal(int x) => new ApexDecimal((decimal)x);
-    public static implicit operator ApexDecimal(int? x) => x.HasValue ? new ApexDecimal((decimal)x.Value) : null;
-    public static implicit operator ApexDecimal(ApexLong x) => x is null ? null : new ApexDecimal((decimal)x.v);
-    public static implicit operator ApexDecimal(long x) => new ApexDecimal((decimal)x);
-    public static implicit operator ApexDecimal(long? x) => x.HasValue ? new ApexDecimal((decimal)x.Value) : null;
-    public static implicit operator ApexDecimal(ApexDouble x) => x is null ? null : new ApexDecimal((decimal)x.v);
-    public static implicit operator ApexDecimal(double x) => new ApexDecimal((decimal)x);
-    public static implicit operator ApexDecimal(double? x) => x.HasValue ? new ApexDecimal((decimal)x.Value) : null;
+    public static implicit operator ApexDecimal(ApexInteger x) => x is null ? null : new ApexDecimal((decimal)(x.v));
+    public static implicit operator ApexDecimal(int x) => new ApexDecimal((decimal)(x));
+    public static implicit operator ApexDecimal(int? x) => x.HasValue ? new ApexDecimal((decimal)(x.Value)) : null;
+    public static implicit operator ApexDecimal(ApexLong x) => x is null ? null : new ApexDecimal((decimal)(x.v));
+    public static implicit operator ApexDecimal(long x) => new ApexDecimal((decimal)(x));
+    public static implicit operator ApexDecimal(long? x) => x.HasValue ? new ApexDecimal((decimal)(x.Value)) : null;
+    public static implicit operator ApexDecimal(ApexDouble x) => x is null ? null : new ApexDecimal(DoubleDecimal.From(x.v));
+    public static implicit operator ApexDecimal(double x) => new ApexDecimal(DoubleDecimal.From(x));
+    public static implicit operator ApexDecimal(double? x) => x.HasValue ? new ApexDecimal(DoubleDecimal.From(x.Value)) : null;
     public static ApexDecimal operator ++(ApexDecimal a) => new ApexDecimal(V(a) + 1);
     public static ApexDecimal operator --(ApexDecimal a) => new ApexDecimal(V(a) - 1);
     public static decimal operator -(ApexDecimal a) => -V(a);
@@ -1142,7 +1142,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static bool operator >(ApexDouble a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) > b.v;
     public static bool operator <=(ApexDouble a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) <= b.v;
     public static bool operator >=(ApexDouble a, ApexDecimal b) => !(a is null || b is null) && (decimal)(a.v) >= b.v;
-    public static bool operator ==(ApexDouble a, ApexDecimal b) => (a is null || b is null) ? (a is null) && (b is null) : (decimal)(a.v) == b.v;
+    public static bool operator ==(ApexDouble a, ApexDecimal b) => (a is null || b is null) ? (a is null) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b.v);
     public static bool operator !=(ApexDouble a, ApexDecimal b) => !(a == b);
     public static decimal operator +(ApexDecimal a, ApexDouble b) => ApexDecimal.V(a) + (decimal)(ApexDouble.V(b));
     public static decimal operator -(ApexDecimal a, ApexDouble b) => ApexDecimal.V(a) - (decimal)(ApexDouble.V(b));
@@ -1153,7 +1153,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static bool operator >(ApexDecimal a, ApexDouble b) => !(a is null || b is null) && a.v > (decimal)(b.v);
     public static bool operator <=(ApexDecimal a, ApexDouble b) => !(a is null || b is null) && a.v <= (decimal)(b.v);
     public static bool operator >=(ApexDecimal a, ApexDouble b) => !(a is null || b is null) && a.v >= (decimal)(b.v);
-    public static bool operator ==(ApexDecimal a, ApexDouble b) => (a is null || b is null) ? (a is null) && (b is null) : a.v == (decimal)(b.v);
+    public static bool operator ==(ApexDecimal a, ApexDouble b) => (a is null || b is null) ? (a is null) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a.v);
     public static bool operator !=(ApexDecimal a, ApexDouble b) => !(a == b);
     public static decimal operator +(ApexDouble a, decimal b) => (decimal)(ApexDouble.V(a)) + b;
     public static decimal operator -(ApexDouble a, decimal b) => (decimal)(ApexDouble.V(a)) - b;
@@ -1164,7 +1164,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static bool operator >(ApexDouble a, decimal b) => !(a is null) && (decimal)(a.v) > b;
     public static bool operator <=(ApexDouble a, decimal b) => !(a is null) && (decimal)(a.v) <= b;
     public static bool operator >=(ApexDouble a, decimal b) => !(a is null) && (decimal)(a.v) >= b;
-    public static bool operator ==(ApexDouble a, decimal b) => (a is null) ? (a is null) && (false) : (decimal)(a.v) == b;
+    public static bool operator ==(ApexDouble a, decimal b) => (a is null) ? (a is null) && (false) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b);
     public static bool operator !=(ApexDouble a, decimal b) => !(a == b);
     public static decimal operator +(decimal a, ApexDouble b) => a + (decimal)(ApexDouble.V(b));
     public static decimal operator -(decimal a, ApexDouble b) => a - (decimal)(ApexDouble.V(b));
@@ -1175,7 +1175,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static bool operator >(decimal a, ApexDouble b) => !(b is null) && a > (decimal)(b.v);
     public static bool operator <=(decimal a, ApexDouble b) => !(b is null) && a <= (decimal)(b.v);
     public static bool operator >=(decimal a, ApexDouble b) => !(b is null) && a >= (decimal)(b.v);
-    public static bool operator ==(decimal a, ApexDouble b) => (b is null) ? (false) && (b is null) : a == (decimal)(b.v);
+    public static bool operator ==(decimal a, ApexDouble b) => (b is null) ? (false) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a);
     public static bool operator !=(decimal a, ApexDouble b) => !(a == b);
     public static decimal operator +(ApexDouble a, decimal? b) => (decimal)(ApexDouble.V(a)) + ApexBoxing.V(b);
     public static decimal operator -(ApexDouble a, decimal? b) => (decimal)(ApexDouble.V(a)) - ApexBoxing.V(b);
@@ -1186,7 +1186,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static bool operator >(ApexDouble a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) > b.Value;
     public static bool operator <=(ApexDouble a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) <= b.Value;
     public static bool operator >=(ApexDouble a, decimal? b) => !(a is null || !b.HasValue) && (decimal)(a.v) >= b.Value;
-    public static bool operator ==(ApexDouble a, decimal? b) => (a is null || !b.HasValue) ? (a is null) && (!b.HasValue) : (decimal)(a.v) == b.Value;
+    public static bool operator ==(ApexDouble a, decimal? b) => (a is null || !b.HasValue) ? (a is null) && (!b.HasValue) : Apex.ApexSharp.Extensions.ApexEquals.Same(a.v, b.Value);
     public static bool operator !=(ApexDouble a, decimal? b) => !(a == b);
     public static decimal operator +(decimal? a, ApexDouble b) => ApexBoxing.V(a) + (decimal)(ApexDouble.V(b));
     public static decimal operator -(decimal? a, ApexDouble b) => ApexBoxing.V(a) - (decimal)(ApexDouble.V(b));
@@ -1197,7 +1197,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static bool operator >(decimal? a, ApexDouble b) => !(!a.HasValue || b is null) && a.Value > (decimal)(b.v);
     public static bool operator <=(decimal? a, ApexDouble b) => !(!a.HasValue || b is null) && a.Value <= (decimal)(b.v);
     public static bool operator >=(decimal? a, ApexDouble b) => !(!a.HasValue || b is null) && a.Value >= (decimal)(b.v);
-    public static bool operator ==(decimal? a, ApexDouble b) => (!a.HasValue || b is null) ? (!a.HasValue) && (b is null) : a.Value == (decimal)(b.v);
+    public static bool operator ==(decimal? a, ApexDouble b) => (!a.HasValue || b is null) ? (!a.HasValue) && (b is null) : Apex.ApexSharp.Extensions.ApexEquals.Same(b.v, a.Value);
     public static bool operator !=(decimal? a, ApexDouble b) => !(a == b);
 }
 
@@ -1272,15 +1272,15 @@ public static partial class ApexBoxing
     public static decimal? Switch(ApexDecimal o) => o;
     public static decimal Switch(decimal o) => o;
     public static object Box(ApexDecimal o) => o?.Raw;
-    public static ApexDecimal ToDecimal(int o) => new ApexDecimal((decimal)o);
-    public static ApexDecimal ToDecimal(int? o) => o.HasValue ? new ApexDecimal((decimal)o.Value) : null;
-    public static ApexDecimal ToDecimal(ApexInteger o) => o is null ? null : new ApexDecimal((decimal)o.v);
-    public static ApexDecimal ToDecimal(long o) => new ApexDecimal((decimal)o);
-    public static ApexDecimal ToDecimal(long? o) => o.HasValue ? new ApexDecimal((decimal)o.Value) : null;
-    public static ApexDecimal ToDecimal(ApexLong o) => o is null ? null : new ApexDecimal((decimal)o.v);
-    public static ApexDecimal ToDecimal(double o) => new ApexDecimal((decimal)o);
-    public static ApexDecimal ToDecimal(double? o) => o.HasValue ? new ApexDecimal((decimal)o.Value) : null;
-    public static ApexDecimal ToDecimal(ApexDouble o) => o is null ? null : new ApexDecimal((decimal)o.v);
+    public static ApexDecimal ToDecimal(int o) => new ApexDecimal((decimal)(o));
+    public static ApexDecimal ToDecimal(int? o) => o.HasValue ? new ApexDecimal((decimal)(o.Value)) : null;
+    public static ApexDecimal ToDecimal(ApexInteger o) => o is null ? null : new ApexDecimal((decimal)(o.v));
+    public static ApexDecimal ToDecimal(long o) => new ApexDecimal((decimal)(o));
+    public static ApexDecimal ToDecimal(long? o) => o.HasValue ? new ApexDecimal((decimal)(o.Value)) : null;
+    public static ApexDecimal ToDecimal(ApexLong o) => o is null ? null : new ApexDecimal((decimal)(o.v));
+    public static ApexDecimal ToDecimal(double o) => new ApexDecimal(DoubleDecimal.From(o));
+    public static ApexDecimal ToDecimal(double? o) => o.HasValue ? new ApexDecimal(DoubleDecimal.From(o.Value)) : null;
+    public static ApexDecimal ToDecimal(ApexDouble o) => o is null ? null : new ApexDecimal(DoubleDecimal.From(o.v));
     public static ApexDouble ToDouble(object o) => (ApexDouble)Wrap(o, typeof(ApexDouble));
     public static ApexDouble ToDouble(ApexDouble o) => o;
     public static ApexDouble ToDouble(double o) => o;
@@ -1341,7 +1341,7 @@ public static partial class ApexValueExtensions
     public static string toString(this ApexLong value) => ApexLong.V(value).ToString();
     public static int hashCode(this ApexLong value) => ApexHash.Of(ApexLong.V(value));
     public static bool equals(this ApexLong value, object other) => ApexLong.V(value).Equals(ApexBoxing.Unbox(other));
-    public static string toString(this ApexDecimal value) => ApexDecimal.V(value).ToString();
+    public static string toString(this ApexDecimal value) => DoubleDecimal.Text(ApexDecimal.V(value));
     public static int hashCode(this ApexDecimal value) => ApexHash.Of(ApexDecimal.V(value));
     public static bool equals(this ApexDecimal value, object other) => ApexDecimal.V(value).Equals(ApexBoxing.Unbox(other));
     public static string toString(this ApexDouble value) => ApexDouble.V(value).ToString();
@@ -1381,7 +1381,7 @@ public static partial class ApexMath
     public static double floor(decimal value) => Math.floor(value);
     public static double ceil(double value) => Math.ceil(value);
     public static double ceil(decimal value) => Math.ceil(value);
-    public static double round(double value) => Math.round(value);
+    public static int round(double value) => (int)Math.round(value);
     public static int round(decimal value) => Math.round(value);
     public static double random() => Math.random();
     public static double sqrt(double value) => Math.sqrt(value);
@@ -1622,9 +1622,9 @@ public static partial class ApexMath
     public static double ceil(ApexLong a) => Math.ceil((double)ApexLong.V(a));
     public static double ceil(ApexDouble a) => Math.ceil((double)ApexDouble.V(a));
     public static double ceil(ApexDecimal a) => Math.ceil((decimal)ApexDecimal.V(a));
-    public static double round(ApexInteger a) => Math.round((double)ApexInteger.V(a));
-    public static double round(ApexLong a) => Math.round((double)ApexLong.V(a));
-    public static double round(ApexDouble a) => Math.round((double)ApexDouble.V(a));
+    public static int round(ApexInteger a) => (int)Math.round((double)ApexInteger.V(a));
+    public static int round(ApexLong a) => (int)Math.round((double)ApexLong.V(a));
+    public static int round(ApexDouble a) => (int)Math.round((double)ApexDouble.V(a));
     public static int round(ApexDecimal a) => Math.round((decimal)ApexDecimal.V(a));
     public static double sqrt(ApexInteger a) => Math.sqrt((double)ApexInteger.V(a));
     public static double sqrt(ApexLong a) => Math.sqrt((double)ApexLong.V(a));

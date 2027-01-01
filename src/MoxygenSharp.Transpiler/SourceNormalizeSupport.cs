@@ -11,11 +11,16 @@ internal static class SourceNormalizeSupport
     [ThreadStatic] private static string prefix;
     [ThreadStatic] private static HashSet<string> ownTypes;
     [ThreadStatic] private static HashSet<string> ownObjects;
+    [ThreadStatic] private static bool userSoql;
+    [ThreadStatic] private static bool userStatusCode;
 
     public static void Begin(string dir, IEnumerable<string> classFiles, IEnumerable<string> roots, string ns)
     {
         End();
         if (ns == "Moxygen") return;
+        var names = classFiles.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        userSoql = names.Contains("Soql");
+        userStatusCode = names.Contains("StatusCode");
         var found = FindNamespace(dir);
         if (string.IsNullOrEmpty(found) || !Regex.IsMatch(found, @"^[A-Za-z]\w*$")) return;
         prefix = found;
@@ -29,9 +34,12 @@ internal static class SourceNormalizeSupport
             }
     }
 
+    public static string Prefix => prefix;
+
     public static void End()
     {
         prefix = null;
+        userSoql = userStatusCode = false;
         ownTypes = null;
         ownObjects = null;
     }
@@ -67,10 +75,23 @@ internal static class SourceNormalizeSupport
     private static readonly Regex Query = new(@"\[\s*(?:select|find)\b", I);
 
 
+    private static readonly Regex FlowKeyword = new(@"(?<![\w.@])(for|while|if|else|try|catch|finally|return)\b(?=\s*[({\w])", I);
+    private static readonly Regex DoublePlus = new(@"(?<=(?<![+])\+)\s+\+(?![+=])", I);
+    private static readonly Regex SettingCall = new(@"(?<=__(?:c|mdt)\s*\.\s*)(getAll|getInstance|getValues|getOrgDefaults)(?=\s*\()", I);
+    private static readonly Regex BareToString = new(@"(?<![\w.@])toString(?=\s*\(\s*\))", I);
+    private static readonly Regex StatusType = new(@"(?<![\w.@])(?:System\s*\.\s*)?StatusCode(?=\s*,\s*[\w.<>]+\s*>|\s*(?:>(?!=)|\[\s*\]|[A-Za-z_]\w*\s*(?:=(?!=)|[;,):{])))", I);
+    private static readonly Regex SoqlName = new(@"(?<![\w.@])Soql\b", I);
+    private static readonly Regex StaticCast = new(@"\(\s*(?:System\s*\.\s*)?(?:JSON|Math|Limits|Crypto|UserInfo|Database)\s*\)\s*(?=[A-Za-z_][\w.]*\s*[;,)])", I);
+
+    private static readonly Regex QualifiedArray = new(@"(?<![\w.])(?<t>[A-Za-z_]\w*\.\w+)\s*\[\s*\](?=\s+[A-Za-z_]\w*\s*[=;,):{])", I);
+
+    private static readonly Regex EmptyArgs = new(@"(?<=\()\s*\n\s*\)", I);
+
     public static string Apply(string apex, string ns)
     {
         if (ns == "Moxygen" || string.IsNullOrEmpty(apex)) return apex;
         if (prefix != null) apex = StripNamespace(apex);
+        apex = ComponentSupport.Rewrite(apex);
 
         var masked = SourceScanner.Mask(apex, false);
         var queries = new List<(int S, int E)>();
@@ -128,6 +149,44 @@ internal static class SourceNormalizeSupport
             var b = SourceScanner.PrevNonSpace(masked, m.Index - 1);
             return b >= 0 && masked[b] is '=' or '(' or ',' ? "" : null;
         });
+        Each(FlowKeyword, m =>
+        {
+            if (m.Value == m.Value.ToLowerInvariant()) return null;
+            var a = SourceScanner.NextNonSpace(masked, m.Index + m.Length);
+            var b = Before(m);
+            if (b is not (';' or '{' or '}' or ')') && !Regex.IsMatch(masked.Substring(Math.Max(0, m.Index - 12), Math.Min(12, m.Index)), @"\b(else|do)\s+$", RegexOptions.IgnoreCase)) return null;
+            var w = m.Value.ToLowerInvariant();
+            if (w is "for" or "while" or "if" or "catch" && masked[a] != '(') return null;
+            if (w is "try" or "finally" && masked[a] != '{') return null;
+            return w;
+        });
+        Each(DoublePlus, _ => "");
+        // The parser rejects an empty argument list that spans lines.
+        Each(EmptyArgs, m => ") " + new string('\n', m.Value.Count(c => c == '\n')));
+        Each(QualifiedArray, m => "List<" + m.Groups["t"].Value + ">");
+        Each(SettingCall, m => new[] { "getAll", "getInstance", "getValues", "getOrgDefaults" }.First(n => n.Equals(m.Value, StringComparison.OrdinalIgnoreCase)));
+        Each(BareToString, m =>
+        {
+            var b = SourceScanner.PrevNonSpace(masked, m.Index - 1);
+            if (b < 0) return null;
+            var head = masked.Substring(Math.Max(0, b - 12), Math.Min(13, b + 1));
+            if (SourceScanner.IsIdent(masked[b]) || masked[b] is '>' or ']') return Regex.IsMatch(head, @"\breturn$", RegexOptions.IgnoreCase) ? "this.toString" : null;
+            return "this.toString";
+        });
+        if (!userStatusCode && apex.Contains("StatusCode", StringComparison.OrdinalIgnoreCase) && !Regex.IsMatch(masked, @"\b(class|enum)\s+StatusCode\b", RegexOptions.IgnoreCase))
+            Each(StatusType, m => masked[SourceScanner.NextNonSpace(masked, m.Index + m.Length)] is '>' or ',' ? (Before(m) == '<' ? "String" : null) : Before(m) is not (';' or '{' or '}' or '(' or ',' or '<') && !Regex.IsMatch(masked.Substring(Math.Max(0, m.Index - 20), Math.Min(20, m.Index)), @"\b(public|private|protected|global|static|final|transient|virtual|override|abstract|webservice)\s+$", RegexOptions.IgnoreCase) ? null : Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(20, masked.Length - m.Index - m.Length)), @"^\s+(instanceof|in)\b", RegexOptions.IgnoreCase) ? null : "String");
+        if (userSoql) Each(SoqlName, m =>
+        {
+            // A variable spelled differently, such as `String soql`, keeps its own name.
+            if (m.Value == "Soql") return "Soql_user";
+            var b = SourceScanner.PrevNonSpace(masked, m.Index - 1);
+            var head = masked.Substring(Math.Max(0, b - 12), Math.Min(13, b + 1));
+            var a = SourceScanner.NextNonSpace(masked, m.Index + m.Length);
+            var c = a < masked.Length ? masked[a] : ' ';
+            var type = Regex.IsMatch(head, @"\b(new|class|extends|instanceof)$", RegexOptions.IgnoreCase) || SourceScanner.IsIdent(c) || c == '>' || (Before(m) == ',' && c == ',');
+            return type ? "Soql_user" : null;
+        });
+        Each(StaticCast, m => Before(m) is '=' or '(' or ',' or '?' or ':' ? "(ApexStaticCast)" : null);
         if (edits.Count == 0) return apex;
         return SourceScanner.Apply(apex, edits.DistinctBy(e => e.Item1).ToList());
     }

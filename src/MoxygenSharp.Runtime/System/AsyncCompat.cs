@@ -88,6 +88,8 @@ internal static class AsyncCompat
         var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(batch), jobName, cron);
         AsyncRuntime.TrackedCronTriggers.Last().NextFireTime = fire;
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
+        // A batch scheduled from a job that Test.stopTest() is running stays queued.
+        if (Test.Running && AsyncRuntime.Draining) return triggerId;
         AsyncRuntime.Enqueue(jobId, () => Database.executeBatch(batch, scope));
         return triggerId;
     }

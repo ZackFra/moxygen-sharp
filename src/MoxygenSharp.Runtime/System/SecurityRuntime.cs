@@ -187,11 +187,11 @@ public static partial class SecurityRuntime
     private static SObject User => current == null ? null : Stored(current.Id) ?? current;
 
     internal static ID UserId => current?.Id ?? DefaultUserId;
-    internal static ID ProfileId => current == null ? AdminProfileId : DataCompatRuntime.AsId(User.get("ProfileId"));
-    internal static ID RoleId => current == null ? DefaultRoleId : DataCompatRuntime.AsId(User.get("UserRoleId"));
+    internal static ID ProfileId => current == null ? AdminProfileId : DataCompatRuntime.AsId(User.Peek("ProfileId"));
+    internal static ID RoleId => current == null ? DefaultRoleId : DataCompatRuntime.AsId(User.Peek("UserRoleId"));
 
     internal static string UserText(string field, string fallback, string missing = null) =>
-        current == null ? fallback : Convert.ToString(User.get(field)) is { Length: > 0 } text ? text : missing;
+        current == null ? fallback : Convert.ToString(User.Peek(field)) is { Length: > 0 } text ? text : missing;
 
     internal static string UserName()
     {
@@ -202,12 +202,21 @@ public static partial class SecurityRuntime
     }
 
     // The in-memory engine reads describe flags and must see system-mode values.
+    // Its reads of fields a query left out are exempt from the unqueried-field check.
+    internal static bool InEngine => engineDepth > 0;
+    private static int engineDepth;
+
     public static Func<A, B, R> Engine<A, B, R>(Func<A, B, R> handler) => (a, b) =>
     {
-        if (current == null) return handler(a, b);
-        suspended++;
-        try { return handler(a, b); }
-        finally { suspended--; }
+        engineDepth++;
+        try
+        {
+            if (current == null) return handler(a, b);
+            suspended++;
+            try { return handler(a, b); }
+            finally { suspended--; }
+        }
+        finally { engineDepth--; }
     };
 
     // ---------- Seeding ----------
@@ -246,6 +255,7 @@ public static partial class SecurityRuntime
         };
         profiles.Add(Find("P:" + MarketingProfile) ?? StandardDefinition(MarketingProfile));
         profiles.AddRange(Definitions.Values.Where(d => d.IsProfile && !profiles.Any(p => Same(p.Name, d.Name))).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase));
+        if (Find("P:Read Only") == null) profiles.Add(new Definition { Name = "Read Only", Label = "Read Only", IsProfile = true });
         var sets = Definitions.Values.Where(d => !d.IsProfile).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
         var ids = new Dictionary<string, int>();

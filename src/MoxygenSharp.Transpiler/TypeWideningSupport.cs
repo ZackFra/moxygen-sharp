@@ -109,6 +109,14 @@ internal static class TypeWideningSupport
         while (end < s.Length)
         {
             var c = s[end];
+            if (char.IsWhiteSpace(c))
+            {
+                var n = SourceScanner.NextNonSpace(s, end);
+                if (n >= s.Length || s[n] != '(' || s[end - 1] == ')') break;
+                end = n;
+                c = s[end];
+            }
+
             if (c is '(' or '[')
             {
                 var close = SourceScanner.FindClose(s, end);

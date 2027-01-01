@@ -155,6 +155,8 @@ public partial class Blob
     public static Blob valueOf(byte[] value) => new(value);
     public byte[] bytes() => data;
     public int size() => data.Length;
+    public override bool Equals(object obj) => obj is Blob other && data.AsSpan().SequenceEqual(other.data);
+    public override int GetHashCode() { var h = new HashCode(); h.AddBytes(data); return h.ToHashCode(); }
     public override string ToString() => global::System.Text.Encoding.UTF8.GetString(data);
     public string toString()
     {
@@ -169,8 +171,9 @@ public static class EncodingUtil
     public static Blob base64Decode(string input)
     {
         var text = string.Concat((input ?? string.Empty).Where(c => !char.IsWhiteSpace(c)));
-        // Apex accepts unpadded input and drops a dangling final character.
-        if (!text.EndsWith('=') && text.Length % 4 != 0)
+        // Apex ignores padding wherever it appears, accepts unpadded input and drops a dangling final character.
+        text = text.Replace("=", "");
+        if (text.Length % 4 != 0)
             text = text.Length % 4 == 1 ? text.Substring(0, text.Length - 1) : text.PadRight(text.Length + 4 - text.Length % 4, '=');
         return new(Convert.FromBase64String(text));
     }

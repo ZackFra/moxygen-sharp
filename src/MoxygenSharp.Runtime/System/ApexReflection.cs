@@ -108,7 +108,9 @@ public static class ApexReflection
         if (name.Contains('<')) return Generic(name);
         if (Primitives.TryGetValue(name, out var p)) return new Type(p.Type, p.Name);
 
+        name = ProjectNamespace.Local(name);
         var dot = name.IndexOf('.');
+        if (dot > 0 && ProjectNamespace.Is(name.Substring(0, dot))) return User(name.Substring(dot + 1)) ?? RecordType(name.Substring(dot + 1));
         if (dot < 0) return User(name) ?? RecordType(name) ?? Schema(name) ?? SystemType(name);
 
         var outer = name.Substring(0, dot);
@@ -122,6 +124,7 @@ public static class ApexReflection
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         if (string.IsNullOrEmpty(namespaceName)) return ForName(name);
+        if (ProjectNamespace.Is(namespaceName)) return User(name) ?? RecordType(name);
         if (Eq(namespaceName, "Schema")) return Schema(name);
         if (Eq(namespaceName, "System")) return SystemType(name);
         return Nested(namespaceName, name);
@@ -163,6 +166,7 @@ public partial class Type
         type.DeclaringType?.Name == "MoxygenFlowInterviews" ? (type.IsDefined(typeof(MissingFlowAttribute), false) ? "Flow.Interview" : "Flow.Interview." + type.Name) :
         type.DeclaringType == typeof(Database) ? "Database." + type.Name :
         type.Assembly == typeof(Type).Assembly && typeof(Exception).IsAssignableFrom(type) ? ApexExceptions.TypeName(type) :
+        type.IsGenericType && type.Assembly == typeof(Type).Assembly && type.GetGenericTypeDefinition() is var def && (def == typeof(List<>) || def == typeof(Set<>) || def == typeof(Map<,>)) ? ApexCovariance.Name(type) :
         type.IsNested && type.Assembly != typeof(Type).Assembly ? ApexExceptions.QualifiedName(type) : type.Name;
 
     internal object Construct()

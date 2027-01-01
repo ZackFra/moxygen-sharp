@@ -211,6 +211,8 @@ public class OrgLimit
     }
 
     public string getName() => name;
+
+    public string MxName() => getName();
     public int getLimit() => limit;
     public int getValue() => used?.Invoke() ?? 0;
 }

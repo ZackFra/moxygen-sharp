@@ -22,6 +22,7 @@ public static class Reports
     {
         private string vName;
         public string getName() => vName;
+        public string MxName() => getName();
         public void setName(string value) => vName = value;
         private string vLabel;
         public string getLabel() => vLabel;
@@ -70,6 +71,7 @@ public static class Reports
         public void setId(ID value) => vId = value;
         private string vName;
         public string getName() => vName;
+        public string MxName() => getName();
         public void setName(string value) => vName = value;
         private string vDeveloperName;
         public string getDeveloperName() => vDeveloperName;

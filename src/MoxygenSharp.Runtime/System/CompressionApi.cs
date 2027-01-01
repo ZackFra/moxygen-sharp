@@ -33,6 +33,8 @@ public static class Compression
         }
 
         public string getName() => name;
+
+        public string MxName() => getName();
         public string getComment() => comment;
         public long getCompressedSize() => compressed;
         public long getUncompressedSize() => uncompressed;

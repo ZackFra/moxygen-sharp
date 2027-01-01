@@ -9,19 +9,19 @@ public partial class Account : SObject
     public Address ShippingAddress => Address.FromRecord(this, "Shipping");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Account");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public int? NumberOfEmployees { get => get("NumberOfEmployees") as int? ?? (get("NumberOfEmployees") == null ? null : Convert.ToInt32(get("NumberOfEmployees"))); set => put("NumberOfEmployees", value); }
     public decimal? AnnualRevenue { get => get("AnnualRevenue") == null ? null : Convert.ToDecimal(get("AnnualRevenue")); set => put("AnnualRevenue", value); }
     public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
-    public new string Type { get => get("Type") as string; set => put("Type", value); }
-    public string Industry { get => get("Industry") as string; set => put("Industry", value); }
-    public string Website { get => get("Website") as string; set => put("Website", value); }
-    public string BillingCity { get => get("BillingCity") as string; set => put("BillingCity", value); }
-    public string BillingState { get => get("BillingState") as string; set => put("BillingState", value); }
-    public string BillingCountry { get => get("BillingCountry") as string; set => put("BillingCountry", value); }
-    public string ShippingCity { get => get("ShippingCity") as string; set => put("ShippingCity", value); }
-    public string AccountNumber { get => get("AccountNumber") as string; set => put("AccountNumber", value); }
-    public string Fax { get => get("Fax") as string; set => put("Fax", value); }
+    public new string Type { get => TextField("Type"); set => put("Type", value); }
+    public string Industry { get => TextField("Industry"); set => put("Industry", value); }
+    public string Website { get => TextField("Website"); set => put("Website", value); }
+    public string BillingCity { get => TextField("BillingCity"); set => put("BillingCity", value); }
+    public string BillingState { get => TextField("BillingState"); set => put("BillingState", value); }
+    public string BillingCountry { get => TextField("BillingCountry"); set => put("BillingCountry", value); }
+    public string ShippingCity { get => TextField("ShippingCity"); set => put("ShippingCity", value); }
+    public string AccountNumber { get => TextField("AccountNumber"); set => put("AccountNumber", value); }
+    public string Fax { get => TextField("Fax"); set => put("Fax", value); }
     public SObject Parent { get => getSObject("Parent"); set => AssignParent("Parent", value); }
     public Apex.System.List<Contact> Contacts => CastChildren<Contact>(getSObjects("Contacts"));
     public Apex.System.List<Opportunity> Opportunities => CastChildren<Opportunity>(getSObjects("Opportunities"));
@@ -51,13 +51,13 @@ public partial class Contact : SObject
     public Address OtherAddress => Address.FromRecord(this, "Other");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Contact");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string LastName { get => get("LastName") as string; set => put("LastName", value); }
-    public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
-    public new string Email { get => get("Email") as string; set => put("Email", value); }
+    public new string LastName { get => TextField("LastName"); set => put("LastName", value); }
+    public new string FirstName { get => TextField("FirstName"); set => put("FirstName", value); }
+    public new string Email { get => TextField("Email"); set => put("Email", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
-    public new string Phone { get => get("Phone") as string; set => put("Phone", value); }
-    public string Title { get => get("Title") as string; set => put("Title", value); }
-    public string MailingCity { get => get("MailingCity") as string; set => put("MailingCity", value); }
+    public new string Phone { get => TextField("Phone"); set => put("Phone", value); }
+    public string Title { get => TextField("Title"); set => put("Title", value); }
+    public string MailingCity { get => TextField("MailingCity"); set => put("MailingCity", value); }
     public bool? HasOptedOutOfEmail
     {
         get
@@ -76,9 +76,9 @@ public partial class Opportunity : SObject
     public Opportunity() : base("Opportunity") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Opportunity");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
-    public string StageName { get => get("StageName") as string; set => put("StageName", value); }
+    public string StageName { get => TextField("StageName"); set => put("StageName", value); }
     public Date CloseDate { get => get("CloseDate") as Date; set => put("CloseDate", value); }
     public decimal? Amount { get => get("Amount") == null ? null : Convert.ToDecimal(get("Amount")); set => put("Amount", value); }
     public decimal? Probability { get => get("Probability") == null ? null : Convert.ToDecimal(get("Probability")); set => put("Probability", value); }
@@ -92,12 +92,12 @@ public partial class Lead : SObject
     public Address Address => Apex.System.Address.FromRecord(this, "");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Lead");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
-    public new string LastName { get => get("LastName") as string; set => put("LastName", value); }
-    public string Company { get => get("Company") as string; set => put("Company", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
-    public new string Email { get => get("Email") as string; set => put("Email", value); }
-    public new string Phone { get => get("Phone") as string; set => put("Phone", value); }
+    public new string FirstName { get => TextField("FirstName"); set => put("FirstName", value); }
+    public new string LastName { get => TextField("LastName"); set => put("LastName", value); }
+    public string Company { get => TextField("Company"); set => put("Company", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
+    public new string Email { get => TextField("Email"); set => put("Email", value); }
+    public new string Phone { get => TextField("Phone"); set => put("Phone", value); }
     public bool? IsConverted
     {
         get
@@ -132,13 +132,13 @@ public partial class Case : SObject
     public Case() : base("Case") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Case");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Subject { get => TextField("Subject"); set => put("Subject", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public ID ContactId { get => get("ContactId") as ID; set => put("ContactId", value); }
-    public string Origin { get => get("Origin") as string; set => put("Origin", value); }
-    public string CaseNumber { get => get("CaseNumber") as string; set => put("CaseNumber", value); }
-    public new string Type { get => get("Type") as string; set => put("Type", value); }
+    public string Origin { get => TextField("Origin"); set => put("Origin", value); }
+    public string CaseNumber { get => TextField("CaseNumber"); set => put("CaseNumber", value); }
+    public new string Type { get => TextField("Type"); set => put("Type", value); }
     public SObject Account { get => getSObject("Account"); set => AssignParent("Account", value); }
     public SObject Contact { get => getSObject("Contact"); set => AssignParent("Contact", value); }
 }
@@ -149,19 +149,19 @@ public partial class User : SObject
     public Address Address => Apex.System.Address.FromRecord(this, "");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("User");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
-    public new string LastName { get => get("LastName") as string; set => put("LastName", value); }
-    public string Username { get => get("Username") as string; set => put("Username", value); }
-    public new string Email { get => get("Email") as string; set => put("Email", value); }
-    public string Alias { get => get("Alias") as string; set => put("Alias", value); }
-    public string TimeZoneSidKey { get => get("TimeZoneSidKey") as string; set => put("TimeZoneSidKey", value); }
-    public string LocaleSidKey { get => get("LocaleSidKey") as string; set => put("LocaleSidKey", value); }
-    public string EmailEncodingKey { get => get("EmailEncodingKey") as string; set => put("EmailEncodingKey", value); }
-    public string LanguageLocaleKey { get => get("LanguageLocaleKey") as string; set => put("LanguageLocaleKey", value); }
+    public new string FirstName { get => TextField("FirstName"); set => put("FirstName", value); }
+    public new string LastName { get => TextField("LastName"); set => put("LastName", value); }
+    public string Username { get => TextField("Username"); set => put("Username", value); }
+    public new string Email { get => TextField("Email"); set => put("Email", value); }
+    public string Alias { get => TextField("Alias"); set => put("Alias", value); }
+    public string TimeZoneSidKey { get => TextField("TimeZoneSidKey"); set => put("TimeZoneSidKey", value); }
+    public string LocaleSidKey { get => TextField("LocaleSidKey"); set => put("LocaleSidKey", value); }
+    public string EmailEncodingKey { get => TextField("EmailEncodingKey"); set => put("EmailEncodingKey", value); }
+    public string LanguageLocaleKey { get => TextField("LanguageLocaleKey"); set => put("LanguageLocaleKey", value); }
     public ID ProfileId { get => get("ProfileId") as ID; set => put("ProfileId", value); }
     public ID UserRoleId { get => get("UserRoleId") as ID; set => put("UserRoleId", value); }
     public ID ManagerId { get => get("ManagerId") as ID; set => put("ManagerId", value); }
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
 }
 
@@ -178,12 +178,12 @@ public partial class Task : SObject
     public Task() : base("Task") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Task");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
+    public new string Subject { get => TextField("Subject"); set => put("Subject", value); }
     public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
     public ID WhoId { get => get("WhoId") as ID; set => put("WhoId", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
-    public string Priority { get => get("Priority") as string; set => put("Priority", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
+    public string Priority { get => TextField("Priority"); set => put("Priority", value); }
     public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
     public SObject What { get => getSObject("What"); set => AssignParent("What", value); }
     public SObject Who { get => getSObject("Who"); set => AssignParent("Who", value); }
@@ -196,7 +196,7 @@ public partial class Event : SObject
     public Event() : base("Event") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Event");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
+    public new string Subject { get => TextField("Subject"); set => put("Subject", value); }
     public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
     public ID WhoId { get => get("WhoId") as ID; set => put("WhoId", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
@@ -213,16 +213,16 @@ public partial class Product2 : SObject
     public Product2() : base("Product2") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Product2");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
-    public string ProductCode { get => get("ProductCode") as string; set => put("ProductCode", value); }
+    public string ProductCode { get => TextField("ProductCode"); set => put("ProductCode", value); }
 }
 public partial class Pricebook2 : SObject
 {
     public Pricebook2() : base("Pricebook2") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Pricebook2");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
     public bool? IsStandard { get => get("IsStandard") as bool?; set => put("IsStandard", value); }
 }
@@ -256,8 +256,8 @@ public partial class ContentDocumentLink : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID ContentDocumentId { get => get("ContentDocumentId") as ID; set => put("ContentDocumentId", value); }
     public ID LinkedEntityId { get => get("LinkedEntityId") as ID; set => put("LinkedEntityId", value); }
-    public string ShareType { get => get("ShareType") as string; set => put("ShareType", value); }
-    public string Visibility { get => get("Visibility") as string; set => put("Visibility", value); }
+    public string ShareType { get => TextField("ShareType"); set => put("ShareType", value); }
+    public string Visibility { get => TextField("Visibility"); set => put("Visibility", value); }
 }
 public partial class Order : SObject
 {
@@ -266,9 +266,9 @@ public partial class Order : SObject
     public Address ShippingAddress => Address.FromRecord(this, "Shipping");
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Order");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
-    public string Status { get => get("Status") as string; set => put("Status", value); }
+    public string Status { get => TextField("Status"); set => put("Status", value); }
     public Date EffectiveDate { get => get("EffectiveDate") as Date; set => put("EffectiveDate", value); }
     public ID Pricebook2Id { get => get("Pricebook2Id") as ID; set => put("Pricebook2Id", value); }
 }
@@ -289,15 +289,15 @@ public partial class CaseComment : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CaseComment");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
-    public string CommentBody { get => get("CommentBody") as string; set => put("CommentBody", value); }
+    public string CommentBody { get => TextField("CommentBody"); set => put("CommentBody", value); }
 }
 public partial class Note : SObject
 {
     public Note() : base("Note") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Note");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public string Title { get => get("Title") as string; set => put("Title", value); }
-    public string Body { get => get("Body") as string; set => put("Body", value); }
+    public string Title { get => TextField("Title"); set => put("Title", value); }
+    public string Body { get => TextField("Body"); set => put("Body", value); }
     public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
 }
 public partial class FeedItem : SObject
@@ -306,20 +306,20 @@ public partial class FeedItem : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("FeedItem");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
-    public string Body { get => get("Body") as string; set => put("Body", value); }
-    public string Type { get => get("Type") as string; set => put("Type", value); }
+    public string Body { get => TextField("Body"); set => put("Body", value); }
+    public string Type { get => TextField("Type"); set => put("Type", value); }
 }
 public partial class Asset : SObject
 {
     public Asset() : base("Asset") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Asset");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public ID ContactId { get => get("ContactId") as ID; set => put("ContactId", value); }
     public ID Product2Id { get => get("Product2Id") as ID; set => put("Product2Id", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
-    public string SerialNumber { get => get("SerialNumber") as string; set => put("SerialNumber", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
+    public string SerialNumber { get => TextField("SerialNumber"); set => put("SerialNumber", value); }
 }
 public partial class Contract : SObject
 {
@@ -327,7 +327,7 @@ public partial class Contract : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Contract");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public Date StartDate { get => get("StartDate") as Date; set => put("StartDate", value); }
     public int ContractTerm { get => get("ContractTerm") == null ? 0 : Convert.ToInt32(get("ContractTerm")); set => put("ContractTerm", value); }
 }
@@ -336,12 +336,12 @@ public partial class RecordType : SObject
     public RecordType() : base("RecordType") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("RecordType");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
-    public string SobjectType { get => get("SobjectType") as string; set => put("SobjectType", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
+    public string SobjectType { get => TextField("SobjectType"); set => put("SobjectType", value); }
     public bool? IsActive { get => AsBool(get("IsActive")); set => put("IsActive", value); }
-    public new string Description { get => get("Description") as string; set => put("Description", value); }
-    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+    public new string Description { get => TextField("Description"); set => put("Description", value); }
+    public string NamespacePrefix { get => TextField("NamespacePrefix"); set => put("NamespacePrefix", value); }
 
     private static bool? AsBool(object value)
     {
@@ -354,16 +354,16 @@ public partial class Profile : SObject
     public Profile() : base("Profile") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Profile");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
 }
 public partial class UserRole : SObject
 {
     public UserRole() : base("UserRole") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("UserRole");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
 }
 public partial class CampaignMember : SObject
 {
@@ -373,7 +373,7 @@ public partial class CampaignMember : SObject
     public ID CampaignId { get => get("CampaignId") as ID; set => put("CampaignId", value); }
     public ID LeadId { get => get("LeadId") as ID; set => put("LeadId", value); }
     public ID ContactId { get => get("ContactId") as ID; set => put("ContactId", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
 }
 public partial class CampaignMemberStatus : SObject
 {
@@ -381,7 +381,7 @@ public partial class CampaignMemberStatus : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CampaignMemberStatus");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID CampaignId { get => get("CampaignId") as ID; set => put("CampaignId", value); }
-    public string Label { get => get("Label") as string; set => put("Label", value); }
+    public string Label { get => TextField("Label"); set => put("Label", value); }
     public bool IsDefault { get => get("IsDefault") is bool value && value; set => put("IsDefault", value); }
     public bool HasResponded { get => get("HasResponded") is bool value && value; set => put("HasResponded", value); }
 }
@@ -392,7 +392,7 @@ public partial class OpportunityContactRole : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID OpportunityId { get => get("OpportunityId") as ID; set => put("OpportunityId", value); }
     public ID ContactId { get => get("ContactId") as ID; set => put("ContactId", value); }
-    public string Role { get => get("Role") as string; set => put("Role", value); }
+    public string Role { get => TextField("Role"); set => put("Role", value); }
     public bool IsPrimary { get => get("IsPrimary") is bool value && value; set => put("IsPrimary", value); }
 }
 public partial class OpportunityTeamMember : SObject
@@ -402,7 +402,7 @@ public partial class OpportunityTeamMember : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID OpportunityId { get => get("OpportunityId") as ID; set => put("OpportunityId", value); }
     public ID UserId { get => get("UserId") as ID; set => put("UserId", value); }
-    public string TeamMemberRole { get => get("TeamMemberRole") as string; set => put("TeamMemberRole", value); }
+    public string TeamMemberRole { get => TextField("TeamMemberRole"); set => put("TeamMemberRole", value); }
 }
 public partial class OpportunityCompetitor : SObject
 {
@@ -410,7 +410,7 @@ public partial class OpportunityCompetitor : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("OpportunityCompetitor");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID OpportunityId { get => get("OpportunityId") as ID; set => put("OpportunityId", value); }
-    public string CompetitorName { get => get("CompetitorName") as string; set => put("CompetitorName", value); }
+    public string CompetitorName { get => TextField("CompetitorName"); set => put("CompetitorName", value); }
 }
 public partial class OpportunityHistory : SObject
 {
@@ -418,7 +418,7 @@ public partial class OpportunityHistory : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("OpportunityHistory");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID OpportunityId { get => get("OpportunityId") as ID; set => put("OpportunityId", value); }
-    public string StageName { get => get("StageName") as string; set => put("StageName", value); }
+    public string StageName { get => TextField("StageName"); set => put("StageName", value); }
 }
 public partial class AccountContactRelation : SObject
 {
@@ -427,7 +427,7 @@ public partial class AccountContactRelation : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public ID ContactId { get => get("ContactId") as ID; set => put("ContactId", value); }
-    public string Roles { get => get("Roles") as string; set => put("Roles", value); }
+    public string Roles { get => TextField("Roles"); set => put("Roles", value); }
     public bool IsDirect { get => get("IsDirect") is bool value && value; set => put("IsDirect", value); }
 }
 public partial class AccountContactRole : SObject
@@ -437,7 +437,7 @@ public partial class AccountContactRole : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public ID ContactId { get => get("ContactId") as ID; set => put("ContactId", value); }
-    public string Role { get => get("Role") as string; set => put("Role", value); }
+    public string Role { get => TextField("Role"); set => put("Role", value); }
     public bool IsPrimary { get => get("IsPrimary") is bool value && value; set => put("IsPrimary", value); }
 }
 public partial class AccountTeamMember : SObject
@@ -447,7 +447,7 @@ public partial class AccountTeamMember : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public ID UserId { get => get("UserId") as ID; set => put("UserId", value); }
-    public string TeamMemberRole { get => get("TeamMemberRole") as string; set => put("TeamMemberRole", value); }
+    public string TeamMemberRole { get => TextField("TeamMemberRole"); set => put("TeamMemberRole", value); }
 }
 public partial class CaseContactRole : SObject
 {
@@ -456,7 +456,7 @@ public partial class CaseContactRole : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID CasesId { get => get("CasesId") as ID; set => put("CasesId", value); }
     public ID ContactId { get => get("ContactId") as ID; set => put("ContactId", value); }
-    public string Role { get => get("Role") as string; set => put("Role", value); }
+    public string Role { get => TextField("Role"); set => put("Role", value); }
 }
 public partial class CaseTeamMember : SObject
 {
@@ -480,8 +480,8 @@ public partial class PermissionSet : SObject
     public PermissionSet() : base("PermissionSet") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("PermissionSet");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string Label { get => get("Label") as string; set => put("Label", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string Label { get => TextField("Label"); set => put("Label", value); }
 }
 public partial class PermissionSetAssignment : SObject
 {
@@ -496,11 +496,11 @@ public partial class CustomPermission : SObject
     public CustomPermission() : base("CustomPermission") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CustomPermission");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
-    public string MasterLabel { get => get("MasterLabel") as string; set => put("MasterLabel", value); }
-    public string Label { get => get("Label") as string; set => put("Label", value); }
-    public new string Description { get => get("Description") as string; set => put("Description", value); }
-    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
+    public string MasterLabel { get => TextField("MasterLabel"); set => put("MasterLabel", value); }
+    public string Label { get => TextField("Label"); set => put("Label", value); }
+    public new string Description { get => TextField("Description"); set => put("Description", value); }
+    public string NamespacePrefix { get => TextField("NamespacePrefix"); set => put("NamespacePrefix", value); }
 }
 public partial class SetupEntityAccess : SObject
 {
@@ -509,7 +509,7 @@ public partial class SetupEntityAccess : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID ParentId { get => AsId(get("ParentId")); set => put("ParentId", value); }
     public ID SetupEntityId { get => AsId(get("SetupEntityId")); set => put("SetupEntityId", value); }
-    public string SetupEntityType { get => get("SetupEntityType") as string; set => put("SetupEntityType", value); }
+    public string SetupEntityType { get => TextField("SetupEntityType"); set => put("SetupEntityType", value); }
     public SObject Parent { get => getSObject("Parent"); set => AssignParent("Parent", value); }
 
     private static ID AsId(object value)
@@ -523,21 +523,21 @@ public partial class EmailMessage : SObject
     public EmailMessage() : base("EmailMessage") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("EmailMessage");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Subject { get => TextField("Subject"); set => put("Subject", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
-    public string FromAddress { get => get("FromAddress") as string; set => put("FromAddress", value); }
-    public string ToAddress { get => get("ToAddress") as string; set => put("ToAddress", value); }
-    public string TextBody { get => get("TextBody") as string; set => put("TextBody", value); }
+    public string FromAddress { get => TextField("FromAddress"); set => put("FromAddress", value); }
+    public string ToAddress { get => TextField("ToAddress"); set => put("ToAddress", value); }
+    public string TextBody { get => TextField("TextBody"); set => put("TextBody", value); }
 }
 public partial class EmailTemplate : SObject
 {
     public EmailTemplate() : base("EmailTemplate") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("EmailTemplate");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
-    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
+    public new string Subject { get => TextField("Subject"); set => put("Subject", value); }
     public string Body
     {
         get
@@ -558,9 +558,9 @@ public partial class Quote : SObject
     public Quote() : base("Quote") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Quote");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public ID OpportunityId { get => get("OpportunityId") as ID; set => put("OpportunityId", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public ID Pricebook2Id { get => get("Pricebook2Id") as ID; set => put("Pricebook2Id", value); }
 }
 public partial class QuoteLineItem : SObject
@@ -586,7 +586,7 @@ public partial class FeedComment : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("FeedComment");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID FeedItemId { get => get("FeedItemId") as ID; set => put("FeedItemId", value); }
-    public string CommentBody { get => get("CommentBody") as string; set => put("CommentBody", value); }
+    public string CommentBody { get => TextField("CommentBody"); set => put("CommentBody", value); }
 }
 public partial class Partner : SObject
 {
@@ -596,7 +596,7 @@ public partial class Partner : SObject
     public ID AccountFromId { get => get("AccountFromId") as ID; set => put("AccountFromId", value); }
     public ID AccountToId { get => get("AccountToId") as ID; set => put("AccountToId", value); }
     public ID OpportunityId { get => get("OpportunityId") as ID; set => put("OpportunityId", value); }
-    public string Role { get => get("Role") as string; set => put("Role", value); }
+    public string Role { get => TextField("Role"); set => put("Role", value); }
 }
 public partial class TaskRelation : SObject
 {
@@ -619,7 +619,7 @@ public partial class Topic : SObject
     public Topic() : base("Topic") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Topic");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
 }
 public partial class TopicAssignment : SObject
 {
@@ -634,8 +634,8 @@ public partial class WorkOrder : SObject
     public WorkOrder() : base("WorkOrder") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("WorkOrder");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Subject { get => TextField("Subject"); set => put("Subject", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
 }
 public partial class Entitlement : SObject
@@ -643,7 +643,7 @@ public partial class Entitlement : SObject
     public Entitlement() : base("Entitlement") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Entitlement");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
     public Date StartDate { get => get("StartDate") as Date; set => put("StartDate", value); }
 }
@@ -652,15 +652,15 @@ public partial class Solution : SObject
     public Solution() : base("Solution") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Solution");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public string SolutionName { get => get("SolutionName") as string; set => put("SolutionName", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public string SolutionName { get => TextField("SolutionName"); set => put("SolutionName", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
 }
 public partial class ServiceContract : SObject
 {
     public ServiceContract() : base("ServiceContract") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ServiceContract");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
 }
 public partial class ContractLineItem : SObject
@@ -684,7 +684,7 @@ public partial class Document : SObject
     public Document() : base("Document") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Document");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public ID FolderId { get => get("FolderId") as ID; set => put("FolderId", value); }
     public Blob Body { get => get("Body") as Blob; set => put("Body", value); }
 }
@@ -693,17 +693,17 @@ public partial class Folder : SObject
     public Folder() : base("Folder") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Folder");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
-    public new string Type { get => get("Type") as string; set => put("Type", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
+    public new string Type { get => TextField("Type"); set => put("Type", value); }
 }
 public partial class Group : SObject
 {
     public Group() : base("Group") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Group");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
 }
 public partial class Name : SObject { public Name() : base("Name") { } public new static Apex.System.SObjectType getSObjectType() => SchemaCatalog.GetType("Name"); }
 public partial class StaticResource : SObject
@@ -728,7 +728,7 @@ public partial class Attachment : SObject
 {
     public Attachment() : base("Attachment") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Attachment");
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
     public Blob Body { get => get("Body") as Blob; set => put("Body", value); }
 }
@@ -737,8 +737,8 @@ public partial class ContentDocument : SObject
 {
     public ContentDocument() : base("ContentDocument") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContentDocument");
-    public string Title { get => get("Title") as string; set => put("Title", value); }
-    public string FileExtension { get => get("FileExtension") as string; set => put("FileExtension", value); }
+    public string Title { get => TextField("Title"); set => put("Title", value); }
+    public string FileExtension { get => TextField("FileExtension"); set => put("FileExtension", value); }
     public ID LatestPublishedVersionId { get => get("LatestPublishedVersionId") as ID; set => put("LatestPublishedVersionId", value); }
 }
 
@@ -746,8 +746,8 @@ public partial class ContentVersion : SObject
 {
     public ContentVersion() : base("ContentVersion") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContentVersion");
-    public string Title { get => get("Title") as string; set => put("Title", value); }
-    public string PathOnClient { get => get("PathOnClient") as string; set => put("PathOnClient", value); }
+    public string Title { get => TextField("Title"); set => put("Title", value); }
+    public string PathOnClient { get => TextField("PathOnClient"); set => put("PathOnClient", value); }
     public Blob VersionData { get => get("VersionData") as Blob; set => put("VersionData", value); }
 }
 
@@ -756,8 +756,8 @@ public partial class QuickText : SObject
     public QuickText() : base("QuickText") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("QuickText");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public new string Channel { get => get("Channel") as string; set => put("Channel", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public new string Channel { get => TextField("Channel"); set => put("Channel", value); }
 }
 public partial class AggregateResultSObject : SObject { public AggregateResultSObject() : base("AggregateResult") { } }
 
@@ -766,9 +766,9 @@ public partial class ApexClass : SObject
     public ApexClass() : base("ApexClass") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ApexClass");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string NamespacePrefix { get => TextField("NamespacePrefix"); set => put("NamespacePrefix", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public bool? IsValid { get => AsBool(get("IsValid")); set => put("IsValid", value); }
     public decimal? ApiVersion { get => get("ApiVersion") == null ? null : Convert.ToDecimal(get("ApiVersion")); set => put("ApiVersion", value); }
     public int? LengthWithoutComments { get => get("LengthWithoutComments") == null ? null : Convert.ToInt32(get("LengthWithoutComments")); set => put("LengthWithoutComments", value); }
@@ -785,13 +785,13 @@ public partial class ApexTrigger : SObject
     public ApexTrigger() : base("ApexTrigger") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ApexTrigger");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
-    public string TableEnumOrId { get => get("TableEnumOrId") as string; set => put("TableEnumOrId", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string NamespacePrefix { get => TextField("NamespacePrefix"); set => put("NamespacePrefix", value); }
+    public string TableEnumOrId { get => TextField("TableEnumOrId"); set => put("TableEnumOrId", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public bool? IsValid { get => AsBool(get("IsValid")); set => put("IsValid", value); }
     public decimal? ApiVersion { get => get("ApiVersion") == null ? null : Convert.ToDecimal(get("ApiVersion")); set => put("ApiVersion", value); }
-    public string Body { get => get("Body") as string; set => put("Body", value); }
+    public string Body { get => TextField("Body"); set => put("Body", value); }
     public int? LengthWithoutComments { get => get("LengthWithoutComments") == null ? null : Convert.ToInt32(get("LengthWithoutComments")); set => put("LengthWithoutComments", value); }
 
     private static bool? AsBool(object value)
@@ -806,13 +806,13 @@ public partial class ApexPage : SObject
     public ApexPage() : base("ApexPage") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ApexPage");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string MasterLabel { get => get("MasterLabel") as string; set => put("MasterLabel", value); }
-    public string NamespacePrefix { get => get("NamespacePrefix") as string; set => put("NamespacePrefix", value); }
-    public string ControllerType { get => get("ControllerType") as string; set => put("ControllerType", value); }
-    public string ControllerKey { get => get("ControllerKey") as string; set => put("ControllerKey", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string MasterLabel { get => TextField("MasterLabel"); set => put("MasterLabel", value); }
+    public string NamespacePrefix { get => TextField("NamespacePrefix"); set => put("NamespacePrefix", value); }
+    public string ControllerType { get => TextField("ControllerType"); set => put("ControllerType", value); }
+    public string ControllerKey { get => TextField("ControllerKey"); set => put("ControllerKey", value); }
     public decimal? ApiVersion { get => get("ApiVersion") == null ? null : Convert.ToDecimal(get("ApiVersion")); set => put("ApiVersion", value); }
-    public string Markup { get => get("Markup") as string; set => put("Markup", value); }
+    public string Markup { get => TextField("Markup"); set => put("Markup", value); }
 }
 
 public partial class AsyncApexJob : SObject
@@ -820,12 +820,12 @@ public partial class AsyncApexJob : SObject
     public AsyncApexJob() : base("AsyncApexJob") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("AsyncApexJob");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
-    public string JobType { get => get("JobType") as string; set => put("JobType", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
+    public string JobType { get => TextField("JobType"); set => put("JobType", value); }
     public ID ApexClassId { get => get("ApexClassId") as ID; set => put("ApexClassId", value); }
     public ID CronTriggerId { get => get("CronTriggerId") as ID; set => put("CronTriggerId", value); }
-    public string MethodName { get => get("MethodName") as string; set => put("MethodName", value); }
-    public string ExtendedStatus { get => get("ExtendedStatus") as string; set => put("ExtendedStatus", value); }
+    public string MethodName { get => TextField("MethodName"); set => put("MethodName", value); }
+    public string ExtendedStatus { get => TextField("ExtendedStatus"); set => put("ExtendedStatus", value); }
     public int? JobItemsProcessed { get => get("JobItemsProcessed") == null ? null : Convert.ToInt32(get("JobItemsProcessed")); set => put("JobItemsProcessed", value); }
     public int? TotalJobItems { get => get("TotalJobItems") == null ? null : Convert.ToInt32(get("TotalJobItems")); set => put("TotalJobItems", value); }
     public int? NumberOfErrors { get => get("NumberOfErrors") == null ? null : Convert.ToInt32(get("NumberOfErrors")); set => put("NumberOfErrors", value); }
@@ -839,13 +839,13 @@ public partial class CronTrigger : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CronTrigger");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID CronJobDetailId { get => get("CronJobDetailId") as ID; set => put("CronJobDetailId", value); }
-    public string State { get => get("State") as string; set => put("State", value); }
+    public string State { get => TextField("State"); set => put("State", value); }
     public Datetime NextFireTime { get => get("NextFireTime") as Datetime; set => put("NextFireTime", value); }
     public Datetime PreviousFireTime { get => get("PreviousFireTime") as Datetime; set => put("PreviousFireTime", value); }
     public Datetime StartTime { get => get("StartTime") as Datetime; set => put("StartTime", value); }
     public Datetime EndTime { get => get("EndTime") as Datetime; set => put("EndTime", value); }
-    public string CronExpression { get => get("CronExpression") as string; set => put("CronExpression", value); }
-    public string TimeZoneSidKey { get => get("TimeZoneSidKey") as string; set => put("TimeZoneSidKey", value); }
+    public string CronExpression { get => TextField("CronExpression"); set => put("CronExpression", value); }
+    public string TimeZoneSidKey { get => TextField("TimeZoneSidKey"); set => put("TimeZoneSidKey", value); }
     public int? TimesTriggered { get => get("TimesTriggered") == null ? null : Convert.ToInt32(get("TimesTriggered")); set => put("TimesTriggered", value); }
     public SObject CronJobDetail { get => getSObject("CronJobDetail"); set => AssignParent("CronJobDetail", value); }
 }
@@ -855,8 +855,8 @@ public partial class CronJobDetail : SObject
     public CronJobDetail() : base("CronJobDetail") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("CronJobDetail");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string JobType { get => get("JobType") as string; set => put("JobType", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string JobType { get => TextField("JobType"); set => put("JobType", value); }
 }
 
 public partial class UserLicense : SObject
@@ -864,9 +864,9 @@ public partial class UserLicense : SObject
     public UserLicense() : base("UserLicense") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("UserLicense");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string LicenseDefinitionKey { get => get("LicenseDefinitionKey") as string; set => put("LicenseDefinitionKey", value); }
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string LicenseDefinitionKey { get => TextField("LicenseDefinitionKey"); set => put("LicenseDefinitionKey", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public int? TotalLicenses { get => get("TotalLicenses") == null ? null : Convert.ToInt32(get("TotalLicenses")); set => put("TotalLicenses", value); }
     public int? UsedLicenses { get => get("UsedLicenses") == null ? null : Convert.ToInt32(get("UsedLicenses")); set => put("UsedLicenses", value); }
 }
@@ -876,10 +876,10 @@ public partial class BusinessHours : SObject
     public BusinessHours() : base("BusinessHours") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("BusinessHours");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
     public bool? IsDefault { get => AsBool(get("IsDefault")); set => put("IsDefault", value); }
     public bool? IsActive { get => AsBool(get("IsActive")); set => put("IsActive", value); }
-    public string TimeZoneSidKey { get => get("TimeZoneSidKey") as string; set => put("TimeZoneSidKey", value); }
+    public string TimeZoneSidKey { get => TextField("TimeZoneSidKey"); set => put("TimeZoneSidKey", value); }
     public Time SundayStartTime { get => AsTime(get("SundayStartTime")); set => put("SundayStartTime", value); }
     public Time SundayEndTime { get => AsTime(get("SundayEndTime")); set => put("SundayEndTime", value); }
     public Time MondayStartTime { get => AsTime(get("MondayStartTime")); set => put("MondayStartTime", value); }
@@ -938,19 +938,19 @@ public partial class Holiday : SObject
     public Holiday() : base("Holiday") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Holiday");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string Description { get => get("Description") as string; set => put("Description", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string Description { get => TextField("Description"); set => put("Description", value); }
     public Date ActivityDate { get => AsDate(get("ActivityDate")); set => put("ActivityDate", value); }
     public bool? IsAllDay { get => AsBool(get("IsAllDay")); set => put("IsAllDay", value); }
     public int? StartTimeInMinutes { get => AsInt(get("StartTimeInMinutes")); set => put("StartTimeInMinutes", value); }
     public int? EndTimeInMinutes { get => AsInt(get("EndTimeInMinutes")); set => put("EndTimeInMinutes", value); }
     public bool? IsRecurrence { get => AsBool(get("IsRecurrence")); set => put("IsRecurrence", value); }
-    public string RecurrenceType { get => get("RecurrenceType") as string; set => put("RecurrenceType", value); }
+    public string RecurrenceType { get => TextField("RecurrenceType"); set => put("RecurrenceType", value); }
     public int? RecurrenceInterval { get => AsInt(get("RecurrenceInterval")); set => put("RecurrenceInterval", value); }
     public int? RecurrenceDayOfMonth { get => AsInt(get("RecurrenceDayOfMonth")); set => put("RecurrenceDayOfMonth", value); }
     public int? RecurrenceDayOfWeekMask { get => AsInt(get("RecurrenceDayOfWeekMask")); set => put("RecurrenceDayOfWeekMask", value); }
-    public string RecurrenceInstance { get => get("RecurrenceInstance") as string; set => put("RecurrenceInstance", value); }
-    public string RecurrenceMonthOfYear { get => get("RecurrenceMonthOfYear") as string; set => put("RecurrenceMonthOfYear", value); }
+    public string RecurrenceInstance { get => TextField("RecurrenceInstance"); set => put("RecurrenceInstance", value); }
+    public string RecurrenceMonthOfYear { get => TextField("RecurrenceMonthOfYear"); set => put("RecurrenceMonthOfYear", value); }
     public Date RecurrenceStartDate { get => AsDate(get("RecurrenceStartDate")); set => put("RecurrenceStartDate", value); }
     public Date RecurrenceEndDateOnly { get => AsDate(get("RecurrenceEndDateOnly")); set => put("RecurrenceEndDateOnly", value); }
     public Date NextOccurrenceDate { get => AsDate(get("NextOccurrenceDate")); set => put("NextOccurrenceDate", value); }

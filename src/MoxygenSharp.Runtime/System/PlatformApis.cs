@@ -41,6 +41,7 @@ public static class CustomMetadataStore
     {
         if (row != null)
         {
+            if (ProjectNamespace.Prefix != null) row.put("NamespacePrefix", ProjectNamespace.Prefix);
             Rows.Add(row);
         }
     }

@@ -15,6 +15,13 @@ public static class SoqlFormat
         return m.Success && (m.Groups["alias"].Success || (SoqlCompat.Same(m.Groups["fn"].Value, "tolabel") && !m.Groups["path"].Value.Contains('.')));
     }
 
+    internal static bool KeepsAliased(string soql)
+    {
+        var shape = SoqlCompat.Parse(soql);
+        return shape != null && !shape.Has("GROUP BY") && SoqlCompat.FieldsOf(shape.From) != null
+            && SoqlCompat.Split(shape.Select).Any(i => Handles(i) && Call.Match(i).Groups["alias"].Success);
+    }
+
     public static List<SObject> Run(string soql, Map<string, object> binds, Func<string, Map<string, object>, List<SObject>> query)
     {
         if (soql == null || (soql.IndexOf("format", StringComparison.OrdinalIgnoreCase) < 0 && soql.IndexOf("tolabel", StringComparison.OrdinalIgnoreCase) < 0)) return query(soql, binds);

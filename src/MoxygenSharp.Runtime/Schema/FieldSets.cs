@@ -12,6 +12,8 @@ public partial class Schema
         internal string Owner;
 
         public string getName() => name;
+
+        public string MxName() => getName();
         public string getLabel() => label;
         public string getDescription() => description;
         public string getNameSpace() => nameSpace;

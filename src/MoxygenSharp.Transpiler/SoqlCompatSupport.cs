@@ -72,7 +72,8 @@ internal static class SoqlCompatSupport
             var query = apex.Substring(open, close - open + 1);
             var inner = masked.Substring(open, close - open + 1);
             // The upstream splitter reads every colon as a bind.
-            query = SourceScanner.Apply(query, TimeConst.Matches(inner).Select(m => (m.Index, m.Length, m.Value.Replace(":", Marker))).ToList());
+            query = SourceScanner.Apply(query, TimeConst.Matches(inner).Select(m => (m.Index, m.Length, m.Value.Replace(":", Marker)))
+                .Concat(Regex.Matches(inner, @"(?i)(?<=\b(?:in|like|includes|excludes|limit|offset)):(?=\s*[A-Za-z_])").Select(m => (m.Index, 0, " "))).ToList());
             sb.Append(query);
             i = close + 1;
             if (!start.Groups[1].Value.Equals("find", StringComparison.OrdinalIgnoreCase)) continue;

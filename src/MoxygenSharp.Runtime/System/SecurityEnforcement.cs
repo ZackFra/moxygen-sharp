@@ -45,6 +45,7 @@ internal static class SecurityEnforcement
     public static string Prepare(string soql, AccessLevel level)
     {
         if (string.IsNullOrEmpty(soql)) return soql;
+        soql = ProjectNamespace.LocalQuery(soql);
         var user = level == AccessLevel.USER_MODE;
         var enforced = false;
         if (soql.IndexOf("with", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -279,8 +280,8 @@ internal static class SecurityEnforcement
 
         if (record.Id != null) return AccessOp.Edit;
         var key = KeyName(externalId);
-        if (key == null || SecurityRuntime.Same(key, "Id") || record.get(key) == null) return AccessOp.Create;
-        var value = Convert.ToString(record.get(key), global::System.Globalization.CultureInfo.InvariantCulture).Replace("'", "\\'");
+        if (key == null || SecurityRuntime.Same(key, "Id") || record.Peek(key) == null) return AccessOp.Create;
+        var value = Convert.ToString(record.Peek(key), global::System.Globalization.CultureInfo.InvariantCulture).Replace("'", "\\'");
         var found = LocalDatabase.QueryHandler?.Invoke($"SELECT Id FROM {record.ApiName} WHERE {key} = '{value}' LIMIT 1", new Map<string, object>());
         return found != null && found.Count > 0 ? AccessOp.Edit : AccessOp.Create;
     }

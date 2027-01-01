@@ -186,7 +186,7 @@ public partial class Database
                 for (var i = 0; i < records.Count; i++)
                 {
                     var record = records[i];
-                    if (record != null && record.Id != null && record.isSet(field) && record.get(field) == null)
+                    if (record != null && record.Id != null && record.isSet(field) && record.Peek(field) == null)
                     {
                         if (allOrNone) throw new DmlException("Upsert failed. First exception on row " + i + "; first error: MISSING_ARGUMENT, " + field + " not specified: []");
                         missing[i] = any = true;
@@ -220,12 +220,12 @@ public partial class Database
     // Matching an external id is part of the DML call and uses no SOQL limit.
     private static void ResolveExternalId(SObject record, string field)
     {
-        if (record == null || record.Id != null || record.get(field) == null || LocalDatabase.QueryHandler == null)
+        if (record == null || record.Id != null || record.Peek(field) == null || LocalDatabase.QueryHandler == null)
         {
             return;
         }
 
-        var value = Convert.ToString(record.get(field), global::System.Globalization.CultureInfo.InvariantCulture)?.Replace("'", "\\'");
+        var value = Convert.ToString(record.Peek(field), global::System.Globalization.CultureInfo.InvariantCulture)?.Replace("'", "\\'");
         var existing = LocalDatabase.QueryHandler("SELECT Id FROM " + record.ApiName + " WHERE " + field + " = '" + value + "' LIMIT 1", new Map<string, object>());
         if (existing != null && existing.size() > 0)
         {
@@ -384,7 +384,7 @@ public partial class Database
                     continue;
                 }
 
-                if (master.get(field.Key) == null)
+                if (master.Peek(field.Key) == null)
                 {
                     master.put(field.Key, field.Value);
                 }
@@ -593,7 +593,8 @@ public partial class Database
 
     public class AssignmentRuleHeader
     {
-        public ID assignmentRuleId { get; set; }
+        // Apex declares this header field as a String and does not validate it.
+        public string assignmentRuleId { get; set; }
         public bool useDefaultRule { get; set; }
     }
 

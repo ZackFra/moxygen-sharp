@@ -154,7 +154,15 @@ internal static class PlatformCompatSupport
             foreach (var file in folders.SelectMany(Directory.GetFiles).OrderBy(f => f, StringComparer.Ordinal))
             {
                 if (file.EndsWith("-meta.xml", StringComparison.OrdinalIgnoreCase) || new FileInfo(file).Length > MaxEmbeddedResource) continue;
-                calls.AppendLine($"        RecipesCompat.RegisterResource({DescribeMetadataSupport.Literal(Path.GetFileNameWithoutExtension(file))}, \"{Convert.ToBase64String(File.ReadAllBytes(file))}\");");
+                var resource = DescribeMetadataSupport.Literal(Path.GetFileNameWithoutExtension(file));
+                calls.AppendLine($"        RecipesCompat.RegisterResource({resource}, \"{Convert.ToBase64String(File.ReadAllBytes(file))}\");");
+                var metaFile = Path.Combine(Path.GetDirectoryName(file), Path.GetFileNameWithoutExtension(file) + ".resource-meta.xml");
+                if (File.Exists(metaFile))
+                {
+                    var meta = File.ReadAllText(metaFile);
+                    string Tag(string tag) => DescribeMetadataSupport.Literal(Regex.Match(meta, $"<{tag}>\\s*([^<]*?)\\s*</{tag}>").Groups[1].Value);
+                    calls.AppendLine($"        RecipesCompat.RegisterResourceMeta({resource}, {Tag("contentType")}, {Tag("cacheControl")});");
+                }
             }
         }
 

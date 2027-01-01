@@ -201,7 +201,17 @@ public static partial class ApexCovariance
         var more = type.GetMethod("hasNext", global::System.Type.EmptyTypes);
         var take = type.GetMethod("next", global::System.Type.EmptyTypes);
         if (more == null || take == null) throw new TypeException($"Invalid conversion from runtime type {RuntimeName(value)} to {Name(typeof(Iterator<T>))}");
-        return new CustomIterator<T>(() => (bool)more.Invoke(value, null), () => (T)Loose(take.Invoke(value, null), typeof(T)));
+        object Call(global::System.Reflection.MethodInfo method)
+        {
+            try { return method.Invoke(value, null); }
+            catch (global::System.Reflection.TargetInvocationException e) when (e.InnerException != null)
+            {
+                global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
+        }
+
+        return new CustomIterator<T>(() => (bool)Call(more), () => (T)Loose(Call(take), typeof(T)));
     }
 
     // Explicit (List<X>) or (Map<K, V>) cast.
@@ -314,7 +324,7 @@ public static partial class ApexCovariance
         var found = group.Find(target);
         if (found != null) return found;
         var view = (IApexView)(group.Root is IKeyComparerSource { IgnoresCase: true } && target.GetGenericArguments()[0] == typeof(string)
-            ? Activator.CreateInstance(target, StringComparer.OrdinalIgnoreCase) : Activator.CreateInstance(target));
+            ? Activator.CreateInstance(target, ProjectNamespace.Comparer) : Activator.CreateInstance(target));
         view.CopyFrom(group.Root);
         view.Group = group;
         group.Views.Add(view);

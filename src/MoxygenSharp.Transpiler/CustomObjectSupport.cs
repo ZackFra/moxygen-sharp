@@ -594,7 +594,7 @@ public static partial class CustomObjectSupport
             "Datetime" => "get(\"" + name + "\") as Datetime",
             "Time" => "get(\"" + name + "\") as Time",
             "ID" => "get(\"" + name + "\") as ID",
-            _ => "get(\"" + name + "\") as string"
+            _ => "TextField(\"" + name + "\")"
         };
     }
 

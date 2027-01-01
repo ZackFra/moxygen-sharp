@@ -4,9 +4,9 @@ namespace Apex.System;
 
 public partial class SObject
 {
-    private readonly Dictionary<string, object> fields = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, SObject> parents = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, List<SObject>> children = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, object> fields = new(ProjectNamespace.Comparer);
+    private readonly Dictionary<string, SObject> parents = new(ProjectNamespace.Comparer);
+    private readonly Dictionary<string, List<SObject>> children = new(ProjectNamespace.Comparer);
 
     public SObject() : this("SObject") { }
 
@@ -37,7 +37,7 @@ public partial class SObject
 
     public bool IsDeleted
     {
-        get => get("IsDeleted") is bool deleted && deleted;
+        get => Peek("IsDeleted") is bool deleted && deleted;
         set => put("IsDeleted", value);
     }
 
@@ -68,16 +68,16 @@ public partial class SObject
     public SObject Owner { get => getSObject("Owner"); set => AssignParent("Owner", value); }
     public RecordType RecordType { get => getSObject("RecordType") as RecordType; set => AssignParent("RecordType", value); }
 
-    public string Name { get => get("Name") as string; set => put("Name", value); }
-    public string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
-    public string LastName { get => get("LastName") as string; set => put("LastName", value); }
-    public string Type { get => get("Type") as string; set => put("Type", value); }
-    public string Subject { get => get("Subject") as string; set => put("Subject", value); }
-    public string Status { get => get("Status") as string; set => put("Status", value); }
-    public string Email { get => get("Email") as string; set => put("Email", value); }
-    public string Phone { get => get("Phone") as string; set => put("Phone", value); }
-    public string Channel { get => get("Channel") as string; set => put("Channel", value); }
-    public string Description { get => get("Description") as string; set => put("Description", value); }
+    public string Name { get => TextField("Name"); set => put("Name", value); }
+    public string FirstName { get => TextField("FirstName"); set => put("FirstName", value); }
+    public string LastName { get => TextField("LastName"); set => put("LastName", value); }
+    public string Type { get => TextField("Type"); set => put("Type", value); }
+    public string Subject { get => TextField("Subject"); set => put("Subject", value); }
+    public string Status { get => TextField("Status"); set => put("Status", value); }
+    public string Email { get => TextField("Email"); set => put("Email", value); }
+    public string Phone { get => TextField("Phone"); set => put("Phone", value); }
+    public string Channel { get => TextField("Channel"); set => put("Channel", value); }
+    public string Description { get => TextField("Description"); set => put("Description", value); }
 
     private Database.DMLOptions dmlOptions;
 
@@ -93,15 +93,18 @@ public partial class SObject
             return null;
         }
 
+        if (ProjectNamespace.Prefix != null) fieldName = ProjectNamespace.Local(fieldName);
         if (fieldName.Length == 17) RequireField(fieldName);
 
         if (fieldName.Contains('.'))
         {
+            if (fieldName[0] == '.' || fieldName[^1] == '.' || fieldName.Contains("..")) RequireKnownField(fieldName);
             return getSObject(fieldName.Substring(0, fieldName.IndexOf('.')))
                 ?.get(fieldName.Substring(fieldName.IndexOf('.') + 1));
         }
 
         if (stripped != null) CheckStripped(fieldName);
+        if (selected != null) CheckSelected(fieldName);
 
         if (FormulaRuntime.IsCalculated(ApiName, fieldName))
         {
@@ -109,6 +112,7 @@ public partial class SObject
         }
 
         if (fields.TryGetValue(fieldName, out var value)) return Coerce(fieldName, value);
+        RequireKnownField(fieldName);
         // Unset custom metadata checkboxes read as false without being populated.
         if (ApiName != null && ApiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
             return SoqlCompat.Field(ApiName, fieldName)?.getType() == DisplayType.BOOLEAN ? false : null;
@@ -234,6 +238,7 @@ public partial class SObject
     public object put(string fieldName, object value)
     {
         CheckWritable();
+        if (ProjectNamespace.Prefix != null) fieldName = ProjectNamespace.Local(fieldName);
         value = ApexBoxing.Unbox(value);
         fields.TryGetValue(fieldName, out var previous);
         if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName))
@@ -249,6 +254,7 @@ public partial class SObject
 
     public SObject getSObject(string relationshipName)
     {
+        if (ProjectNamespace.Prefix != null) relationshipName = ProjectNamespace.Local(relationshipName);
         if (parents.TryGetValue(relationshipName, out var parent))
         {
             return parent;
@@ -262,18 +268,23 @@ public partial class SObject
             fieldName = "OwnerId";
         }
 
-        var relatedId = AsRelatedId(get(fieldName)) ?? AsRelatedId(get(relationshipName + "Id"));
+        var relatedId = AsRelatedId(StoredOrFormula(fieldName)) ?? AsRelatedId(StoredOrFormula(relationshipName + "Id"));
+        if (relatedId == null) RequireKnownParent(relationshipName);
         return relatedId == null ? null : LocalDatabase.GetById(relatedId);
     }
 
-    public void putSObject(string relationshipName, SObject value) => parents[relationshipName] = value;
+    private object StoredOrFormula(string name) => fields.ContainsKey(name) || stripped != null || FormulaRuntime.IsCalculated(ApiName, name) ? Peek(name) : null;
+
+    public void putSObject(string relationshipName, SObject value) { parents[relationshipName] = value; NotePutParent(relationshipName, value); }
     public SObject getSObject(SObjectField field) => getSObject(field.getDescribe().getRelationshipName());
     public void putSObject(SObjectField field, SObject value) => putSObject(field.getDescribe().getRelationshipName(), value);
 
     public List<SObject> getSObjects(string relationshipName)
     {
         if (stripped != null) CheckStripped(relationshipName);
-        return children.TryGetValue(relationshipName, out var records) ? records : null;
+        if (children.TryGetValue(relationshipName, out var records)) return records;
+        RequireKnownChild(relationshipName);
+        return null;
     }
 
     public void putSObjects(string relationshipName, List<SObject> records) => children[relationshipName] = records;
@@ -301,7 +312,13 @@ public partial class SObject
     public Map<string, object> UserPopulatedFields()
     {
         var map = getPopulatedFieldsAsMap();
-        foreach (var pair in parents) if (pair.Value != null) map.put(pair.Key, pair.Value);
+        if (ProjectNamespace.Prefix != null)
+        {
+            var named = new Map<string, object>();
+            foreach (var pair in map) named.put(ProjectNamespace.Qualified(pair.Key), pair.Value);
+            map = named;
+        }
+        foreach (var pair in parents) if (pair.Value != null || clearedParents?.Contains(pair.Key) == true) map.put(pair.Key, pair.Value);
         foreach (var pair in children) if (pair.Value != null && pair.Value.Count > 0) map.put(pair.Key, pair.Value);
         return map;
     }

@@ -35,10 +35,12 @@ public static class ApexText
     public static bool Missing(object source, object key) => source is IDictionary map && (key == null ? source is not INullKeyMap { HasNullKey: true } : !map.Contains(key));
 
     // String.valueOf(null) is null in Apex.
-    public static string ValueOf(object value) => value == null ? null : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : String.valueOf(value);
+    public static string ValueOf(object value) => value == null ? null : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : ApexBoxing.Unbox(value) is decimal m ? DoubleDecimal.Text(m) : String.valueOf(value);
     public static string ValueOf(Date value) => String.valueOf(value);
 
     // Aggregates and currency fields hold decimals that Apex lets callers cast to Double.
+    public static double? ToNullableDouble(object value) => value == null ? null : ToDouble(ApexBoxing.Unbox(value));
+
     public static double ToDouble(object value) => value switch
     {
         null => 0,

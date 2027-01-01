@@ -14,5 +14,5 @@ public partial class FlowDefinitionView
 public partial class FlowDefinitionView
 {
     // On this object LastModifiedBy is the name of the user.
-    public new string LastModifiedBy { get => get("LastModifiedBy") as string; set => put("LastModifiedBy", value); }
+    public new string LastModifiedBy { get => TextField("LastModifiedBy"); set => put("LastModifiedBy", value); }
 }

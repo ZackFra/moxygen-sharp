@@ -7,13 +7,13 @@ public class ProcessDefinition : SObject
     public ProcessDefinition() : base("ProcessDefinition") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ProcessDefinition");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
-    public new string Type { get => get("Type") as string; set => put("Type", value); }
-    public new string Description { get => get("Description") as string; set => put("Description", value); }
-    public string TableEnumOrId { get => get("TableEnumOrId") as string; set => put("TableEnumOrId", value); }
-    public string LockType { get => get("LockType") as string; set => put("LockType", value); }
-    public string State { get => get("State") as string; set => put("State", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
+    public new string Type { get => TextField("Type"); set => put("Type", value); }
+    public new string Description { get => TextField("Description"); set => put("Description", value); }
+    public string TableEnumOrId { get => TextField("TableEnumOrId"); set => put("TableEnumOrId", value); }
+    public string LockType { get => TextField("LockType"); set => put("LockType", value); }
+    public string State { get => TextField("State"); set => put("State", value); }
     public Apex.System.List<ProcessInstance> Instances => ApprovalRuntime.Children<ProcessInstance>(getSObjects("Instances"));
     public Apex.System.List<ProcessNode> Nodes => ApprovalRuntime.Children<ProcessNode>(getSObjects("Nodes"));
 }
@@ -23,11 +23,11 @@ public class ProcessNode : SObject
     public ProcessNode() : base("ProcessNode") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ProcessNode");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
-    public new string Name { get => get("Name") as string; set => put("Name", value); }
-    public string DeveloperName { get => get("DeveloperName") as string; set => put("DeveloperName", value); }
+    public new string Name { get => TextField("Name"); set => put("Name", value); }
+    public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
     public ID ProcessDefinitionId { get => get("ProcessDefinitionId") as ID; set => put("ProcessDefinitionId", value); }
     public ProcessDefinition ProcessDefinition => getSObject("ProcessDefinition") as ProcessDefinition;
-    public new string Description { get => get("Description") as string; set => put("Description", value); }
+    public new string Description { get => TextField("Description"); set => put("Description", value); }
 }
 
 public class ProcessInstance : SObject
@@ -39,7 +39,7 @@ public class ProcessInstance : SObject
     public ProcessDefinition ProcessDefinition => getSObject("ProcessDefinition") as ProcessDefinition;
     public ID TargetObjectId { get => get("TargetObjectId") as ID; set => put("TargetObjectId", value); }
     public SObject TargetObject => getSObject("TargetObject");
-    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Status { get => TextField("Status"); set => put("Status", value); }
     public Datetime CompletedDate { get => get("CompletedDate") as Datetime; set => put("CompletedDate", value); }
     public ID LastActorId { get => get("LastActorId") as ID; set => put("LastActorId", value); }
     public User LastActor => getSObject("LastActor") as User;
@@ -60,10 +60,10 @@ public class ProcessInstanceStep : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID ProcessInstanceId { get => get("ProcessInstanceId") as ID; set => put("ProcessInstanceId", value); }
     public ProcessInstance ProcessInstance => getSObject("ProcessInstance") as ProcessInstance;
-    public string StepStatus { get => get("StepStatus") as string; set => put("StepStatus", value); }
+    public string StepStatus { get => TextField("StepStatus"); set => put("StepStatus", value); }
     public ID StepNodeId { get => get("StepNodeId") as ID; set => put("StepNodeId", value); }
     public ProcessNode StepNode => getSObject("StepNode") as ProcessNode;
-    public string Comments { get => get("Comments") as string; set => put("Comments", value); }
+    public string Comments { get => TextField("Comments"); set => put("Comments", value); }
     public ID ActorId { get => get("ActorId") as ID; set => put("ActorId", value); }
     public SObject Actor => getSObject("Actor");
     public ID OriginalActorId { get => get("OriginalActorId") as ID; set => put("OriginalActorId", value); }
@@ -99,10 +99,10 @@ public class ProcessInstanceHistory : SObject
     public ProcessInstance ProcessInstance => getSObject("ProcessInstance") as ProcessInstance;
     public ID TargetObjectId { get => get("TargetObjectId") as ID; set => put("TargetObjectId", value); }
     public SObject TargetObject => getSObject("TargetObject");
-    public string StepStatus { get => get("StepStatus") as string; set => put("StepStatus", value); }
+    public string StepStatus { get => TextField("StepStatus"); set => put("StepStatus", value); }
     public ID ProcessNodeId { get => get("ProcessNodeId") as ID; set => put("ProcessNodeId", value); }
     public ProcessNode ProcessNode => getSObject("ProcessNode") as ProcessNode;
-    public string Comments { get => get("Comments") as string; set => put("Comments", value); }
+    public string Comments { get => TextField("Comments"); set => put("Comments", value); }
     public int? RemindersSent { get => get("RemindersSent") == null ? null : Convert.ToInt32(get("RemindersSent")); set => put("RemindersSent", value); }
     public ID ActorId { get => get("ActorId") as ID; set => put("ActorId", value); }
     public SObject Actor => getSObject("Actor");

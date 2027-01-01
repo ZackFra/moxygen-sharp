@@ -37,6 +37,14 @@ internal static class ApexSemanticsSupport
                 edits.Add((m.Index, m.Length, Rt + (t == "ID" ? "IsId(" : "IsDatetime(") + v + ")"));
             }
 
+            if (code.Contains("Iterator<object>"))
+                foreach (Match m in Regex.Matches(masked, @"(?<![\w.@)\]?:])(?<v>" + Path + @")\s+is\s+(?:(?:global::)?Apex\.System\.)?Iterator<object>(?!\s*(?:[\[?@A-Za-z_]))"))
+                    edits.Add((m.Index, m.Length, "global::Apex.System.ApexIterable.IsIterator(" + m.Groups["v"].Value + ")"));
+
+            if (code.Contains("SObject = "))
+                foreach (Match m in Regex.Matches(masked, @"(?<=\b(?:Location|Address)SObject\s+@?\w+\s*=\s*(?:Soql\.strict\(\s*)?Soql\.\w+<)(?:Location|Address)(?=>)"))
+                    edits.Add((m.Index + m.Length, 0, "SObject"));
+
             foreach (var (v, t) in tested)
                 foreach (Match m in Regex.Matches(masked, @"\(" + t + @"\)\s*" + Regex.Escape(v) + @"(?=\s*[;,)])"))
                     edits.Add((m.Index, m.Length, Rt + (t == "ID" ? "ToId(" : "ToDatetime(") + v + ")"));
@@ -44,6 +52,23 @@ internal static class ApexSemanticsSupport
             if (code.Contains("getPopulatedFieldsAsMap") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+getPopulatedFieldsAsMap\s*\(")))
                 foreach (Match m in Regex.Matches(masked, @"(?<=\.)getPopulatedFieldsAsMap(?=\s*\(\s*\))"))
                     edits.Add((m.Index, m.Length, "UserPopulatedFields"));
+
+            if (code.Contains("JSON") && !files.Any(f => Regex.IsMatch(f.Code, @"\bclass\s+JSON\b")))
+                foreach (Match m in Regex.Matches(masked, @"(?:(?<![\w.])|(?<=Apex\.System\.))JSON\s*\.\s*(?<f>serialize(?:Pretty)?)(?=\s*\()"))
+                {
+                    var f = m.Groups["f"];
+                    edits.Add((f.Index, f.Length, f.Value == "serialize" ? "UserSerialize" : "UserSerializePretty"));
+                }
+
+            if (code.Contains("ApexText.ToDouble(") && code.Contains("List<ApexDouble>"))
+                foreach (Match m in Regex.Matches(masked, @"(?<![\w.])(@?\w+)\s*\[[^\];]*\]\s*=\s*global::Apex\.System\.ApexText\.(?<f>ToDouble)\("))
+                {
+                    if (!Regex.IsMatch(masked, @"List<ApexDouble>\s+" + Regex.Escape(m.Groups[1].Value) + @"\b")) continue;
+                    var close = SourceScanner.FindClose(masked, m.Index + m.Length - 1);
+                    if (close < 0) continue;
+                    var next = SourceScanner.NextNonSpace(masked, close + 1);
+                    if (next < masked.Length && masked[next] == ';') edits.Add((m.Groups["f"].Index, 8, "ToNullableDouble"));
+                }
 
             if (code.Contains("(ID)"))
                 foreach (Match m in Regex.Matches(masked, @"(?<![\w)\]])\(ID\)\s*(?=@?\w+(?:\s*\.\s*@?\w+)*\s*\.\s*get\s*\()"))
@@ -85,6 +110,23 @@ internal static class ApexSemanticsSupport
                 edits.Add((open, 0, Rt + "Text"));
             }
 
+            if (code.Contains(".get(") && code.Contains("Map<"))
+                foreach (Match m in Regex.Matches(masked, "(?<=\\u0001)\\s*\\+\\s*(?<v>(?<r>(?:this\\.)?@?\\w+)\\.get\\()"))
+                {
+                    if (code[m.Index - 1] != '"') continue;
+                    var r = m.Groups["r"].Value;
+                    r = r.StartsWith("this.") ? r[5..] : r;
+                    if (!Regex.IsMatch(masked, @"Map<[^;=()]+,\s*(?:string|object|ID|Date|Datetime)>\s+" + Regex.Escape(r) + @"\b")) continue;
+                    var close = SourceScanner.FindClose(masked, m.Index + m.Length - 1);
+                    if (close < 0) continue;
+                    var next = SourceScanner.NextNonSpace(masked, close + 1);
+                    if (next >= masked.Length || masked[next] is not (';' or ')' or '+' or ',')) continue;
+                    var start = m.Groups["v"].Index;
+                    if (edits.Any(e => e.Item1 <= close + 1 && e.Item1 + e.Item2 >= start)) continue;
+                    edits.Add((start, 0, Rt + "Text("));
+                    edits.Add((close + 1, 0, ")"));
+                }
+
             Dictionary<string, List<(int At, string Type)>> decls = null;
             foreach (Match m in Concat.Matches(masked))
             {
@@ -117,7 +159,7 @@ internal static class ApexSemanticsSupport
     private static bool Widens(string type, HashSet<string> enums)
     {
         if (Regex.IsMatch(type, @"^(?:global::)?(?:Apex\.System\.)?(?:List|Set|Map)<")) return true;
-        if (type is "object" or "ID" or "Date" or "Datetime" or "SObject") return true;
+        if (type is "string" or "object" or "ID" or "Date" or "Datetime" or "SObject") return true;
         var bare = type.TrimEnd('?');
         return enums.Contains(bare[(bare.LastIndexOf('.') + 1)..]);
     }

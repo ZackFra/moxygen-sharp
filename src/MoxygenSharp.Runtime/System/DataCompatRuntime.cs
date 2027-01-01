@@ -293,7 +293,7 @@ public static partial class DataCompatRuntime
     private static readonly Regex AggregateCall = new(@"(?<![\w\.])(COUNT_DISTINCT|COUNT|SUM|AVG|MIN|MAX|GROUPING)\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex GroupBy = new(@"\bGROUP\s+BY\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex From = new(@"\bFROM\s+(\w+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    internal static readonly Regex Bind = new(@"(?<![\w])\s*:\s*([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)", RegexOptions.Compiled);
+    internal static readonly Regex Bind = new(@"(?<!\d)\s*:\s*([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)", RegexOptions.Compiled);
 
     public static string Mask(string soql)
     {

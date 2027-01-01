@@ -1,5 +1,5 @@
 # Wide corpus for scripts/corpus.sh --set wide
-# owner/repo|commit|license|source directory
+# owner/repo|commit|license|source directory[|extra directories]
 ipavlic/apex-fp|2feb1bdd6b73172d15ce5b0d7a51de3fab3e1e83|MIT|force-app
 mbotos/SmartFactory-for-Force.com|2f9957736214f6ae089a3fd3253daefb0081f9b9|Apache-2.0|.
 salesforce/apex-mockery|40861e58f3e2cc4767dc4c013f7654ae72281e87|BSD-3-Clause|force-app/src

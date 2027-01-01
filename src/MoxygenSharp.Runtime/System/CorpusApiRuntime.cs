@@ -420,8 +420,15 @@ public static class CorpusApiRuntime
     private static List<string> Owners(string soql, Map<string, object> binds)
     {
         var owners = new List<string>();
+        var like = Regex.IsMatch(soql, @"\bLIKE\b", RegexOptions.IgnoreCase);
         foreach (var literal in Literals(soql, binds))
         {
+            if (like && literal.Contains('%') && literal.Trim('%', '_').Length >= 3)
+            {
+                var pattern = new Regex("^" + Regex.Escape(literal).Replace("%", ".*").Replace("_", ".") + "$", RegexOptions.IgnoreCase);
+                foreach (var match in Entities.Keys.Where(k => pattern.IsMatch(k)).Take(20)) owners.Add(match);
+                continue;
+            }
             var owner = Entities.ContainsKey(literal) ? literal : Entities.FirstOrDefault(p => p.Value.to15() == (literal.Length > 15 ? literal.Substring(0, 15) : literal)).Key;
             if (owner == null && !literal.Contains("__")) owner = Entities.ContainsKey(literal + "__c") ? literal + "__c" : null;
             if (owner != null) owners.Add(owner);

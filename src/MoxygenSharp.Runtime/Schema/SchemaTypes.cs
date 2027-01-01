@@ -129,7 +129,7 @@ public partial class DescribeSObjectResult
         objectName = name;
         prefix = keyPrefix;
         customFlag = isCustom;
-        var fieldMap = new Map<string, SObjectField>(StringComparer.OrdinalIgnoreCase);
+        var fieldMap = new Map<string, SObjectField>(ProjectNamespace.Comparer);
         foreach (var field in fields)
         {
             fieldMap.put(field.Name, new SObjectField(new DescribeFieldResult(field, token)));
@@ -241,8 +241,8 @@ public class FieldMapView
     public Map<string, SObjectField> UserMap()
     {
         if (userMap != null && userMap.Count == map.Count) return userMap;
-        var lower = new Map<string, SObjectField>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in map) lower.put(pair.Key.ToLowerInvariant(), pair.Value);
+        var lower = new Map<string, SObjectField>(ProjectNamespace.Comparer);
+        foreach (var pair in map) lower.put(ProjectNamespace.Qualified(pair.Key).ToLowerInvariant(), pair.Value);
         return userMap = lower;
     }
 }
@@ -493,6 +493,8 @@ public partial class RecordTypeInfo
     }
 
     public string getName() => info.Label;
+
+    public string MxName() => getName();
     public string getDeveloperName() => info.DeveloperName;
     public bool isMaster() => info.Master;
     public bool isActive() => info.Active;

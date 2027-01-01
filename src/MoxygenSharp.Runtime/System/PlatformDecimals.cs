@@ -18,7 +18,7 @@ namespace Apex.System
                 throw new TypeException("Invalid decimal: " + text);
             }
 
-            try { return Convert.ToDecimal(value); }
+            try { return value is double d ? DoubleDecimal.From(d) : Convert.ToDecimal(value); }
             catch (global::System.Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
             {
                 throw new TypeException("Invalid decimal: " + value);

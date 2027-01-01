@@ -100,6 +100,19 @@ public static partial class Approval
         return results;
     }
 
+    public static List<LockResult> @lock(List<string> recordIds) => @lock(recordIds, true);
+    public static List<LockResult> @lock(List<string> recordIds, bool allOrNothing) => @lock(TextIds(recordIds), allOrNothing);
+    public static List<UnlockResult> unlock(List<string> recordIds) => unlock(recordIds, true);
+    public static List<UnlockResult> unlock(List<string> recordIds, bool allOrNothing) => unlock(TextIds(recordIds), allOrNothing);
+
+    private static List<ID> TextIds(List<string> recordIds)
+    {
+        Require(recordIds);
+        var ids = new List<ID>();
+        foreach (var id in recordIds) ids.add(id == null ? null : ID.valueOf(id));
+        return ids;
+    }
+
     public static UnlockResult unlock(ID recordId) => unlock(recordId, true);
     public static UnlockResult unlock(ID recordId, bool allOrNothing) =>
         ToUnlockResult(ChangeLocks(SingleId(recordId), allOrNothing, locking: false).get(0));

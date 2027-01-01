@@ -1,5 +1,5 @@
 # Second wide corpus for scripts/corpus.sh --set wide2
-# owner/repo|commit|license|source directory
+# owner/repo|commit|license|source directory[|extra directories]
 kevinohara80/sfdc-trigger-framework|b7e36c76a3608674979e44fe3a823b55016fff7c|MIT|.
 dhoechst/Salesforce-Test-Factory|92755a58f772d4b495648243bd92c495f630e220|MIT|force-app
 twilio/twilio-salesforce|bdb78afe1f463de1dca8d2ba7c17a81eacd7d9e9|MIT|.

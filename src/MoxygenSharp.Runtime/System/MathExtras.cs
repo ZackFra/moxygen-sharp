@@ -2,8 +2,8 @@ namespace Apex.System;
 
 public static partial class Math
 {
-    public static readonly ApexDecimal PI = (decimal)global::System.Math.PI;
-    public static readonly ApexDecimal E = (decimal)global::System.Math.E;
+    public static readonly ApexDecimal PI = DoubleDecimal.From(global::System.Math.PI);
+    public static readonly ApexDecimal E = DoubleDecimal.From(global::System.Math.E);
     public static double sinh(double value) => global::System.Math.Sinh(value);
     public static double cosh(double value) => global::System.Math.Cosh(value);
     public static double tanh(double value) => global::System.Math.Tanh(value);
@@ -25,8 +25,8 @@ public static partial class Math
 
 public static partial class ApexMath
 {
-    public static readonly ApexDecimal PI = (decimal)global::System.Math.PI;
-    public static readonly ApexDecimal E = (decimal)global::System.Math.E;
+    public static readonly ApexDecimal PI = DoubleDecimal.From(global::System.Math.PI);
+    public static readonly ApexDecimal E = DoubleDecimal.From(global::System.Math.E);
     public static double sinh(double value) => Math.sinh(value);
     public static double sinh(ApexInteger a) => Math.sinh((double)ApexInteger.V(a));
     public static double sinh(ApexLong a) => Math.sinh((double)ApexLong.V(a));

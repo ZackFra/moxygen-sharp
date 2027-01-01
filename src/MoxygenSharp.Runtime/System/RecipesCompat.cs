@@ -121,6 +121,9 @@ public static class RecipesCompat
         }
     }
 
+    public static readonly Dictionary<string, (string ContentType, string CacheControl)> ResourceMeta = new(StringComparer.OrdinalIgnoreCase);
+    public static void RegisterResourceMeta(string name, string contentType, string cacheControl) => ResourceMeta[name] = (contentType, cacheControl);
+
     public static void RegisterResource(string name, string base64) => Resources[name] = Convert.FromBase64String(base64);
 
     private static SObject Put(string type, string prefix, int n, params (string Field, object Value)[] values)

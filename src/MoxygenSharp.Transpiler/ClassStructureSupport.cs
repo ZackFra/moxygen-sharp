@@ -443,7 +443,7 @@ internal static class ClassStructureSupport
             foreach (var mem in t.Members)
             {
                 if (mem.Name == null || mem.IsCtor) continue;
-                if (MemberKeywords.Contains(mem.Name)) (mem.IsMethod ? p.KeywordMethods : p.KeywordFields).Add(mem.Name);
+                if (MemberKeywords.Contains(mem.Name) || (mem.IsMethod && mem.Name is "string" or "object" or "int" or "long" or "decimal" or "double" or "char" or "byte" or "float" or "short")) (mem.IsMethod ? p.KeywordMethods : p.KeywordFields).Add(mem.Name);
                 if (mem.IsMethod && t.Kind == "class" && mem.Name == t.Name && !mem.Type.Equals(mem.Name, StringComparison.Ordinal))
                 {
                     p.SelfMethods.Add(mem.Name);
@@ -647,6 +647,8 @@ internal static class ClassStructureSupport
                     if (WordBefore(m, start).Equals("new", StringComparison.OrdinalIgnoreCase)) continue;
                     // Static calls on runtime types such as Messaging.sendEmail keep their name.
                     if (!owners.Contains(recv) && recv is not ("this" or "super") && IsRuntimeMethod(name)) continue;
+                    var path = m.Substring(Math.Max(0, start), b - Math.Max(0, start));
+                    if (path.Contains('.') && Runtime.Value.Types.Keys.Any(k => k.Equals(path, StringComparison.OrdinalIgnoreCase))) continue;
                     if (recv.Length > 0 && !owners.Contains(recv) && !p.Types.Contains(recv) && Runtime.Value.Types.Keys.Any(k => k.Equals(recv, StringComparison.OrdinalIgnoreCase)) && char.IsUpper(recv[0])) continue;
                 }
                 else
@@ -672,6 +674,8 @@ internal static class ClassStructureSupport
 
     // Methods that share a name with runtime methods keep it, so calls on runtime receivers still bind.
     public static bool IsRuntimeMethod(string name) => RuntimeMethods.Contains(name);
+
+    public static bool IsRuntimePath(string path) => Runtime.Value.Types.ContainsKey(path);
 
     private static bool IsTypeUse(string m, int at, int len, TypeDecl scope)
     {
@@ -734,8 +738,8 @@ internal static class ClassStructureSupport
         var m = f.Mask;
         foreach (var c in p.Collisions)
         {
-            if (!f.Code.Contains(c.Name, StringComparison.Ordinal)) continue;
-            foreach (Match x in Regex.Matches(m, @"(?<![\w@])" + Regex.Escape(c.Name) + @"\b"))
+            if (!f.Code.Contains(c.Name, StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (Match x in Regex.Matches(m, @"(?<![\w@])" + Regex.Escape(c.Name) + @"\b", I))
             {
                 var at = x.Index;
                 var bi = Prev(m, at - 1);
@@ -763,7 +767,7 @@ internal static class ClassStructureSupport
                 }
 
                 if (!type && At(m, ai) == '(' && scope != null && scope.Name == c.Name && scope.Members.Any(k => k.IsCtor && k.NameAt == at)) type = true;
-                if (type) f.Edits.Add((at + x.Length, 0, TypeSuffix));
+                if (type) f.Edits.Add(x.Value == c.Name ? (at + x.Length, 0, TypeSuffix) : (at, x.Length, c.Name + TypeSuffix));
             }
         }
     }
@@ -1521,6 +1525,22 @@ internal static class ClassStructureSupport
     // Apex gives every exception subclass the standard constructors, including indirect ones.
     private static void FixExceptions(World w)
     {
+        // Apex accepts override on equals and hashCode even when no Apex base class declares them.
+        foreach (var t in w.All.Where(t => t.Kind == "class"))
+        {
+            var chain = w.Chain(t);
+            var top = chain[^1];
+            if (top.Bases.Count > 0 && w.Find(top.Bases[0], top.Outer ?? top) is var first && (first == null || first.Runtime && first.Kind != "interface")) continue;
+            foreach (var mem in Methods(t))
+            {
+                if (!mem.Has("override") || !(mem.Name == "hashCode" && mem.Params.Count == 0 || mem.Name == "equals" && mem.Params.Count == 1)) continue;
+                if (chain.Skip(1).SelectMany(Methods).Any(x => x.Name == mem.Name && x.Params.Count == mem.Params.Count)) continue;
+                mem.Owner.File.Edits.Add((mem.ModAt("override"), 8, "virtual"));
+                mem.Mods.RemoveAll(x => x.Word == "override");
+                mem.Mods.Add(("virtual", -1));
+            }
+        }
+
         foreach (var t in w.All.Where(t => t.Kind == "class"))
         {
             var chain = w.Chain(t);
@@ -1695,6 +1715,23 @@ internal static class ClassStructureSupport
             var sb = new StringBuilder();
             foreach (var iface in w.Interfaces(t, true))
             {
+                if (iface.Runtime && !inherited.Contains(iface) && iface.Name is "Schedulable" or "Queueable")
+                {
+                    var ctx = iface.Name + "Context";
+                    bool IsExec(Member x) => x.Name == "execute" && x.Params.Count == 1 && x.Params[0].Type.EndsWith(ctx);
+                    if (impls.Any(IsExec)) continue;
+                    var execs = subs.SelectMany(Methods).Where(x => IsExec(x) && !x.Has("static") && x.Body >= 0).ToList();
+                    if (execs.Count == 0) continue;
+                    sb.Append($"\npublic abstract void execute({Rt}{ctx} __a0);");
+                    foreach (var h in execs)
+                    {
+                        if (h.Has("virtual")) h.Owner.File.Edits.Add((h.ModAt("virtual"), 7, ""));
+                        SetAccess(h, "public");
+                    }
+
+                    continue;
+                }
+
                 if (iface.Runtime || inherited.Contains(iface)) continue;
                 foreach (var req in Methods(iface))
                 {

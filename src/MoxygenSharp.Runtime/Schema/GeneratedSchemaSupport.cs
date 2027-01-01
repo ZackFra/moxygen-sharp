@@ -26,7 +26,7 @@ public static partial class SchemaCatalog
     private static void AddGenerated(string name, string prefix, bool owned, Func<SObject> factory, params FieldDef[] fields)
     {
         Factories[name] = factory;
-        var all = CommonFields(name).Where(f => f.Name != "RecordTypeId" && (owned || f.Name != "OwnerId")).Concat(fields).ToArray();
+        var all = CommonFields(name).Where(f => f.Name != "RecordTypeId" && (owned || f.Name != "OwnerId")).Concat(fields.Select(Standard)).ToArray();
         Track(all);
         RegisterShared(name, string.IsNullOrEmpty(prefix) ? "000" : prefix, all);
     }
@@ -57,8 +57,25 @@ public static partial class SchemaCatalog
         return first;
     }
 
+    // Standard fields the platform derives and reports as not createable.
+    private static readonly HashSet<string> ReadOnlyStandard = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Case.ContactEmail", "Case.ContactFax", "Case.ContactMobile", "Case.ContactPhone", "Case.IsClosed",
+        "Case.IsClosedOnCreate", "Case.MasterRecordId", "Case.LastReferencedDate", "Case.LastViewedDate",
+        "WorkOrder.GrandTotal", "WorkOrder.ServiceAppointmentCount", "WorkOrder.DurationInMinutes"
+    };
+
+    private static FieldDef Standard(FieldDef f)
+    {
+        if (ReadOnlyStandard.Contains(f.ObjectName + "." + f.Name)) return f with { Createable = false, Updateable = false };
+        if (f.ObjectName == "WorkOrder" && f.Name is "LineItemCount" or "Subtotal" or "TotalPrice")
+            return f with { SummaryOperation = f.Name == "LineItemCount" ? "count" : "sum", SummaryForeignKey = "WorkOrderLineItem.WorkOrderId", SummarizedField = f.Name == "LineItemCount" ? null : "WorkOrderLineItem." + f.Name };
+        return f;
+    }
+
     private static void ExtendGenerated(string name, params FieldDef[] fields)
     {
+        fields = fields.Select(Standard).ToArray();
         if (!Types.TryGetValue(name, out var type)) return;
         var map = type.getDescribe().fields.getMap();
         foreach (var field in fields)
@@ -110,7 +127,7 @@ public partial class DescribeFieldResult
 public partial class SObject
 {
     // Loosely typed parents, such as custom metadata relationships to EntityDefinition and FieldDefinition.
-    public string QualifiedApiName { get => get("QualifiedApiName") as string; set => put("QualifiedApiName", value); }
+    public string QualifiedApiName { get => TextField("QualifiedApiName"); set => put("QualifiedApiName", value); }
     public SObject SetupOwner => getSObject("SetupOwner");
 }
 

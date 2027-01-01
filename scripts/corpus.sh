@@ -24,17 +24,18 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 export PATH="$HOME/.dotnet:$PATH"
 export MSBUILDDISABLENODEREUSE=1
 
-# owner/repo|commit|license|source directory
-# Only the main package is checked; optional plugins and fixtures are left out.
+# owner/repo|commit|license|source directory[|extra directories]
+# Other package directories in sfdx-project.json are included by default. The optional fifth
+# field is a comma-separated list of extra directories; with "-" only the listed ones load.
 projects=(
   "trailheadapps/apex-recipes|bb65610d64cf5e11e77801cb2567118b63b04da3|CC0-1.0|force-app"
   "apex-enterprise-patterns/fflib-apex-common|785a4d23ec874c9f4a1cba8666c3a770d6f8600c|BSD-3-Clause|sfdx-source/apex-common"
   "apex-enterprise-patterns/fflib-apex-mocks|58fb017ef709717d3d57b17dcfbec4f9708f1022|BSD-3-Clause|sfdx-source/apex-mocks"
-  "jongpie/NebulaLogger|b792ac8d8b4eb31b14a164a24951c3cb4125a616|MIT|nebula-logger/core"
+  "jongpie/NebulaLogger|b792ac8d8b4eb31b14a164a24951c3cb4125a616|MIT|nebula-logger/core|-"
   "jamessimone/apex-dml-mocking|b4b03a4d894a023480ef9c9f99e3711a006a63b8|MIT|."
   "rsoesemann/apex-unified-logging|205df22da3a7dae907403d11180d7628032a2349|MIT|force-app"
   "mitchspano/trigger-actions-framework|22e2ea70de07d9b803fdd6890c7f5b1dc9d79ae5|Apache-2.0|trigger-actions-framework"
-  "jamessimone/apex-rollup|091cc2cd2f3cf44914df49009c61023fa0a91d91|MIT|rollup"
+  "jamessimone/apex-rollup|091cc2cd2f3cf44914df49009c61023fa0a91d91|MIT|rollup|-"
 )
 
 # Held-out set for measuring generalization: business apps plus two libraries.
@@ -165,7 +166,8 @@ cli="$root/src/MoxygenSharp.Cli/bin/Debug/net8.0/moxygen-sharp.dll"
 
 run_check() {
   local name="$1" dir="$2"
-  local cmd=(dotnet "$cli" "$command" "$dir" --report "$cache$out_dir/$report_dir/$name.json" --top 0 ${extra[@]+"${extra[@]}"})
+  shift 2
+  local cmd=(dotnet "$cli" "$command" "$dir" --report "$cache$out_dir/$report_dir/$name.json" --top 0 ${extra[@]+"${extra[@]}"} "$@")
   if command -v timeout >/dev/null 2>&1; then cmd=(timeout "$limit" "${cmd[@]}"); fi
   local log="$cache$out_dir/$report_dir/$name.log"
   local code=0
@@ -192,7 +194,7 @@ status=0
 names=()
 running=0
 for entry in "${selected[@]}"; do
-  IFS='|' read -r repo sha _ sub <<< "$entry"
+  IFS='|' read -r repo sha _ sub more <<< "$entry"
   name="${repo#*/}"
   dest="$cache/src/$name-${sha:0:12}"
   rm -f "$cache$out_dir/$report_dir/$name.json"
@@ -202,7 +204,12 @@ for entry in "${selected[@]}"; do
     continue
   fi
   names+=("$name")
-  run_check "$name" "$dest/$sub" &
+  dirs=()
+  IFS=',' read -r -a listed <<< "${more:-}"
+  for d in ${listed[@]+"${listed[@]}"}; do
+    if [ "$d" = "-" ]; then dirs+=(--only-dir); else dirs+=(--extra-dir "$dest/$d"); fi
+  done
+  run_check "$name" "$dest/$sub" ${dirs[@]+"${dirs[@]}"} &
   running=$((running + 1))
   if [ "$running" -ge "$jobs_max" ]; then
     if wait -n 2>/dev/null; then running=$((running - 1)); else wait; running=0; fi

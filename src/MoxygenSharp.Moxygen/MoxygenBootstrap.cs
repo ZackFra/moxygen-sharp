@@ -1078,6 +1078,12 @@ public static class MoxygenBootstrap
         {
             if (!loaded.Add(pair.Key)) continue;
             var resource = new StaticResource { Name = pair.Key, Body = new Blob(pair.Value), Id = ID.valueOf("081" + index.ToString("000000000000")) };
+            if (RecipesCompat.ResourceMeta.TryGetValue(pair.Key, out var meta))
+            {
+                if (!string.IsNullOrEmpty(meta.ContentType)) resource.ContentType = meta.ContentType;
+                if (!string.IsNullOrEmpty(meta.CacheControl)) resource.CacheControl = meta.CacheControl;
+                resource.BodyLength = pair.Value.Length;
+            }
             MockDatabase.doMockInsert(resource);
             index++;
         }

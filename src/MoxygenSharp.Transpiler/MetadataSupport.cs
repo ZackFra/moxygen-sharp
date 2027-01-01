@@ -45,6 +45,8 @@ public static class MetadataSupport
                     }
 
                     var raw = value.Element(ns + "value")?.Value;
+                    // xsi:nil and empty values are null.
+                    if (string.IsNullOrEmpty(raw)) raw = null;
                     row.Fields[field] = raw;
                 }
 

@@ -176,8 +176,11 @@ public partial class DescribeFieldResult
 
     internal bool SchemaCreateable => field.Createable && !isCalculated() && !isAutoNumber() && !IsId && field.Name is not ("ReplayId" or "EventUuid");
     internal bool SchemaUpdateable => field.Updateable && SchemaCreateable;
-    public bool isCreateable() => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
-    public bool isUpdateable() => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
+    internal bool InternalCreateable => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
+    internal bool InternalUpdateable => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
+    private bool IsSystemManaged => field.Type == DisplayType.ADDRESS || field.Name is "CreatedDate" or "CreatedById" or "LastModifiedDate" or "LastModifiedById" or "SystemModstamp" or "IsDeleted" or "LastActivityDate" or "LastViewedDate" or "LastReferencedDate";
+    public bool isCreateable() => SchemaCreateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Create);
+    public bool isUpdateable() => SchemaUpdateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Edit);
     public bool isFilterable() => !IsLongText;
     public bool isSortable() => !IsLongText && !(Metadata != null && field.Type == DisplayType.MULTIPICKLIST);
     public bool isAggregatable() => !IsLongText && field.Type is not (DisplayType.BASE64 or DisplayType.ENCRYPTEDSTRING);

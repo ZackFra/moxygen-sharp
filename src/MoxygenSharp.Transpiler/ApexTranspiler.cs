@@ -55,12 +55,13 @@ public static class ApexTranspiler
             File.Delete(stale);
         }
 
-        var roots = SourceRoots(apexDir).ToList();
+        var roots = (ns == "Moxygen" ? SourceRoots(apexDir) : PackageDirectories.Resolve(apexDir).SelectMany(SourceRoots)).ToList();
         var classFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.cls", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
         var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
         using var legacy = ns == "Moxygen" ? null : LegacyMetadataSupport.Expand(roots);
         if (legacy?.Root != null) roots.Add(legacy.Root);
         SourceNormalizeSupport.Begin(apexDir, classFiles, roots, ns);
+        ComponentSupport.Begin(roots, ns);
         var apexSources = classFiles.Concat(triggerFiles).Select(f => LanguageFormsSupport.RenameSharingMethods(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(f)), ns), ns)).ToList();
         CatalogSchemaSupport.Begin(roots, apexSources, ns);
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
@@ -129,7 +130,9 @@ public static class ApexTranspiler
             }
         }
 
+        var projectNamespace = SourceNormalizeSupport.Prefix;
         SourceNormalizeSupport.End();
+        WriteOrDelete(Path.Combine(csharpDir, ComponentSupport.FileName), ComponentSupport.Emit(ns));
         FixGeneratedDirectory(csharpDir);
         RewriteGeneratedDoubleLiterals(csharpDir);
         StdlibSupport.Apply(csharpDir, ns);
@@ -168,6 +171,7 @@ public static class ApexTranspiler
         KeywordMemberSupport.Apply(results, ns);
         CovarianceSupport.MakeEnumsNullable(results, ns);
         ApexSemanticsSupport.Apply(results, ns);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
     }
@@ -202,8 +206,8 @@ public static class ApexTranspiler
             var name = signature.Groups[1].Value;
             var parameters = signature.Groups[2].Value;
             var body = code.Substring(openBrace, closeBrace - openBrace + 1);
-            var args = string.Join(", ", parameters.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(parameter => parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries).Last()));
+            var args = string.Join(", ", SourceScanner.SplitArgs(parameters, true).Where(parameter => parameter.Length > 0)
+                .Select(parameter => Regex.Match(parameter, @"@?\w+$").Value));
             var futureName = name + "_future" + suffix++;
             var className = Regex.Match(code, @"\bclass\s+(\w+)").Groups[1].Value;
             if (string.IsNullOrWhiteSpace(className))
@@ -228,6 +232,23 @@ public static class ApexTranspiler
         // A type declared in this file hides the SObject of the same name.
         var declared = Regex.Matches(code, @"\b(?:class|enum|interface)\s+(\w+)").Select(m => m.Groups[1].Value).ToHashSet();
         types.RemoveAll(declared.Contains);
+        // `for (UserRole userRole : ...)` hides the SObject of the same name inside the loop.
+        List<(string Name, int Start, int End)> loops = null;
+        if (code.Contains("foreach"))
+        {
+            var masked = SourceScanner.Mask(code, true);
+            foreach (Match loop in Regex.Matches(masked, @"\bforeach\s*\(\s*([\w.]+)\s+(\w+)\s+in\b"))
+            {
+                var open = masked.IndexOf('(', loop.Index);
+                var close = SourceScanner.FindClose(masked, open);
+                if (close < 0) continue;
+                var body = SourceScanner.NextNonSpace(masked, close + 1);
+                if (body >= masked.Length) continue;
+                var end = masked[body] == '{' ? SourceScanner.FindClose(masked, body) : masked.IndexOf(';', body);
+                if (end > 0) (loops ??= new()).Add((loop.Groups[2].Value, close, end));
+            }
+        }
+
         var builder = new StringBuilder(code.Length);
         for (var i = 0; i < code.Length; i++)
         {
@@ -291,6 +312,17 @@ public static class ApexTranspiler
                     while (next < code.Length && char.IsWhiteSpace(code[next])) next++;
                     if (member.Length > 0 && member != "SObjectType" && (next >= code.Length || code[next] != '('))
                     {
+                        var at = i;
+                        var local = loops?.FirstOrDefault(l => at > l.Start && at < l.End && l.Name.Equals(typeName, StringComparison.OrdinalIgnoreCase)).Name;
+                        if (local != null)
+                        {
+                            builder.Append(local);
+                            i += typeName.Length - 1;
+                            matched = true;
+                            break;
+                        }
+
+
                         if (i >= 7 && string.Compare(code, i - 7, "Schema.", 0, 7, StringComparison.Ordinal) == 0)
                         {
                             builder.Length -= 7;
@@ -362,7 +394,18 @@ public static class ApexTranspiler
             {
                 if (ClassStructureSupport.Active && ClassStructureSupport.IsRuntimeMethod(name)) continue;
 
-                code = Regex.Replace(code, $@"\b{Regex.Escape(name)}\s*\(", name + "_m(");
+                code = Regex.Replace(code, $@"\b{Regex.Escape(name)}\s*\(", call =>
+                {
+                    if (ClassStructureSupport.Active && call.Index > 0 && code[call.Index - 1] == '.')
+                    {
+                        var s = call.Index - 1;
+                        while (s > 0 && (SourceScanner.IsIdent(code[s - 1]) || code[s - 1] == '.')) s--;
+                        var path = code.Substring(s, call.Index - 1 - s);
+                        if (path.Contains('.') && ClassStructureSupport.IsRuntimePath(path)) return call.Value;
+                    }
+
+                    return name + "_m(";
+                });
             }
 
             File.WriteAllText(file, code);
@@ -384,6 +427,7 @@ public static class ApexTranspiler
             }
 
             code = RewriteFutureMethods(code);
+            code = Regex.Replace(code, @"(Soql\.(?:query|single|batchesAs)\w*<)(Location|Address)>", "${1}${2}SObject>");
             code = Regex.Replace(code, @"Soql\.query<>\(@""(FIND\b)", @"Sosl.find(@""$1");
             code = RewriteFieldTokens(code);
             code = MakeTopLevelTypesPublic(code);
@@ -647,7 +691,7 @@ public static class ApexTranspiler
     private static string MakeMembersVisibleToTests(string code)
     {
         code = Regex.Replace(code, @"\bprivate\b", "public");
-        code = Regex.Replace(code, @"\bpublic set\b", "set");
+        code = Regex.Replace(code, @"\b(?:public|protected|internal)(?:\s+internal)?\s+(get|set)\b(?=\s*[;{])", "$1");
         code = Regex.Replace(code, @"\b(readonly|static) public\b", "public $1");
         code = Regex.Replace(code, @"(?m)^        (?!public\b)(?!static\s+\w+\s*\()(static|readonly|const) ", "        public $1 ");
         code = Regex.Replace(code, @"(?m)^        (enum|class|interface) ", "        public $1 ");
@@ -684,7 +728,7 @@ public static class ApexTranspiler
             output.Append(code, i, next - i);
             var nameStart = next + 4;
             var nameEnd = nameStart;
-            while (nameEnd < code.Length && (char.IsLetterOrDigit(code[nameEnd]) || code[nameEnd] == '_'))
+            while (nameEnd < code.Length && (char.IsLetterOrDigit(code[nameEnd]) || code[nameEnd] == '_' || (code[nameEnd] == '.' && string.CompareOrdinal(code, nameStart, "VisualforceComponents.", 0, 22) == 0)))
             {
                 nameEnd++;
             }
@@ -1821,7 +1865,9 @@ public static class ApexTranspiler
             strings.Add(match.Groups[1].Value);
         }
 
-        return Regex.Replace(code, @"\b(\w+)\s*(<=|>=|<|>)\s*(\w+)\b", match =>
+        if (strings.Count == 0) return code;
+        string masked = null;
+        return Regex.Replace(code, @"(?<![\w.])(\w+)\s*(<=|>=|<|>)\s*(\w+)\b(?!\s*[.(\[])", match =>
         {
             var left = match.Groups[1].Value;
             var op = match.Groups[2].Value;
@@ -1831,6 +1877,8 @@ public static class ApexTranspiler
                 return match.Value;
             }
 
+            masked ??= SourceScanner.Mask(code, true);
+            if (masked[match.Index] != code[match.Index]) return match.Value;
             return $"string.CompareOrdinal({left}, {right}) {op} 0";
         });
     }
@@ -2027,7 +2075,7 @@ public static class ApexTranspiler
     private static string RewriteObjectStringCasts(string code)
     {
         code = Regex.Replace(code, @"\(string\)(fieldValue|obj1|obj2|queriedRecord\.Id)", "ApexUnbox.ToApexString($1)");
-        code = Regex.Replace(code, @"\(string\)\s*(\w+(?:\.\w+)*)(?![\w\.\(])", "ApexCast.To<string>($1)");
+        code = Regex.Replace(code, @"\(string\)\s*(?!new\b)(\w+(?:\.\w+)*)(?![\w\.\(]|\s+\()", "ApexCast.To<string>($1)");
         return code;
     }
 

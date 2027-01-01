@@ -70,10 +70,22 @@ public partial class HttpRequest
     public string getMethod() => method;
     public void setEndpoint(string value) => endpointValue = value;
     public string getEndpoint() => endpointValue;
-    public void setBody(string value) => body = value;
-    public string getBody() => body;
-    public void setBodyAsBlob(Blob value) => body = value?.toString();
-    public Blob getBodyAsBlob() => Blob.valueOf(body);
+    private Blob binary;
+
+    public void setBody(string value) { body = value; binary = null; }
+    public string getBody() => body ?? "";
+    public void setBodyAsBlob(Blob value)
+    {
+        binary = null;
+        try { body = value?.toString(); }
+        catch (StringException)
+        {
+            // Binary payloads travel as bytes.
+            binary = value;
+            body = global::System.Text.Encoding.UTF8.GetString(value.bytes());
+        }
+    }
+    public Blob getBodyAsBlob() => binary ?? Blob.valueOf(body);
     public void setTimeout(int value) => timeout = value;
     public int getTimeout() => timeout;
     public void setCompressed(bool value) => compressed = value;
@@ -94,7 +106,7 @@ public partial class HttpResponse
     public void setStatus(string value) => status = value;
     public string getStatus() => status;
     public void setBody(string value) => body = value;
-    public string getBody() => body;
+    public string getBody() => body ?? "";
     public Blob getBodyAsBlob() => Blob.valueOf(body);
     public void setHeader(string key, string value) => headers.put(key, value);
     public string getHeader(string key) => headers.get(key);
@@ -312,6 +324,8 @@ public static class AsyncRuntime
             Drain();
         }
     }
+
+    internal static bool Draining => draining;
 
     public static void Drain()
     {

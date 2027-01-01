@@ -169,7 +169,7 @@ public static class SoqlCompat
             else
             {
                 polymorphic = rel.getReferenceTo().Count > 1;
-                var id = record.get(rel.getName());
+                var id = record.Peek(rel.getName());
                 var next = Stored(id);
                 if (next == null && id != null && Seed != null)
                 {
@@ -182,7 +182,7 @@ public static class SoqlCompat
         }
         var last = parts[^1];
         if (polymorphic && Same(last, "Type")) return record.ApiName;
-        return record.get(last);
+        return record.Peek(last);
     }
 
     // ---------- Engine hooks ----------
@@ -203,7 +203,7 @@ public static class SoqlCompat
             if (refs == null || refs.Count == 0) return null;
             if (!missing)
             {
-                record = Stored(record.get(rel.getName()));
+                record = Stored(record.Peek(rel.getName()));
                 missing = record == null;
             }
             target = missing ? refs[0].ToString() : record.ApiName;
@@ -301,7 +301,11 @@ public static class SoqlCompat
         soql = NormalizeSpacing(soql);
         // Without translations toLabel() returns the stored value.
         if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
-            soql = Regex.Replace(soql, @"(?<![\w.])toLabel\s*\(\s*([\w.]+)\s*\)", "$1", RegexOptions.IgnoreCase);
+        {
+            // Aliased calls stay intact for SoqlFormat.
+            var keepAliased = SoqlFormat.KeepsAliased(soql);
+            soql = Regex.Replace(soql, @"(?<![\w.])toLabel\s*\(\s*([\w.]+)\s*\)" + (keepAliased ? @"(?!\s*(?!from\b|as\b)[A-Za-z_]\w*\s*(?:,|from\b))" : ""), "$1", RegexOptions.IgnoreCase);
+        }
         // SOQL treats an empty string literal as null.
         if (soql.Contains("''"))
         {
@@ -417,6 +421,9 @@ public static class SoqlCompat
             }
         }
 
+        if (!child && shape.Has("WHERE") && soql.Contains("false", StringComparison.OrdinalIgnoreCase))
+            soql = UnsetFlags(soql, shape, target);
+
         if (!AnyFields.IsMatch(shape.Select) || FieldsOf(target) == null) return soql;
         var items = Split(shape.Select);
         var explicitNames = new HashSet<string>(items.Where(i => !FieldsCall.IsMatch(i)), StringComparer.OrdinalIgnoreCase);
@@ -441,6 +448,28 @@ public static class SoqlCompat
         if (!expanded) return soql;
         if (output.Count == 0) output.Add("Id");
         return "SELECT " + string.Join(", ", output) + " FROM " + shape.From + soql.Substring(shape.FromEnd);
+    }
+
+    private static readonly Regex FalseFlag = new(@"(?<![\w.:])([A-Za-z_]\w*)\s*(=|!=|<>)\s*false\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Stored checkboxes are never null on the platform, so an unset standard flag matches false.
+    private static string UnsetFlags(string soql, Shape shape, string target)
+    {
+        var masked = DataCompatRuntime.Mask(soql);
+        var where = Regex.Match(masked.Substring(shape.FromEnd), @"\bWHERE\b", RegexOptions.IgnoreCase);
+        if (!where.Success) return soql;
+        var start = shape.FromEnd + where.Index;
+        var end = start + where.Length + shape.Get("WHERE").Length + 2;
+        var inner = Subqueries(masked);
+        var edits = new List<(int, int, string)>();
+        foreach (Match m in FalseFlag.Matches(masked, start))
+        {
+            if (m.Index > end || inner.Any(s => m.Index > s.Start && m.Index < s.End)) continue;
+            var field = Field(target, m.Groups[1].Value);
+            if (field == null || field.getType() != DisplayType.BOOLEAN || field.isCustom() || field.isCalculated() || field.getName() is "IsActive" or "IsDeleted") continue;
+            edits.Add((m.Index, m.Length, m.Groups[1].Value + (m.Groups[2].Value == "=" ? " != true" : " = true")));
+        }
+        return Apply(soql, edits);
     }
 
     private static List<(int Start, int End)> Subqueries(string masked)

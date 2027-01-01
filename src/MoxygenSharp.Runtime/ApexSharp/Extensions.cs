@@ -573,7 +573,15 @@ public static class ApexUnbox
 {
     public static int? ToInt(object value) => value == null ? null : global::System.Convert.ToInt32(ApexBoxing.Unbox(value));
     public static long? ToLong(object value) => value == null ? null : global::System.Convert.ToInt64(ApexBoxing.Unbox(value));
-    public static decimal? ToDecimal(object value) => value == null ? null : global::System.Convert.ToDecimal(ApexBoxing.Unbox(value));
+    public static decimal? ToDecimal(object value)
+    {
+        if (value == null) return null;
+        try { return global::System.Convert.ToDecimal(ApexBoxing.Unbox(value)); }
+        catch (global::System.Exception e) when (e is FormatException or InvalidCastException)
+        {
+            throw new TypeException("Invalid conversion from runtime type " + ApexCast.RuntimeTypeName(ApexBoxing.Unbox(value)) + " to Decimal");
+        }
+    }
     public static double? ToDouble(object value) => value == null ? null : global::System.Convert.ToDouble(ApexBoxing.Unbox(value));
     public static bool? ToBool(object value) => value == null ? null : global::System.Convert.ToBoolean(ApexBoxing.Unbox(value));
     public static string ToApexString(object value) => value == null ? null : value as string ?? value.ToString();
@@ -599,6 +607,10 @@ public static class ApexEquals
 
         if (IsNumber(left) && IsNumber(right))
         {
+            if ((left is double || right is double) && global::System.Math.Max(global::System.Math.Abs(global::System.Convert.ToDouble(left)), global::System.Math.Abs(global::System.Convert.ToDouble(right))) > 7.9e28)
+                return global::System.Convert.ToDouble(left) == global::System.Convert.ToDouble(right);
+            if (left is double l && right is decimal r) return Same(l, r);
+            if (left is decimal l2 && right is double r2) return Same(r2, l2);
             return global::System.Convert.ToDecimal(left) == global::System.Convert.ToDecimal(right);
         }
 
@@ -607,6 +619,9 @@ public static class ApexEquals
 
         return Equals(left, right);
     }
+
+    // Casting a double to decimal keeps 15 digits, so compare at full double precision.
+    public static bool Same(double value, decimal other) => value == double.Parse(other.ToString(global::System.Globalization.CultureInfo.InvariantCulture), global::System.Globalization.CultureInfo.InvariantCulture) || (decimal)value == other;
 
     public static bool Neq(object left, object right) => !Eq(left, right);
 

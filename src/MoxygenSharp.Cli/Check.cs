@@ -347,7 +347,7 @@ internal static class Check
     {
         var results = new List<TranspileResult>();
         var scratch = Path.Combine(work, "single");
-        var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+        var files = PackageDirectories.Files(root)
             .Where(f => f.EndsWith(".cls", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".trigger", StringComparison.OrdinalIgnoreCase))
             .OrderBy(f => f, StringComparer.Ordinal);
         foreach (var file in files)

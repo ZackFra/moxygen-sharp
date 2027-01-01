@@ -238,7 +238,7 @@ internal static class NullablePrimitiveSupport
             var end = OperandEnd(masked, start);
             if (end <= start) continue;
             var operand = code.Substring(start, end - start);
-            var call = "ApexBoxing.To" + Names[m.Groups[1].Value] + "(" + operand + ")";
+            var call = operand == "null" ? "ApexBoxing.Null" + Names[m.Groups[1].Value] + "()" : "ApexBoxing.To" + Names[m.Groups[1].Value] + "(" + operand + ")";
             code = code.Substring(0, m.Index) + call + code.Substring(end);
             masked = masked.Substring(0, m.Index) + SourceScanner.Mask(call, true) + masked.Substring(end);
         }

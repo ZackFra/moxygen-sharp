@@ -14,6 +14,7 @@ public static partial class Soql
         var records = binds.size() == 0
             ? Database.query(soql)
             : Database.queryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
+        SObject.TrackSelected(soql, records);
         var typed = new QueryList<T>();
         foreach (var record in records)
         {

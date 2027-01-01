@@ -299,7 +299,7 @@ public static partial class TriggerDispatcher
         {
             if (string.Equals(pair.Key, "Id", StringComparison.OrdinalIgnoreCase)) continue;
             var describe = fields?.get(pair.Key)?.getDescribe();
-            if (describe != null && !describe.isUpdateable() && merged.isSet(pair.Key)) continue;
+            if (describe != null && !describe.InternalUpdateable && merged.isSet(pair.Key)) continue;
             merged.put(pair.Key, pair.Value);
         }
 

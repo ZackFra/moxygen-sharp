@@ -40,7 +40,7 @@ internal static class RecordTypeRuntime
 
     private static void AssignInsertDefault(SObject record)
     {
-        if (record == null || !HasRecordTypeId(record) || !IsBlank(record.get("RecordTypeId")))
+        if (record == null || !HasRecordTypeId(record) || !IsBlank(record.Peek("RecordTypeId")))
         {
             return;
         }
