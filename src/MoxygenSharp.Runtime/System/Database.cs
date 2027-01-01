@@ -529,38 +529,41 @@ public class Database
 
     private static void RunBatch(object batch, int scope, ID jobId)
     {
-        var context = new JobContext(jobId);
-        var start = batch.GetType().GetMethod("start")?.Invoke(batch, new object[] { context });
-        var rows = new List<SObject>();
-        if (start is QueryLocator locator)
+        AsyncRuntime.Run(AsyncJobKind.Batch, () =>
         {
-            rows = locator.records();
-        }
-        else if (start is global::System.Collections.IEnumerable raw)
-        {
-            foreach (var row in raw)
+            var context = new JobContext(jobId);
+            var start = batch.GetType().GetMethod("start")?.Invoke(batch, new object[] { context });
+            var rows = new List<SObject>();
+            if (start is QueryLocator locator)
             {
-                if (row is SObject record)
+                rows = locator.records();
+            }
+            else if (start is global::System.Collections.IEnumerable raw)
+            {
+                foreach (var row in raw)
                 {
-                    rows.add(record);
+                    if (row is SObject record)
+                    {
+                        rows.add(record);
+                    }
                 }
             }
-        }
 
-        var execute = batch.GetType().GetMethod("execute");
-        var scopeType = execute?.GetParameters().ElementAtOrDefault(1)?.ParameterType ?? typeof(List<SObject>);
-        var size = scope <= 0 ? 200 : scope;
-        for (var index = 0; index < rows.size(); index += size)
-        {
-            var chunk = (global::System.Collections.IList)Activator.CreateInstance(scopeType);
-            for (var offset = index; offset < rows.size() && offset < index + size; offset++)
+            var execute = batch.GetType().GetMethod("execute");
+            var scopeType = execute?.GetParameters().ElementAtOrDefault(1)?.ParameterType ?? typeof(List<SObject>);
+            var size = scope <= 0 ? 200 : scope;
+            for (var index = 0; index < rows.size(); index += size)
             {
-                chunk.Add(rows.get(offset));
+                var chunk = (global::System.Collections.IList)Activator.CreateInstance(scopeType);
+                for (var offset = index; offset < rows.size() && offset < index + size; offset++)
+                {
+                    chunk.Add(rows.get(offset));
+                }
+
+                execute?.Invoke(batch, new object[] { context, chunk });
             }
 
-            execute?.Invoke(batch, new object[] { context, chunk });
-        }
-
-        batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
+            batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
+        });
     }
 }

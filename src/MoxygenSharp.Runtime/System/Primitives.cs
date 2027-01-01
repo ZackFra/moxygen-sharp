@@ -303,7 +303,7 @@ public class System
     {
         var jobId = AsyncRuntime.NextJobId();
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(() => job.execute(new JobContext(jobId)));
+        AsyncRuntime.Enqueue(() => AsyncRuntime.Run(AsyncJobKind.Scheduled, () => job.execute(new JobContext(jobId))));
         return jobId;
     }
 
@@ -314,9 +314,14 @@ public class System
     {
         var jobId = AsyncRuntime.NextJobId();
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(() => job.execute(new JobContext(jobId)));
+        AsyncRuntime.Enqueue(() => AsyncRuntime.Run(AsyncJobKind.Queueable, () => job.execute(new JobContext(jobId))));
         return jobId;
     }
+
+    public static bool isBatch() => AsyncRuntime.IsBatch;
+    public static bool isFuture() => AsyncRuntime.IsFuture;
+    public static bool isQueueable() => AsyncRuntime.IsQueueable;
+    public static bool isScheduled() => AsyncRuntime.IsScheduled;
 
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow) => scheduleBatch(batch, jobName, minutesFromNow, 200);
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => Database.executeBatch(batch, scope);
