@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `24b7b7b` (`Merge pull request #29`). Coverage after that merge: 100 Apex tests in `apex/coverage`.
+Master is `7a899fe` (`Merge pull request #37`). Coverage after that merge: 123 Apex tests in `apex/coverage`.
 
 ## Landed on master
 
@@ -50,13 +50,18 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #31 | `78d923f` | Queryable `ApexTrigger` and `ApexPage` setup objects, seeded lazily from registered triggers and pages. |
 | #28 | `f9dd3a5` | BusinessHours weekday windows and `System.abortJob`. Default hours are 24x7 `America/Los_Angeles`, seeded lazily. |
 | #29 | `24b7b7b` | Stored email template rendering and `MassEmailMessage` capture. Combined master coverage after these merges: 100. |
+| #33 | `7f3164d` | Coverage progress log updated through BusinessHours, email templates, Apex setup, and parent-relationship formulas. |
+| #34 | `13f8e37` | `JSON.deserializeStrict` rejects unknown Apex fields and SObject columns. `JSONGenerator.writeObject` reuses serialize. |
+| #35 | `e6d3d48` | Formula fields evaluate `$User` and `$Label` through the sformula adapter. |
+| #36 | `6182b8f` | Send-time email merge fields, opt-out checks, save-as-activity tasks, and custom headers. |
+| #37 | `7a899fe` | Queryable Holiday records suspend weekday BusinessHours. 24-hour business hours stay open on holidays. Combined master coverage: 123. |
 
 ## Still missing or partial
 
-- Formula gaps: `$User` / `$Label`, roll-up summaries, polymorphic lookups, and `TODAY` using the host clock. Parent-relationship formulas now evaluate. sformula already covers many same-record functions when names and types match.
-- `JSON.deserializeStrict` is not implemented. `JSONGenerator.writeObject` still walks Apex fields separately from serialize.
-- Email still lacks custom headers, send-time opt-out enforcement, `treatBodiesAsTemplate`, save-as-activity tasks, Visualforce templates, and `renderEmailTemplate`.
-- Holiday records are not queryable and do not suspend BusinessHours.
+- Formula gaps: roll-up summaries, polymorphic lookups, `TODAY` using the host clock, and other globals such as `$Organization` and namespaced labels. Parent-relationship formulas and `$User` / `$Label` now evaluate.
+- `JSONParser.readValueAs` is in PR #38. Remaining parser gaps include `nextValue`, `skipChildren`, and the typed getters.
+- Email still lacks Visualforce templates, `renderEmailTemplate`, mass-email limits, and opt-out checks for To/Cc/Bcc id recipients. `allOrNothing` still returns results instead of throwing `EmailException`.
+- Holiday recurrence is stored and not expanded. Holiday-to-BusinessHours affiliation is not exposed, so every holiday applies to every non-24-hour business hours record.
 - Sharing, field-level security, and `WITH USER_MODE` enforcement. `WITH USER_MODE` is stripped so queries still run.
 - Class stubs: `Test.createStub` returns a real instance for non-interface types because generated methods are not virtual.
 - Record types beyond the master describe stub and stored `RecordTypeId`.
@@ -66,11 +71,9 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## In progress
 
-- Formula `$User` and `$Label` context for the sformula adapter.
-- `JSON.deserializeStrict`.
-- Send-time email merge fields, opt-out checks, and save-as-activity tasks.
-- Queryable Holiday records that suspend BusinessHours.
+- PR #38: `JSONParser.readValueAs` and `readValueAsStrict`. Rebased onto master. Local coverage: 139.
+- PR #39: COUNT, SUM, MIN, and MAX roll-up summary fields. Rebased onto master. Local coverage: 126.
 
 ## Next slice
 
-Land the in-progress formula, JSON, email, and holiday slices after review and CI, then roll-up summaries.
+Land the JSON parser and roll-up pull requests after CI, then polymorphic formula lookups.
