@@ -42,11 +42,21 @@ public static class ApexTranspiler
     public static IReadOnlyList<TranspileResult> ConvertDirectory(string apexDir, string csharpDir, string ns, bool includeTests = false)
     {
         Directory.CreateDirectory(csharpDir);
+        foreach (var stale in Directory.GetFiles(csharpDir, "*.cs"))
+        {
+            File.Delete(stale);
+        }
+
+        var roots = SourceRoots(apexDir).ToList();
+        var classFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.cls", SearchOption.AllDirectories)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+        var triggerFiles = roots.SelectMany(root => Directory.GetFiles(root, "*.trigger", SearchOption.AllDirectories)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f).ToList();
+        var apexSources = classFiles.Concat(triggerFiles).Select(File.ReadAllText).ToList();
+        var customObjects = CustomObjectSupport.Discover(roots, apexSources);
         RegisterCanonicalTypes(StandardTypeNames);
-        RegisterCanonicalTypes(Directory.GetFiles(apexDir, "*.cls", SearchOption.AllDirectories)
-            .Select(Path.GetFileNameWithoutExtension));
+        RegisterCanonicalTypes(classFiles.Select(Path.GetFileNameWithoutExtension));
+        RegisterCanonicalTypes(customObjects.Select(item => item.Name));
         var results = new List<TranspileResult>();
-        foreach (var file in Directory.GetFiles(apexDir, "*.cls", SearchOption.AllDirectories).OrderBy(f => f))
+        foreach (var file in classFiles)
         {
             var name = Path.GetFileNameWithoutExtension(file);
             if (!includeTests && name.EndsWith("Test", StringComparison.OrdinalIgnoreCase))
@@ -73,8 +83,203 @@ public static class ApexTranspiler
             }
         }
 
+        var triggers = new List<TriggerSource>();
+        foreach (var file in triggerFiles)
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            var output = Path.Combine(csharpDir, name + ".cs");
+            if (File.Exists(output))
+            {
+                output = Path.Combine(csharpDir, name + "__trigger.cs");
+            }
+
+            try
+            {
+                var rewritten = TriggerSupport.Rewrite(File.ReadAllText(file));
+                triggers.Add(rewritten);
+                var csharp = ConvertToCSharp(rewritten.ClassSource, ns);
+                File.WriteAllText(output, csharp);
+                results.Add(new TranspileResult { SourcePath = file, OutputPath = output, Success = true });
+            }
+            catch (Exception ex)
+            {
+                results.Add(new TranspileResult
+                {
+                    SourcePath = file,
+                    OutputPath = output,
+                    Success = false,
+                    Error = ex.Message.Split('\n')[0]
+                });
+            }
+        }
+
         FixGeneratedDirectory(csharpDir);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 ? CustomObjectSupport.Emit(customObjects, roots) : null);
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));
+
         return results;
+    }
+
+    private static string RewriteFutureMethods(string code)
+    {
+        var marker = "[Future";
+        var searchFrom = 0;
+        var suffix = 0;
+        while (true)
+        {
+            var attribute = code.IndexOf(marker, searchFrom, StringComparison.Ordinal);
+            if (attribute < 0)
+            {
+                return code;
+            }
+
+            var signature = Regex.Match(code.Substring(attribute), @"public\s+static\s+void\s+(\w+)\s*\(([^)]*)\)\s*\{");
+            if (!signature.Success)
+            {
+                searchFrom = attribute + marker.Length;
+                continue;
+            }
+
+            var openBrace = attribute + signature.Index + signature.Length - 1;
+            var closeBrace = FindMatchingBrace(code, openBrace);
+            if (closeBrace < 0)
+            {
+                return code;
+            }
+
+            var name = signature.Groups[1].Value;
+            var parameters = signature.Groups[2].Value;
+            var body = code.Substring(openBrace, closeBrace - openBrace + 1);
+            var args = string.Join(", ", parameters.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(parameter => parameter.Split(' ', StringSplitOptions.RemoveEmptyEntries).Last()));
+            var futureName = name + "_future" + suffix++;
+            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            AsyncRuntime.Enqueue(() => " + futureName + "(" + args + "));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
+            var methodStart = attribute + signature.Index;
+            code = code.Substring(0, methodStart) + replacement + code.Substring(closeBrace + 1);
+            searchFrom = methodStart + replacement.Length;
+        }
+    }
+
+    private static string RewriteFieldTokens(string code)
+    {
+        var types = StandardTypeNames
+            .Concat(CanonicalTypes.Where(name => name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) || name.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) || name.EndsWith("__e", StringComparison.OrdinalIgnoreCase)))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(name => name.Length)
+            .ToList();
+        var builder = new StringBuilder(code.Length);
+        for (var i = 0; i < code.Length; i++)
+        {
+            if (code[i] == '"' || (code[i] == '@' && i + 1 < code.Length && code[i + 1] == '"'))
+            {
+                var verbatim = code[i] == '@';
+                var start = i;
+                i += verbatim ? 2 : 1;
+                while (i < code.Length)
+                {
+                    if (!verbatim && code[i] == '\\')
+                    {
+                        i += 2;
+                        continue;
+                    }
+
+                    if (code[i] == '"')
+                    {
+                        if (verbatim && i + 1 < code.Length && code[i + 1] == '"')
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        break;
+                    }
+
+                    i++;
+                }
+
+                builder.Append(code, start, Math.Min(i, code.Length - 1) - start + 1);
+                continue;
+            }
+
+            var matched = false;
+            foreach (var typeName in types)
+            {
+                if (i > 0 && (char.IsLetterOrDigit(code[i - 1]) || code[i - 1] == '_'))
+                {
+                    break;
+                }
+
+                if (i > 0 && code[i - 1] == '.' && !(i >= 7 && string.Compare(code, i - 7, "Schema.", 0, 7, StringComparison.Ordinal) == 0))
+                {
+                    break;
+                }
+
+                if (i + typeName.Length < code.Length &&
+                    string.Compare(code, i, typeName, 0, typeName.Length, StringComparison.Ordinal) == 0 &&
+                    code[i + typeName.Length] == '.')
+                {
+                    var memberStart = i + typeName.Length + 1;
+                    var memberEnd = memberStart;
+                    while (memberEnd < code.Length && (char.IsLetterOrDigit(code[memberEnd]) || code[memberEnd] == '_'))
+                    {
+                        memberEnd++;
+                    }
+
+                    var member = code.Substring(memberStart, memberEnd - memberStart);
+                    var next = memberEnd;
+                    while (next < code.Length && char.IsWhiteSpace(code[next])) next++;
+                    if (member.Length > 0 && member != "SObjectType" && (next >= code.Length || code[next] != '('))
+                    {
+                        if (i >= 7 && string.Compare(code, i - 7, "Schema.", 0, 7, StringComparison.Ordinal) == 0)
+                        {
+                            builder.Length -= 7;
+                        }
+
+                        builder.Append("SchemaCatalog.GetType(\"").Append(typeName).Append("\").getDescribe().fields.getMap().get(\"").Append(member).Append("\")");
+                        i = memberEnd - 1;
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!matched)
+            {
+                builder.Append(code[i]);
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    private static void WriteOrDelete(string path, string contents)
+    {
+        if (contents == null)
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            return;
+        }
+
+        File.WriteAllText(path, contents);
+    }
+
+    private static IEnumerable<string> SourceRoots(string apexDir)
+    {
+        yield return apexDir;
+        var trimmed = apexDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(Path.GetFileName(trimmed), "classes", StringComparison.OrdinalIgnoreCase))
+        {
+            var parent = Directory.GetParent(trimmed)?.FullName;
+            if (parent != null)
+            {
+                yield return parent;
+            }
+        }
     }
 
     private static void FixGeneratedDirectory(string csharpDir)
@@ -109,6 +314,15 @@ public static class ApexTranspiler
             code = RewriteApexEquality(code);
             code = RenameShadowedDuplicateLocals(code);
             code = Regex.Replace(code, @"(?<![\w\.])AccessLevel\.", "Apex.System.System.AccessLevel.");
+            code = Regex.Replace(code, @"\bTrigger\.new\b", "Trigger.@new");
+            if (code.Contains("Database.Batchable<"))
+            {
+                code = Regex.Replace(code, @"public\s+[\w.<>,]+\s+start\(Database\.BatchableContext", "public object start(Database.BatchableContext");
+            }
+
+            code = RewriteFutureMethods(code);
+            code = Regex.Replace(code, @"Soql\.query<>\(@""(FIND\b)", @"Sosl.find(@""$1");
+            code = RewriteFieldTokens(code);
             code = MakeTopLevelTypesPublic(code);
             code = MakeTestMethodsPublic(code);
             code = MakeMembersVisibleToTests(code);
@@ -663,6 +877,8 @@ public static class ApexTranspiler
         rewritten = FixMapInitializers(rewritten);
         rewritten = FixBaseConstructorCalls(rewritten);
         rewritten = Regex.Replace(rewritten, @"\b(object|string|bool|int|decimal|Datetime|Date|ID|SObject|Intermediary|ParentRecordData|Exception)\s+(\w+)\s*;", "$1 $2 = default;");
+        rewritten = Regex.Replace(rewritten, @"Soql\.upsert\((\w+)\s+([A-Za-z_][\w\.]*)\)", "Soql.upsert($1, \"$2\")");
+        rewritten = Regex.Replace(rewritten, @"(?m)^(\s*)undelete\s+(.+);", "$1Soql.undelete($2);");
         rewritten = RewriteNamedSObjectConstructors(rewritten);
         rewritten = RenameShadowingLocals(rewritten);
         rewritten = UsingSObjectsRegex.Replace(rewritten, "using Apex.SObjects;");
@@ -733,6 +949,8 @@ public static class ApexTranspiler
             var chunk = original.Substring(i, nextString - i);
             chunk = chunk.Replace("=>", ",");
             chunk = Regex.Replace(chunk, @"\bSystem\.(AccessLevel|debug|now|today|assert|assertEquals|assertNotEquals|runAs)\b", "Apex.System.System.$1");
+            chunk = Regex.Replace(chunk, @"\bSystem\.(Label|UUID|Url|RoundingMode|JSONParser|JSONToken|Request|Quiddity)\b", "$1");
+            chunk = Regex.Replace(chunk, @"\bPage\.([A-Za-z_][\w]*)\b", "Page.get(\"$1\")");
             chunk = chunk.Replace("System.Assert.", "Assert.");
             chunk = Regex.Replace(chunk, @"(?<!@)\b(params|operator|ref)\b", "@$1");
             chunk = ApexSObjectRegex.Replace(chunk, "SObject");

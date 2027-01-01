@@ -265,6 +265,12 @@ static int RunTests(string apexDir, string[] args)
                 try
                 {
                     object instance = method.IsStatic ? null : Activator.CreateInstance(type, nonPublic: true);
+                    foreach (var setup in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly).Where(candidate => candidate.GetCustomAttribute<NUnit.Framework.SetUpAttribute>() != null))
+                    {
+                        object setupInstance = setup.IsStatic ? null : instance ?? Activator.CreateInstance(type, nonPublic: true);
+                        setup.Invoke(setupInstance, null);
+                    }
+
                     method.Invoke(instance, null);
                     passed++;
                     Console.WriteLine($"PASS {type.Name}.{method.Name}");

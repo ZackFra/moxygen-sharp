@@ -162,6 +162,21 @@ public class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public Map(IDictionary<TKey, TValue> items) : base(items ?? new Dictionary<TKey, TValue>(), CreateComparer()) { }
     public Map(Map<TKey, TValue> items) : base(items ?? new Map<TKey, TValue>(), CreateComparer()) { }
     public Map(IEqualityComparer<TKey> comparer) : base(comparer) { }
+    public Map(global::System.Collections.IEnumerable records) : this()
+    {
+        if (records == null)
+        {
+            return;
+        }
+
+        foreach (var item in records)
+        {
+            if (item is SObject record && record.Id != null)
+            {
+                this[(TKey)(object)record.Id] = (TValue)(object)record;
+            }
+        }
+    }
 
     public static Map<string, TVal> caseInsensitive<TVal>() => new(StringComparer.OrdinalIgnoreCase);
 

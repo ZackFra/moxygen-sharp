@@ -70,6 +70,107 @@ public static class StringExtensions
     public static string removeEnd(this string value, string token) => value.EndsWith(token) ? value.Substring(0, value.Length - token.Length) : value;
     public static string abbreviate(this string value, int max) => value == null || value.Length <= max ? value : value.Substring(0, max);
     public static int compareTo(this string value, string other) => string.CompareOrdinal(value, other);
+    public static string leftPad(this string value, int length) => leftPad(value, length, " ");
+    public static string leftPad(this string value, int length, string pad)
+    {
+        value ??= string.Empty;
+        if (length <= value.Length) return value;
+        pad = string.IsNullOrEmpty(pad) ? " " : pad;
+        var builder = new global::System.Text.StringBuilder();
+        while (builder.Length + value.Length < length) builder.Append(pad);
+        var padded = builder.ToString();
+        var extra = padded.Length + value.Length - length;
+        if (extra > 0) padded = padded.Substring(extra);
+        return padded + value;
+    }
+    public static string escapeHtml4(this string value) => EscapeHtml(value);
+    public static string escapeHtml3(this string value) => EscapeHtml(value);
+    public static string unescapeHtml4(this string value) => UnescapeHtml(value);
+    public static string unescapeHtml3(this string value) => UnescapeHtml(value);
+    public static string escapeXml(this string value) => EscapeHtml(value);
+    public static string unescapeXml(this string value) => UnescapeHtml(value);
+    public static string escapeCsv(this string value)
+    {
+        if (value == null) return null;
+        return value.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0 ? value : "\"" + value.Replace("\"", "\"\"") + "\"";
+    }
+    public static string unescapeCsv(this string value)
+    {
+        if (value != null && value.Length >= 2 && value.StartsWith("\"") && value.EndsWith("\""))
+        {
+            return value.Substring(1, value.Length - 2).Replace("\"\"", "\"");
+        }
+
+        return value;
+    }
+    public static string escapeEcmaScript(this string value) => (value ?? string.Empty).Replace("\\", "\\\\").Replace("'", "\\'").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
+    public static int countMatches(this string value, string token) => string.IsNullOrEmpty(value) || string.IsNullOrEmpty(token) ? 0 : (value.Length - value.Replace(token, string.Empty).Length) / token.Length;
+    public static bool startsWithIgnoreCase(this string value, string prefix) => value != null && prefix != null && value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    public static bool endsWithIgnoreCase(this string value, string suffix) => value != null && suffix != null && value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
+    public static string reverse(this string value) => value == null ? null : new string(value.Reverse().ToArray());
+    public static string repeat(this string value, int count) => value == null || count <= 0 ? string.Empty : string.Concat(Enumerable.Repeat(value, count));
+    public static string uncapitalize(this string value) => string.IsNullOrEmpty(value) ? value : char.ToLowerInvariant(value[0]) + value.Substring(1);
+    public static string swapCase(this string value) => value == null ? null : new string(value.Select(ch => char.IsUpper(ch) ? char.ToLowerInvariant(ch) : char.ToUpperInvariant(ch)).ToArray());
+    public static bool isAllLowerCase(this string value) => !string.IsNullOrEmpty(value) && value.All(ch => !char.IsLetter(ch) || char.IsLower(ch));
+    public static bool isAllUpperCase(this string value) => !string.IsNullOrEmpty(value) && value.All(ch => !char.IsLetter(ch) || char.IsUpper(ch));
+    public static string stripHtmlTags(this string value) => value == null ? null : global::System.Text.RegularExpressions.Regex.Replace(value, "<[^>]*>", string.Empty);
+    public static string substringBetween(this string value, string open, string close)
+    {
+        if (value == null || open == null || close == null) return null;
+        var start = value.IndexOf(open, StringComparison.Ordinal);
+        if (start < 0) return null;
+        start += open.Length;
+        var end = value.IndexOf(close, start, StringComparison.Ordinal);
+        return end < 0 ? null : value.Substring(start, end - start);
+    }
+    public static string substringBetween(this string value, string token) => substringBetween(value, token, token);
+    public static string difference(this string value, string other)
+    {
+        if (value == null) return other;
+        if (other == null) return value;
+        var index = 0;
+        while (index < value.Length && index < other.Length && value[index] == other[index]) index++;
+        return other.Substring(index);
+    }
+
+    private static string EscapeHtml(string value) => (value ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&#39;");
+    private static string UnescapeHtml(string value) => (value ?? string.Empty).Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&amp;", "&");
+}
+
+public static class PrimitiveExtensions
+{
+    public static decimal setScale(this decimal value, int scale) => setScale(value, scale, RoundingMode.HALF_EVEN);
+    public static decimal? setScale(this decimal? value, int scale) => value == null ? null : setScale(value.Value, scale);
+    public static decimal setScale(this decimal value, int scale, RoundingMode mode) => decimal.Round(value, scale, ToMidpoint(mode, value));
+    public static decimal? setScale(this decimal? value, int scale, RoundingMode mode) => value == null ? null : setScale(value.Value, scale, mode);
+    public static decimal divide(this decimal value, decimal divisor, int scale) => setScale(value / divisor, scale);
+    public static decimal? divide(this decimal? value, decimal divisor, int scale) => value == null ? null : divide(value.Value, divisor, scale);
+    public static decimal round(this decimal value) => decimal.Round(value, 0, MidpointRounding.ToEven);
+    public static decimal? round(this decimal? value) => value == null ? null : round(value.Value);
+    public static decimal round(this decimal value, RoundingMode mode) => setScale(value, 0, mode);
+    public static int intValue(this decimal value) => (int)value;
+    public static int? intValue(this decimal? value) => value == null ? null : (int)value.Value;
+    public static long longValue(this decimal value) => (long)value;
+    public static long? longValue(this decimal? value) => value == null ? null : (long)value.Value;
+    public static double doubleValue(this decimal value) => (double)value;
+    public static string toPlainString(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+    public static string format(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+    public static string format(this int value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+    public static string format(this long value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+    public static int intValue(this double value) => (int)value;
+    public static long longValue(this double value) => (long)value;
+    public static long round(this double value) => (long)global::System.Math.Round(value, MidpointRounding.AwayFromZero);
+    public static int intValue(this long value) => (int)value;
+
+    private static MidpointRounding ToMidpoint(RoundingMode mode, decimal value) => mode switch
+    {
+        RoundingMode.HALF_UP => MidpointRounding.AwayFromZero,
+        RoundingMode.UP => MidpointRounding.AwayFromZero,
+        RoundingMode.CEILING => value >= 0 ? MidpointRounding.AwayFromZero : MidpointRounding.ToZero,
+        RoundingMode.FLOOR => value >= 0 ? MidpointRounding.ToZero : MidpointRounding.AwayFromZero,
+        RoundingMode.DOWN => MidpointRounding.ToZero,
+        _ => MidpointRounding.ToEven
+    };
 }
 
 public static class ObjectExtensions

@@ -1,0 +1,319 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace MoxygenSharp.Transpiler;
+
+public sealed class CustomField
+{
+    public string Name { get; init; }
+    public string Type { get; init; }
+    public string ReferenceTo { get; init; }
+    public string RelationshipName { get; init; }
+    public string[] PicklistValues { get; init; }
+}
+
+public sealed class CustomObject
+{
+    public string Name { get; init; }
+    public List<CustomField> Fields { get; } = new();
+}
+
+public static class CustomObjectSupport
+{
+    private static readonly Regex[] CustomTypePatterns =
+    {
+        new(@"\bnew\s+([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"\b(?:List|Set|Map)\s*<[^>]*\b([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"\bFROM\s+([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"\btrigger\s+\w+\s+on\s+([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"\b([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\s*\.", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"\b([A-Za-z][A-Za-z0-9_]*__(?:c|mdt|e|b|x))\s+(?!ABOVE\b|BELOW\b|AT\b|ABOVE_OR_BELOW\b)[A-Za-z_][\w]*\s*(?:[=;,)\(\[]|$)", RegexOptions.IgnoreCase | RegexOptions.Compiled)
+    };
+    private static readonly Regex FieldAccess = new(@"(?:\.|(?<![\w]))([A-Za-z][A-Za-z0-9_]*__c)\s*=", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex DottedField = new(@"\.([A-Za-z][A-Za-z0-9_]*__c)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static List<CustomObject> Discover(IEnumerable<string> roots, IEnumerable<string> apexSources)
+    {
+        var objects = new Dictionary<string, CustomObject>(StringComparer.OrdinalIgnoreCase);
+        foreach (var root in roots.Where(Directory.Exists))
+        {
+            foreach (var meta in Directory.GetFiles(root, "*.object-meta.xml", SearchOption.AllDirectories))
+            {
+                var name = Path.GetFileName(meta).Replace(".object-meta.xml", "", StringComparison.OrdinalIgnoreCase);
+                var custom = Get(objects, name);
+                var folder = Path.GetDirectoryName(meta);
+                var fieldsDir = Path.Combine(folder ?? root, "fields");
+                if (!Directory.Exists(fieldsDir))
+                {
+                    continue;
+                }
+
+                foreach (var fieldFile in Directory.GetFiles(fieldsDir, "*.field-meta.xml"))
+                {
+                    var field = ReadField(fieldFile);
+                    if (field != null && custom.Fields.All(existing => !string.Equals(existing.Name, field.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        custom.Fields.Add(field);
+                    }
+                }
+            }
+        }
+
+        foreach (var row in MetadataSupport.ReadCustomMetadata(roots))
+        {
+            var custom = Get(objects, row.TypeName);
+            foreach (var field in row.Fields.Keys)
+            {
+                if (custom.Fields.All(existing => !string.Equals(existing.Name, field, StringComparison.OrdinalIgnoreCase)))
+                {
+                    custom.Fields.Add(new CustomField { Name = field, Type = "Text" });
+                }
+            }
+        }
+
+        foreach (var source in apexSources)
+        {
+            var text = source ?? string.Empty;
+            foreach (var pattern in CustomTypePatterns)
+            {
+                foreach (Match match in pattern.Matches(text))
+                {
+                    Get(objects, match.Groups[1].Value);
+                }
+            }
+        }
+
+        foreach (var source in apexSources)
+        {
+            var text = source ?? string.Empty;
+            var mentioned = objects.Values.Where(custom => text.Contains(custom.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (mentioned.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (Match match in FieldAccess.Matches(text).Cast<Match>().Concat(DottedField.Matches(text).Cast<Match>()))
+            {
+                var fieldName = match.Groups[1].Value;
+                foreach (var custom in mentioned)
+                {
+                    if (custom.Fields.All(existing => !string.Equals(existing.Name, fieldName, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        custom.Fields.Add(new CustomField { Name = fieldName, Type = "Text" });
+                    }
+                }
+            }
+        }
+
+        return objects.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public static string Emit(IReadOnlyList<CustomObject> objects) => Emit(objects, Array.Empty<string>());
+
+    public static string Emit(IReadOnlyList<CustomObject> objects, IEnumerable<string> roots)
+    {
+        var metadataRows = MetadataSupport.ReadCustomMetadata(roots);
+        var builder = new StringBuilder();
+        builder.AppendLine("using System;");
+        builder.AppendLine("using System.Runtime.CompilerServices;");
+        builder.AppendLine("using Apex.System;");
+        builder.AppendLine();
+        builder.AppendLine("namespace Apex.SObjects;");
+        builder.AppendLine();
+        builder.AppendLine("internal static class MoxygenCustomObjectRegistration");
+        builder.AppendLine("{");
+        builder.AppendLine("    [ModuleInitializer]");
+        builder.AppendLine("    internal static void Register()");
+        builder.AppendLine("    {");
+        var prefix = 0;
+        foreach (var custom in objects)
+        {
+            var fields = string.Join(", ", custom.Fields.Select(field =>
+                "new FieldDef(\"" + custom.Name + "\", \"" + field.Name + "\", " + DisplayType(field.Type) + ", " +
+                Quote(field.RelationshipName) + ", " + Quote(field.ReferenceTo) + ", true, " + PicklistLiteral(field.PicklistValues) + ")"));
+            builder.AppendLine("        SchemaCatalog.RegisterCustom(\"" + custom.Name + "\", \"a" + prefix.ToString("00") + "\", new FieldDef[] { " + fields + " }, () => new " + custom.Name + "());");
+            prefix++;
+        }
+
+        foreach (var row in metadataRows)
+        {
+            builder.AppendLine("        {");
+            builder.AppendLine("            var seeded = new " + row.TypeName + "();");
+            foreach (var field in row.Fields)
+            {
+                builder.AppendLine("            seeded.put(\"" + field.Key + "\", " + Literal(field.Value) + ");");
+            }
+
+            builder.AppendLine("            CustomMetadataStore.Register(seeded);");
+            builder.AppendLine("        }");
+        }
+
+        builder.AppendLine("    }");
+        builder.AppendLine("}");
+        builder.AppendLine();
+
+        foreach (var custom in objects)
+        {
+            var metadata = custom.Name.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase);
+            builder.AppendLine("public class " + custom.Name + " : SObject");
+            builder.AppendLine("{");
+            builder.AppendLine("    public " + custom.Name + "() : base(\"" + custom.Name + "\") { }");
+            builder.AppendLine("    public static SObjectType SObjectType => SchemaCatalog.GetType(\"" + custom.Name + "\");");
+            if (metadata)
+            {
+                builder.AppendLine("    public string DeveloperName { get => get(\"DeveloperName\") as string; set => put(\"DeveloperName\", value); }");
+                builder.AppendLine("    public string MasterLabel { get => get(\"MasterLabel\") as string; set => put(\"MasterLabel\", value); }");
+                builder.AppendLine("    public string Label { get => get(\"Label\") as string; set => put(\"Label\", value); }");
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string developerName) => First(developerName);");
+            }
+            else
+            {
+                builder.AppendLine("    public static " + custom.Name + " getInstance() => getOrgDefaults();");
+                builder.AppendLine("    public static " + custom.Name + " getOrgDefaults() => First(null);");
+                builder.AppendLine("    public static " + custom.Name + " getValues(string owner) => First(owner);");
+                builder.AppendLine("    public static " + custom.Name + " getInstance(string owner) => First(owner);");
+            }
+            builder.AppendLine("    public static Map<string, " + custom.Name + "> getAll()");
+            builder.AppendLine("    {");
+            builder.AppendLine("        var all = new Map<string, " + custom.Name + ">();");
+            builder.AppendLine("        foreach (var row in Database.query(\"SELECT Id, Name FROM " + custom.Name + "\"))");
+            builder.AppendLine("        {");
+            builder.AppendLine("            var typed = row as " + custom.Name + " ?? new " + custom.Name + "();");
+            builder.AppendLine("            if (row is not " + custom.Name + ") { foreach (var field in row.getPopulatedFieldsAsMap()) typed.put(field.Key, field.Value); }");
+            builder.AppendLine("            all.put(typed.Name, typed);");
+            builder.AppendLine("        }");
+            builder.AppendLine("        return all;");
+            builder.AppendLine("    }");
+            builder.AppendLine("    private static " + custom.Name + " First(string name)");
+            builder.AppendLine("    {");
+            builder.AppendLine("        var query = \"SELECT Id, Name\" + FieldList() + \" FROM " + custom.Name + "\";");
+            builder.AppendLine("        if (!string.IsNullOrEmpty(name)) query += \" WHERE " + (metadata ? "DeveloperName" : "Name") + " = '\" + name.Replace(\"'\", \"\\\\'\") + \"'\";");
+            builder.AppendLine("        query += \" LIMIT 1\";");
+            builder.AppendLine("        var rows = Database.query(query);");
+            builder.AppendLine("        if (rows.size() == 0) return new " + custom.Name + "();");
+            builder.AppendLine("        if (rows[0] is " + custom.Name + " typed) return typed;");
+            builder.AppendLine("        var copy = new " + custom.Name + "();");
+            builder.AppendLine("        foreach (var field in rows[0].getPopulatedFieldsAsMap()) copy.put(field.Key, field.Value);");
+            builder.AppendLine("        return copy;");
+            builder.AppendLine("    }");
+            builder.AppendLine("    private static string FieldList()");
+            builder.AppendLine("    {");
+            builder.AppendLine("        var fields = SchemaCatalog.GetType(\"" + custom.Name + "\").getDescribe().fields.getMap();");
+            builder.AppendLine("        var names = new List<string>();");
+            builder.AppendLine("        foreach (var field in fields.keySet())");
+            builder.AppendLine("        {");
+            builder.AppendLine("            if (!string.Equals(field, \"Id\", StringComparison.OrdinalIgnoreCase) && !string.Equals(field, \"Name\", StringComparison.OrdinalIgnoreCase)) names.add(field);");
+            builder.AppendLine("        }");
+            builder.AppendLine("        return names.size() == 0 ? string.Empty : \", \" + string.Join(\", \", names);");
+            builder.AppendLine("    }");
+            foreach (var field in custom.Fields)
+            {
+                if (string.Equals(field.Name, custom.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (metadata && (string.Equals(field.Name, "DeveloperName", StringComparison.OrdinalIgnoreCase) || string.Equals(field.Name, "MasterLabel", StringComparison.OrdinalIgnoreCase) || string.Equals(field.Name, "Label", StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                var clr = ClrType(field.Type);
+                builder.AppendLine("    public " + clr + " " + field.Name + " { get => " + Getter(field) + "; set => put(\"" + field.Name + "\", value); }");
+                if (!string.IsNullOrWhiteSpace(field.RelationshipName) && field.RelationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase))
+                {
+                    builder.AppendLine("    public SObject " + field.RelationshipName + " => getSObject(\"" + field.RelationshipName + "\");");
+                }
+            }
+
+            builder.AppendLine("}");
+            builder.AppendLine();
+        }
+
+        return builder.ToString();
+    }
+
+    private static CustomObject Get(Dictionary<string, CustomObject> objects, string name)
+    {
+        if (!objects.TryGetValue(name, out var custom))
+        {
+            custom = new CustomObject { Name = name };
+            objects[name] = custom;
+        }
+
+        return custom;
+    }
+
+    private static CustomField ReadField(string path)
+    {
+        var document = XDocument.Load(path);
+        var ns = document.Root?.Name.Namespace ?? XNamespace.None;
+        var name = document.Root?.Element(ns + "fullName")?.Value ?? Path.GetFileName(path).Replace(".field-meta.xml", "", StringComparison.OrdinalIgnoreCase);
+        var type = document.Root?.Element(ns + "type")?.Value ?? "Text";
+        var reference = document.Root?.Element(ns + "referenceTo")?.Value;
+        var relationship = document.Root?.Element(ns + "relationshipName")?.Value;
+        var picklist = document.Descendants(ns + "value")
+            .Select(value => value.Element(ns + "fullName")?.Value ?? value.Element(ns + "label")?.Value)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        return new CustomField { Name = name, Type = type, ReferenceTo = reference, RelationshipName = relationship, PicklistValues = picklist.Length == 0 ? null : picklist };
+    }
+
+    private static string DisplayType(string type) => (type ?? "Text") switch
+    {
+        "Checkbox" => "DisplayType.BOOLEAN",
+        "Number" or "Currency" or "Percent" => "DisplayType.DOUBLE",
+        "Date" => "DisplayType.DATE",
+        "DateTime" => "DisplayType.DATETIME",
+        "Lookup" or "MasterDetail" or "Hierarchy" => "DisplayType.REFERENCE",
+        "Email" => "DisplayType.EMAIL",
+        "Phone" => "DisplayType.PHONE",
+        "Url" => "DisplayType.URL",
+        "Picklist" => "DisplayType.PICKLIST",
+        "MultiselectPicklist" => "DisplayType.MULTIPICKLIST",
+        "TextArea" or "LongTextArea" or "Html" => "DisplayType.TEXTAREA",
+        _ => "DisplayType.STRING"
+    };
+
+    private static string ClrType(string type) => (type ?? "Text") switch
+    {
+        "Checkbox" => "bool?",
+        "Number" or "Currency" or "Percent" => "decimal?",
+        "Date" => "Date",
+        "DateTime" => "Datetime",
+        "Lookup" or "MasterDetail" or "Hierarchy" => "ID",
+        _ => "string"
+    };
+
+    private static string Getter(CustomField field)
+    {
+        var name = field.Name;
+        return ClrType(field.Type) switch
+        {
+            "bool?" => "get(\"" + name + "\") as bool?",
+            "decimal?" => "get(\"" + name + "\") == null ? null : Convert.ToDecimal(get(\"" + name + "\"))",
+            "Date" => "get(\"" + name + "\") as Date",
+            "Datetime" => "get(\"" + name + "\") as Datetime",
+            "ID" => "get(\"" + name + "\") as ID",
+            _ => "get(\"" + name + "\") as string"
+        };
+    }
+
+    private static string Quote(string value) => value == null ? "null" : "\"" + value + "\"";
+
+    private static string PicklistLiteral(string[] values)
+    {
+        if (values == null || values.Length == 0) return "null";
+        return "new[] { " + string.Join(", ", values.Select(value => "\"" + value.Replace("\"", "\\\"") + "\"")) + " }";
+    }
+
+    private static string Literal(string value)
+    {
+        if (value == null) return "null";
+        if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(value, "false", StringComparison.OrdinalIgnoreCase)) return value.ToLowerInvariant();
+        if (decimal.TryParse(value, global::System.Globalization.NumberStyles.Number, global::System.Globalization.CultureInfo.InvariantCulture, out _)) return value;
+        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+    }
+}

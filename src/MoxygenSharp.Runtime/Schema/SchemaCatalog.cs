@@ -7,6 +7,8 @@ public static class SchemaCatalog
 {
     private static readonly Dictionary<string, SObjectType> Types = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, string> PrefixToName = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, Func<SObject>> Factories = new(StringComparer.OrdinalIgnoreCase);
+    private static int customPrefixCount;
 
     static SchemaCatalog()
     {
@@ -31,6 +33,8 @@ public static class SchemaCatalog
         RegisterStandard("Group", "00G", GroupFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("StaticResource", "081", StaticResourceFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("QuickText", "574", QuickTextFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("Attachment", "00P", AttachmentFields(), Array.Empty<ChildRelationshipDef>());
+        RegisterStandard("ContentVersion", "068", ContentVersionFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("AggregateResult", "000", NameFields(), Array.Empty<ChildRelationshipDef>());
         RegisterStandard("Name", "000", PolymorphicNameFields(), Array.Empty<ChildRelationshipDef>());
     }
@@ -67,6 +71,11 @@ public static class SchemaCatalog
     public static SObject NewSObject(string apiName)
     {
         var canonical = Types.Keys.FirstOrDefault(k => string.Equals(k, apiName, StringComparison.OrdinalIgnoreCase)) ?? apiName;
+        if (Factories.TryGetValue(canonical, out var factory))
+        {
+            return factory();
+        }
+
         return canonical switch
         {
             "Account" => new Account(),
@@ -89,6 +98,8 @@ public static class SchemaCatalog
             "UserRole" => new UserRole(),
             "Group" => new Group(),
             "StaticResource" => new StaticResource(),
+            "Attachment" => new Attachment(),
+            "ContentVersion" => new ContentVersion(),
             "QuickText" => new QuickText(),
             _ => new SObject(apiName)
         };
@@ -108,16 +119,40 @@ public static class SchemaCatalog
 
     public static void RegisterCustom(string apiName)
     {
-        if (Types.ContainsKey(apiName))
+        RegisterCustom(apiName, null, null, null);
+    }
+
+    public static void RegisterCustom(string apiName, string prefix, FieldDef[] extraFields, Func<SObject> factory)
+    {
+        if (string.IsNullOrWhiteSpace(apiName))
         {
             return;
         }
 
-        var prefix = "a00";
-        Register(apiName, prefix, CommonFields(apiName).Concat(new[]
+        if (factory != null)
         {
-            Field(apiName, "Name", DisplayType.STRING)
-        }).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
+            Factories[apiName] = factory;
+        }
+
+        if (Types.ContainsKey(apiName) && extraFields == null && prefix == null)
+        {
+            return;
+        }
+
+        prefix ??= Types.TryGetValue(apiName, out var existing) ? existing.getDescribe().getKeyPrefix() : NextCustomPrefix();
+        var fields = CommonFields(apiName).Concat(new[] { Field(apiName, "Name", DisplayType.STRING) });
+        if (extraFields != null)
+        {
+            fields = fields.Concat(extraFields);
+        }
+
+        Register(apiName, prefix, fields.GroupBy(field => field.Name, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
+    }
+
+    private static string NextCustomPrefix()
+    {
+        var index = customPrefixCount++;
+        return "a" + index.ToString("00");
     }
 
     private static void RegisterStandard(string name, string prefix, FieldDef[] fields, ChildRelationshipDef[] children)
@@ -168,6 +203,20 @@ public static class SchemaCatalog
         Field("StaticResource", "ContentType", DisplayType.STRING)
     }).ToArray();
 
+    private static FieldDef[] AttachmentFields() => CommonFields("Attachment").Concat(new[]
+    {
+        Field("Attachment", "Name", DisplayType.STRING),
+        Field("Attachment", "ParentId", DisplayType.REFERENCE, "Parent", "Account"),
+        Field("Attachment", "Body", DisplayType.BASE64)
+    }).ToArray();
+
+    private static FieldDef[] ContentVersionFields() => CommonFields("ContentVersion").Concat(new[]
+    {
+        Field("ContentVersion", "Title", DisplayType.STRING),
+        Field("ContentVersion", "PathOnClient", DisplayType.STRING),
+        Field("ContentVersion", "VersionData", DisplayType.BASE64)
+    }).ToArray();
+
     private static FieldDef[] QuickTextFields() => CommonFields("QuickText").Concat(new[]
     {
         Field("QuickText", "Name", DisplayType.STRING),
@@ -178,7 +227,7 @@ public static class SchemaCatalog
     {
         Field("Account", "Name", DisplayType.STRING, nillable: false),
         Field("Account", "Type", DisplayType.PICKLIST),
-        Field("Account", "Industry", DisplayType.PICKLIST),
+        Field("Account", "Industry", DisplayType.PICKLIST) with { PicklistValues = new[] { "Agriculture", "Tech", "Finance" } },
         Field("Account", "Phone", DisplayType.PHONE),
         Field("Account", "Website", DisplayType.URL),
         Field("Account", "ParentId", DisplayType.REFERENCE, "Parent", "Account"),
@@ -187,7 +236,10 @@ public static class SchemaCatalog
         Field("Account", "BillingCountry", DisplayType.STRING),
         Field("Account", "Description", DisplayType.TEXTAREA),
         Field("Account", "AnnualRevenue", DisplayType.CURRENCY),
-        Field("Account", "NumberOfEmployees", DisplayType.INTEGER)
+        Field("Account", "NumberOfEmployees", DisplayType.INTEGER),
+        Field("Account", "ShippingCity", DisplayType.STRING),
+        Field("Account", "AccountNumber", DisplayType.STRING),
+        Field("Account", "Fax", DisplayType.PHONE)
     }).ToArray();
 
     private static ChildRelationshipDef[] AccountChildren() => new[]
@@ -207,7 +259,8 @@ public static class SchemaCatalog
         Field("Contact", "Email", DisplayType.EMAIL),
         Field("Contact", "Phone", DisplayType.PHONE),
         Field("Contact", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
-        Field("Contact", "Title", DisplayType.STRING)
+        Field("Contact", "Title", DisplayType.STRING),
+        Field("Contact", "MailingCity", DisplayType.STRING)
     }).ToArray();
 
     private static FieldDef[] OpportunityFields() => CommonFields("Opportunity").Concat(new[]
@@ -226,7 +279,11 @@ public static class SchemaCatalog
         Field("Lead", "FirstName", DisplayType.STRING),
         Field("Lead", "Company", DisplayType.STRING, nillable: false),
         Field("Lead", "Status", DisplayType.PICKLIST),
-        Field("Lead", "Email", DisplayType.EMAIL)
+        Field("Lead", "Email", DisplayType.EMAIL),
+        Field("Lead", "Phone", DisplayType.PHONE),
+        Field("Lead", "IsConverted", DisplayType.BOOLEAN),
+        Field("Lead", "ConvertedAccountId", DisplayType.REFERENCE, "ConvertedAccount", "Account"),
+        Field("Lead", "ConvertedContactId", DisplayType.REFERENCE, "ConvertedContact", "Contact")
     }).ToArray();
 
     private static FieldDef[] CaseFields() => CommonFields("Case").Where(field => field.Name != "OwnerId").Concat(new[]
@@ -274,7 +331,8 @@ public static class SchemaCatalog
         Field("Task", "WhatId", DisplayType.REFERENCE, "What", "Account,Opportunity,Case,Contact"),
         Field("Task", "WhoId", DisplayType.REFERENCE, "Who", "Contact,Lead"),
         Field("Task", "CompletedDateTime", DisplayType.DATETIME),
-        Field("Task", "ActivityDate", DisplayType.DATE)
+        Field("Task", "ActivityDate", DisplayType.DATE),
+        Field("Task", "Priority", DisplayType.PICKLIST)
     }).ToArray();
 
     private static FieldDef[] OrderFields() => CommonFields("Order").Concat(new[]
@@ -296,5 +354,5 @@ public static class SchemaCatalog
         => new(objectName, name, type, relationshipName, referenceTo, nillable);
 }
 
-public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable);
+public sealed record FieldDef(string ObjectName, string Name, DisplayType Type, string RelationshipName, string ReferenceTo, bool Nillable, string[] PicklistValues = null);
 public sealed record ChildRelationshipDef(string RelationshipName, string ChildObject, string FieldName);

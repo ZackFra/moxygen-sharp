@@ -73,6 +73,18 @@ public static class String
     public static bool isNotBlank(string value) => !isBlank(value);
     public static bool isEmpty(string value) => string.IsNullOrEmpty(value);
     public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
+    public static string escapeSingleQuotes(string value) => value?.Replace("'", "\\'");
+    public static string format(string pattern, List<object> args)
+    {
+        if (args == null) return pattern;
+        var result = pattern;
+        for (var i = 0; i < args.size(); i++)
+        {
+            result = result.Replace("{" + i + "}", Convert.ToString(args.get(i)));
+        }
+
+        return result;
+    }
 }
 
 public static class StringExtensions
@@ -111,15 +123,52 @@ public static class UserInfo
     public static string getName() => "Local User";
     public static ID getProfileId() => ID.valueOf("00e000000000001");
     public static string getLocale() => "en_US";
-    public static string getTimeZone() => "America/Los_Angeles";
+    public static TimeZone getTimeZone() => TimeZone.getTimeZone("America/Los_Angeles");
+    public static ID getOrganizationId() => ID.valueOf("00D000000000001");
+    public static string getOrganizationName() => "Moxygen Sharp";
+    public static string getFirstName() => "Local";
+    public static string getLastName() => "User";
+    public static string getUserEmail() => "local@moxygen.sharp";
+    public static string getLanguage() => "en_US";
+    public static string getDefaultCurrency() => "USD";
+    public static string getSessionId() => "local-session";
+    public static bool isMultiCurrencyOrganization() => false;
+}
+
+public class TimeZone
+{
+    private readonly string id;
+    private TimeZone(string id) { this.id = id; }
+    public static TimeZone getTimeZone(string id) => new(id ?? "GMT");
+    public string getID() => id;
+    public string getDisplayName() => id;
+    public override string ToString() => id;
 }
 
 public static class Test
 {
     public static bool Running { get; set; } = true;
+    public static HttpCalloutMock CalloutMock { get; set; }
     public static bool isRunningTest() => Running;
     public static void startTest() { Limits.reset(); }
-    public static void stopTest() { }
+    public static void stopTest() { AsyncRuntime.Drain(); }
+    public static void setCreatedDate(ID recordId, Datetime createdDate)
+    {
+        LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate);
+    }
+    public static List<ID> FixedSearchResults { get; set; }
+    public static void setFixedSearchResults(List<ID> ids) => FixedSearchResults = ids;
+    public static void setFixedSearchResults(ID[] ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids);
+    public static List<SObject> loadData(SObjectType type, string resourceName) => StaticDataLoader.Load(type, resourceName);
+    public static ID getStandardPricebookId() => ID.valueOf("01s000000000001");
+    public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
+    public static void setMock(global::System.Type interfaceType, object mock)
+    {
+        if (mock is HttpCalloutMock callout)
+        {
+            CalloutMock = callout;
+        }
+    }
 }
 
 public class Type
@@ -209,6 +258,31 @@ public class Type
 public class System
 {
     public enum AccessLevel { USER_MODE, SYSTEM_MODE }
+
+    public static ID schedule(string jobName, string cron, Schedulable job)
+    {
+        var jobId = AsyncRuntime.NextJobId();
+        Limits.recordQueueable();
+        AsyncRuntime.Enqueue(() => job.execute(new JobContext(jobId)));
+        return jobId;
+    }
+
+    public static void abortJob(ID jobId) { }
+
+    public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
+    public static ID enqueueJob(Queueable job, int delayMinutes)
+    {
+        var jobId = AsyncRuntime.NextJobId();
+        Limits.recordQueueable();
+        AsyncRuntime.Enqueue(() => job.execute(new JobContext(jobId)));
+        return jobId;
+    }
+
+    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow) => scheduleBatch(batch, jobName, minutesFromNow, 200);
+    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => Database.executeBatch(batch, scope);
+
+    public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    public static int hashCode(object value) => value == null ? 0 : value.GetHashCode();
 
     public static void debug(object value) => Console.WriteLine(value);
     public static void debug(LoggingLevel level, object value) => Console.WriteLine(value);

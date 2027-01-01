@@ -9,7 +9,8 @@ public static class Soql
 
     public static QueryList<T> query<T>(string soql, params object[] parameters) where T : SObject
     {
-        var binds = BuildBinds(soql, parameters);
+        soql = StripAccessClauses(soql);
+        var binds = BuildBinds(ref soql, parameters);
         var records = binds.size() == 0
             ? Database.query(soql)
             : Database.queryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
@@ -24,7 +25,8 @@ public static class Soql
 
     public static int countQuery(string soql, params object[] parameters)
     {
-        var binds = BuildBinds(soql, parameters);
+        soql = StripAccessClauses(soql);
+        var binds = BuildBinds(ref soql, parameters);
         return binds.size() == 0
             ? Database.countQuery(soql)
             : Database.countQueryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
@@ -36,8 +38,18 @@ public static class Soql
     public static void update<T>(Apex.System.List<T> records) where T : SObject => Database.update(ToSObjects(records));
     public static void delete<T>(T record) where T : SObject => Database.delete(record);
     public static void delete<T>(Apex.System.List<T> records) where T : SObject => Database.delete(ToSObjects(records));
+    public static void undelete<T>(T record) where T : SObject => Database.undelete(record, true);
+    public static void undelete<T>(Apex.System.List<T> records) where T : SObject => Database.undelete(ToSObjects(records), true);
     public static void upsert<T>(T record) where T : SObject => Database.upsert(record);
+    public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(record, externalIdField);
     public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));
+    public static void upsert<T>(Apex.System.List<T> records, string externalIdField) where T : SObject
+    {
+        foreach (var record in records ?? new Apex.System.List<T>())
+        {
+            Database.upsert(record, externalIdField);
+        }
+    }
 
     public static QueryList<T> Query<T>(string soql, params object[] parameters) where T : SObject => query<T>(soql, parameters);
     public static void Insert<T>(T record) where T : SObject => insert(record);
@@ -51,20 +63,39 @@ public static class Soql
         return list;
     }
 
-    private static Map<string, object> BuildBinds(string soql, object[] parameters)
+    private static string StripAccessClauses(string soql)
+    {
+        if (string.IsNullOrEmpty(soql))
+        {
+            return soql;
+        }
+
+        return Regex.Replace(soql, @"\s+WITH\s+(USER_MODE|SYSTEM_MODE|SECURITY_ENFORCED)\b", string.Empty, RegexOptions.IgnoreCase);
+    }
+
+    private static Map<string, object> BuildBinds(ref string soql, object[] parameters)
     {
         var binds = new Map<string, object>();
-        if (parameters == null || parameters.Length == 0)
+        if (parameters == null || parameters.Length == 0 || string.IsNullOrEmpty(soql))
         {
             return binds;
         }
 
-        var names = BindRegex.Matches(soql ?? string.Empty);
-        for (var i = 0; i < parameters.Length && i < names.Count; i++)
+        var names = BindRegex.Matches(soql);
+        var rewritten = soql;
+        for (var i = names.Count - 1; i >= 0; i--)
         {
-            binds.put(names[i].Groups[1].Value, parameters[i]);
+            if (i >= parameters.Length)
+            {
+                continue;
+            }
+
+            var safe = "p" + i;
+            rewritten = rewritten.Substring(0, names[i].Index) + ":" + safe + rewritten.Substring(names[i].Index + names[i].Length);
+            binds.put(safe, parameters[i]);
         }
 
+        soql = rewritten;
         return binds;
     }
 }

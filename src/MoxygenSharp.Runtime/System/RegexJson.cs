@@ -37,10 +37,92 @@ public class Matcher
     public int groupCount() => match.Groups.Count - 1;
 }
 
+public enum JSONToken
+{
+    NOT_AVAILABLE, START_OBJECT, END_OBJECT, START_ARRAY, END_ARRAY, FIELD_NAME,
+    VALUE_STRING, VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT, VALUE_TRUE, VALUE_FALSE, VALUE_NULL
+}
+
+public class JSONParser
+{
+    private readonly List<(JSONToken Token, string Text)> tokens = new();
+    private int index = -1;
+
+    public JSONParser(string json)
+    {
+        var reader = new Utf8JsonReader(global::System.Text.Encoding.UTF8.GetBytes(json ?? "null"));
+        string pendingName = null;
+        while (reader.Read())
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                    tokens.Add((JSONToken.START_OBJECT, null));
+                    break;
+                case JsonTokenType.EndObject:
+                    tokens.Add((JSONToken.END_OBJECT, null));
+                    break;
+                case JsonTokenType.StartArray:
+                    tokens.Add((JSONToken.START_ARRAY, null));
+                    break;
+                case JsonTokenType.EndArray:
+                    tokens.Add((JSONToken.END_ARRAY, null));
+                    break;
+                case JsonTokenType.PropertyName:
+                    pendingName = reader.GetString();
+                    tokens.Add((JSONToken.FIELD_NAME, pendingName));
+                    break;
+                case JsonTokenType.String:
+                    tokens.Add((JSONToken.VALUE_STRING, reader.GetString()));
+                    break;
+                case JsonTokenType.Number:
+                    var raw = reader.GetDecimal().ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+                    tokens.Add((raw.Contains('.') ? JSONToken.VALUE_NUMBER_FLOAT : JSONToken.VALUE_NUMBER_INT, raw));
+                    break;
+                case JsonTokenType.True:
+                    tokens.Add((JSONToken.VALUE_TRUE, "true"));
+                    break;
+                case JsonTokenType.False:
+                    tokens.Add((JSONToken.VALUE_FALSE, "false"));
+                    break;
+                case JsonTokenType.Null:
+                    tokens.Add((JSONToken.VALUE_NULL, null));
+                    break;
+            }
+        }
+    }
+
+    public JSONToken? nextToken()
+    {
+        index++;
+        return index < tokens.Count ? tokens[index].Token : null;
+    }
+
+    public JSONToken getCurrentToken() => index >= 0 && index < tokens.Count ? tokens[index].Token : JSONToken.NOT_AVAILABLE;
+    public string getText() => index >= 0 && index < tokens.Count ? tokens[index].Text : null;
+    public string getCurrentName()
+    {
+        for (var i = index; i >= 0; i--)
+        {
+            if (tokens[i].Token == JSONToken.FIELD_NAME) return tokens[i].Text;
+        }
+
+        return null;
+    }
+
+    public int getIntegerValue() => int.Parse(getText() ?? "0");
+    public decimal getDecimalValue() => decimal.Parse(getText() ?? "0", global::System.Globalization.CultureInfo.InvariantCulture);
+    public bool getBooleanValue() => bool.Parse(getText() ?? "false");
+    public void clearCurrentToken() { }
+    public bool hasCurrentToken() => getCurrentToken() != JSONToken.NOT_AVAILABLE;
+}
+
 public static class JSON
 {
     public static JSONGenerator createGenerator(bool pretty) => new();
+    public static JSONParser createParser(string json) => new(json);
     public static string serialize(object value) => JsonSerializer.Serialize(ToPlain(value));
+    public static string serializePretty(object value) => JsonSerializer.Serialize(ToPlain(value), new JsonSerializerOptions { WriteIndented = true });
     public static object deserializeUntyped(string json) => FromElement(JsonDocument.Parse(json).RootElement);
 
     public static object deserialize(string json, Type apexType)

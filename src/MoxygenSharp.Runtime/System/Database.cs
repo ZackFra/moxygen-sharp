@@ -10,6 +10,9 @@ public static class LocalDatabase
     public static Func<List<SObject>, bool, List<Database.DeleteResult>> DeleteHandler { get; set; }
     public static Func<List<SObject>, bool, List<Database.UndeleteResult>> UndeleteHandler { get; set; }
     public static Func<ID, SObject> GetByIdHandler { get; set; }
+    public static Func<Savepoint> SetSavepointHandler { get; set; }
+    public static Action<Savepoint> RollbackHandler { get; set; }
+    public static Action<ID, Datetime> SetCreatedDateHandler { get; set; }
 
     public static SObject GetById(ID id) => GetByIdHandler?.Invoke(id);
 }
@@ -82,23 +85,58 @@ public class Database
     public static SaveResult insert(SObject record) => insert(record, true);
     public static SaveResult insert(SObject record, bool allOrNone) => insert(new List<SObject> { record }, allOrNone).get(0);
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
-    public static List<SaveResult> insert(List<SObject> records, bool allOrNone) => LocalDatabase.InsertHandler(records, allOrNone);
+    public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
+    {
+        Limits.recordDml(records?.size() ?? 0);
+        return TriggerDispatcher.Insert(records, allOrNone, LocalDatabase.InsertHandler);
+    }
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => insert(records, allOrNone);
     public static SaveResult insert(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => insert(record, allOrNone);
 
     public static SaveResult update(SObject record) => update(record, true);
     public static SaveResult update(SObject record, bool allOrNone) => update(new List<SObject> { record }, allOrNone).get(0);
     public static List<SaveResult> update(List<SObject> records) => update(records, true);
-    public static List<SaveResult> update(List<SObject> records, bool allOrNone) => LocalDatabase.UpdateHandler(records, allOrNone);
+    public static List<SaveResult> update(List<SObject> records, bool allOrNone)
+    {
+        Limits.recordDml(records?.size() ?? 0);
+        return TriggerDispatcher.Update(records, allOrNone, LocalDatabase.UpdateHandler);
+    }
     public static List<SaveResult> update(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(records, allOrNone);
     public static SaveResult update(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => update(record, allOrNone);
 
     public static UpsertResult upsert(SObject record) => upsert(new List<SObject> { record }, true).get(0);
+    public static UpsertResult upsert(SObject record, string externalIdField)
+    {
+        if (record != null && record.Id == null && !string.IsNullOrWhiteSpace(externalIdField) && record.get(externalIdField) != null)
+        {
+            var value = Convert.ToString(record.get(externalIdField))?.Replace("'", "\\'");
+            var existing = query("SELECT Id FROM " + record.ApiName + " WHERE " + externalIdField + " = '" + value + "' LIMIT 1");
+            if (existing.size() > 0)
+            {
+                record.Id = existing.get(0).Id;
+            }
+        }
+
+        return upsert(record);
+    }
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
-    public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone) => LocalDatabase.UpsertHandler(records, allOrNone);
+    public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
+    {
+        Limits.recordDml(records?.size() ?? 0);
+        return TriggerDispatcher.Upsert(records, allOrNone, LocalDatabase.UpsertHandler);
+    }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
-    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(record, allOrNone);
-    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone) => upsert(records, allOrNone);
+    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(record, field?.getDescribe()?.getName());
+    public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone)
+    {
+        var results = new List<UpsertResult>();
+        foreach (var record in records ?? new List<SObject>())
+        {
+            results.add(upsert(record, field, allOrNone));
+        }
+
+        return results;
+    }
     public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(record, allOrNone);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => upsert(records, allOrNone);
@@ -112,11 +150,20 @@ public class Database
         return delete(record, allOrNone);
     }
     public static List<DeleteResult> delete(List<SObject> records) => delete(records, true);
-    public static List<DeleteResult> delete(List<SObject> records, bool allOrNone) => LocalDatabase.DeleteHandler(records, allOrNone);
+    public static List<DeleteResult> delete(List<SObject> records, bool allOrNone)
+    {
+        Limits.recordDml(records?.size() ?? 0);
+        return TriggerDispatcher.Delete(records, allOrNone, LocalDatabase.DeleteHandler);
+    }
 
-    public static UndeleteResult undelete(SObject record, bool allOrNone) => LocalDatabase.UndeleteHandler(new List<SObject> { record }, allOrNone).get(0);
+    public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
+    public static List<UndeleteResult> undelete(List<SObject> records) => undelete(records, true);
     public static UndeleteResult undelete(SObject record, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => undelete(record, allOrNone);
-    public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone) => LocalDatabase.UndeleteHandler(records, allOrNone);
+    public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
+    {
+        Limits.recordDml(records?.size() ?? 0);
+        return TriggerDispatcher.Undelete(records, allOrNone, LocalDatabase.UndeleteHandler);
+    }
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone, Apex.System.System.AccessLevel accessLevel) => undelete(records, allOrNone);
     public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(LocalDatabase.GetById(id), allOrNone);
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
@@ -159,4 +206,213 @@ public class Database
 
     public class DeleteResult : SaveResult { }
     public class UndeleteResult : SaveResult { }
+
+    public class MergeResult
+    {
+        public bool success { get; set; } = true;
+        public bool isSuccess() => success;
+        public ID getId() => mergedId;
+        public ID mergedId { get; set; }
+        public List<ID> getUpdatedRelatedIds() => new();
+    }
+
+    public static MergeResult merge(SObject master, SObject duplicate) => merge(master, new List<SObject> { duplicate }, true).get(0);
+    public static MergeResult merge(SObject master, ID duplicateId) => merge(master, LocalDatabase.GetById(duplicateId));
+    public static List<MergeResult> merge(SObject master, List<SObject> duplicates, bool allOrNone)
+    {
+        var results = new List<MergeResult>();
+        if (master == null || duplicates == null)
+        {
+            return results;
+        }
+
+        foreach (var duplicate in duplicates)
+        {
+            if (duplicate == null) continue;
+            foreach (var field in duplicate.getPopulatedFieldsAsMap())
+            {
+                if (master.get(field.Key) == null)
+                {
+                    master.put(field.Key, field.Value);
+                }
+            }
+
+            Database.update(master);
+            if (duplicate.Id != null)
+            {
+                Database.delete(duplicate);
+            }
+
+            results.add(new MergeResult { mergedId = master.Id, success = true });
+        }
+
+        return results;
+    }
+
+    public static Savepoint setSavepoint() => LocalDatabase.SetSavepointHandler?.Invoke() ?? new Savepoint();
+    public static void rollback(Savepoint savepoint)
+    {
+        if (savepoint != null)
+        {
+            LocalDatabase.RollbackHandler?.Invoke(savepoint);
+        }
+    }
+
+    public class QueryLocator
+    {
+        public string Query { get; }
+        public QueryLocator(string query) { Query = query; }
+        public List<SObject> records() => Database.query(Query);
+        public Iterator<SObject> iterator() => records().iterator();
+    }
+
+    public static List<DeleteResult> emptyRecycleBin(List<ID> ids)
+    {
+        var results = new List<DeleteResult>();
+        foreach (var id in ids ?? new List<ID>())
+        {
+            results.add(new DeleteResult { id = id, success = true });
+        }
+
+        return results;
+    }
+    public static DeleteResult emptyRecycleBin(SObject record) => emptyRecycleBin(new List<ID> { record?.Id }).get(0);
+    public static List<DeleteResult> emptyRecycleBin(List<SObject> records)
+    {
+        var ids = new List<ID>();
+        foreach (var record in records ?? new List<SObject>()) ids.add(record?.Id);
+        return emptyRecycleBin(ids);
+    }
+
+    public class LeadConvert
+    {
+        private ID leadId;
+        private string convertedStatus;
+        private bool doNotCreateOpportunity;
+        public void setLeadId(ID value) => leadId = value;
+        public ID getLeadId() => leadId;
+        public void setConvertedStatus(string value) => convertedStatus = value;
+        public string getConvertedStatus() => convertedStatus;
+        public void setDoNotCreateOpportunity(bool value) => doNotCreateOpportunity = value;
+        public bool isDoNotCreateOpportunity() => doNotCreateOpportunity;
+        public void setAccountId(ID value) { }
+        public void setContactId(ID value) { }
+        public void setOwnerId(ID value) { }
+    }
+
+    public class LeadConvertResult
+    {
+        public bool success { get; set; } = true;
+        public bool isSuccess() => success;
+        public ID getLeadId() => leadId;
+        public ID getAccountId() => accountId;
+        public ID getContactId() => contactId;
+        public ID getOpportunityId() => opportunityId;
+        public ID leadId { get; set; }
+        public ID accountId { get; set; }
+        public ID contactId { get; set; }
+        public ID opportunityId { get; set; }
+    }
+
+    public static LeadConvertResult convertLead(LeadConvert request) => convertLead(new List<LeadConvert> { request }, true).get(0);
+    public static List<LeadConvertResult> convertLead(List<LeadConvert> requests, bool allOrNone)
+    {
+        var results = new List<LeadConvertResult>();
+        foreach (var request in requests ?? new List<LeadConvert>())
+        {
+            var lead = LocalDatabase.GetById(request?.getLeadId());
+            var account = SchemaCatalog.NewSObject("Account");
+            account.Name = lead?.get("Company") as string ?? lead?.Name ?? "Converted";
+            insert(account);
+            var contact = SchemaCatalog.NewSObject("Contact");
+            contact.put("LastName", lead?.get("LastName") ?? lead?.Name ?? "Converted");
+            contact.put("AccountId", account.Id);
+            insert(contact);
+            ID opportunityId = null;
+            if (request == null || !request.isDoNotCreateOpportunity())
+            {
+                var opportunity = SchemaCatalog.NewSObject("Opportunity");
+                opportunity.Name = account.Name;
+                opportunity.put("StageName", "Prospecting");
+                opportunity.put("CloseDate", Date.today().addDays(30));
+                opportunity.put("AccountId", account.Id);
+                insert(opportunity);
+                opportunityId = opportunity.Id;
+            }
+
+            results.add(new LeadConvertResult
+            {
+                leadId = request?.getLeadId(),
+                accountId = account.Id,
+                contactId = contact.Id,
+                opportunityId = opportunityId,
+                success = true
+            });
+        }
+
+        return results;
+    }
+
+    public static QueryLocator getQueryLocator(string query) => new(query);
+
+    public static ID executeBatch(object batch) => executeBatch(batch, 200);
+    public static ID executeBatch(object batch, int scope)
+    {
+        var jobId = AsyncRuntime.NextJobId();
+        Limits.recordQueueable();
+        AsyncRuntime.Enqueue(() => RunBatch(batch, scope, jobId));
+        return jobId;
+    }
+
+    public interface Batchable<T>
+    {
+        object start(BatchableContext context);
+        void execute(BatchableContext context, List<T> scope);
+        void finish(BatchableContext context);
+    }
+
+    public interface BatchableContext
+    {
+        ID getJobId();
+        ID getChildJobId();
+    }
+
+    public interface Stateful { }
+
+    private static void RunBatch(object batch, int scope, ID jobId)
+    {
+        var context = new JobContext(jobId);
+        var start = batch.GetType().GetMethod("start")?.Invoke(batch, new object[] { context });
+        var rows = new List<SObject>();
+        if (start is QueryLocator locator)
+        {
+            rows = locator.records();
+        }
+        else if (start is global::System.Collections.IEnumerable raw)
+        {
+            foreach (var row in raw)
+            {
+                if (row is SObject record)
+                {
+                    rows.add(record);
+                }
+            }
+        }
+
+        var execute = batch.GetType().GetMethod("execute");
+        var scopeType = execute?.GetParameters().ElementAtOrDefault(1)?.ParameterType ?? typeof(List<SObject>);
+        var size = scope <= 0 ? 200 : scope;
+        for (var index = 0; index < rows.size(); index += size)
+        {
+            var chunk = (global::System.Collections.IList)Activator.CreateInstance(scopeType);
+            for (var offset = index; offset < rows.size() && offset < index + size; offset++)
+            {
+                chunk.Add(rows.get(offset));
+            }
+
+            execute?.Invoke(batch, new object[] { context, chunk });
+        }
+
+        batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
+    }
 }

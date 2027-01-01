@@ -11,6 +11,15 @@ public class Account : SObject
     public int? NumberOfEmployees { get => get("NumberOfEmployees") as int? ?? (get("NumberOfEmployees") == null ? null : Convert.ToInt32(get("NumberOfEmployees"))); set => put("NumberOfEmployees", value); }
     public decimal? AnnualRevenue { get => get("AnnualRevenue") == null ? null : Convert.ToDecimal(get("AnnualRevenue")); set => put("AnnualRevenue", value); }
     public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
+    public new string Type { get => get("Type") as string; set => put("Type", value); }
+    public string Industry { get => get("Industry") as string; set => put("Industry", value); }
+    public string Website { get => get("Website") as string; set => put("Website", value); }
+    public string BillingCity { get => get("BillingCity") as string; set => put("BillingCity", value); }
+    public string BillingState { get => get("BillingState") as string; set => put("BillingState", value); }
+    public string BillingCountry { get => get("BillingCountry") as string; set => put("BillingCountry", value); }
+    public string ShippingCity { get => get("ShippingCity") as string; set => put("ShippingCity", value); }
+    public string AccountNumber { get => get("AccountNumber") as string; set => put("AccountNumber", value); }
+    public string Fax { get => get("Fax") as string; set => put("Fax", value); }
     public SObject Parent => getSObject("Parent");
     public Apex.System.List<Contact> Contacts => CastChildren<Contact>(getSObjects("Contacts"));
     public Apex.System.List<Opportunity> Opportunities => CastChildren<Opportunity>(getSObjects("Opportunities"));
@@ -42,6 +51,9 @@ public class Contact : SObject
     public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
     public new string Email { get => get("Email") as string; set => put("Email", value); }
     public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
+    public new string Phone { get => get("Phone") as string; set => put("Phone", value); }
+    public string Title { get => get("Title") as string; set => put("Title", value); }
+    public string MailingCity { get => get("MailingCity") as string; set => put("MailingCity", value); }
     public SObject Account => getSObject("Account");
 }
 
@@ -55,6 +67,8 @@ public class Opportunity : SObject
     public string StageName { get => get("StageName") as string; set => put("StageName", value); }
     public Date CloseDate { get => get("CloseDate") as Date; set => put("CloseDate", value); }
     public decimal? Amount { get => get("Amount") == null ? null : Convert.ToDecimal(get("Amount")); set => put("Amount", value); }
+    public decimal? Probability { get => get("Probability") == null ? null : Convert.ToDecimal(get("Probability")); set => put("Probability", value); }
+    public SObject Account => getSObject("Account");
 }
 
 public class Lead : SObject
@@ -62,6 +76,12 @@ public class Lead : SObject
     public Lead() : base("Lead") { }
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Lead");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string FirstName { get => get("FirstName") as string; set => put("FirstName", value); }
+    public new string LastName { get => get("LastName") as string; set => put("LastName", value); }
+    public string Company { get => get("Company") as string; set => put("Company", value); }
+    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public new string Email { get => get("Email") as string; set => put("Email", value); }
+    public new string Phone { get => get("Phone") as string; set => put("Phone", value); }
 }
 
 public class Case : SObject
@@ -71,6 +91,13 @@ public class Case : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
     public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public ID AccountId { get => get("AccountId") as ID; set => put("AccountId", value); }
+    public ID ContactId { get => get("ContactId") as ID; set => put("ContactId", value); }
+    public string Origin { get => get("Origin") as string; set => put("Origin", value); }
+    public string CaseNumber { get => get("CaseNumber") as string; set => put("CaseNumber", value); }
+    public new string Type { get => get("Type") as string; set => put("Type", value); }
+    public SObject Account => getSObject("Account");
+    public SObject Contact => getSObject("Contact");
 }
 
 public class User : SObject
@@ -105,11 +132,27 @@ public class Task : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
     public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
+    public ID WhoId { get => get("WhoId") as ID; set => put("WhoId", value); }
+    public new string Status { get => get("Status") as string; set => put("Status", value); }
+    public string Priority { get => get("Priority") as string; set => put("Priority", value); }
+    public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
     public SObject What => getSObject("What");
+    public SObject Who => getSObject("Who");
     public Datetime CompletedDateTime { get => get("CompletedDateTime") as Datetime; set => put("CompletedDateTime", value); }
 }
 
-public class Event : SObject { public Event() : base("Event") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Event"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
+public class Event : SObject
+{
+    public Event() : base("Event") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Event");
+    public static Apex.System.SObjectType getSObjectType() => SObjectType;
+    public new string Subject { get => get("Subject") as string; set => put("Subject", value); }
+    public ID WhatId { get => get("WhatId") as ID; set => put("WhatId", value); }
+    public ID WhoId { get => get("WhoId") as ID; set => put("WhoId", value); }
+    public Datetime StartDateTime { get => get("StartDateTime") as Datetime; set => put("StartDateTime", value); }
+    public Datetime EndDateTime { get => get("EndDateTime") as Datetime; set => put("EndDateTime", value); }
+    public Date ActivityDate { get => get("ActivityDate") as Date; set => put("ActivityDate", value); }
+}
 public class Campaign : SObject { public Campaign() : base("Campaign") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Campaign"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public class Product2 : SObject { public Product2() : base("Product2") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Product2"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
 public class Pricebook2 : SObject { public Pricebook2() : base("Pricebook2") { } public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Pricebook2"); public static Apex.System.SObjectType getSObjectType() => SObjectType; }
@@ -146,6 +189,24 @@ public class StaticResource : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("StaticResource");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
 }
+public class Attachment : SObject
+{
+    public Attachment() : base("Attachment") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Attachment");
+    public new string Name { get => get("Name") as string; set => put("Name", value); }
+    public ID ParentId { get => get("ParentId") as ID; set => put("ParentId", value); }
+    public Blob Body { get => get("Body") as Blob; set => put("Body", value); }
+}
+
+public class ContentVersion : SObject
+{
+    public ContentVersion() : base("ContentVersion") { }
+    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("ContentVersion");
+    public string Title { get => get("Title") as string; set => put("Title", value); }
+    public string PathOnClient { get => get("PathOnClient") as string; set => put("PathOnClient", value); }
+    public Blob VersionData { get => get("VersionData") as Blob; set => put("VersionData", value); }
+}
+
 public class QuickText : SObject
 {
     public QuickText() : base("QuickText") { }
