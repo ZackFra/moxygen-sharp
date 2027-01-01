@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `88d9f01` (`Merge pull request #51`). Coverage on master after that merge is 440 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-7-3b68`.
+Master is `6439f3b` (squash of PR #52). Coverage on master after that merge is 477 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-8-3b68`.
 
 ## Landed on master
 
@@ -68,6 +68,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #48 | `e726489` | JSONParser typed getters require the documented token, and `getCurrentToken` returns null when no token is current. Coverage on that branch: 180. |
 | #49 | `746047c` | JSONParser structural `getText` and `getCurrentName`, formula `TIMENOW()` and `$Setup`, and documented mass-email limits. Coverage on that branch: 194. |
 | #51 | `88d9f01` | Validation rules, approval processes, flows, XML, Visualforce controllers, describe metadata, class stubs, and broad DML, SOQL, language, and standard library fixes. Coverage: 440. |
+| #52 | `6439f3b` | Corpus and org-check tooling, trigger and DML semantics, object and field-level security, name resolution, and `apex/probes2`. Coverage: 477. |
 
 ## Still missing or partial
 
@@ -87,17 +88,21 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - `Dom.Document`, `Dom.XmlNode`, `XmlStreamReader`, and `XmlStreamWriter` run on `System.Xml` on `cursor/moxygen-coverage-6-3b68`. Loading drops whitespace-only text and processing instructions.
 - Visualforce `PageReference`, `Cookie`, `ApexPages` messages, `StandardController`, `StandardSetController`, and `Test.setCurrentPage` are on `cursor/moxygen-coverage-6-3b68`. `getContentAsPDF` returns a placeholder PDF. Visualforce markup is not rendered.
 - Autolaunched and record-triggered flows run from `*.flow-meta.xml` on `cursor/moxygen-coverage-6-3b68`. Screens, waits, transforms, scheduled paths, and non-Apex actions are unsupported, and triggered flows run one record at a time.
-- DML and SOQL on `cursor/moxygen-coverage-6-3b68` support `ALL ROWS`, cascade delete and undelete, compound `Name`, audit fields, the `merge` statement, required fields on common standard objects, `COUNT_DISTINCT`, and binds in dynamic SOQL. `GROUP BY ROLLUP` and `CUBE` are unsupported.
+- DML and SOQL on `cursor/moxygen-coverage-6-3b68` support `ALL ROWS`, cascade delete and undelete, compound `Name`, audit fields, the `merge` statement, required fields on common standard objects, `COUNT_DISTINCT`, and binds in dynamic SOQL. `GROUP BY ROLLUP` and `CUBE` work on `cursor/moxygen-coverage-8-3b68`.
 - Collections support `Comparable` and `Comparator` sorting, `deepClone`, value equality, and custom `equals`/`hashCode` keys. `TimeZone`, `Location`, `Address`, and more `Crypto` and `String` methods exist. Local `Datetime` accessors and one-argument `format` still use GMT.
 - The repo has no `.page` files, so `ApexPage` stays empty until a page is registered or inserted.
 
 ## In progress
 
-- `cursor/moxygen-coverage-7-3b68`: tooling to measure compatibility on real-world projects and against a Salesforce org, trigger and DML semantics, object and field-level security, and name resolution for `System.`/`Schema.` qualifiers, annotations, and identifier casing. Local coverage NUnit and CLI: 477.
+- `cursor/moxygen-coverage-8-3b68`: generated standard schema, missing platform APIs, advanced SOQL and SOSL, platform events, callouts, limits, decimals, and class structure fixes. Local coverage NUnit: 528.
+- `scripts/gen-standard-schema.py` generates standard objects and fields from the MIT-licensed data in `third_party/salesforce-schema`. Generated fields are writable and nillable. History and change events are not produced automatically.
+- `Finalizer`, `Request`, cache partitions, `OrgLimits`, field sets, `Invocable.Action`, cursors, and `Database.emptyRecycleBin` are available.
+- SOQL supports `FIELDS(STANDARD)`, `ROLLUP`, `CUBE`, `GROUPING`, aliases, and multi-level traversal. `FIELDS(ALL)` and `FIELDS(CUSTOM)` are rejected, as in Apex. SOSL supports `RETURNING` clauses. Assigning a `__r` parent resolves external ids on DML.
+- Platform events are delivered by `Test.getEventBus().deliver()` or `Test.stopTest`. `Math.round` uses half-even rounding. `FinalException` cannot be caught.
 
 ## Next slice
 
-Record sharing remains unenforced. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
+Nullable primitives and covariant collections block most real-world tests. Record sharing remains unenforced. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
 
 ## Compatibility probes
 
@@ -109,3 +114,7 @@ After the fixes on that branch, 279 of 281 pass. The two remaining cases need nu
 `scripts/org-check.sh [dir]` runs the probes in a Salesforce org through check-only deploys and compares the results with the local run. It reads `SF_INSTANCE` and `SF_ACCESS_TOKEN`, or `SF_TARGET_ORG`. On `88d9f01`, 278 of 281 probes agreed with the org. The two local-only failures need nullable primitives, and one probe used the reserved identifier `Outer`, which has been renamed.
 
 `apex/probes2` holds 522 harder probes. Of the 446 that need no metadata, 294 agreed with the org, 118 failed only locally, 9 failed only in the org, and 25 failed in both. The org showed that delete and undelete triggers receive every record of a statement in one call, so only inserts, updates, and upserts are chunked.
+
+On `cursor/moxygen-coverage-8-3b68`, 300 of 436 corpus files compile cleanly.
+
+`scripts/corpus.sh --run` drops files that fail to compile, along with their dependents, and runs the remaining tests. On `cursor/moxygen-coverage-8-3b68`, 222 of 3,072 tests were runnable and 105 passed.
