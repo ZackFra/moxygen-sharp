@@ -410,35 +410,6 @@ public class Continuation
     public HttpResponse getResponse(string label) => new();
 }
 
-public static class Dom
-{
-    public class Document
-    {
-        private XmlElement root;
-        public void load(string xml)
-        {
-            var document = new global::System.Xml.XmlDocument();
-            document.LoadXml(xml ?? "<root />");
-            root = new XmlElement(document.DocumentElement);
-        }
-
-        public XmlElement getRootElement() => root;
-    }
-
-    public class XmlElement
-    {
-        private readonly global::System.Xml.XmlElement element;
-        public XmlElement(global::System.Xml.XmlElement element) { this.element = element; }
-        public string getName() => element?.Name;
-        public string getText() => element?.InnerText;
-        public XmlElement getChildElement(string name, string ns)
-        {
-            var child = element?[name];
-            return child == null ? null : new XmlElement(child);
-        }
-    }
-}
-
 public static class LabelCatalog
 {
     private static readonly Map<string, string> Values = new();
