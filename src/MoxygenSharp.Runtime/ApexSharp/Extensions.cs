@@ -36,9 +36,82 @@ public static class StringExtensions
     public static string valueOf(this string value) => value;
 
     public static int indexOf(this string value, string other) => value.IndexOf(other);
+    public static int indexOf(this string value, string other, int start)
+    {
+        if (value == null) throw new NullPointerException();
+        if (other == null) throw new NullPointerException();
+        if (start < 0) start = 0;
+        if (start > value.Length) return -1;
+        return value.IndexOf(other, start, StringComparison.Ordinal);
+    }
+    public static int indexOfIgnoreCase(this string value, string other) => indexOfIgnoreCase(value, other, 0);
+    public static int indexOfIgnoreCase(this string value, string other, int start)
+    {
+        if (value == null || other == null) return -1;
+        if (start < 0) start = 0;
+        if (start > value.Length) return -1;
+        return value.IndexOf(other, start, StringComparison.OrdinalIgnoreCase);
+    }
+    public static int lastIndexOf(this string value, string other)
+    {
+        if (value == null) throw new NullPointerException();
+        if (other == null) throw new NullPointerException();
+        return value.LastIndexOf(other, StringComparison.Ordinal);
+    }
+    public static int lastIndexOf(this string value, string other, int start)
+    {
+        if (value == null) throw new NullPointerException();
+        if (other == null) throw new NullPointerException();
+        if (value.Length == 0) return other.Length == 0 ? 0 : -1;
+        if (start < 0) return -1;
+        if (start >= value.Length) start = value.Length - 1;
+        return value.LastIndexOf(other, start, StringComparison.Ordinal);
+    }
+    public static int lastIndexOfIgnoreCase(this string value, string other) => lastIndexOfIgnoreCase(value, other, value?.Length ?? 0);
+    public static int lastIndexOfIgnoreCase(this string value, string other, int start)
+    {
+        if (value == null || other == null) return -1;
+        if (value.Length == 0) return other.Length == 0 ? 0 : -1;
+        if (start < 0) return -1;
+        if (start >= value.Length) start = value.Length - 1;
+        return value.LastIndexOf(other, start, StringComparison.OrdinalIgnoreCase);
+    }
     public static string replace(this string value, string oldValue, string newValue) => value.Replace(oldValue, newValue);
     public static string replaceAll(this string value, string pattern, string replacement) => global::System.Text.RegularExpressions.Regex.Replace(value, pattern, replacement);
+    public static string replaceFirst(this string value, string pattern, string replacement)
+    {
+        if (value == null) throw new NullPointerException();
+        return new global::System.Text.RegularExpressions.Regex(pattern).Replace(value, replacement ?? string.Empty, 1);
+    }
     public static Apex.System.List<string> split(this string value, string pattern) => new(global::System.Text.RegularExpressions.Regex.Split(value, pattern));
+    public static Apex.System.List<string> split(this string value, string pattern, int limit)
+    {
+        if (value == null) throw new NullPointerException();
+        if (limit <= 0)
+        {
+            return split(value, pattern);
+        }
+
+        var regex = new global::System.Text.RegularExpressions.Regex(pattern);
+        var parts = new Apex.System.List<string>();
+        var start = 0;
+        var matches = regex.Matches(value);
+        var taken = 0;
+        foreach (global::System.Text.RegularExpressions.Match match in matches)
+        {
+            if (taken >= limit - 1)
+            {
+                break;
+            }
+
+            parts.add(value.Substring(start, match.Index - start));
+            start = match.Index + match.Length;
+            taken++;
+        }
+
+        parts.add(value.Substring(start));
+        return parts;
+    }
     public static string left(this string value, int length) => value == null ? null : value.Substring(0, global::System.Math.Min(length, value.Length));
     public static string right(this string value, int length) => value == null ? null : value.Substring(global::System.Math.Max(0, value.Length - length));
     public static string substringAfter(this string value, string token)
@@ -62,6 +135,13 @@ public static class StringExtensions
         return idx < 0 ? value : value.Substring(0, idx);
     }
     public static bool isBlank(this string value) => string.IsNullOrWhiteSpace(value);
+    public static bool isEmpty(this string value)
+    {
+        if (value == null) throw new NullPointerException();
+        return value.Length == 0;
+    }
+    public static bool isNotBlank(this string value) => !isBlank(value);
+    public static bool isNotEmpty(this string value) => !isEmpty(value);
     public static string deleteWhitespace(this string value) => string.Concat((value ?? string.Empty).Where(c => !char.IsWhiteSpace(c)));
     public static string normalizeSpace(this string value) => string.Join(" ", (value ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
     public static string capitalize(this string value) => string.IsNullOrEmpty(value) ? value : char.ToUpper(value[0]) + value.Substring(1);
@@ -70,6 +150,7 @@ public static class StringExtensions
     public static string removeEnd(this string value, string token) => value.EndsWith(token) ? value.Substring(0, value.Length - token.Length) : value;
     public static string abbreviate(this string value, int max) => value == null || value.Length <= max ? value : value.Substring(0, max);
     public static int compareTo(this string value, string other) => string.CompareOrdinal(value, other);
+    public static int compareToIgnoreCase(this string value, string other) => string.Compare(value, other, StringComparison.OrdinalIgnoreCase);
     public static string leftPad(this string value, int length) => leftPad(value, length, " ");
     public static string leftPad(this string value, int length, string pad)
     {
@@ -132,6 +213,183 @@ public static class StringExtensions
         while (index < value.Length && index < other.Length && value[index] == other[index]) index++;
         return other.Substring(index);
     }
+    public static int charAt(this string value, int index)
+    {
+        if (value == null) throw new NullPointerException();
+        if (index < 0 || index >= value.Length) throw new StringException("Starting index out of bounds: " + index);
+        return value[index];
+    }
+    public static string center(this string value, int size) => center(value, size, " ");
+    public static string center(this string value, int size, string pad)
+    {
+        if (value == null || size <= value.Length) return value;
+        pad = string.IsNullOrEmpty(pad) ? " " : pad;
+        var total = size - value.Length;
+        var left = total / 2;
+        var right = total - left;
+        return RepeatPad(pad, left) + value + RepeatPad(pad, right);
+    }
+    public static string mid(this string value, int start, int length)
+    {
+        if (value == null) return null;
+        if (length < 0 || start >= value.Length) return string.Empty;
+        if (start < 0) start = 0;
+        if (start + length > value.Length) length = value.Length - start;
+        return value.Substring(start, length);
+    }
+    public static bool containsAny(this string value, string chars)
+    {
+        if (string.IsNullOrEmpty(value) || string.IsNullOrEmpty(chars)) return false;
+        return value.IndexOfAny(chars.ToCharArray()) >= 0;
+    }
+    public static bool containsNone(this string value, string chars)
+    {
+        if (value == null || chars == null) return true;
+        return !containsAny(value, chars);
+    }
+    public static bool containsOnly(this string value, string chars)
+    {
+        if (value == null || chars == null) return false;
+        if (value.Length == 0) return true;
+        if (chars.Length == 0) return false;
+        foreach (var ch in value)
+        {
+            if (chars.IndexOf(ch) < 0) return false;
+        }
+
+        return true;
+    }
+    public static bool containsWhitespace(this string value) => !string.IsNullOrEmpty(value) && value.Any(char.IsWhiteSpace);
+    public static int hashCode(this string value)
+    {
+        if (value == null) throw new NullPointerException();
+        var hash = 0;
+        foreach (var ch in value)
+        {
+            hash = unchecked((31 * hash) + ch);
+        }
+
+        return hash;
+    }
+    public static Apex.System.List<int> getChars(this string value)
+    {
+        if (value == null) throw new NullPointerException();
+        var chars = new Apex.System.List<int>();
+        foreach (var ch in value) chars.add(ch);
+        return chars;
+    }
+    public static int codePointAt(this string value, int index)
+    {
+        if (value == null) throw new NullPointerException();
+        if (index < 0 || index >= value.Length) throw new StringException("Index out of bounds: " + index);
+        return char.ConvertToUtf32(value, index);
+    }
+    public static int codePointBefore(this string value, int index)
+    {
+        if (value == null) throw new NullPointerException();
+        if (index <= 0 || index > value.Length) throw new StringException("Index out of bounds: " + index);
+        var prior = index - 1;
+        if (prior > 0 && char.IsLowSurrogate(value[prior]) && char.IsHighSurrogate(value[prior - 1])) prior--;
+        return char.ConvertToUtf32(value, prior);
+    }
+    public static int codePointCount(this string value, int start, int end)
+    {
+        if (value == null) throw new NullPointerException();
+        if (start < 0 || end < start || end > value.Length) throw new StringException("Index out of bounds");
+        var count = 0;
+        for (var i = start; i < end; i++)
+        {
+            count++;
+            if (char.IsHighSurrogate(value[i]) && i + 1 < end && char.IsLowSurrogate(value[i + 1])) i++;
+        }
+
+        return count;
+    }
+    public static int getLevenshteinDistance(this string value, string other)
+    {
+        if (value == null || other == null) throw new NullPointerException();
+        var n = value.Length;
+        var m = other.Length;
+        var prev = new int[m + 1];
+        var curr = new int[m + 1];
+        for (var j = 0; j <= m; j++) prev[j] = j;
+        for (var i = 1; i <= n; i++)
+        {
+            curr[0] = i;
+            for (var j = 1; j <= m; j++)
+            {
+                var cost = value[i - 1] == other[j - 1] ? 0 : 1;
+                curr[j] = global::System.Math.Min(global::System.Math.Min(curr[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+
+            (prev, curr) = (curr, prev);
+        }
+
+        return prev[m];
+    }
+    public static string escapeJava(this string value)
+    {
+        if (value == null) return null;
+        var builder = new global::System.Text.StringBuilder();
+        foreach (var ch in value)
+        {
+            builder.Append(ch switch
+            {
+                '\\' => "\\\\",
+                '"' => "\\\"",
+                '\'' => "\\'",
+                '\n' => "\\n",
+                '\r' => "\\r",
+                '\t' => "\\t",
+                '\b' => "\\b",
+                '\f' => "\\f",
+                _ => ch < 32 || ch > 126 ? "\\u" + ((int)ch).ToString("x4") : ch.ToString()
+            });
+        }
+
+        return builder.ToString();
+    }
+    public static string unescapeJava(this string value)
+    {
+        if (value == null) return null;
+        return global::System.Text.RegularExpressions.Regex.Replace(value, @"\\u([0-9a-fA-F]{4})|\\(.)", match =>
+        {
+            if (match.Groups[1].Success)
+            {
+                return ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString();
+            }
+
+            return match.Groups[2].Value switch
+            {
+                "n" => "\n",
+                "r" => "\r",
+                "t" => "\t",
+                "b" => "\b",
+                "f" => "\f",
+                var other => other
+            };
+        });
+    }
+    public static string escapeUnicode(this string value)
+    {
+        if (value == null) return null;
+        var builder = new global::System.Text.StringBuilder();
+        foreach (var ch in value)
+        {
+            builder.Append(ch > 127 ? "\\u" + ((int)ch).ToString("x4") : ch.ToString());
+        }
+
+        return builder.ToString();
+    }
+    public static string unescapeUnicode(this string value) => unescapeJava(value);
+
+    private static string RepeatPad(string pad, int length)
+    {
+        if (length <= 0) return string.Empty;
+        var builder = new global::System.Text.StringBuilder(length);
+        while (builder.Length < length) builder.Append(pad);
+        return builder.ToString().Substring(0, length);
+    }
 
     private static string EscapeHtml(string value) => (value ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&#39;");
     private static string UnescapeHtml(string value) => (value ?? string.Empty).Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&amp;", "&");
@@ -157,10 +415,48 @@ public static class PrimitiveExtensions
     public static string format(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
     public static string format(this int value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
     public static string format(this long value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+    public static string format(this double value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
     public static int intValue(this double value) => (int)value;
     public static long longValue(this double value) => (long)value;
     public static long round(this double value) => (long)global::System.Math.Round(value, MidpointRounding.AwayFromZero);
     public static int intValue(this long value) => (int)value;
+    public static int intValue(this int value) => value;
+    public static long longValue(this int value) => value;
+    public static double doubleValue(this int value) => value;
+    public static double doubleValue(this long value) => value;
+    public static decimal abs(this decimal value) => global::System.Math.Abs(value);
+    public static decimal? abs(this decimal? value) => value == null ? null : abs(value.Value);
+    public static decimal pow(this decimal value, int exponent)
+    {
+        if (exponent == 0) return 1m;
+        var negative = exponent < 0;
+        var exp = negative ? -exponent : exponent;
+        var result = 1m;
+        var factor = value;
+        while (exp > 0)
+        {
+            if ((exp & 1) == 1) result *= factor;
+            factor *= factor;
+            exp >>= 1;
+        }
+
+        return negative ? 1m / result : result;
+    }
+    public static int scale(this decimal value) => (decimal.GetBits(value)[3] >> 16) & 0x7F;
+    public static int? scale(this decimal? value) => value == null ? null : scale(value.Value);
+    public static int precision(this decimal value)
+    {
+        var text = stripTrailingZeros(value).abs().ToString(global::System.Globalization.CultureInfo.InvariantCulture).Replace(".", string.Empty).TrimStart('0');
+        return text.Length == 0 ? 1 : text.Length;
+    }
+    public static decimal stripTrailingZeros(this decimal value)
+    {
+        var text = value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+        if (text.IndexOf('.') < 0) return value;
+        text = text.TrimEnd('0').TrimEnd('.');
+        return decimal.Parse(text, global::System.Globalization.CultureInfo.InvariantCulture);
+    }
+    public static decimal? stripTrailingZeros(this decimal? value) => value == null ? null : stripTrailingZeros(value.Value);
 
     private static MidpointRounding ToMidpoint(RoundingMode mode, decimal value) => mode switch
     {
