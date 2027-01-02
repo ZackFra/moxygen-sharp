@@ -18,15 +18,15 @@ public partial class SObject
         var names = new HashSet<string>(ProjectNamespace.Comparer) { "Id" };
         foreach (var item in SoqlCompat.Split(shape.Select))
         {
-            var text = item.Trim();
+            var text = W23BUnwrapped(item.Trim());
             if (text.StartsWith('(') && Regex.IsMatch(text, @"^\(\s*select\b", RegexOptions.IgnoreCase)) { NoteChildren(names, text); continue; }
-            if (!PlainPath.IsMatch(text)) return;
+            if (!PlainPath.IsMatch(text)) { W23BTrackNamedParents(shape, rows); return; }
             var parts = text.Split('.');
             if (parts.Length > 1 && SoqlCompat.Same(parts[0], target)) { names.Add(parts[1]); continue; }
             if (parts.Length == 1)
             {
                 var field = SoqlCompat.Field(target, text);
-                if (field == null || field.getType() is DisplayType.ADDRESS or DisplayType.LOCATION) return;
+                if (field == null || field.getType() is DisplayType.LOCATION) return;
                 names.Add(text);
                 continue;
             }
@@ -37,12 +37,16 @@ public partial class SObject
 
         foreach (var row in rows)
             if (row != null && SoqlCompat.Same(row.ApiName, target) && !ReferenceEquals(row, SoqlCompat.Stored(row.GetStoredField("Id"))))
+            {
                 row.selected = names;
+                row.TrackRelated(soql);
+            }
+        W23BShareParents(rows);
     }
 
     // A selected field counts as set even when its value is null.
-    public bool UserIsSet(string field) => isSet(field) || selected != null && field != null && selected.Contains(field) && stripped?.Contains(field) != true;
-    public bool UserIsSet(SObjectField field) => UserIsSet(field.getDescribe().getName());
+    public bool UserIsSet(string field) => field == null ? W24BUnknownSet(null) : W23BAggregateSet(field) || !W23BHidesLink(field) && isSet(field) || FieldOrder?.ListsAddress(field) == true || selected != null && field != null && selected.Contains(field) && stripped?.Contains(field) != true || RelatedSet(field) || Wide23DAccessorHas(field) || W24BUnknownSet(field);
+    public bool UserIsSet(SObjectField field) => field.getDescribe().getName() is var n && (W23BAggregateSet(n) || !W23BHidesLink(n) && isSet(n) || FieldOrder?.ListsAddress(n) == true || selected != null && n != null && selected.Contains(n) && stripped?.Contains(n) != true || RelatedSet(n) || Wide23DAccessorHas(n));
 
     // Reads made by the engine itself are exempt.
     internal object Peek(string field)

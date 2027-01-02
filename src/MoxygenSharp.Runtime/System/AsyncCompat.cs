@@ -12,7 +12,7 @@ public class DuplicateMessageException : Exception
     public DuplicateMessageException(string message, global::System.Exception inner) : base(message, inner) { }
 }
 
-public class QueueableDuplicateSignature
+public partial class QueueableDuplicateSignature
 {
     internal readonly string Key;
     private QueueableDuplicateSignature(string key) { Key = key; }
@@ -20,12 +20,14 @@ public class QueueableDuplicateSignature
     public static QueueableDuplicateSignatureBuilder Builder() => new();
     public static QueueableDuplicateSignatureBuilder builder() => Builder();
 
-    public class QueueableDuplicateSignatureBuilder
+    public partial class QueueableDuplicateSignatureBuilder
     {
         private readonly StringBuilder parts = new();
 
         private QueueableDuplicateSignatureBuilder Add(char kind, string value)
         {
+            bytes += Wide21DCompat.SignatureBytes(kind, value);
+            Wide21DCompat.CheckSignature(bytes);
             parts.Append(kind).Append(value?.Length ?? -1).Append(':').Append(value);
             return this;
         }
@@ -57,7 +59,7 @@ internal static class AsyncCompat
     {
         var key = options?.DuplicateSignature?.Key;
         if (key != null && Signatures.TryGetValue(key, out var pending) &&
-            AsyncRuntime.TrackedJobs.Any(j => j.Id == pending && j.Status == "Queued"))
+            Wide21DCompat.SignatureHeld(pending))
         {
             throw new DuplicateMessageException("Attempt to enqueue job with duplicate queueable signature");
         }
@@ -72,12 +74,12 @@ internal static class AsyncCompat
     internal static ID Schedule(string jobName, string cron, Schedulable job)
     {
         var next = CronSchedule.Next(cron, Datetime.now());
-        if (jobName != null && AsyncRuntime.TrackedCronTriggers.Any(t => !t.Aborted && t.State == "WAITING" && string.Equals(t.JobName, jobName, StringComparison.OrdinalIgnoreCase)))
-            throw new AsyncException("The Apex job named \"" + jobName + "\" is already scheduled for execution.");
+        Wide12CCompat.CheckSchedule(jobName, cron, next);
+        Wide21DCompat.CheckJobName(jobName);
         var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(job), jobName, cron);
         if (next != null) AsyncRuntime.TrackedCronTriggers.Last().NextFireTime = next;
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
-        Limits.recordQueueable();
+        Limits.RecordAsyncCall();
         // A job that reschedules itself during a test leaves the next run waiting.
         var type = job?.GetType();
         if (type != null && type == runningSchedule && Test.Running) return triggerId;
@@ -94,18 +96,22 @@ internal static class AsyncCompat
 
     internal static ID ScheduleBatch(object batch, string jobName, int minutesFromNow, int scope)
     {
-        if (batch == null || jobName == null) throw new NullPointerException("Argument cannot be null.");
+        if (batch == null) throw new NullPointerException("Argument 'batchable' cannot be null");
+        if (jobName == null) throw new NullPointerException("Argument cannot be null.");
         if (minutesFromNow < 0) throw new AsyncException("minutesFromNow cannot be negative");
+        if (scope < 1) throw new InvalidParameterValueException("scopeSize must be greater than or equal to one");
+        Wide21DCompat.CheckJobName(jobName);
+        Limits.RecordAsyncCall();
         var fire = Datetime.now().addMinutes(minutesFromNow);
-        var t = UserClock.ToLocal(fire.toDateTime());
-        var cron = $"{t.Second} {t.Minute} {t.Hour} {t.Day} {t.Month} ? {t.Year}";
-        var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(batch), jobName, cron);
+        var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(batch), jobName, "SimpleTrigger");
+        AsyncRuntime.TrackedCronTriggers.Last().StartTime = fire;
         AsyncRuntime.TrackedCronTriggers.Last().NextFireTime = fire;
+        AsyncRuntime.TrackedCronTriggers.Last().TimeZone = "GMT";
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
-        // A batch scheduled from a job that Test.stopTest() is running stays queued.
-        if (Test.Running && AsyncRuntime.Draining) return triggerId;
-        batch = JobCopy.Of(batch);
-        AsyncRuntime.Enqueue(jobId, () => Database.executeBatch(batch, scope));
+        AsyncRuntime.HideScheduledJob(triggerId);
+        // Test.stopTest() leaves the batch queued.
+        if (Test.Running) AsyncRuntime.EnqueueOwned(jobId, () => AsyncRuntime.QueueScheduledBatch(jobId, AsyncRuntime.JobClassName(batch)));
+        else Database.executeBatch(batch, scope);
         return triggerId;
     }
 
@@ -183,7 +189,8 @@ internal static class AsyncCompat
 
             if (state == null) JobCopy.DropTransient(batch);
             Wide6BCompat.TrackBatch("EXECUTE", chunk);
-            execute?.Invoke(batch, new[] { context, chunk });
+            Wide12CCompat.RunChunk(execute, batch, context, chunk);
+            if (context is JobContext owner && AsyncRuntime.IsBatch) AsyncRuntime.RecordProgress(owner.getJobId(), rows, global::System.Math.Min(rows.Count, index + size));
             if (state != null) JobCopy.Restore(batch, state);
             else JobCopy.DropTransient(batch);
         }
@@ -191,7 +198,7 @@ internal static class AsyncCompat
 }
 
 // Quartz cron expressions as accepted by System.schedule.
-internal sealed class CronSchedule
+internal sealed partial class CronSchedule
 {
     private static readonly string[] Months = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".Split(' ');
     private static readonly string[] Days = "SUN MON TUE WED THU FRI SAT".Split(' ');
@@ -217,22 +224,20 @@ internal sealed class CronSchedule
 
     private void Parse()
     {
-        if (expression == null) throw new NullPointerException("Argument cannot be null.");
-        var f = expression.ToUpperInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
-        if (f.Length is < 6 or > 7 || f.Any(p => !Syntax.IsMatch(p))) throw Invalid();
+        var f = Fields();
         seconds = Values(f[0], 0, 59).OrderBy(v => v).ToArray();
         minutes = Values(f[1], 0, 59).OrderBy(v => v).ToArray();
         hours = Values(f[2], 0, 23).OrderBy(v => v).ToArray();
         dayOfMonth = DayOfMonth(f[3]);
         months = Values(f[4], 1, 12, Months);
         dayOfWeek = DayOfWeek(f[5]);
-        years = f.Length == 7 ? Values(f[6], 1970, 2299) : null;
+        years = f.Length == 7 ? Values(f[6], 0, 999999) : null;
     }
 
     private DT? Find(DT after)
     {
         var start = after.AddSeconds(1);
-        var lastYear = years?.Max() ?? start.Year + 10;
+        var lastYear = global::System.Math.Min(years?.Max() ?? start.Year + 10, start.Year + 100);
         for (var day = start.Date; day.Year <= lastYear; day = day.AddDays(1))
         {
             if (years != null && !years.Contains(day.Year)) { day = new DT(day.Year, 12, 31); continue; }
@@ -260,7 +265,7 @@ internal sealed class CronSchedule
     {
         var named = names == null ? -1 : Array.IndexOf(names, text);
         if (named >= 0) return named + 1;
-        if (!int.TryParse(text, out var value) || value < min || value > max) throw Invalid();
+        if (!int.TryParse(text, out var value) || value < min || value > max) throw BadValue(text, min, max, names);
         return value;
     }
 

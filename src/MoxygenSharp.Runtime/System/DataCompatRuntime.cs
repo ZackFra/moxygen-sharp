@@ -67,16 +67,51 @@ public static partial class DataCompatRuntime
         ["Quote"] = new[] { "Name", "OpportunityId" },
         ["QuoteLineItem"] = new[] { "QuoteId", "Quantity" },
         ["CaseComment"] = new[] { "ParentId" },
-        ["Note"] = new[] { "Title", "ParentId" },
-        ["Attachment"] = new[] { "Name", "ParentId", "Body" },
+        ["Note"] = new[] { "ParentId", "Title" },
+        ["Attachment"] = new[] { "ParentId", "Name", "Body" },
         ["Group"] = new[] { "Name" },
         ["Entitlement"] = new[] { "Name", "AccountId" },
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null);
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (
+        Required.ContainsKey(record.ApiName)
+        || record.HasJsonIds
+        || record.ApiName == "PermissionSet"
+        || record.ApiName == "Contact" && record.GetStoredField("ReportsToId") != null
+        || RelationshipDml.HasMasters(record)
+        || StandardRecordDefaults.Checked(record)
+        || StandardRecordDefaults.CheckedMore(record)
+        || StandardRecordDefaults.CheckedRanges(record)
+        || StandardRecordDefaults.CheckedNeeds(record)
+        || DuplicateRuleRuntime.IsSetData(record)
+        || RecipesCompat.ChecksFiles(record)
+        || RecipesCompat.ChecksFileRules(record)
+        || StandardRecordDefaults.CheckAssignment(record, true) != null
+        || StandardRecordDefaults.MayFailReferences(record)
+        || Wide24BDml.MayFail(record)
+        || StandardRecordDefaults.MayLackOwner(record)
+        || record.ApiName == "PermissionSetAssignment");
 
-    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? DuplicateRuleRuntime.CheckSetData(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting) ?? RecipesCompat.CheckFile(record, inserting);
+    internal static Database.Error CheckRequired(SObject record, bool inserting) =>
+        StandardRecordDefaults.Ranked(record, inserting, FirstFailure(record, inserting));
+
+    private static Database.Error FirstFailure(SObject record, bool inserting) =>
+        (record is { HasJsonIds: true } ? record.MalformedJsonId() : null) ??
+        StandardRecordDefaults.CheckFirst(record, inserting)
+        ?? StandardRecordDefaults.CheckNeeds(record, inserting)
+        ?? Wide22BDml.Reword(record, inserting, CheckCore(record, inserting))
+        ?? DuplicateRuleRuntime.CheckSetData(record, inserting)
+        ?? StandardRecordDefaults.CheckOrgRules(record, inserting)
+        ?? StandardRecordDefaults.CheckMore(record, inserting)
+        ?? StandardRecordDefaults.CheckRanges(record, inserting)
+        ?? StandardRecordDefaults.CheckOwnerType(record, inserting)
+        ?? RecipesCompat.CheckFile(record, inserting)
+        ?? RecipesCompat.CheckFileRules(record, inserting)
+        ?? StandardRecordDefaults.CheckReferences(record, inserting)
+        ?? Wide24BDml.Check(record, inserting)
+        ?? StandardRecordDefaults.CheckPermissionNeeds(record, inserting)
+        ?? StandardRecordDefaults.CheckOwnerExists(record, inserting);
 
     private static Database.Error CheckCore(SObject record, bool inserting)
     {
@@ -132,19 +167,26 @@ public static partial class DataCompatRuntime
             if (record.ApiName is "OpportunityLineItem" or "QuoteLineItem" or "OrderItem" && Stored(record.Id ?? results[i].getId()) is { } line)
                 DeriveLinePrices(record, line, updating);
             var person = PersonObjects.Contains(record.ApiName);
-            var stored = Stored(record.Id ?? results[i].getId());
+            var stored = RecipesCompat.SavedRow(record, record.Id ?? results[i].getId(), Stored(record.Id ?? results[i].getId()));
             if (stored == null) continue;
             stored.NullBlankFields();
             StandardRecordDefaults.Normalize(stored);
             stored.NormalizeSaved(record);
+            stored.OrderMultiSelects(record);
+            stored.DropMilliseconds();
             if (!updating) { Wide4ADefaults.Apply(stored); Wide6ECompat.AfterInsert(stored); DuplicateRuleRuntime.AfterInsert(stored); RecipesCompat.PermissionSetDefaults(stored); }
+            if (updating) Wide16CSettings.Wide23DAfterUpdate(record, stored);
             Wide4ADefaults.Derive(stored);
             RecordTypeCatalog.MarkPersonAccount(stored);
             RecipesCompat.AfterFileSave(record, stored, updating);
+            RecipesCompat.SyncNote(stored);
             Wide4DValues.TaskClosed(stored);
             if (!updating) Wide4DValues.CaseAccount(stored);
             StandardRecordDefaults.AfterSave(record, stored, updating);
             StandardRecordDefaults.AfterOrgSave(stored, updating);
+            StandardRecordDefaults.AfterMoreSave(stored, updating);
+            StandardRecordDefaults.AfterRangeSave(record, stored, updating);
+            StandardRecordDefaults.AfterNeedsSave(stored, updating);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;
@@ -183,6 +225,7 @@ public static partial class DataCompatRuntime
         ["FeedItem"] = new[] { "ParentId" },
         ["FeedComment"] = new[] { "FeedItemId" },
         ["ContentDocumentLink"] = new[] { "ContentDocumentId", "LinkedEntityId" },
+        ["ContentDistribution"] = new[] { "ContentDocumentId" },
         ["TopicAssignment"] = new[] { "TopicId", "EntityId" },
         ["OpportunityLineItem"] = new[] { "OpportunityId" },
         ["OpportunityContactRole"] = new[] { "OpportunityId", "ContactId" },
@@ -200,6 +243,8 @@ public static partial class DataCompatRuntime
         ["CampaignMember"] = new[] { "CampaignId", "LeadId", "ContactId" },
         ["CampaignMemberStatus"] = new[] { "CampaignId" },
         ["PricebookEntry"] = new[] { "Pricebook2Id", "Product2Id" },
+        ["Order"] = new[] { "AccountId", "ContractId" },
+        ["EntitySubscription"] = new[] { "ParentId" },
         ["OrderItem"] = new[] { "OrderId" },
         ["Quote"] = new[] { "OpportunityId" },
         ["QuoteLineItem"] = new[] { "QuoteId" },
@@ -218,6 +263,7 @@ public static partial class DataCompatRuntime
     {
         var fields = new List<string>();
         if (StandardCascade.TryGetValue(child, out var standard)) fields.AddRange(standard);
+        if (Wide9BCompat.CascadeField(child) is { } extra) fields.add(extra);
         if (!SchemaCatalog.Contains(child)) return fields;
         foreach (var token in SchemaCatalog.GetType(child).getDescribe().fields.getMap().Values)
         {
@@ -233,10 +279,11 @@ public static partial class DataCompatRuntime
         var orders = OrderDerived.Parents(records);
         var parents = StandardRecordDefaults.Parents(records);
         var sets = DuplicateRuleRuntime.SetsOf(records);
-        var results = RelationshipDml.Delete(records, allOrNone, DeleteCascade);
+        var results = DeleteWithEffects(records, allOrNone);
         DuplicateRuleRuntime.Recount(sets);
         if (results != null && results.Any(x => x != null && x.isSuccess())) StandardRecordDefaults.Refresh(parents);
         OrderDerived.Refresh(orders);
+        RecipesCompat.SyncNoteDeletion();
         return results;
     }
 
@@ -258,7 +305,7 @@ public static partial class DataCompatRuntime
                 foreach (var field in fields)
                 {
                     var parent = AsId(row.GetStoredField(field));
-                    if (parent == null) continue;
+                    if (parent == null || Outlives(row, field)) continue;
                     children ??= new Dictionary<ID, List<SObject>>();
                     if (!children.TryGetValue(parent, out var list)) children[parent] = list = new List<SObject>();
                     list.add(row);
@@ -292,7 +339,7 @@ public static partial class DataCompatRuntime
         return results;
     }
 
-    internal static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone) => RelationshipDml.Undelete(UndeleteCascade(records, allOrNone));
+    internal static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone) { var r = UndeleteWithEffects(records, allOrNone); RecipesCompat.SyncNoteDeletion(); return r; }
 
     private static List<Database.UndeleteResult> UndeleteCascade(List<SObject> records, bool allOrNone)
     {
@@ -314,13 +361,13 @@ public static partial class DataCompatRuntime
 
     internal static ID AsId(object value)
     {
-        if (value is ID id) return id;
+        if (value is ID id) return id.to15().Length == 0 ? null : id;
         return value is string text && text.Length is 15 or 18 ? ID.valueOf(text) : null;
     }
 
     // ---------- SOQL shape ----------
 
-    private static readonly Regex AllRows = new(@"\s+ALL\s+ROWS\s*;?\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex AllRows = new(@"(?:\s+|(?<=['\)]))ALL\s+ROWS\s*;?\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex AggregateCall = new(@"(?<![\w\.])(COUNT_DISTINCT|COUNT|SUM|AVG|MIN|MAX|GROUPING)\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex GroupBy = new(@"\bGROUP\s+BY\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex From = new(@"\bFROM\s+(\w+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);

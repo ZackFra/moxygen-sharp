@@ -32,7 +32,7 @@ namespace Apex.System
         {
             // List search compares an Id with a string as text.
             if (left is ID id && right is string text) return id.ToString() == text;
-            return ApexValues.Same(left, right);
+            return Wide22CCompat.Same(left, right);
         }
 
         internal const int JsonDepth = 1000;
@@ -131,12 +131,13 @@ namespace Apex.System
         internal static bool Allows(string o, OrgACompat.O flag)
         {
             if (OrgACompat.Object(o) is { } known) return known.Has(flag);
-            if (Wide8CCompat.ReadOnlyObject(o, flag)) return false;
+            if (Wide8CCompat.ReadOnlyObject(o, flag) || Wide16CDescribe.IsMetadata(o) && !SecurityRuntime.InEngine) return false;
             return !(flag is OrgACompat.O.Createable or OrgACompat.O.Updateable or OrgACompat.O.Deletable && o != null && !o.Contains("__") && o.EndsWith("History", StringComparison.Ordinal));
         }
 
         internal static void AfterInsert(SObject stored)
         {
+            Wide16CSettings.AfterInsert(stored);
             switch (stored.ApiName)
             {
                 case "ContentWorkspace": RecipesCompat.OpenLibrary(stored); break;
@@ -229,7 +230,7 @@ namespace Apex.System
     {
         internal static Database.Error CheckAssignment(SObject r, bool inserting) =>
             inserting && r.ApiName == "PermissionSetAssignment" && DataCompatRuntime.AsId(r.GetStoredField("PermissionSetId")) is { } set && CorpusApiRuntime.IsDeleted(set)
-                ? Err(StatusCode.FIELD_INTEGRITY_EXCEPTION, "Permission set doesn't exist") : null;
+                ? Err(StatusCode.FIELD_INTEGRITY_EXCEPTION, "Permission set doesn't exist") : CheckPermissionRow(r, inserting);
     }
 
     internal static class Wide6EZones
@@ -241,7 +242,7 @@ namespace Apex.System
 namespace Apex.System
 {
     // Passwordless registration needs an Experience Cloud site, which local runs do not have.
-    public static class UserManagement
+    public static partial class UserManagement
     {
         public static string initSelfRegistration(Auth.VerificationMethod method, SObject user) => throw new NoAccessException("Failed to get network info.");
         public static Auth.VerificationResult verifySelfRegistration(Auth.VerificationMethod method, string identifier, string code, string startUrl) => new(null, false, "Failed to get network info.");

@@ -13,7 +13,32 @@ public static class ConcatenationText
     private const string Prefix = "global::Apex.System.ApexInstanceOf.Text(";
     private static readonly HashSet<string> Wrappers = new() { "ApexInteger", "ApexLong", "ApexDouble", "ApexDecimal", "ApexBoolean" };
 
-    public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser) => Wide8CCompat.UserPuts(IterableCasts.Apply(Wide6ECompat.BoundStrings(Text(OrgCCompat.Apply(NullableParse.Apply(Wide5BCompat.Coalesce(compilation, isUser), isUser), isUser), isUser), isUser), isUser), isUser);
+    // Passes run in this order. Add new ones on their own line.
+    public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser)
+    {
+        compilation = Wide5BCompat.Coalesce(compilation, isUser);
+        compilation = NullableParse.Apply(compilation, isUser);
+        compilation = OrgCCompat.Apply(compilation, isUser);
+        compilation = Text(compilation, isUser);
+        compilation = Wide6ECompat.BoundStrings(compilation, isUser);
+        compilation = IterableCasts.Apply(compilation, isUser);
+        compilation = Wide12BCompat.Apply(compilation, isUser);
+        compilation = Wide8CCompat.UserPuts(compilation, isUser);
+        compilation = Wide24BCompat.Apply(compilation, isUser);
+        compilation = Wide10MCompat.Apply(compilation, isUser);
+        compilation = Wide10ACompat.Apply(compilation, isUser);
+        compilation = Wide13AInit.Apply(compilation, isUser);
+        compilation = Wide15AInit.Apply(compilation, isUser);
+        compilation = Wide11ACompat.Apply(compilation, isUser);
+        compilation = Wide16ACompat.Apply(compilation, isUser);
+        compilation = Wide19CCompat.Apply(compilation, isUser);
+        compilation = Wide21CCompat.Apply(compilation, isUser);
+        compilation = Wide22CCompat.Apply(compilation, isUser);
+        compilation = Wide23CCompat.Apply(compilation, isUser);
+        compilation = Wide15ADecimals.Apply(compilation, isUser);
+        compilation = Wide24MBinds.Apply(compilation, isUser);
+        return compilation;
+    }
 
     private static CSharpCompilation Text(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser)
     {
@@ -32,7 +57,7 @@ public static class ConcatenationText
                     if (Plain(b.Left) && Plain(b.Right) && !Tiny(b.Left) && !Tiny(b.Right)) continue;
                     model ??= compilation.GetSemanticModel(tree);
                     if (model.GetTypeInfo(b).Type?.SpecialType != SpecialType.System_String) continue;
-                    if (model.GetConstantValue(b) is { HasValue: true } k && !(k.Value is string folded && folded.Contains("0.000000"))) continue;
+                    if (model.GetConstantValue(b) is { HasValue: true } k && !(k.Value is string folded && folded.Contains("0.000000")) && !NullChoice(model, b.Left) && !NullChoice(model, b.Right)) continue;
                     if (b.Ancestors().Any(a => a is AttributeSyntax || a is FieldDeclarationSyntax f && f.Modifiers.Any(SyntaxKind.ConstKeyword) || a is LocalDeclarationStatementSyntax { IsConst: true })) continue;
                     Consider(model, b.Left, spans);
                     Consider(model, b.Right, spans);
@@ -66,6 +91,8 @@ public static class ConcatenationText
             if (!before.Contains(tree)) File.WriteAllText(tree.FilePath, tree.GetText().ToString());
     }
 
+    private static bool NullChoice(SemanticModel model, ExpressionSyntax e) => e is ParenthesizedExpressionSyntax or ConditionalExpressionSyntax && model.GetConstantValue(e) is { HasValue: true, Value: null };
+
     private static bool Tiny(ExpressionSyntax e) => e is LiteralExpressionSyntax { Token.Value: decimal tiny } && tiny != 0 && tiny < 0.000001m;
 
     private static bool Plain(ExpressionSyntax e) => e is LiteralExpressionSyntax l && !l.IsKind(SyntaxKind.TrueLiteralExpression) && !l.IsKind(SyntaxKind.FalseLiteralExpression) && !l.IsKind(SyntaxKind.NullLiteralExpression)
@@ -84,7 +111,7 @@ public static class ConcatenationText
         var type = model.GetTypeInfo(e).Type;
         if (type == null || type.TypeKind is TypeKind.Error or TypeKind.Dynamic or TypeKind.Pointer or TypeKind.TypeParameter) return;
         if (type.IsRefLikeType || type.IsStatic) return;
-        if (model.GetConstantValue(e).HasValue && type.SpecialType != SpecialType.System_Boolean) return;
+        if (model.GetConstantValue(e).HasValue && type.SpecialType != SpecialType.System_Boolean && !NullChoice(model, e)) return;
         var name = type.ToDisplayString();
         if (name.StartsWith("Apex.System.") && Wrappers.Contains(type.Name)) return;
         switch (type.SpecialType)

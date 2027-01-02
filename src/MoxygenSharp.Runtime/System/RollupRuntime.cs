@@ -228,6 +228,7 @@ internal static partial class RollupRuntime
             return false;
         }
 
+        if (MatchesAny(child, filter) is { } listed) return listed;
         var actual = ChildValue(child, filter.FieldName);
         var operation = filter.Operation.Trim();
         if (string.Equals(operation, "equals", StringComparison.OrdinalIgnoreCase))

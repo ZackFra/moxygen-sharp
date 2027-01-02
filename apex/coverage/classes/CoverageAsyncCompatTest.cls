@@ -78,17 +78,18 @@ private class CoverageAsyncCompatTest {
         Assert.isTrue(pending.NextFireTime > Datetime.now(), 'delayed');
         Assert.areEqual(0, seen.size(), 'deferred');
         Test.stopTest();
-        Assert.areEqual('end:', seen[seen.size() - 1], 'batch ran');
+        Assert.areEqual(0, seen.size(), 'batch stays queued in tests');
+        Assert.areEqual(1, [SELECT COUNT() FROM AsyncApexJob WHERE JobType = 'BatchApex' AND Status = 'Queued'], 'queued batch');
     }
 
     @IsTest
     static void batchStateFollowsStateful() {
         seen.clear();
         Test.startTest();
-        Database.executeBatch(new WordBatch(), 1);
-        Database.executeBatch(new StatefulWords(), 1);
+        Database.executeBatch(new WordBatch(), 2);
+        Database.executeBatch(new StatefulWords(), 2);
         Test.stopTest();
-        Assert.areEqual('run:x|run:y|end:|run:start,x|run:start,x,y|end:start,x,y', String.join(seen, '|'), 'state');
+        Assert.areEqual('run:x,y|end:|run:start,x,y|end:start,x,y', String.join(seen, '|'), 'state');
     }
 
     @IsTest

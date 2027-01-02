@@ -29,6 +29,7 @@ public partial class SObject
             }
             else if (parent.Id != null)
             {
+                if (ApiName == "Asset" && Id == null) { assignedParents.Remove(relationship); continue; }
                 if (get(field.getName()) == null) put(field.getName(), parent.Id);
             }
             else
@@ -75,7 +76,7 @@ public static partial class RelationshipAccess
         var first = records[0]?.ApiName;
         if (records.Any(r => r == null) || records.All(r => SoqlCompat.Same(r.ApiName, first))) return null;
         var results = new List<Database.SaveResult>();
-        var savepoint = allOrNone ? Database.setSavepoint() : null;
+        var savepoint = allOrNone ? EventBusRuntime.Savepoint() : null;
         try
         {
             for (var start = 0; start < records.Count;)
@@ -83,12 +84,14 @@ public static partial class RelationshipAccess
                 var chunk = new List<SObject>();
                 var type = records[start].ApiName;
                 while (start < records.Count && SoqlCompat.Same(records[start].ApiName, type)) chunk.Add(records[start++]);
-                Resolve(chunk);
-                ActivityAccountRuntime.Prepare(chunk);
-                results.AddRange(Database.InsertChunk(chunk, allOrNone));
+                results.AddRange(WithParents(chunk, allOrNone, "insert", ok =>
+                {
+                    ActivityAccountRuntime.Prepare(ok);
+                    return Database.InsertChunk(ok, allOrNone);
+                }));
             }
         }
-        catch when (savepoint != null) { Database.rollback(savepoint); throw; }
+        catch when (savepoint != null) { EventBusRuntime.Rollback(savepoint); throw; }
         return results;
     }
 
@@ -117,6 +120,8 @@ public static partial class RelationshipAccess
         if (record == null || record is T) return (T)record;
         if (Activator.CreateInstance(typeof(T)) is not T typed) return null;
         foreach (var pair in record.getPopulatedFieldsAsMap()) typed.put(pair.Key, pair.Value);
+        typed.LiveFormulas = record.LiveFormulas;
+        typed.CopyRelated(record);
         foreach (var pair in record.GetParents()) typed.putSObject(pair.Key, pair.Value);
         foreach (var pair in record.GetChildren()) typed.putSObjects(pair.Key, pair.Value);
         return typed;

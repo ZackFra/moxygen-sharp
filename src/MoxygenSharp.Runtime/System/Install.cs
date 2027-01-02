@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public class Version
+public partial class Version
 {
     private readonly int majorValue;
     private readonly int minorValue;
@@ -8,15 +8,15 @@ public class Version
 
     public Version(int major, int minor)
     {
-        majorValue = major;
-        minorValue = minor;
+        majorValue = Wide17CCompat.VersionPart(major, "Major version");
+        minorValue = Wide17CCompat.VersionPart(minor, "Minor version");
     }
 
     public Version(int major, int minor, int patch)
     {
-        majorValue = major;
-        minorValue = minor;
-        patchValue = patch;
+        majorValue = Wide17CCompat.VersionPart(major, "Major version");
+        minorValue = Wide17CCompat.VersionPart(minor, "Minor version");
+        patchValue = Wide17CCompat.VersionPart(patch, "Patch");
     }
 
     public int major() => majorValue;
@@ -25,24 +25,11 @@ public class Version
 
     public int compareTo(Version other)
     {
-        if (other == null)
-        {
-            return 1;
-        }
+        Wide9MCompat.Arg(other, 1);
+        if (majorValue != other.majorValue) return majorValue - other.majorValue;
+        if (minorValue != other.minorValue) return minorValue - other.minorValue;
+        return patchValue is { } a && other.patchValue is { } b ? a - b : 0;
 
-        var majorCompare = majorValue.CompareTo(other.majorValue);
-        if (majorCompare != 0)
-        {
-            return majorCompare;
-        }
-
-        var minorCompare = minorValue.CompareTo(other.minorValue);
-        if (minorCompare != 0)
-        {
-            return minorCompare;
-        }
-
-        return (patchValue ?? 0).CompareTo(other.patchValue ?? 0);
     }
 
     public override string ToString() =>

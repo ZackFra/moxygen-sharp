@@ -40,6 +40,8 @@ public static partial class SecurityRuntime
 
     private static void ReadWide7Access(Definition d, XElement root)
     {
+        ReadWide9Access(d, root);
+        ReadWide17DAccess(d, root);
         foreach (var node in root.Elements())
         {
             if (node.Name.LocalName == "objectPermissions" && Flag(node, "viewAllFields") && Text(node, "object") is { } target) d.ViewAllFields.Add(ProjectNamespace.Local(target));
@@ -49,7 +51,10 @@ public static partial class SecurityRuntime
 
     private static void AddWide7Access(Grant grant, SObject set, Definition d)
     {
+        AddEventLogAccess(grant, set, d);
+        AddWide17DAccess(grant, set, d);
         if (set.GetStoredField("PermissionsViewSetup") is true) grant.ViewSetup = true;
+        AddWide9Access(grant, set, d);
         if (d == null) return;
         grant.Standard |= d.Standard;
         grant.ViewSetup |= d.Standard || d.UserPermissions.Contains("ViewSetup") || d.UserPermissions.Contains("CustomizeApplication");
@@ -80,8 +85,9 @@ public static partial class SecurityRuntime
     {
         if (name.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
             return grant.AllMetadata || grant.MetadataTypes.Contains(name) ? Crud.All : Crud.None;
+        if (SettingAccess(grant, name) is { } setting) return setting;
         if (Same(name, "SetupAuditTrail")) return grant.ViewSetup || grant.ViewAllData ? Crud.Read : Crud.None;
-        if (!ExtraPermissioned.TryGetValue(name, out var standard)) return null;
+        if (!ExtraPermissioned.TryGetValue(name, out var standard)) return Wide9Access(grant, name);
         if (Same(name, "TimeSlot") && grant.Objects.TryGetValue("OperatingHours", out var hours)) return hours;
         var crud = grant.Standard ? standard : Crud.None;
         return grant.ViewAllData ? crud | Crud.Read | Crud.ViewAll : crud;
@@ -93,6 +99,12 @@ public static partial class SecurityRuntime
 public static partial class SharingRuntime
 {
     private static readonly Dictionary<string, string> External = new(StringComparer.OrdinalIgnoreCase);
+
+    public static void RegisterExternal(string name, string model)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(model)) return;
+        External[ProjectNamespace.Local(name)] = model.Trim();
+    }
 
     internal static string ExternalModelName(string name)
     {
@@ -126,7 +138,7 @@ internal static partial class SecurityEnforcement
     private static void CheckCount(SecurityRuntime.Grant grant, string target, string list, bool inline)
     {
         if (inline && BareCount.IsMatch(list) && !SecurityRuntime.Can(grant, target, AccessOp.Read))
-            throw new SecurityException($"Access to entity '{target}' denied");
+            throw CountDenied(target);
     }
 
     private static string FieldsMessage(string target) => $"Operation failed due to fields being inaccessible on Sobject {target}, check errors on Exception or Result!";
@@ -204,7 +216,7 @@ public static class UserModeDatabase
     public static QueryRows query(string query) => Database.query(query, Wide7ACompat.Default(query));
     public static QueryRows query(string query, AccessLevel level) => Database.query(query, level);
     public static QueryRows query(string query, AccessLevel? level) => Database.query(query, level);
-    public static int countQuery(string query) => Database.countQuery(query, Wide7ACompat.Default(query));
+    public static int countQuery(string query) => Database.countQuery(SecurityEnforcement.Prepare(query, Wide7ACompat.Default(query), true), Wide7ACompat.Default(query));
     public static int countQuery(string query, AccessLevel level) => Database.countQuery(query, level);
     public static int countQuery(string query, AccessLevel? level) => Database.countQuery(query, level);
     public static Database.QueryLocator getQueryLocator(string query) => Database.getQueryLocator(query, Wide7ACompat.Default(query));

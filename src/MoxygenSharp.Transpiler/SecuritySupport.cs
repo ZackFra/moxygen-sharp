@@ -97,7 +97,7 @@ public static class SecuritySupport
                 var root = MetadataXml.Load(file).Root;
                 if (root == null || root.Name.LocalName != element) continue;
                 // Keep only the elements the security runtime reads.
-                root.Elements().Where(e => e.Name.LocalName is not ("label" or "description" or "objectPermissions" or "fieldPermissions" or "userPermissions" or "customPermissions" or "externalCredentialPrincipalAccesses" or "classAccesses" or "customMetadataTypeAccesses")).Remove();
+                root.Elements().Where(e => e.Name.LocalName is not ("label" or "description" or "objectPermissions" or "fieldPermissions" or "userPermissions" or "customPermissions" or "externalCredentialPrincipalAccesses" or "classAccesses" or "customMetadataTypeAccesses" or "customSettingAccesses") && !(isProfile && e.Name.LocalName is "custom" or "userLicense")).Remove();
                 calls.AppendLine($"        SecurityRuntime.Register({Quote(name)}, {(isProfile ? "true" : "false")}, {Quote(root.ToString(SaveOptions.DisableFormatting))});");
             }
         }

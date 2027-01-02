@@ -184,16 +184,16 @@ private class CoverageStdCustomFieldsTest {
         good.StdScore__c = -5;
         assertRejected(Database.update(good, false), 'FIELD_CUSTOM_VALIDATION_EXCEPTION', 'StdScore__c');
 
-        assertRejected(Database.insert(new QuickText(Name = 'Q'), false), 'REQUIRED_FIELD_MISSING', 'StdKey__c');
-        QuickText q = new QuickText(Name = 'Q', StdKey__c = 'k1');
+        assertRejected(Database.insert(new QuickText(Name = 'Q', Message = 'm'), false), 'REQUIRED_FIELD_MISSING', 'StdKey__c');
+        QuickText q = new QuickText(Name = 'Q', Message = 'm', StdKey__c = 'k1');
         insert q;
         QuickText stored = [SELECT StdMaker__c, StdSeq__c, StdTier__c FROM QuickText WHERE Id = :q.Id];
         Assert.areEqual('Acme', stored.StdMaker__c, 'default');
         Assert.areEqual('Q-001', stored.StdSeq__c, 'auto number');
         Assert.areEqual('ZINC', stored.StdTier__c, 'global value set default');
-        QuickText triggered = new QuickText(Name = 'T', StdKey__c = 'trg');
+        QuickText triggered = new QuickText(Name = 'T', Message = 'm', StdKey__c = 'trg');
         insert triggered;
-        QuickText direct = new QuickText(Name = 'D', StdKey__c = 'dyn');
+        QuickText direct = new QuickText(Name = 'D', Message = 'm', StdKey__c = 'dyn');
         insert direct;
         Assert.areEqual('Trigger', [SELECT StdMaker__c FROM QuickText WHERE Id = :triggered.Id].StdMaker__c, 'trigger access');
         Assert.areEqual('Dynamic', [SELECT StdMaker__c FROM QuickText WHERE Id = :direct.Id].StdMaker__c, 'trigger.new access');

@@ -1,0 +1,1 @@
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Club</fullName><active>true</active><errorConditionFormula>CONTAINS("|President's Club|", "|" &amp; Name &amp; "|")</errorConditionFormula><errorMessage>No club</errorMessage></ValidationRule>

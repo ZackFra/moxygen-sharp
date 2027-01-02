@@ -34,7 +34,7 @@ public static partial class Limits
     public static int getRecordTypesDescribes() => 0;
     public static int getLimitRecordTypesDescribes() => 100;
     public static int getFindSimilarCalls() => 0;
-    public static int getLimitFindSimilarCalls() => 10;
+    public static int getLimitFindSimilarCalls() => 20;
 
     internal static bool HasPendingWork => pendingWork;
     internal static void MarkPendingWork() => pendingWork = true;
@@ -49,6 +49,7 @@ public static partial class Limits
         publishImmediateDml = 0;
         mobilePushApexCalls = 0;
         pendingWork = false;
+        runAsCalls = 0;
     }
 
     internal static void RecordPublishImmediate()
@@ -112,7 +113,7 @@ public static partial class Limits
     {
         queries, dmlStatements, queryRows, dmlRows, callouts, futureCalls, queueableJobs, asyncCalls, soslQueries,
         emailInvocations, aggregateQueries, queryLocatorRows, publishImmediateDml, mobilePushApexCalls, pendingWork ? 1 : 0,
-        cursors, cursorRows, paginationCursors, paginationRows, cursorFetches
+        cursors, cursorRows, paginationCursors, paginationRows, cursorFetches, EnqueuedJobs, runAsCalls
     };
 
     private static void Restore(int[] s)
@@ -122,9 +123,11 @@ public static partial class Limits
         (aggregateQueries, queryLocatorRows, publishImmediateDml, mobilePushApexCalls) = (s[10], s[11], s[12], s[13]);
         pendingWork = s[14] == 1;
         (cursors, cursorRows, paginationCursors, paginationRows, cursorFetches) = (s[15], s[16], s[17], s[18], s[19]);
+        EnqueuedJobs = s[20];
+        runAsCalls = s[21];
     }
 
-    internal static void ForgetTest() { beforeTest = null; testPhase = 0; }
+    internal static void ForgetTest() { beforeTest = null; testPhase = 0; Database.ForgetSavepoints(); }
 
     internal static void StartTest()
     {
@@ -136,8 +139,9 @@ public static partial class Limits
     {
         try
         {
+            AsyncRuntime.OrderForTest();
             AsyncRuntime.Drain();
-            EventBusRuntime.DeliverAll();
+            EventBusRuntime.DeliverForTest();
         }
         finally
         {
@@ -182,12 +186,14 @@ public partial class Database
         // getQueryLocator consumes one SOQL query when it is called.
         internal QueryLocator Counted()
         {
+            EventBusRuntime.CheckQueryable(Query);
             Limits.recordQuery(0);
             try { evaluated = Limits.RunLocator(source ?? (() => Database.query(Query))); }
             catch (LimitException) { throw; }
             // Malformed dynamic SOQL fails where the locator is created.
             catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && BareWhere(Query)) { throw new QueryException(e.Message); }
             catch (global::System.Exception) { evaluated = null; }
+            if (evaluated != null && Query != null) SObject.TrackSelected(Query, evaluated);
             return this;
         }
 
@@ -202,7 +208,7 @@ public partial class Database
     }
 }
 
-public class OrgLimit
+public partial class OrgLimit
 {
     private readonly string name;
     private readonly int limit;

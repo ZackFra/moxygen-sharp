@@ -5,9 +5,9 @@ private class CoverageEmailFieldsTest {
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
         Assert.isTrue(mail.getSaveAsActivity(), 'save as activity defaults to true');
         Assert.isTrue(mail.getUseSignature(), 'use signature defaults to true');
-        Assert.isTrue(mail.getToAddresses().isEmpty(), 'no to addresses');
-        Assert.isTrue(mail.getCcAddresses().isEmpty(), 'no cc addresses');
-        Assert.isTrue(mail.getBccAddresses().isEmpty(), 'no bcc addresses');
+        Assert.isNull(mail.getToAddresses(), 'no to addresses');
+        Assert.isNull(mail.getCcAddresses(), 'no cc addresses');
+        Assert.isNull(mail.getBccAddresses(), 'no bcc addresses');
         Assert.isNull(mail.getReplyTo(), 'reply to unset');
         Assert.isNull(mail.getSenderDisplayName(), 'sender display name unset');
         Assert.isNull(mail.getOrgWideEmailAddressId(), 'org-wide address unset');
@@ -21,7 +21,7 @@ private class CoverageEmailFieldsTest {
     static void emailFieldsRoundTripThroughSend() {
         Account account = new Account(Name = 'Email Fields');
         insert account;
-        Contact contact = new Contact(LastName = 'Recipient', AccountId = account.Id);
+        Contact contact = new Contact(Email = 'person1@example.com', LastName = 'Recipient', AccountId = account.Id);
         insert contact;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
@@ -63,6 +63,8 @@ private class CoverageEmailFieldsTest {
         Assert.areEqual('UTF-8', mail.getCharset(), 'charset before send');
         Assert.areEqual('<parent@example.com>', mail.getInReplyTo(), 'in-reply-to before send');
 
+        // An org-wide address cannot be combined with a sender display name.
+        mail.setSenderDisplayName(null);
         Messaging.SendEmailResult[] results = Messaging.sendEmail(new Messaging.SingleEmailMessage[] { mail });
         Assert.isTrue(results[0].isSuccess(), 'send succeeded');
         Assert.areEqual(1, Messaging.sentEmails().size(), 'one email captured');
@@ -77,7 +79,7 @@ private class CoverageEmailFieldsTest {
         Assert.areEqual('cc2@example.com', captured.getCcAddresses()[1], 'captured second cc');
         Assert.areEqual('bcc@example.com', captured.getBccAddresses()[0], 'captured bcc');
         Assert.areEqual('reply@example.com', captured.getReplyTo(), 'captured reply to');
-        Assert.areEqual('Coverage Sender', captured.getSenderDisplayName(), 'captured sender');
+        Assert.isNull(captured.getSenderDisplayName(), 'captured sender');
         Assert.areEqual(orgWideId, captured.getOrgWideEmailAddressId(), 'captured org-wide id');
         Assert.areEqual(contact.Id, captured.getTargetObjectId(), 'captured target');
         Assert.areEqual(account.Id, captured.getWhatId(), 'captured what id');
@@ -93,6 +95,7 @@ private class CoverageEmailFieldsTest {
     static void ccAndBccAcceptListAndKeepSendCapture() {
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
         mail.setSubject('List addresses');
+        mail.setPlainTextBody('List body');
         mail.setToAddresses(new List<String>{ 'to-list@example.com' });
         mail.setCcAddresses(new List<String>{ 'cc-list@example.com' });
         mail.setBccAddresses(new String[] { 'bcc-array@example.com' });

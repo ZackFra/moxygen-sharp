@@ -8,7 +8,7 @@ private class CoverageDeskTest {
     @IsTest
     static void triggerDefaultsAndFollowsInsert() {
         Account created = CoverageDesk.createAccount(null);
-        Assert.areEqual('Unnamed', created.Name, 'before insert default');
+        Assert.areEqual('Unnamed', [SELECT Name FROM Account WHERE Id = :created.Id].Name, 'before insert default');
         List<Task> tasks = [SELECT Id, Subject, WhatId FROM Task WHERE WhatId = :created.Id];
         Assert.areEqual(1, tasks.size(), 'after insert task');
         Assert.areEqual('Created Unnamed', tasks[0].Subject, 'task subject');
@@ -29,6 +29,7 @@ private class CoverageDeskTest {
     @IsTest
     static void triggerSeesPreviousName() {
         Account created = CoverageDesk.createAccount('Acme');
+        created = [SELECT Name, Description FROM Account WHERE Id = :created.Id];
         created.Description = 'Changed';
         update created;
         Account unchanged = [SELECT Description FROM Account WHERE Id = :created.Id];
@@ -194,9 +195,9 @@ private class CoverageDeskTest {
         Assert.areEqual('On', CoverageDesk.metadataFlag(), 'custom metadata');
         Assert.areEqual('00042', '42'.leftPad(5, '0'), 'left pad');
         Assert.areEqual('&lt;x&gt;', '<x>'.escapeHtml4(), 'html escape');
-        Assert.areEqual('/apex/local', ApexPages.currentPage().getUrl(), 'current page');
+        Assert.areEqual(null, ApexPages.currentPage().getUrl(), 'current page');
         Assert.isTrue(Limits.getLimitAsyncCalls() > 0, 'async limit');
-        Assert.areEqual('moxygen-sharp.local', Url.getOrgDomainUrl().getHost(), 'org domain');
+        Assert.areEqual('moxygen-sharp.my.salesforce.com', Url.getOrgDomainUrl().getHost(), 'org domain');
     }
 
     @IsTest
@@ -231,7 +232,7 @@ private class CoverageDeskTest {
         Account source = CoverageDesk.createAccount('Clone');
         Account copy = source.clone(false, true, false, false);
         Assert.areEqual(null, copy.Id, 'clone drops id');
-        Assert.areEqual('Clone Triggered', copy.Name, 'clone keeps name');
+        Assert.areEqual('Clone', copy.Name, 'clone keeps name');
         Map<Id, Account> byId = new Map<Id, Account>(new List<Account>{ source });
         Assert.areEqual(source.Id, byId.get(source.Id).Id, 'map from list');
         CoverageDesk.upsertInvoice('EXT-1', 'Open');
@@ -267,7 +268,7 @@ private class CoverageDeskTest {
         Database.LeadConvertResult converted = Database.convertLead(convert);
         Assert.isTrue(converted.isSuccess(), 'lead converted');
         Assert.isNotNull(converted.getAccountId(), 'account created');
-        Assert.areEqual('/apex/Home', Page.Home.getUrl(), 'visualforce page');
+        Assert.areEqual('/apex/home', Page.Home.getUrl(), 'visualforce page');
         Assert.areEqual('mid', 'pre[mid]post'.substringBetween('[', ']'), 'between');
         Assert.areEqual(1.50, (3.0).divide(2, 2), 'divide');
         RestContext.response = new RestResponse();
@@ -294,7 +295,7 @@ private class CoverageDeskTest {
         attach.setBody(Blob.valueOf('hi'));
         Assert.areEqual('a.txt', attach.getFileName(), 'email attachment');
         Continuation chain = new Continuation(40);
-        Assert.areEqual('callout-1', chain.addHttpRequest(new HttpRequest()), 'continuation');
+        Assert.areEqual('Continuation-1', chain.addHttpRequest(new HttpRequest()), 'continuation');
         CoverageStub stub = (CoverageStub) Test.createStub(CoverageStub.class, new CoverageStubProvider());
         Assert.areEqual('pong desk', stub.ping('desk'), 'stub reply');
     }
@@ -306,6 +307,7 @@ private class CoverageDeskTest {
         insert product;
         Pricebook2 book = new Pricebook2(Name = 'Coverage Book', IsActive = true);
         insert book;
+        insert new PricebookEntry(Pricebook2Id = Test.getStandardPricebookId(), Product2Id = product.Id, UnitPrice = 25, IsActive = true);
         PricebookEntry entry = new PricebookEntry(Pricebook2Id = book.Id, Product2Id = product.Id, UnitPrice = 25, IsActive = true);
         insert entry;
         Opportunity opportunity = new Opportunity(Name = 'Lines Deal', StageName = 'Prospecting', CloseDate = Date.today(), AccountId = account.Id, Pricebook2Id = book.Id);

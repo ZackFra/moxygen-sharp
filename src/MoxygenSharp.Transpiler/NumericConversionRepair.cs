@@ -14,7 +14,7 @@ namespace MoxygenSharp.Transpiler;
 public static class NumericConversionRepair
 {
     private const string Rt = "global::Apex.System.";
-    private static readonly HashSet<string> Codes = new() { "CS0029", "CS0266", "CS1503", "CS0019", "CS0034", "CS0121", "CS0172", "CS0173", "CS0023", "CS9342", "CS1061", "CS0117" };
+    private static readonly HashSet<string> Codes = new() { "CS0029", "CS0266", "CS1503", "CS0019", "CS0034", "CS0121", "CS0172", "CS0173", "CS0023", "CS9342", "CS1061", "CS0117", "CS1950", "CS0220", "CS0020", "CS0030" };
     private static readonly Regex Quoted = new(@"'([^']*)'", RegexOptions.Compiled);
     private static readonly HashSet<string> MathCalls = new() { "min", "max", "mod", "round", "roundToLong", "abs", "pow", "atan2", "floor", "ceil", "rint" };
 
@@ -185,6 +185,7 @@ public static class NumericConversionRepair
     {
         var node = root.FindNode(d.Location.SourceSpan, getInnermostNodeForTie: true);
         var q = Quoted.Matches(d.GetMessage(CultureInfo.InvariantCulture)).Select(m => m.Groups[1].Value).ToArray();
+        if (Wide23CCompat.Repair(d.Id, q, node, model, wraps)) return;
         switch (d.Id)
         {
             case "CS0029" or "CS0266" or "CS1503" when q.Length == 2:
@@ -197,11 +198,20 @@ public static class NumericConversionRepair
                 if (d.Id == "CS1503" && expr.AncestorsAndSelf().OfType<ArgumentSyntax>().FirstOrDefault() is { } arg && arg.Span.Contains(node.Span))
                     expr = arg.Expression;
                 if (expr is AssignmentExpressionSyntax a && a.IsKind(SyntaxKind.SimpleAssignmentExpression)) expr = a.Right;
+                if (prefix == null && Wide19BCompat.Inside(node.FirstAncestorOrSelf<StatementSyntax>() ?? (SyntaxNode)expr, model, wraps)) return;
+                expr = Wide19CCompat.CompoundTarget(expr);
                 prefix ??= Wide5CCompat.Conversion(q[0], q[1], expr) ?? Wide5BCompat.Widen(q[0], q[1]) ?? Wide6CCompat.Conversion(q[0], q[1], expr, model);
+                if (d.Id == "CS1503" && q[0] == "Apex.System.SObject") prefix ??= Wide19BCompat.Argument(expr, model);
                 if (prefix == null) return;
                 wraps.TryAdd(expr.Span, prefix);
                 return;
             }
+            case "CS1950":
+                Wide19BCompat.Initializer(node, model, wraps);
+                return;
+            case "CS0220":
+                if (node.FirstAncestorOrSelf<ExpressionSyntax>() is { } over) wraps.TryAdd(over.Span, "unchecked(");
+                return;
             case "CS0023":
             {
                 // Apex accepts a unary plus on a String.

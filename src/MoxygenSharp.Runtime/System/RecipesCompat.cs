@@ -88,8 +88,9 @@ public partial class SObject
         var shape = SoqlCompat.Parse(soql);
         if (shape == null) return;
         var names = SoqlCompat.Split(shape.Select).Where(n => Regex.IsMatch(n, @"^[A-Za-z_]\w*$")).ToArray();
-        foreach (var row in rows) if (row != null) row.QueriedFields = names;
+        foreach (var row in rows) if (row != null) { row.QueriedFields = names; row.NoteQueriedInputs(names); }
         DefaultQueriedFlags(names, rows);
+        FillUserLicenseFlags(names, rows);
     }
 }
 
@@ -108,6 +109,7 @@ public static partial class RecipesCompat
     public static void RegisterGroup(string name, string xml)
     {
         var root = XDocument.Parse(xml).Root;
+        RememberMuting(name, root);
         Groups[name] = (Text(root, "label") ?? name, Text(root, "description"),
             root.Elements().Where(e => e.Name.LocalName == "permissionSets").Select(e => e.Value.Trim()).ToArray());
     }
@@ -151,6 +153,7 @@ public static partial class RecipesCompat
                 if (sets.TryGetValue(set, out var id))
                     Put("PermissionSetGroupComponent", Prefix("PermissionSetGroupComponent"), ++c, ("PermissionSetGroupId", group.Id), ("PermissionSetId", id));
         }
+        SeedMuting();
     }
 
     internal static void Prepare(string soql)
@@ -159,7 +162,9 @@ public static partial class RecipesCompat
         SeedPublicGroups(soql);
         SeedLibraryRights(soql);
         SeedNotificationTypes(soql);
-        if (Apps.Count == 0 || soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
+        PrepareNotes(soql);
+        SchemaCatalog.FillGated(soql);
+        if (soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;
         foreach (var (name, label) in Apps.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
         {
@@ -167,13 +172,14 @@ public static partial class RecipesCompat
             Put("AppMenuItem", Prefix("AppMenuItem"), n, ("Name", name), ("Label", label), ("ApplicationId", ID.valueOf("02u" + n.ToString("000000000000"))),
                 ("Type", "TabSet"), ("SortOrder", n), ("IsVisible", true), ("IsAccessible", true));
         }
+        SeedStandardApps(n);
     }
 
     private static string FileType(string ext) => ext?.ToLowerInvariant() switch
     {
         null or "" => "UNKNOWN",
         "docx" => "WORD_X", "doc" => "WORD", "xlsx" => "EXCEL_X", "xls" => "EXCEL", "pptx" => "POWER_POINT_X", "ppt" => "POWER_POINT",
-        "txt" => "TEXT", "md" => "MARKDOWN", "eml" => "UNKNOWN", "mov" => "MOV", var e => e.ToUpperInvariant()
+        "txt" => "TEXT", "md" => "MARKDOWN", "eml" => "UNKNOWN", "mov" => "MOV", var e => KnownFileTypes.GetValueOrDefault(e) ?? e.ToUpperInvariant()
     };
 
     private static ID Insert(string type, params (string Field, object Value)[] values)
@@ -246,8 +252,8 @@ public static partial class RecipesCompat
                 if (d == null || d.GetStoredField("ContentDownloadUrl") != null) return;
                 var version = DataCompatRuntime.AsId(d.GetStoredField("ContentVersionId"));
                 if (CorpusApiRuntime.Stored(version)?.GetStoredField("ContentDocumentId") is { } doc) d.put("ContentDocumentId", doc);
-                d.put("ContentDownloadUrl", $"https://moxygen-sharp.local/sfc/dist/version/download/?d={id}&ids={version}");
-                d.put("DistributionPublicUrl", $"https://moxygen-sharp.local/sfc/p/{id}");
+                d.put("ContentDownloadUrl", $"https://moxygen-sharp.my.salesforce.com/sfc/dist/version/download/?d={id}&ids={version}");
+                d.put("DistributionPublicUrl", $"https://moxygen-sharp.my.salesforce.com/sfc/p/{id}");
                 return;
             }
             case "EmailMessage":

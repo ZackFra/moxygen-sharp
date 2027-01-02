@@ -265,11 +265,13 @@ public static partial class Wide7BCompat
         var describe = SchemaCatalog.GetType(shape.From).getDescribe();
         var target = describe.getName();
         var custom = target.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
+        CheckFileName(target, shape.Select);
         if (custom ? ObjectMetadata.For(target) == null || ProjectNamespace.Prefix != null : OrgACompat.Object(target) == null) return;
         var fields = describe.fields.getMap();
 
         void Check(string name)
         {
+            if (!custom) CheckName(target, name);
             if (fields.ContainsKey(name) || Common.Contains(name) || Keywords.Contains(name)) return;
             if (name.Contains("__"))
             {
@@ -307,6 +309,8 @@ public static partial class Wide7BCompat
         if (!grouped && shape.Get("ORDER BY") is { } order)
             foreach (var item in SoqlCompat.Split(order)) if (Ordered.Match(item) is { Success: true } o) Check(o.Groups[1].Value);
 
+        CheckRelations(target, shape);
+        CheckRelatedColumns(target, shape, false);
         if (Valid.Count > 5000) Valid.Clear();
         Valid.TryAdd(soql, true);
     }
@@ -440,7 +444,7 @@ public static partial class DuplicateRuleRuntime
 
     internal static Database.Error CheckBatch(SObject r, List<SObject> batch, int index)
     {
-        if (index == 0 || r.ApiName != "DuplicateRecordItem") return null;
+        if (index == 0 || r.ApiName != "DuplicateRecordItem") return StandardRecordDefaults.CheckPermissionBatch(r, batch, index) ?? StandardRecordDefaults.CheckStandardPrice(r, batch);
         var set = DataCompatRuntime.AsId(r.GetStoredField("DuplicateRecordSetId"));
         var record = DataCompatRuntime.AsId(r.GetStoredField("RecordId"));
         for (var i = 0; i < index; i++)

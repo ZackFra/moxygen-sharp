@@ -4,19 +4,19 @@ public static partial class ApexPages
 {
     private static readonly List<Message> Messages = new();
 
-    public static PageReference currentPage() => CurrentPage ??= new PageReference("/apex/local");
+    public static PageReference currentPage() => CurrentPage ??= new PageReference((string)null);
     public static PageReference CurrentPage { get; set; }
 
     public static void addMessage(Message message)
     {
-        if (message == null) throw new NullPointerException("Argument cannot be null.");
-        Messages.add(message);
+        if (message == null) throw new NullPointerException("Argument 1 cannot be null");
+        if (!Messages.Any(m => m.getSummary() == message.getSummary())) Messages.add(message);
     }
 
     public static void addMessages(global::System.Exception ex)
     {
-        if (ex == null) throw new NullPointerException("Argument cannot be null.");
-        Messages.add(new Message(Severity.ERROR, ex.Message));
+        if (ex == null) throw new NullPointerException("Argument 1 cannot be null");
+        Wide17CCompat.AddMessages(ex);
     }
 
     public static List<Message> getMessages() => Messages.clone();
@@ -27,9 +27,10 @@ public static partial class ApexPages
     {
         Messages.clear();
         CurrentPage = null;
+        Continuation.ResetLabels();
     }
 
-    public enum Severity { CONFIRM, INFO, WARNING, ERROR, FATAL }
+    public enum Severity { FATAL, ERROR, WARNING, INFO, CONFIRM }
 
     public class Message
     {
@@ -43,8 +44,8 @@ public static partial class ApexPages
         public Message(Severity severity, string summary, string detail, string id)
         {
             this.severity = severity;
-            this.summary = summary;
-            this.detail = string.IsNullOrEmpty(detail) ? summary : detail;
+            this.summary = Wide9MCompat.Arg(summary, 2);
+            this.detail = Wide9MCompat.Arg(detail, 3);
             componentLabel = id;
         }
 
@@ -60,7 +61,7 @@ public static partial class ApexPages
         public StandardController(SObject record) : base(record) { }
     }
 
-    public class StandardSetController
+    public partial class StandardSetController
     {
         private readonly List<SObject> records;
         private List<SObject> selected = new();
@@ -72,15 +73,16 @@ public static partial class ApexPages
 
         public StandardSetController(IEnumerable<SObject> records)
         {
-            if (records == null) throw new NullPointerException("Argument cannot be null.");
+            if (records == null) throw new NullPointerException("Argument 1 cannot be null");
             this.records = new List<SObject>(records);
             apiName = this.records.FirstOrDefault(row => row != null)?.ApiName ?? ElementTypeName(records);
             TakeSnapshot();
         }
 
         public StandardSetController(Database.QueryLocator queryLocator)
-            : this((IEnumerable<SObject>)(queryLocator ?? throw new NullPointerException("Argument cannot be null.")).records())
+            : this((IEnumerable<SObject>)(queryLocator ?? throw new NullPointerException("Argument 1 cannot be null")).records())
         {
+            fromLocator = true;
             if (apiName == null)
             {
                 var match = global::System.Text.RegularExpressions.Regex.Match(queryLocator.Query ?? string.Empty,
@@ -92,27 +94,35 @@ public static partial class ApexPages
             }
         }
 
-        public List<SObject> getRecords() => new(records.Skip((pageNumber - 1) * pageSize).Take(pageSize));
+        public List<SObject> getRecords() => Page();
         public List<SObject> getSelected() => selected.clone();
-        public void setSelected(IEnumerable<SObject> selectedRecords) => selected = new List<SObject>(selectedRecords);
+        public void setSelected(IEnumerable<SObject> selectedRecords) => selected = new List<SObject>(Wide9MCompat.Arg(selectedRecords, 1));
 
         public int getPageSize() => pageSize;
         public void setPageSize(int pageSize)
         {
-            if (pageSize <= 0) throw new VisualforceException("Page size must be positive: " + pageSize);
+            pageSize = global::System.Math.Max(1, pageSize);
+            if (pageSize != this.pageSize) { Unmodified(); pageNumber = 1; Moved(); }
             this.pageSize = pageSize;
-            pageNumber = global::System.Math.Min(pageNumber, LastPage());
         }
 
         public int getPageNumber() => pageNumber;
-        public void setPageNumber(int pageNumber) => this.pageNumber = global::System.Math.Clamp(pageNumber, 1, LastPage());
-        public int getResultSize() => records.Count;
-        public bool getHasNext() => pageNumber < LastPage();
-        public bool getHasPrevious() => pageNumber > 1;
-        public void first() => pageNumber = 1;
-        public void last() => pageNumber = LastPage();
-        public void next() { if (getHasNext()) pageNumber++; }
-        public void previous() { if (getHasPrevious()) pageNumber--; }
+        public void setPageNumber(int pageNumber)
+        {
+            var target = pageNumber < 1 || pageNumber > LastPage() ? 1 : pageNumber;
+            var moved = target != this.pageNumber;
+            if (moved) Unmodified();
+            this.pageNumber = target;
+            if (moved) Moved();
+        }
+        public bool getCompleteResult() => true;
+        public int getResultSize() { Load(); return records.Count; }
+        public bool getHasNext() { Load(); return pageNumber < LastPage(); }
+        public bool getHasPrevious() { Load(); return pageNumber > 1; }
+        public void first() { Unmodified(); pageNumber = 1; }
+        public void last() { Unmodified(); pageNumber = LastPage(); Moved(); }
+        public void next() { if (getHasNext()) { Unmodified(); pageNumber++; Moved(); } }
+        public void previous() { if (getHasPrevious()) { Unmodified(); pageNumber--; Moved(); } }
 
         public SObject getRecord() => prototype ??= NewPrototype();
 
@@ -135,7 +145,7 @@ public static partial class ApexPages
 
             foreach (var row in records)
             {
-                if (row != null && IsChanged(row) && seen.Add(row)) changed.add(row);
+                if (row != null && (row.Id == null || IsChanged(row)) && seen.Add(row)) changed.add(row);
             }
 
             var inserts = new List<SObject>(changed.Where(row => row.Id == null));
@@ -158,20 +168,16 @@ public static partial class ApexPages
 
                 TakeSnapshot();
                 prototype = null;
+                if (inserts.Count > 0 && inserts[0].Id != null) return Wide9MCompat.Redirect("/" + inserts[0].Id.to15());
             }
 
-            return CurrentPage;
+            return Wide9MCompat.Redirect("/home/home.jsp");
         }
 
         public PageReference cancel()
         {
-            foreach (var row in records)
-            {
-                if (row != null && originals.TryGetValue(row, out var snapshot)) ControllerDml.Restore(row, snapshot);
-            }
-
             prototype = null;
-            return CurrentPage;
+            return Wide9MCompat.Redirect("/home/home.jsp");
         }
 
         private int LastPage() => records.Count == 0 ? 1 : ((records.Count - 1) / pageSize) + 1;
@@ -216,14 +222,15 @@ public class StandardController
 {
     private readonly SObject record;
     private Map<string, object> snapshot;
+    private string deleted;
 
     public StandardController(SObject record)
     {
-        this.record = record;
+        this.record = record ?? throw new NullPointerException("Argument cannot be null");
         snapshot = record?.getPopulatedFieldsAsMap();
     }
 
-    public ID getId() => record?.Id;
+    public ID getId() => record?.Id?.AsShort();
     public SObject getRecord() => record;
 
     public PageReference save()
@@ -235,23 +242,26 @@ public class StandardController
         }, rows);
         if (!saved) return null;
         snapshot = record.getPopulatedFieldsAsMap();
-        return new PageReference("/" + record.Id);
+        return view();
     }
 
-    public PageReference view() => new PageReference("/" + record?.Id);
-    public PageReference cancel() => new PageReference("/");
+    public PageReference view() => Wide9MCompat.Redirect(record?.Id == null ? null : "/" + record.Id.to15());
+    public PageReference cancel() => record?.Id == null ? Wide9MCompat.Redirect("/home/home.jsp") : view();
 
     public PageReference edit()
     {
-        if (record?.Id != null) return new PageReference("/" + record.Id + "/e");
-        return new PageReference("/" + KeyPrefix() + "/e");
+        if (record?.Id == null) throw new UnexpectedException("You cannot call edit() on a null object");
+        var id = record.Id.to15();
+        return Wide9MCompat.Redirect("/" + id + "/e?retURL=" + UrlCodec.Encode("/" + id, "UTF-8"));
     }
 
     public PageReference delete()
     {
-        var prefix = KeyPrefix();
-        if (!ControllerDml.Try(() => new Database.SaveResult[] { Database.delete(record, true) }, new[] { record })) return null;
-        return new PageReference("/" + prefix + "/o");
+        if (record?.Id == null) return Wide9MCompat.Redirect("/setup/own/deleteredirect.jsp?retURL=" + UrlCodec.Encode("/home/home.jsp", "UTF-8"));
+        var id = record.Id.to15();
+        if (deleted != id && !ControllerDml.Try(() => new Database.SaveResult[] { Database.delete(record, true) }, new[] { record })) return null;
+        deleted = id;
+        return Wide9MCompat.Redirect("/setup/own/deleteredirect.jsp?delID=" + id + "&retURL=" + UrlCodec.Encode("/" + id.Substring(0, 3) + "/o", "UTF-8"));
     }
 
     public void reset()
@@ -300,9 +310,6 @@ public class StandardController
         record.put(key, value);
         snapshot[key] = value;
     }
-
-    private string KeyPrefix() =>
-        record?.Id != null ? record.Id.ToString().Substring(0, 3) : record?.getSObjectType()?.getDescribe()?.getKeyPrefix();
 }
 
 internal static class ControllerDml
@@ -318,7 +325,7 @@ internal static class ControllerDml
             {
                 var errors = failure.getErrors();
                 if (errors.Count == 0) ApexPages.addMessage(new ApexPages.Message(ApexPages.Severity.ERROR, "DML operation failed"));
-                foreach (var error in errors) ApexPages.addMessage(new ApexPages.Message(ApexPages.Severity.ERROR, error.getMessage()));
+                foreach (var error in errors) Wide17CCompat.AddError(list.FirstOrDefault()?.ApiName, error);
             }
 
             return failures.Count == 0;
@@ -336,6 +343,7 @@ internal static class ControllerDml
                 foreach (var error in preexisting[row]) row.addError(error);
             }
 
+            if (ex is DmlException dml) dml.TagRows(new List<SObject>(list));
             if (messages.Count == 0) ApexPages.addMessages(ex);
             foreach (var message in messages) ApexPages.addMessage(new ApexPages.Message(ApexPages.Severity.ERROR, message));
             return false;
@@ -349,12 +357,9 @@ internal static class ControllerDml
     }
 }
 
-public class PageReference
+public partial class PageReference
 {
-    private readonly string originalUrl;
     private readonly string baseUrl;
-    private readonly string originalAnchor;
-    private readonly global::System.Collections.Generic.List<KeyValuePair<string, string>> originalParameters;
     private readonly Map<string, string> parameters = Map<string, string>.caseInsensitive<string>();
     private readonly Map<string, string> headers = Map<string, string>.caseInsensitive<string>();
     private readonly Map<string, Cookie> cookies = new();
@@ -363,48 +368,53 @@ public class PageReference
 
     public PageReference(string url)
     {
-        originalUrl = url;
         baseUrl = url;
+        redirect = Wide17CCompat.DefaultRedirect(url);
         if (url != null)
         {
             var hash = url.IndexOf('#');
             if (hash >= 0)
             {
-                anchor = originalAnchor = url.Substring(hash + 1);
+                anchor = url.Substring(hash + 1);
                 baseUrl = url.Substring(0, hash);
             }
 
             var question = baseUrl.IndexOf('?');
             if (question >= 0)
             {
-                foreach (var part in baseUrl.Substring(question + 1).Split('&', StringSplitOptions.RemoveEmptyEntries))
+                var seen = new HashSet<string>();
+                try
                 {
-                    var equals = part.IndexOf('=');
-                    var key = Decode(equals < 0 ? part : part.Substring(0, equals));
-                    parameters.put(key, equals < 0 ? string.Empty : Decode(part.Substring(equals + 1)));
+                    foreach (var part in baseUrl.Substring(question + 1).Split('&', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        var equals = part.IndexOf('=');
+                        if (equals <= 0) continue;
+                        var key = UrlCodec.Decode(part.Substring(0, equals), "UTF-8");
+                        var value = UrlCodec.Decode(part.Substring(equals + 1), "UTF-8");
+                        if (seen.Add(key)) parameters.put(key, value);
+                    }
                 }
+                catch (StringException) { parameters.clear(); }
 
                 baseUrl = baseUrl.Substring(0, question);
             }
         }
-
-        originalParameters = parameters.ToList();
     }
 
     public PageReference(SObject record) : this("/" + record?.Id) { }
 
     public string getUrl()
     {
-        if (anchor == originalAnchor && parameters.SequenceEqual(originalParameters)) return originalUrl;
+        if (baseUrl == null) return null;
         var url = new StringBuilder(baseUrl);
         var separator = '?';
-        foreach (var pair in parameters)
+        foreach (var pair in parameters.Where(p => p.Value != null).OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
         {
-            url.Append(separator).Append(Uri.EscapeDataString(pair.Key)).Append('=').Append(Uri.EscapeDataString(pair.Value ?? string.Empty));
+            url.Append(separator).Append(UrlCodec.Encode(pair.Key, "UTF-8")).Append('=').Append(UrlCodec.Encode(pair.Value, "UTF-8"));
             separator = '&';
         }
 
-        if (!string.IsNullOrEmpty(anchor)) url.Append('#').Append(anchor);
+        if (anchor != null) url.Append('#').Append(anchor);
         return url.ToString();
     }
 
@@ -413,26 +423,24 @@ public class PageReference
     public bool getRedirect() => redirect;
     public PageReference setRedirect(bool redirect) { this.redirect = redirect; return this; }
     public string getAnchor() => anchor;
-    public PageReference setAnchor(string anchor) { this.anchor = anchor; return this; }
+    public PageReference setAnchor(string anchor) { this.anchor = Wide9MCompat.Arg(anchor, 1); return this; }
     public Blob getContent() => Blob.valueOf(string.Empty);
     public Blob getContentAsPDF() => Blob.valueOf("%PDF-1.4\n%%EOF\n");
     public Map<string, Cookie> getCookies() => cookies;
 
     public void setCookies(IEnumerable<Cookie> cookies)
     {
-        if (cookies == null) throw new NullPointerException("Argument cannot be null.");
+        if (cookies == null) return;
         foreach (var cookie in cookies)
         {
             if (cookie != null) this.cookies.put(cookie.getName(), cookie);
         }
     }
 
-    public override string ToString() => "System.PageReference[" + getUrl() + "]";
-
-    private static string Decode(string value) => Uri.UnescapeDataString(value.Replace('+', ' '));
+    public override string ToString() => "System.PageReference[" + (getUrl() ?? "null") + "]";
 }
 
-public class Cookie
+public partial class Cookie
 {
     private readonly string name;
     private readonly string value;
@@ -443,17 +451,17 @@ public class Cookie
     private readonly bool httpOnly;
 
     public Cookie(string name, string value, string path, int maxAge, bool secure)
-        : this(name, value, path, maxAge, secure, "Lax", false) { }
+        : this(name, value, path, maxAge, secure, null, false) { }
     public Cookie(string name, string value, string path, int maxAge, bool secure, string sameSite)
         : this(name, value, path, maxAge, secure, sameSite, false) { }
     public Cookie(string name, string value, string path, int maxAge, bool secure, string sameSite, bool isHttpOnly)
     {
-        this.name = name;
+        this.name = Wide9MCompat.Arg(name, 1);
         this.value = value;
-        this.path = path;
+        this.path = string.IsNullOrEmpty(path) ? "/" : path;
         this.maxAge = maxAge;
         this.secure = secure;
-        this.sameSite = sameSite;
+        this.sameSite = Wide17CCompat.SameSite(sameSite);
         httpOnly = isHttpOnly;
     }
 
@@ -464,7 +472,7 @@ public class Cookie
     public string getPath() => path;
     public int getMaxAge() => maxAge;
     public bool isSecure() => secure;
-    public string getDomain() => null;
+    public string getDomain() => "mock-deploy";
     public string getSameSite() => sameSite;
     public bool isHttpOnly() => httpOnly;
 }
@@ -476,11 +484,12 @@ public static class Page
     {
         if (!string.IsNullOrWhiteSpace(name))
         {
-            Pages.put(name, "/apex/" + name);
+            Pages.put(name, "/apex/" + name.ToLowerInvariant());
         }
     }
 
-    public static PageReference get(string name) => new(Pages.containsKey(name) ? Pages.get(name) : "/apex/" + name);
+    // Apex lowercases the page name in the URL of a Page reference.
+    public static PageReference get(string name) => new(Pages.containsKey(name) ? Pages.get(name) : "/apex/" + name.ToLowerInvariant());
 
     public static List<string> RegisteredNames()
     {

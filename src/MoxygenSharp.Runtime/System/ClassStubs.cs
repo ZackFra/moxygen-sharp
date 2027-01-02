@@ -40,18 +40,18 @@ public static partial class ClassStubs
         var marker = type.IsClass ? type.GetCustomAttribute<MoxygenStubbableAttribute>(false) : null;
         if (marker == null)
         {
-            throw new TypeException($"Test.createStub() cannot be called for {type.Name}: only top-level Apex classes and interfaces can be stubbed");
+            throw new TypeException("Test.createStub() can only be called with classes in the current namespace");
         }
 
         if (marker.OnlyPrivateConstructors)
         {
-            throw new TypeException($"Test.createStub() cannot be called for {type.Name}: the class has only private constructors");
+            throw new TypeException("Classes with only private constructors cannot be mocked.");
         }
 
         if (type.GetInterfaces().Any(i => i.IsGenericType &&
             (i.GetGenericTypeDefinition() == typeof(Database.Batchable<>) || i.GetGenericTypeDefinition() == typeof(Batchable<>))))
         {
-            throw new TypeException($"Test.createStub() cannot be called for {type.Name}: Batchable classes cannot be stubbed");
+            throw new TypeException("Test.createStub() cannot be invoked for batch apex");
         }
 
         RuntimeHelpers.RunClassConstructor(type.TypeHandle);
@@ -68,7 +68,7 @@ public static partial class ClassStubs
     public static T Invoke<T>(object stub, string name, ClrType[] parameterTypes, string[] parameterNames, object[] args)
     {
         var result = Dispatch(stub, name, typeof(T), parameterTypes, parameterNames, args);
-        return result is T typed ? typed : (T)Convert(result, typeof(T));
+        return result is T typed ? typed : (T)Wide15CCompat.StubResult(result, typeof(T));
     }
 
     private static object Dispatch(object stub, string name, ClrType returnType, ClrType[] parameterTypes, string[] parameterNames, object[] args)
@@ -107,7 +107,7 @@ public static partial class ClassStubs
         if (type.IsGenericType)
         {
             var name = type.Name[..type.Name.IndexOf('`')];
-            return $"{name}<{string.Join(",", type.GetGenericArguments().Select(ApexName))}>";
+            return $"{name}<{string.Join(",", type.GetGenericArguments().Select(a => a == typeof(object) ? "ANY" : ApexName(a)))}>";
         }
 
         return type.IsNested ? $"{type.DeclaringType.Name}.{type.Name}" : type.Name;

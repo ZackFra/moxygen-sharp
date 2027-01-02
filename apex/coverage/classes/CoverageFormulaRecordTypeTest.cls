@@ -17,6 +17,7 @@ private class CoverageFormulaRecordTypeTest {
         );
         insert record;
 
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual('Coverage Formula', record.RecordTypeName__c, 'in-memory record type name');
         Assert.areEqual('CoverageFormula', record.RecordTypeDeveloper__c, 'in-memory record type developer name');
 

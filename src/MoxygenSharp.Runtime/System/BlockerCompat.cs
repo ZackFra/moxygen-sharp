@@ -3,7 +3,7 @@ namespace Apex.System;
 // Apex accepts any object as an assertion message.
 public static partial class Assert
 {
-    private static string MessageText(object message) => message == null ? null : global::System.Convert.ToString(message);
+    private static string MessageText(object message) => message == null ? null : Wide9MCompat.Text(message);
 
     public static void areEqual(object expected, object actual, object message) => areEqual(expected, actual, MessageText(message));
     public static void areNotEqual(object expected, object actual, object message) => areNotEqual(expected, actual, MessageText(message));
@@ -18,8 +18,8 @@ public static partial class Assert
 
 public static partial class ApexAssert
 {
-    public static void areEqual(object expected, object actual, object message) => areEqual(expected, actual, message == null ? null : global::System.Convert.ToString(message));
-    public static void areNotEqual(object expected, object actual, object message) => areNotEqual(expected, actual, message == null ? null : global::System.Convert.ToString(message));
+    public static void areEqual(object expected, object actual, object message) => areEqual(expected, actual, message == null ? null : Wide9MCompat.Text(message));
+    public static void areNotEqual(object expected, object actual, object message) => areNotEqual(expected, actual, message == null ? null : Wide9MCompat.Text(message));
 }
 
 // Safe navigation on enums, which C# rejects for non-nullable value types.

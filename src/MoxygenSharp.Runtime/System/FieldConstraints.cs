@@ -15,7 +15,7 @@ internal static partial class FieldConstraints
 
     internal static void Invalidate(string name) => Cache.Remove(name);
 
-    internal static bool Applies(SObject record) => For(record) != null || StateCountryPicklists.Applies(record) || NameTooLong(record) || SchemaCatalog.IsListCustomSetting(record?.ApiName);
+    internal static bool Applies(SObject record) => For(record) != null || StateCountryPicklists.Applies(record) || NameTooLong(record) || SchemaCatalog.IsListCustomSetting(record?.ApiName) || Wide16CSettings.IsSetting(record);
 
     // Account names hold at most 255 characters.
     private static bool NameTooLong(SObject record) => record?.ApiName == "Account" && record.GetStoredField("Name") is string { Length: > 255 };
@@ -55,7 +55,7 @@ internal static partial class FieldConstraints
         }
 
         return !meta.IsNameField && (meta.Required || meta.Unique || meta.Restricted || meta.Length is > 0
-            || meta.DefaultValue != null || field.getDefaultValue() != null || field.getType() == DisplayType.EMAIL);
+            || meta.DefaultValue != null || field.getDefaultValue() != null || field.getType() == DisplayType.EMAIL || HasRange(field));
     }
 
     internal static void ApplyDefaults(List<SObject> records)
@@ -119,13 +119,14 @@ internal static partial class FieldConstraints
         });
     }
 
-    internal sealed class Batch
+    internal sealed partial class Batch
     {
         private readonly Dictionary<string, Dictionary<string, string>> taken = new(StringComparer.OrdinalIgnoreCase);
 
         internal List<Database.Error> Check(SObject record, SObject prior)
         {
             var errors = new List<Database.Error>();
+            CheckSetting(record, prior, errors);
             if (record != null && SchemaCatalog.IsListCustomSetting(record.ApiName)) CheckListSetting(record, prior, errors);
             if (NameTooLong(record))
             {
@@ -175,7 +176,7 @@ internal static partial class FieldConstraints
                     }
                 }
 
-                if (InvalidEmail(field, value, prior) is { } badEmail)
+                if (((StaticDataLoader.Wide23DLoading ? null : InvalidEmail(field, value, prior) ?? OutOfRange(field, value, prior)) ?? OutsideDates(field, value, prior)) is { } badEmail)
                 {
                     errors.add(badEmail);
                     continue;
@@ -191,6 +192,11 @@ internal static partial class FieldConstraints
                     if (invalid != null)
                     {
                         errors.add(Error(StatusCode.INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST, field.getLabel() + ": bad value for restricted picklist field: " + invalid, name));
+                        continue;
+                    }
+                    if (UnavailableChoice(record, prior, field, choices) is { } unavailable)
+                    {
+                        errors.add(unavailable);
                         continue;
                     }
                 }
@@ -222,6 +228,7 @@ internal static partial class FieldConstraints
         // Records the unique values of an accepted row for later rows in the batch.
         internal void Accept(SObject record, SObject prior)
         {
+            AcceptSetting(record, prior);
             if (prior == null && record != null && SchemaCatalog.IsListCustomSetting(record.ApiName) && record.GetStoredField("Name") is string listName)
                 ListNames(record.ApiName)[listName] = listName;
 

@@ -144,6 +144,7 @@ public static class MoxygenBootstrap
             if (!userLoaded && id != null && id == SecurityRuntime.DefaultUserId) LoadCurrentUser();
             var type = id == null ? null : SchemaCatalog.TypeFromId(id);
             if (type != null && DataStore.getAllBySot(type) == null) return null;
+            if (type != null && id.ToString().StartsWith("00a", StringComparison.Ordinal)) return DataStore.getAllBySot(type).get(id);
             return DataStore.getById(id);
         };
         LocalDatabase.StoreHandler = record => DataStore.put(record);
@@ -232,6 +233,7 @@ public static class MoxygenBootstrap
 
         snapshot.Locked.AddRange(Approval.SnapshotLocks());
         snapshot.Cascaded = DataCompatRuntime.Snapshot();
+        snapshot.Counters = AutoNumberState.Capture();
 
         return new Savepoint { State = snapshot };
     }
@@ -260,6 +262,7 @@ public static class MoxygenBootstrap
 
         Approval.RestoreLocks(snapshot.Locked);
         DataCompatRuntime.Restore(snapshot.Cascaded);
+        AutoNumberState.Restore(snapshot.Counters);
     }
 
     private sealed class StoreSnapshot
@@ -268,6 +271,7 @@ public static class MoxygenBootstrap
         public List<ID> Deleted { get; } = new();
         public List<ID> Locked { get; } = new();
         public object Cascaded;
+        public object Counters;
     }
 
     private static void PrepareQuery(string query)
@@ -739,11 +743,13 @@ public static class MoxygenBootstrap
             if (job.WorkerId == null) continue;
             var worker = new AsyncApexJob
             {
-                Id = job.WorkerId, Status = job.Status, JobType = "BatchApexWorker", ApexClassId = record.ApexClassId,
+                Id = job.WorkerId, Status = job.Status == "Processing" ? "Queued" : job.Status, JobType = "BatchApexWorker", ApexClassId = record.ApexClassId,
                 ExtendedStatus = job.ExtendedStatus, JobItemsProcessed = job.JobItemsProcessed, TotalJobItems = job.TotalJobItems,
                 NumberOfErrors = job.NumberOfErrors, CompletedDate = job.CompletedDate
             };
             worker.put("ParentJobId", job.Id);
+            worker.put("LastProcessed", job.LastProcessed);
+            worker.put("LastProcessedOffset", job.LastProcessedOffset);
             worker.put("CreatedDate", job.CreatedDate);
             worker.put("CreatedById", SecurityRuntime.DefaultUserId);
             UpsertSetupRecord(worker);
@@ -779,10 +785,11 @@ public static class MoxygenBootstrap
                 StartTime = trigger.StartTime,
                 CreatedDate = trigger.StartTime,
                 CronExpression = trigger.CronExpression,
-                TimeZoneSidKey = DefaultTimeZone.Id,
+                TimeZoneSidKey = trigger.TimeZone ?? DefaultTimeZone.Id,
                 TimesTriggered = trigger.TimesTriggered,
                 OwnerId = trigger.OwnerId ?? UserInfo.getUserId()
             };
+            record.put("CreatedById", record.OwnerId);
             UpsertSetupRecord(record);
         }
     }
@@ -1008,7 +1015,9 @@ public static class MoxygenBootstrap
             user.TimeZoneSidKey = DefaultTimeZone.Id;
             user.LocaleSidKey = "en_US";
             user.LanguageLocaleKey = "en_US";
+            user.EmailEncodingKey = "UTF-8";
             Wide8BCompat.StampSetup(user);
+            Wide19MCompat.SeedUser(user);
             UpsertSetupRecord(user);
         }
         else

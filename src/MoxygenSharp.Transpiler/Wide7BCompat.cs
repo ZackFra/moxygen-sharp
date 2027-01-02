@@ -17,8 +17,8 @@ internal static class Wide7BCompat
     public static void FindPhantoms(HashSet<string> declared, IEnumerable<string> all, IEnumerable<string> sources)
     {
         phantoms = new List<string>();
-        if (declared.Count == 0) return;
-        var candidates = all.Where(n => !declared.Contains(n) && n.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && n.IndexOf("__", StringComparison.Ordinal) == n.Length - 3).ToList();
+        Wide18BCompat.FindAbsent(declared.Count, sources);
+        var candidates = all.Where(n => !declared.Contains(n) && (declared.Count > 0 || Wide9BCompat.AnnouncesAbsence(n)) && n.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && n.IndexOf("__", StringComparison.Ordinal) == n.Length - 3).ToList();
         if (candidates.Count == 0) return;
         var texts = sources.Where(s => s != null).ToList();
         var masks = new Dictionary<string, string>();
@@ -42,6 +42,7 @@ internal static class Wide7BCompat
     {
         foreach (var name in phantoms ?? new List<string>()) calls.AppendLine($"        Wide7BCompat.MarkPhantom({quote(name)});");
         phantoms = null;
+        Wide18BCompat.Emit(calls, quote);
         var files = roots.SelectMany(root => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
             .Where(f => f.EndsWith(".field-meta.xml", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".object", StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(f => f, StringComparer.OrdinalIgnoreCase);

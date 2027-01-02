@@ -11,3 +11,4 @@ artifacts/
 **/generated/**/.transpile-lock
 !**/generated/.gitkeep
 **/generated-tests/**/*.cs
+__pycache__/

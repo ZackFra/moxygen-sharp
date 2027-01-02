@@ -208,8 +208,8 @@ public static partial class DuplicateRuleRuntime
 
     internal static List<Datacloud.FindDuplicatesResult> Find(IReadOnlyList<SObject> records)
     {
-        if (records == null) throw new NullPointerException("Attempt to de-reference a null object");
-        if (records.Count > 50) throw new HandledException("The list limit for FindDuplicates is 50 items.");
+        if (records == null || records.Count == 0) throw new HandledException("The list of records to check is null or empty.");
+        if (records.Count > 50) throw new HandledException("The number of records to check is greater than the permitted batch size.");
         var results = new List<Datacloud.FindDuplicatesResult>();
         var cache = new Dictionary<string, SObject[]>(StringComparer.OrdinalIgnoreCase);
         var none = new HashSet<ID>();
@@ -217,7 +217,7 @@ public static partial class DuplicateRuleRuntime
         {
             if (record == null) throw new NullPointerException("Attempt to de-reference a null object");
             var rules = FindableFor(record.ApiName);
-            if (rules.Length == 0) throw new HandledException("No active duplicate rules are defined for the " + record.ApiName + " object type.");
+            if (rules.Length == 0) throw new HandledException(Wide22BDml.NoDuplicateRules(record.ApiName));
             var result = new Datacloud.FindDuplicatesResult();
             foreach (var rule in rules)
             {

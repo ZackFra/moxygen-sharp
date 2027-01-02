@@ -81,32 +81,14 @@ public partial class DmlException
 {
     public override List<SObjectField> getDmlFields(int i)
     {
-        var (_, id, error) = DmlError(i);
+        var (index, id, error) = DmlError(i);
+        if (error.getFields().Count == 0 || getNumDml() > 1) return null;
         var list = new List<SObjectField>();
-        if (string.IsNullOrEmpty(id)) return list;
-        var map = SchemaCatalog.TypeFromId(ID.valueOf(id))?.getDescribe().fields.getMap();
+        var type = !string.IsNullOrEmpty(id) ? SchemaCatalog.TypeFromId(ID.valueOf(id))
+            : rowTypes != null && index >= 0 && index < rowTypes.Length && rowTypes[index] != null ? SchemaCatalog.GetType(rowTypes[index]) : null;
+        var map = type?.getDescribe().fields.getMap();
         foreach (var f in error.getFields()) if (map?.get(f) is { } token) list.add(token);
         return list;
-    }
-}
-
-public static partial class FormulaRuntime
-{
-    private static readonly (DisplayType Type, string Name)[] ResultKinds =
-    {
-        (DisplayType.BOOLEAN, "Boolean"), (DisplayType.DOUBLE, "Number"), (DisplayType.DATE, "Date"),
-        (DisplayType.DATETIME, "Datetime"), (DisplayType.TIME, "Time"), (DisplayType.STRING, "Text")
-    };
-
-    // Reports a result of another type the way Salesforce words it.
-    internal static FormulaValidationException InvalidFormula(string text, string formula, Dictionary<string, object> types, bool zero, DisplayType expected)
-    {
-        var want = ResultKinds.FirstOrDefault(k => k.Type == expected).Name;
-        if (want != null)
-            foreach (var (type, name) in ResultKinds)
-                if (type != expected && SformulaHost.TryCompile(formula, types, zero, ReturnType(type), null, out _))
-                    return new FormulaValidationException($"Formula result is data type ({name}), incompatible with expected data type ({want}).");
-        return new FormulaValidationException("Invalid formula: " + text);
     }
 }
 
@@ -216,7 +198,7 @@ public partial class Database
         for (var i = 0; i < records.Count; i++)
         {
             if (records[i] != null) { merged.add(restored.get(cursor++)); continue; }
-            var failed = new UndeleteResult { success = false };
+            var failed = new UndeleteResult { success = false, id = ids[i].ToString() };
             failed.errors.add(new Error { statusCode = "UNDELETE_FAILED", message = "Entity is not in the recycle bin" });
             merged.add(failed);
         }
@@ -238,6 +220,7 @@ public static partial class RecipesCompat
     {
         var root = global::System.Xml.Linq.XDocument.Parse(xml).Root;
         NotificationTypes[name] = (Text(root, "masterLabel") ?? name, Text(root, "description"));
+        RegisterChannels(name, root);
     }
 
     private static void SeedNotificationTypes(string soql)
@@ -247,7 +230,7 @@ public static partial class RecipesCompat
         var prefix = Prefix("CustomNotificationType") ?? "0ML";
         var n = 0;
         foreach (var (name, t) in NotificationTypes.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
-            Put("CustomNotificationType", prefix, ++n, ("DeveloperName", name), ("CustomNotifTypeName", t.Label), ("MasterLabel", t.Label), ("Description", t.Description), ("Language", "en_US"));
+            FillNotification(name, Put("CustomNotificationType", prefix, ++n, ("DeveloperName", name), ("CustomNotifTypeName", t.Label), ("MasterLabel", t.Label), ("Description", t.Description), ("Language", "en_US")));
     }
 
     internal static void PermissionSetDefaults(SObject stored)

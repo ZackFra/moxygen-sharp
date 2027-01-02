@@ -17,6 +17,7 @@ internal sealed class FormulaDefinition
     public DisplayType ResultType { get; init; }
     public bool TreatBlanksAsZero { get; init; }
     public int Scale { get; init; }
+    public bool IsField { get; init; }
     public string[] ReferencedFields { get; init; }
     public Dictionary<string, object> InputTypes { get; init; }
     public bool Supported { get; init; }
@@ -61,7 +62,7 @@ public static partial class FormulaRuntime
             return record.GetStoredField(fieldName);
         }
 
-        if (record.isSet(fieldName) && MissingReferencedInputs(record, definition))
+        if (KeepsRecalculated(record, fieldName) || record.isSet(fieldName) && MissingReferencedInputs(record, definition))
         {
             return record.GetStoredField(fieldName);
         }
@@ -72,7 +73,7 @@ public static partial class FormulaRuntime
             return record.isSet(fieldName) ? record.GetStoredField(fieldName) : null;
         }
 
-        return evaluation.Value;
+        return record.QueriedFormula(evaluation.Value);
     }
 
     public static void Apply(List<SObject> rows)
@@ -165,7 +166,7 @@ public static partial class FormulaRuntime
             var evaluation = Evaluate(source, definition);
             if (evaluation.Supported)
             {
-                row.put(describe.getName(), evaluation.Value);
+                row.put(describe.getName(), evaluation.Value is Datetime stamp ? stamp.WholeSecond() : evaluation.Value);
             }
         }
     }
@@ -187,7 +188,7 @@ public static partial class FormulaRuntime
         try
         {
             var request = BuildRequest(record, definition);
-            if (SformulaHost.Strict && !definition.FieldName.StartsWith("formulaEval:", StringComparison.Ordinal)) ((Dictionary<string, object>)request)["strict"] = false;
+            if (SformulaHost.Strict && !(SformulaHost.Recalculating && definition.IsField) && !definition.FieldName.StartsWith("formulaEval:", StringComparison.Ordinal)) ((Dictionary<string, object>)request)["strict"] = false;
             if (!SformulaHost.TryEvaluate(request, out var raw))
             {
                 return FormulaEvaluation.Unsupported;
@@ -250,7 +251,7 @@ public static partial class FormulaRuntime
         }
 
         var formula = NormalizeFormula(describe.getCalculatedFormula(), objectName);
-        var inputTypes = BuildInputTypes(objectName, formula);
+        var inputTypes = FieldInputTypes(objectName, formula, describe.isFormulaTreatNullNumberAsZero());
         var compiled = SformulaHost.TryCompile(formula, inputTypes, describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.InternalScale), out var fields);
         var definition = new FormulaDefinition
         {
@@ -260,6 +261,7 @@ public static partial class FormulaRuntime
             ResultType = describe.getType(),
             TreatBlanksAsZero = describe.isFormulaTreatNullNumberAsZero(),
             Scale = describe.InternalScale,
+            IsField = true,
             ReferencedFields = fields,
             InputTypes = inputTypes,
             Supported = compiled
@@ -632,6 +634,7 @@ public static partial class FormulaRuntime
 
             if (related == null)
             {
+                if (AddMissingParentFormula(currentContext, currentRecord, relationshipName, parts, index)) return;
                 var missingName = CanonicalTypeName(parts[index]) ?? relationshipName;
                 if (!currentContext.ContainsKey(missingName))
                 {
@@ -796,11 +799,14 @@ public static partial class FormulaRuntime
 
     private static string NormalizeFormula(string formula, string objectName)
     {
+        formula = Wide9ACompat.EscapeInnerQuotes(formula);
         if (string.IsNullOrEmpty(formula))
         {
             return formula;
         }
 
+        formula = Wide9BCompat.ActivityFormula(formula, objectName);
+        formula = Wide15BRewrite(formula, objectName);
         var output = new global::System.Text.StringBuilder(formula.Length);
         var index = 0;
         var pathObject = objectName;
@@ -1759,12 +1765,7 @@ public static partial class FormulaRuntime
             return "DATEVALUE(\"" + Date.today().format() + "\")";
         }
 
-        if (string.Equals(identifier, "TIMENOW", StringComparison.OrdinalIgnoreCase))
-        {
-            return "TIMEVALUE(\"" + Datetime.now().timeGmt().toString() + "\")";
-        }
-
-        return "DATETIMEVALUE(\"" + Datetime.now().formatGmt("yyyy-MM-dd HH:mm:ss") + "\")";
+        return identifier.ToUpperInvariant() + "()";
     }
 
     private static void AddSetupPathTypes(Dictionary<string, object> globalType, string[] parts)
@@ -2347,7 +2348,9 @@ public static partial class FormulaRuntime
         if (definition.Scale > 0)
         {
             number = global::System.Math.Round(number, definition.Scale, global::System.MidpointRounding.AwayFromZero);
+            if (definition.IsField) number = Wide9CCompat.FormulaScale(number, definition.Scale);
         }
+        else number = WholeNumber(number, definition);
 
         return number;
     }
@@ -2476,6 +2479,8 @@ internal static partial class SformulaHost
         lock (Gate)
         {
             var payload = EvaluationPayload(request, out var resultKey);
+            payload = WithClock(request, payload, ref resultKey);
+            payload = WithZone(request, payload, ref resultKey);
             if (resultKey != null && Results.TryGetValue(resultKey, out var cached))
             {
                 value = cached.Value;
@@ -2592,15 +2597,20 @@ internal static partial class SformulaHost
         // Expose the parser and builtin tables so validation rules can add
         // ISNEW, ISCHANGED, PRIORVALUE and REGEX, which sformula lacks.
         const string anchor = "function traverseAndCreateFormula(";
-        var bundle = ReadBundle().Replace(anchor, "moxygenSformulaInternals = { parse: _formula.parseFormula, types: _builtin.types, context: _builtin.context };\n" + anchor);
+        var bundle = ReadBundle().Replace(anchor, "moxygenSformulaInternals = { parse: _formula.parseFormula, types: _builtin.types, context: _builtin.context, build: _esformula.build, fields: _fieldExtraction.extractFields };\n" + anchor);
         // ISBLANK and ISNULL see the stored value even when blanks count as zero.
+        bundle = bundle.Replace("var peg$f7 = function peg$f7() {\n    return '+';", "var peg$f7 = function peg$f7() {\n    return moxygenFeParsing ? '&' : '+';");
         bundle = bundle.Replace("var argument = traverseExpression(arg, typeDict, blankAsZero);",
             "var argument = traverseExpression(arg, typeDict, callee.name === 'ISBLANK' || callee.name === 'ISNULL' ? false : blankAsZero);");
-        created.Execute("var moxygenSformulaInternals = null;");
-        created.Execute(PatchLazyCalls(bundle));
+        bundle = bundle.Replace("var peg$r4 = /^[^'\"\\\\\\0-\\x1F\\x7F]/;", "var peg$r4 = /^[^'\"\\\\\\0-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/;");
+        created.Execute("var moxygenSformulaInternals = null; var moxygenFeParsing = false;");
+        created.Execute(PatchWide15B(PatchLazyCalls(bundle)));
         created.Execute(ValidationAdapter);
         created.Execute(Wide4CAdapter);
         created.Execute(Wide8CAdapter);
+        created.Execute(Wide12CAdapter);
+        RegisterWide15B(created);
+        RegisterFormulaEval(created);
         created.Execute(@"
 function moxygenOptions(req) {
   var options = {
@@ -2650,6 +2660,7 @@ function moxygenEvaluate(payload) {
       }
     }
     moxygenStrict = !!req.strict;
+    moxygenClock = req.clock || null;
     var value = compiled.evaluate(req.context || {});
     if (value instanceof Date) {
       value = value.toISOString();

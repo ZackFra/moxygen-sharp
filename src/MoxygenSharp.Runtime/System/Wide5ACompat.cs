@@ -7,20 +7,12 @@ using System.Collections.Concurrent;
 namespace Apex.System;
 
 // Backs System.Label.get and System.Label.translationExists.
-public static class Wide5ALabels
+public static partial class Wide5ALabels
 {
     private static readonly ConcurrentDictionary<string, string> Labels = new(global::System.StringComparer.OrdinalIgnoreCase);
 
     public static void Register(string name, string value) => Labels[name] = value;
 
-    public static string get(string ns, string name, string language = null) =>
-        name != null && Labels.TryGetValue(name, out var value) ? value : throw new InvalidParameterValueException("Invalid or non-existent label: " + name);
-
-    public static bool translationExists(string ns, string name, string language)
-    {
-        get(ns, name);
-        return string.Equals(language, "en_US", global::System.StringComparison.OrdinalIgnoreCase);
-    }
 }
 
 public static class Wide5AObject
@@ -28,8 +20,8 @@ public static class Wide5AObject
     public static string Text(object value) => global::Apex.ApexSharp.Extensions.ObjectExtensions.toString(value);
 
     // Orgs with the feature enabled get a USER_MODE access level; the runtime keeps the base level.
-    public static System.AccessLevel withPermissionSetId(this System.AccessLevel level, ID permissionSetId) => level;
-    public static System.AccessLevel withPermissionSetId(this System.AccessLevel level, string permissionSetId) => level;
+    public static System.AccessLevel withPermissionSetId(this System.AccessLevel level, ID permissionSetId) => level == System.AccessLevel.SYSTEM_MODE ? throw new SecurityException("Cannot use permission set elevation on SYSTEM_MODE") : level;
+    public static System.AccessLevel withPermissionSetId(this System.AccessLevel level, string permissionSetId) => level == System.AccessLevel.SYSTEM_MODE ? throw new SecurityException("Cannot use permission set elevation on SYSTEM_MODE") : level;
 
     // A user class may declare its own addError method.
     internal static bool UserAddError(object target, object first, object second, object third)

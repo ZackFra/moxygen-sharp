@@ -1,7 +1,7 @@
 @IsTest
 private class CoverageMergeTest {
     @IsTest
-    static void accountMergeReparentsChildrenAndCopiesBlankFields() {
+    static void accountMergeReparentsChildrenAndKeepsBlankFields() {
         Account master = new Account(Name = 'Merge Master');
         Account duplicate = new Account(Name = 'Merge Duplicate', Phone = '555-0199');
         insert master;
@@ -41,11 +41,11 @@ private class CoverageMergeTest {
         Assert.isTrue(mergedIds.contains(duplicate.Id), 'merged duplicate id');
 
         Account storedMaster = [SELECT Phone FROM Account WHERE Id = :master.Id];
-        Assert.areEqual('555-0199', storedMaster.Phone, 'blank master phone copied');
+        Assert.isNull(storedMaster.Phone, 'blank master phone kept');
     }
 
     @IsTest
-    static void contactMergeReparentsCasesAndCopiesBlankFields() {
+    static void contactMergeReparentsCasesAndKeepsBlankFields() {
         Account account = new Account(Name = 'Contact Merge');
         insert account;
         Contact master = new Contact(LastName = 'Master', AccountId = account.Id);
@@ -73,7 +73,7 @@ private class CoverageMergeTest {
         Assert.isTrue(relatedIds.contains(relatedTask.Id), 'related task id');
 
         Contact storedMaster = [SELECT Email FROM Contact WHERE Id = :master.Id];
-        Assert.areEqual('dup@example.com', storedMaster.Email, 'blank master email copied');
+        Assert.isNull(storedMaster.Email, 'blank master email kept');
     }
 
     @IsTest

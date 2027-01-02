@@ -10,6 +10,7 @@ private class CoverageFormulaTest {
         record.Active__c = true;
         insert record;
 
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual('Desk', record.CopyLabel__c, 'in-memory field reference');
         Assert.areEqual(50, record.Total__c, 'in-memory product');
 

@@ -24,7 +24,7 @@ internal static class InlineSoqlSupport
     private static readonly HashSet<string> RecordMethods = new(StringComparer.OrdinalIgnoreCase)
     {
         "getSObject", "getSObjects", "getPopulatedFieldsAsMap", "isSet", "put", "putSObject", "addError",
-        "hasErrors", "getErrors", "getOptions", "setOptions", "getQuickActionName", "isClone", "recalculateFormulas"
+        "hasErrors", "getErrors", "getOptions", "setOptions", "getQuickActionName", "isClone", "getCloneSourceId", "recalculateFormulas"
     };
 
     public static string Preprocess(string apex)
@@ -336,7 +336,11 @@ internal static class InlineSoqlSupport
             var single = true;
             if (access.Groups["call"].Success)
             {
-                if (ListMethods.Contains(member))
+                if (member.Equals("clone", StringComparison.OrdinalIgnoreCase) && Wide24BCompat.TakesRecord(masked, m.Index))
+                {
+                    single = true;
+                }
+                else if (ListMethods.Contains(member))
                 {
                     single = false;
                 }

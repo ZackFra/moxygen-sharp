@@ -40,7 +40,7 @@ public static partial class Auth
         public DiscoveryCustomErrorException(string message, global::System.Exception inner) : base(message, inner) { }
     }
 
-    public class UserData
+    public partial class UserData
     {
         public string identifier { get; set; }
         public string firstName { get; set; }
@@ -87,7 +87,7 @@ public static partial class Auth
         void updateUser(ID userId, ID samlSsoProviderId, ID communityId, ID portalId, string federationIdentifier, Map<string, string> attributes, string assertion);
     }
 
-    public class AuthProviderCallbackState
+    public partial class AuthProviderCallbackState
     {
         public Map<string, string> headers { get; set; }
         public string body { get; set; }
@@ -99,7 +99,7 @@ public static partial class Auth
         }
     }
 
-    public class AuthProviderTokenResponse
+    public partial class AuthProviderTokenResponse
     {
         public string provider { get; set; }
         public string oauthToken { get; set; }
@@ -116,7 +116,7 @@ public static partial class Auth
             : this(provider, oauthToken, oauthSecretOrRefreshToken, state) => this.idToken = idToken;
     }
 
-    public class OAuthRefreshResult
+    public partial class OAuthRefreshResult
     {
         public string accessToken { get; set; }
         public string refreshToken { get; set; }
@@ -174,8 +174,11 @@ public static partial class Test
     }
 
     public static void testSandboxPostCopyScript(SandboxPostCopy script, ID organizationId, ID sandboxId, string sandboxName) =>
-        script.runApexClass(new LocalSandboxContext { Org = organizationId, Sandbox = sandboxId, Name = sandboxName });
+        Script(script, "testSandboxPostCopyScript").runApexClass(new LocalSandboxContext { Org = organizationId, Sandbox = sandboxId, Name = sandboxName });
 
-    public static void testSandboxPostCopyScript(SandboxPostCopy script, ID organizationId, ID sandboxId, string sandboxName, bool runAsAutoProcUser) =>
-        testSandboxPostCopyScript(script, organizationId, sandboxId, sandboxName);
+    public static void testSandboxPostCopyScript(SandboxPostCopy script, ID organizationId, ID sandboxId, string sandboxName, bool runAsAutoProcUser)
+    {
+        if (runAsAutoProcUser) AsAutoProcess(() => testSandboxPostCopyScript(script, organizationId, sandboxId, sandboxName));
+        else testSandboxPostCopyScript(script, organizationId, sandboxId, sandboxName);
+    }
 }

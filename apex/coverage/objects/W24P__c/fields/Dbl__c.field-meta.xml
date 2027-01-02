@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Dbl__c</fullName><label>Dbl</label><precision>12</precision><scale>2</scale><type>Number</type><formula>Amt__c*2</formula><formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs></CustomField>

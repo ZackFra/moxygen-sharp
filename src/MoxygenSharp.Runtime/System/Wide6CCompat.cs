@@ -72,7 +72,7 @@ namespace Apex.System
         // Metadata relationships hold a FieldDefinition row id locally, where the org holds its DurableId.
         public static string ParticleDurableIds(string soql, ref Map<string, object> binds)
         {
-            if (soql == null || soql.IndexOf("EntityParticle", StringComparison.OrdinalIgnoreCase) < 0 || !SoqlCompat.Same(DataCompatRuntime.FromObject(soql), "EntityParticle")) return soql;
+            if (soql == null || soql.IndexOf("EntityParticle", StringComparison.OrdinalIgnoreCase) < 0 || !SoqlCompat.Same(DataCompatRuntime.FromObject(soql), "EntityParticle")) return AccessQuery(SharingRuntime.SubordinateQuery(soql), ref binds);
             static string Durable(object v)
             {
                 var text = v?.ToString();
@@ -197,16 +197,6 @@ namespace Apex.System
         }
 
         public static T Downcast<T>(SObject record) where T : SObject => (T)record;
-
-        // The org accepts an already prefixed attribute name such as xsi:type.
-        internal static string AttributeName(string prefix, string name)
-        {
-            var cut = name?.IndexOf(':') ?? -1;
-            if (cut <= 0 || !string.IsNullOrEmpty(prefix)) return ApexXml.Name(name, "attribute name");
-            ApexXml.Name(name[..cut], "attribute name");
-            ApexXml.Name(name[(cut + 1)..], "attribute name");
-            return name;
-        }
     }
 
     public partial class Schema
@@ -279,7 +269,7 @@ namespace Apex.System
         public partial class AuthConfiguration
         {
             public List<Apex.SObjects.SamlSsoConfig> getSamlProviders() => new();
-            public static string getAuthProviderSsoDomainUrl(string communityUrl, string startUrl, string developerName) => Url(communityUrl, startUrl, developerName, "/services/auth/sso/");
+            public static string getAuthProviderSsoDomainUrl(string communityUrl, string startUrl, string developerName) => string.IsNullOrEmpty(communityUrl) ? Wide17CCompat.SsoUrl(null, startUrl, developerName) : null;
         }
     }
 }
@@ -434,7 +424,7 @@ namespace Apex.System
 {
     public static partial class String
     {
-        public static string join(List<ID> values, string separator) => join<ID>(values, separator);
+        public static string join(List<ID> values, string separator) => Wide23CCompat.Shown(values) is List<string> raw ? join(raw, separator) : join<ID>(values, separator);
         public static string join(Set<ID> values, string separator) => join<ID>(values, separator);
         public static string join(Iterable<ID> values, string separator) =>
             string.Join(separator, values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<object>().Select(v => v?.ToString() ?? ""));

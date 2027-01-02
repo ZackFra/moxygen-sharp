@@ -5,7 +5,7 @@ namespace Apex.System;
 
 public partial class Database
 {
-    private static List<SObject> One(SObject record) => new() { record };
+    private static List<SObject> One(SObject record) => Wide22BDml.Single(record);
     private static List<SObject> ById(IEnumerable<ID> ids) => ids == null ? null : new List<SObject>(ids.Select(LocalDatabase.GetById));
 
     public static SaveResult insert(SObject record, AccessLevel accessLevel) => insert(record, AllOrNone(record, true), accessLevel);
@@ -43,9 +43,9 @@ public partial class Database
     public static List<DeleteResult> delete(List<SObject> records, bool allOrNone, AccessLevel accessLevel) =>
         SecurityEnforcement.Run(Dml.Delete, records, allOrNone, accessLevel, r => delete(r, allOrNone));
     public static DeleteResult delete(ID id, AccessLevel accessLevel) => delete(id, true, accessLevel);
-    public static DeleteResult delete(ID id, bool allOrNone, AccessLevel accessLevel) => delete(LocalDatabase.GetById(id), allOrNone, accessLevel);
+    public static DeleteResult delete(ID id, bool allOrNone, AccessLevel accessLevel) => DeleteIds(new List<ID> { id }, allOrNone, accessLevel).get(0);
     public static List<DeleteResult> delete(List<ID> ids, AccessLevel accessLevel) => delete(ids, true, accessLevel);
-    public static List<DeleteResult> delete(List<ID> ids, bool allOrNone, AccessLevel accessLevel) => delete(ById(ids), allOrNone, accessLevel);
+    public static List<DeleteResult> delete(List<ID> ids, bool allOrNone, AccessLevel accessLevel) => DeleteIds(ids, allOrNone, accessLevel);
 
     public static UndeleteResult undelete(SObject record, AccessLevel accessLevel) => undelete(record, true, accessLevel);
     public static List<UndeleteResult> undelete(List<SObject> records, AccessLevel accessLevel) => undelete(records, true, accessLevel);
@@ -53,9 +53,9 @@ public partial class Database
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone, AccessLevel accessLevel) =>
         SecurityEnforcement.Run(Dml.Undelete, records, allOrNone, accessLevel, r => undelete(r, allOrNone));
     public static UndeleteResult undelete(ID id, AccessLevel accessLevel) => undelete(id, true, accessLevel);
-    public static UndeleteResult undelete(ID id, bool allOrNone, AccessLevel accessLevel) => undelete(LocalDatabase.GetById(id), allOrNone, accessLevel);
+    public static UndeleteResult undelete(ID id, bool allOrNone, AccessLevel accessLevel) => UndeleteIds(new List<ID> { id }, allOrNone, accessLevel).get(0);
     public static List<UndeleteResult> undelete(List<ID> ids, AccessLevel accessLevel) => undelete(ids, true, accessLevel);
-    public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone, AccessLevel accessLevel) => undelete(ById(ids), allOrNone, accessLevel);
+    public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone, AccessLevel accessLevel) => UndeleteIds(ids, allOrNone, accessLevel);
 
     public static MergeResult merge(SObject master, SObject duplicate, AccessLevel accessLevel) => merge(master, duplicate, true, accessLevel);
     public static MergeResult merge(SObject master, ID duplicateId, AccessLevel accessLevel) => merge(master, duplicateId, true, accessLevel);

@@ -63,7 +63,7 @@ private class CoverageWide8BTest {
     @IsTest
     static void settingDefaults() {
         Wide8Cfg__c s = Wide8Cfg__c.getInstance();
-        Assert.isFalse(s.On__c);
+        Assert.areEqual(null, s.get('On__c'));
         upsert s;
         Assert.isTrue(Wide8Cfg__c.getInstance().On__c);
     }
@@ -78,7 +78,7 @@ private class CoverageWide8BTest {
     @IsTest
     static void setupRecordTypes() {
         Assert.areEqual(0, [SELECT COUNT() FROM RecordType WHERE SobjectType = 'User']);
-        Assert.areEqual(1, User.SObjectType.getDescribe().getRecordTypeInfos().size());
+        Assert.areEqual(0, User.SObjectType.getDescribe().getRecordTypeInfos().size());
     }
 
     @IsTest

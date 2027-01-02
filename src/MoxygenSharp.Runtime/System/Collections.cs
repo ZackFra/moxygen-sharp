@@ -4,18 +4,19 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 {
     public List() { }
     internal bool Untyped;
-    public List(int size) : base(new T[size]) { }
+    public List(int size) : base(new T[Wide13ACompat.ListSize(size)]) { }
     public List(IEnumerable<T> items) : base(items ?? Array.Empty<T>()) { }
     public List(global::System.Collections.Generic.List<T> items) : base(items ?? new global::System.Collections.Generic.List<T>()) { }
     public List(Set<T> items) : base(items ?? Enumerable.Empty<T>()) { }
 
     public static implicit operator List<T>(List<SObject> source)
     {
-        var result = new List<T>();
         if (source == null)
         {
-            return result;
+            return null;
         }
+
+        var result = new List<T> { Frozen = source.Frozen };
 
         foreach (var row in source)
         {
@@ -42,15 +43,18 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         return result;
     }
 
-    public void add(T item) { item = ApexBoxing.UnboxItem(item); Store(item); Add(item); Sync(); }
-    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); if (index < 0 || index > Count) throw new ArgumentOutOfRangeException("index", index, "List index out of bounds: " + index); Insert(index, item); Sync(); }
+    public void add(T item) { item = ApexBoxing.UnboxItem(item); Store(item); Add(item); Changed(); Sync(); }
+    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException("index", index, "List index out of bounds: " + index); Insert(index, item); Changed(); Sync(); }
     public void addAll(IEnumerable<T> items)
     {
+        Mutable();
         if (items != null)
         {
             views?.CheckAll(items);
             items = ApexBoxing.UnboxItems(items);
+            var before = Count;
             AddRange(items);
+            if (Count != before) Changed();
             Sync();
         }
     }
@@ -61,14 +65,15 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     public T get(int index) => this[index];
     public T set(int index, T item)
     {
-        var previous = this[index];
+        Mutable();
+        var previous = origins != null && (uint)index < (uint)Count ? base[index] : this[index];
         this[index] = ApexBoxing.UnboxItem(item);
         return previous;
     }
 
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public int size() => Count;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public bool isEmpty() => Count == 0;
-    public void clear() { Clear(); Sync(); }
+    public void clear() { Mutable(); Clear(); Changed(); Sync(); }
     public bool contains(T item) => indexOf(item) >= 0;
     internal bool OpaqueSearch;
 
@@ -78,31 +83,34 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         if (typeof(T).IsValueType || typeof(T) == typeof(string)) return IndexOf(item);
         for (var i = 0; i < Count; i++)
         {
-            if (Wide6ECompat.Same(this[i], item)) return i;
+            if (Wide6ECompat.Same(base[i], item)) return i;
         }
 
         return -1;
     }
     public T remove(int index)
     {
-        var previous = this[index];
+        Mutable();
+        var previous = origins != null && (uint)index < (uint)Count ? base[index] : this[index];
         RemoveAt(index);
+        Changed();
         Sync();
         return previous;
     }
 
-    public bool remove(T item) { var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
-    public List<T> clone() => SameShape(new(this) { Untyped = Untyped });
+    public bool remove(T item) { Mutable(); var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
+    public List<T> clone() => SameShape(new((IEnumerable<T>)this) { Untyped = Untyped });
     public string toString() => ApexText.Format(this);
-    public Iterator<T> iterator() => new(this);
+    public Iterator<T> iterator() => CheckedIterator();
     public T[] asArray() => ToArray();
     public bool equals(object other)
     {
+        if ((views != null || other is IApexView { Group: not null }) && Wide23CCompat.Same(this, other) is { } same) return same;
         if (other is not List<T>) return other is IApexCollection && ((IApexCollection)this).ApexEquals(other);
         if (other is not List<T> list || list.Count != Count) return false;
         for (var i = 0; i < Count; i++)
         {
-            if (!ApexValues.Same(this[i], list[i])) return false;
+            if (!Wide22CCompat.Same(this[i], list[i])) return false;
         }
 
         return true;
@@ -122,7 +130,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         if (views is { Strict: true } && typeof(SObject).IsAssignableFrom(views.Root.ElementType) && views.Root.ElementType != typeof(SObject))
             return SchemaCatalog.GetType(views.Root.ElementType.Name);
         if (Untyped) return null;
-        if (Count > 0 && this[0] is SObject row)
+        if (Count > 0 && base[0] is SObject row)
         {
             return row.getSObjectType();
         }
@@ -158,8 +166,8 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 public static class GenericRows
 {
     public static string Text(object value) => value is ID id ? id.ToString() : (string)value;
-    public static ApexInteger Int(object value) => ApexBoxing.Unbox(value) is { } v ? Integer.valueOf(v) : null;
-    public static ApexInteger Int(string value) => Integer.valueOf(value);
+    public static ApexInteger Int(object value) => ApexBoxing.Unbox(value) is { } v ? Wide19CCompat.AssignedInteger(v) : null;
+    public static ApexInteger Int(string value) => Wide19CCompat.AssignedInteger(value);
     public static List<SObject> Of(List<SObject> rows) { rows.Untyped = true; return rows; }
 }
 
@@ -191,7 +199,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     public Set(IEnumerable<T> items) : base(Wide6DCompat.SetSource(items), ApexValues.ComparerFor<T>(null)) { }
     public Set(List<T> items) : base(Wide6DCompat.SetSource(items), ApexValues.ComparerFor<T>(null)) { }
 
-    public bool add(T item) => Add(ApexBoxing.UnboxItem(item));
+    public bool add(T item) => AddItem(ApexBoxing.UnboxItem(item));
     public bool addAll(IEnumerable<T> items)
     {
         var changed = false;
@@ -202,7 +210,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
 
         foreach (var item in items)
         {
-            changed |= Add(ApexBoxing.UnboxItem(item));
+            changed |= AddItem(ApexBoxing.UnboxItem(item));
         }
 
         return changed;
@@ -212,10 +220,10 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     public bool addAll(Set<T> items) => addAll((IEnumerable<T>)items);
     public bool contains(T item) => Contains(ApexBoxing.UnboxItem(item));
     public bool containsAll(IEnumerable<T> items) => items != null && items.All(item => Contains(ApexBoxing.UnboxItem(item)));
-    public bool remove(T item) => Remove(ApexBoxing.UnboxItem(item));
+    public bool remove(T item) => RemoveItem(ApexBoxing.UnboxItem(item));
     public int size() => Count;
     public bool isEmpty() => Count == 0;
-    public void clear() => Clear();
+    public void clear() => ClearItems();
     public Set<T> clone() => new(this);
     public List<T> asList() => new(this);
     public string toString() => ApexText.Format(this);
@@ -223,9 +231,10 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     {
         var changed = false;
         if (items == null) return false;
+        if (Owner != null) items = items.ToArray();
         foreach (var item in items)
         {
-            changed |= Remove(ApexBoxing.UnboxItem(item));
+            changed |= RemoveItem(ApexBoxing.UnboxItem(item));
         }
 
         return changed;
@@ -238,7 +247,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
         items = ApexBoxing.UnboxItems(items);
         var keep = items as global::System.Collections.Generic.ISet<T> ?? new global::System.Collections.Generic.HashSet<T>(items, Comparer);
         var remove = this.Where(item => !keep.Contains(item)).ToList();
-        foreach (var item in remove) Remove(item);
+        foreach (var item in remove) RemoveItem(item);
         return remove.Count > 0;
     }
     public bool retainAll(List<T> items) => retainAll((IEnumerable<T>)items);
@@ -275,6 +284,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
         foreach (var item in records)
         {
             index++;
+            if (item == null && records is List<TValue> { } held && held.Hidden(index) is { Id: null }) throw new ListException("Row with null Id at index: " + index);
             // A grouped query can alias any field as Id.
             if (item is AggregateResult or Apex.SObjects.AggregateResultSObject)
             {
@@ -307,6 +317,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
     public TValue put(TKey key, TValue value)
     {
+        Mutable();
         key = ApexBoxing.UnboxItem(key);
         value = ApexBoxing.UnboxItem(value);
         TryGetValue(key, out var previous);
@@ -316,6 +327,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
     public void putAll(Map<TKey, TValue> other)
     {
+        Mutable();
         if (other == null)
         {
             return;
@@ -333,17 +345,19 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
     public void putAll<T>(List<T> records) where T : SObject
     {
+        Mutable();
         foreach (var record in records)
         {
             this[typeof(TKey) == typeof(string) ? (TKey)(object)record.Id?.ToString() : (TKey)(object)record.Id] = (TValue)(object)record;
         }
     }
 
-    public TValue get(TKey key) => TryGetValue(ApexBoxing.UnboxItem(key), out var value) ? value : default;
-    public bool containsKey(TKey key) => ContainsKey(ApexBoxing.UnboxItem(key));
-    public bool containsValue(TValue value) => typeof(TValue) == typeof(object) ? AllValues.Any(item => ApexValues.Same(item, value)) : AllValues.Contains(value);
+    public TValue get(TKey key) => TryGetValue(ApexBoxing.UnboxItem(key), out var value) || Resolves(key) && TryGetValue(key, out value) ? value : default;
+    public bool containsKey(TKey key) => ContainsKey(ApexBoxing.UnboxItem(key)) || Resolves(key);
+    public bool containsValue(TValue value) => typeof(TValue) == typeof(object) ? AllValues.Any(item => Wide22CCompat.Same(item, value)) : AllValues.Contains(value);
     public TValue remove(TKey key)
     {
+        Mutable();
         key = ApexBoxing.UnboxItem(key);
         TryGetValue(key, out var previous);
         Remove(key);
@@ -352,18 +366,19 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     }
 
     public Set<TKey> keySet() => new(AllKeys);
-    public List<TValue> values() => views is { Strict: true } && views.Root.ElementType != typeof(TValue) ? ApexCovariance.Values<TValue>(views.Root) : new(AllValues) { Untyped = typeof(TValue) == typeof(SObject) && !TypedValues };
+    public List<TValue> values() => views is { Strict: true } && views.Root.ElementType != typeof(TValue) ? ApexCovariance.Values<TValue>(views.Root) : new(AllValues) { Untyped = typeof(TValue) == typeof(SObject) && !TypedValues, Declared = Declared };
     public int size() => Count;
     public bool isEmpty() => Count == 0;
-    public void clear() { Clear(); Sync(); }
+    public void clear() { Mutable(); Clear(); Sync(); }
     public Map<TKey, TValue> clone() => SameShape(new(this));
     public string toString() => ApexText.Format(this);
     public bool equals(object other)
     {
+        if (other is not Map<TKey, TValue> && other is IApexCollection) return ((IApexCollection)this).ApexEquals(other);
         if (other is not Map<TKey, TValue> map || map.Count != Count) return false;
         foreach (var pair in Entries())
         {
-            if (!map.TryGetValue(pair.Key, out var value) || !ApexValues.Same(pair.Value, value))
+            if (!map.TryGetValue(pair.Key, out var value) || !Wide22CCompat.Same(pair.Value, value))
             {
                 return false;
             }
@@ -411,6 +426,7 @@ public partial class Iterator<T>
 
     public virtual bool hasNext()
     {
+        Check?.Invoke();
         if (!started)
         {
             started = true;

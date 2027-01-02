@@ -143,18 +143,19 @@ namespace Apex.System
             var any = false;
             foreach (var record in records)
             {
-                var header = Header(record);
+                var header = record?.getOptions()?.assignmentRuleHeader;
                 if (header == null) continue;
+                var applies = Header(record) != null;
                 var useDefault = header.useDefaultRule ?? false;
                 var id = header.assignmentRuleId;
                 if (string.IsNullOrEmpty(id))
                 {
-                    any |= useDefault && Rules.Count > 0;
+                    any |= applies && useDefault && Rules.Count > 0;
                     continue;
                 }
                 if (useDefault) throw new UnexpectedException("Cannot specify both useDefaultRule=true and a specific assignmentRuleId in the AssignmentRule Header");
                 if (!Regex.IsMatch(id, "^[A-Za-z0-9]{15}([A-Za-z0-9]{3})?$")) throw new UnexpectedException("bad id " + id);
-                any |= Rules.Count > 0;
+                any |= applies && Rules.Count > 0;
             }
             return any;
         }

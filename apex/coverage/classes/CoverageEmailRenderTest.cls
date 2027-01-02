@@ -4,14 +4,14 @@ private class CoverageEmailRenderTest {
     static void renderEmailTemplateMergesWhoAndWhat() {
         Account account = new Account(Name = 'Render Desk');
         insert account;
-        Contact contact = new Contact(FirstName = 'Ada', LastName = 'Lovelace', AccountId = account.Id);
+        Contact contact = new Contact(Email = 'person1@example.com', FirstName = 'Ada', LastName = 'Lovelace', AccountId = account.Id);
         insert contact;
         account = [SELECT Id, Name FROM Account WHERE Id = :account.Id];
 
         List<String> bodies = new List<String>{
             'Hello {!Contact.FirstName}',
-            'Account {!Account.Name} for {!recipient.FirstName}',
-            '<p>Related {!relatedTo.Name}</p>'
+            'Account {!Account.Name} for {!Contact.FirstName}',
+            '<p>Related {!Account.Name}</p>'
         };
         Integer queriesBefore = Limits.getQueries();
         List<Messaging.RenderEmailTemplateBodyResult> results = Messaging.renderEmailTemplate(
@@ -24,7 +24,7 @@ private class CoverageEmailRenderTest {
         Assert.areEqual(queriesBefore + 3, Limits.getQueries(), 'one query per body');
         Assert.isTrue(results[0].getSuccess(), 'first body succeeded');
         Assert.areEqual('Hello Ada', results[0].getMergedBody(), 'first merged body');
-        Assert.areEqual(0, results[0].getErrors().size(), 'first body has no errors');
+        Assert.isNull(results[0].getErrors(), 'first body has no errors');
         Assert.isTrue(results[1].getSuccess(), 'second body succeeded');
         Assert.areEqual('Account ' + account.Name + ' for Ada', results[1].getMergedBody(), 'second merged body');
         Assert.isTrue(results[2].getSuccess(), 'third body succeeded');
@@ -104,6 +104,7 @@ private class CoverageEmailRenderTest {
         EmailTemplate template = new EmailTemplate(
             Name = name,
             DeveloperName = developerName,
+            FolderId = UserInfo.getUserId(),
             Subject = subject,
             Body = body
         );

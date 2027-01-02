@@ -30,12 +30,19 @@ public static partial class Soql
 
     public static QueryRows dynamicQuery(string soql, AccessLevel level, object scope, params object[] locals)
     {
+        return Wide16BSoql.Run(soql, false, () => DynamicQuery(soql, level, scope, locals));
+    }
+
+    private static QueryRows DynamicQuery(string soql, AccessLevel level, object scope, params object[] locals)
+    {
         using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(SoqlWide3.Space(soql), level);
         SoqlCompat.ValidateCustomFields(soql);
         Wide7BCompat.CheckQuery(soql);
-        var binds = ResolveBinds(ref soql, scope, locals);
-        return RunDynamic(soql, binds, level);
+        var binds = ResolveStrictBinds(ref soql, scope, locals);
+        Wide16BSoql.CheckBinds(soql, binds, false);
+        try { return RunDynamic(soql, binds, level); }
+        catch (QueryException e) when (Wide16BSoql.Missing(e.Message, false) is { } text) { throw new QueryException(text); }
     }
 
     public static QueryRows dynamicQueryWithBinds(string soql, Map<string, object> binds, AccessLevel? level) =>
@@ -43,16 +50,22 @@ public static partial class Soql
 
     public static QueryRows dynamicQueryWithBinds(string soql, Map<string, object> binds, AccessLevel level)
     {
-        SoqlCompat.ValidateCustomFields(soql);
-        Wide7BCompat.CheckQuery(soql);
-        return RunDynamic(soql, binds, level);
+        return Wide16BSoql.Run(soql, false, () =>
+        {
+            SoqlCompat.ValidateCustomFields(soql);
+            Wide7BCompat.CheckQuery(soql);
+            Wide16BSoql.CheckBinds(soql, binds, true);
+            return RunDynamic(soql, binds, level);
+        });
     }
 
     private static QueryRows RunDynamic(string soql, Map<string, object> binds, AccessLevel level)
     {
         if (!DataCompatRuntime.IsAggregate(soql))
         {
-            var found = Database.queryWithBinds(soql, binds, level);
+            QueryRows found;
+            try { found = Database.queryWithBinds(soql, binds, level); }
+            catch (QueryException e) when (Wide7BCompat.RelationError(soql, e.Message) is { } text) { throw new QueryException(text); }
             SObject.TrackSelected(soql, found);
             return found;
         }
@@ -61,7 +74,7 @@ public static partial class Soql
         var rows = new QueryRows();
         foreach (var aggregate in Database.aggregateQueryWithBinds(soql, binds))
         {
-            var row = new SObject("AggregateResult") { CompleteAggregate = aggregate.Complete };
+            var row = new SObject("AggregateResult") { CompleteAggregate = aggregate.Complete, Columns = aggregate.Columns };
             foreach (var pair in aggregate.getPopulatedFieldsAsMap()) row.put(pair.Key, pair.Value);
             rows.add(row);
         }
@@ -70,21 +83,30 @@ public static partial class Soql
     }
 
     public static int dynamicCount(string soql, object scope, params object[] locals) =>
-        dynamicCount(soql, AccessLevel.SYSTEM_MODE, scope, locals);
+        dynamicCount(Wide13ACompat.DefaultCount(soql), AccessLevel.SYSTEM_MODE, scope, locals);
 
-    public static int dynamicCount(string soql, AccessLevel level, object scope, params object[] locals)
+    public static int dynamicCount(string soql, AccessLevel level, object scope, params object[] locals) =>
+        Wide16BSoql.Run(soql, true, () => DynamicCount(soql, level, scope, locals));
+
+    private static int DynamicCount(string soql, AccessLevel level, object scope, params object[] locals)
     {
         using var sharing = SharingRuntime.Enter(soql, level);
-        soql = SecurityEnforcement.Prepare(soql, level, true);
+        soql = SecurityEnforcement.Prepare(soql, level);
         Wide7BCompat.CheckQuery(soql);
-        var binds = ResolveBinds(ref soql, scope, locals);
-        return Database.countQueryWithBinds(soql, binds, level);
+        var binds = ResolveStrictBinds(ref soql, scope, locals);
+        Wide16BSoql.CheckBinds(soql, binds, false);
+        try { return Database.countQueryWithBinds(soql, binds, level); }
+        catch (QueryException e) when (Wide16BSoql.Missing(e.Message, false) is { } text) { throw new QueryException(text); }
     }
 
     public static int dynamicCountWithBinds(string soql, Map<string, object> binds, AccessLevel? level)
     {
-        Wide7BCompat.CheckQuery(soql);
-        return Database.countQueryWithBinds(soql, binds, level);
+        return Wide16BSoql.Run(soql, true, () =>
+        {
+            Wide7BCompat.CheckQuery(soql);
+            Wide16BSoql.CheckBinds(soql, binds, true);
+            return Database.countQueryWithBinds(soql, binds, level);
+        });
     }
 
     public static Database.QueryLocator dynamicLocator(string soql, object scope, params object[] locals) =>
@@ -123,7 +145,7 @@ public static partial class Soql
             if (start > 0 && char.IsLetter(soql[start - 1])) sb.Append(' ');
             sb.Append(':').Append(name);
             cursor = m.Index + m.Length;
-            binds.put(name, ApexBoxing.UnboxDeep(value));
+            binds.put(name, Wide16BSoql.W23BUnboxBind(value));
         }
 
         soql = sb.Append(soql, cursor, soql.Length - cursor).ToString();

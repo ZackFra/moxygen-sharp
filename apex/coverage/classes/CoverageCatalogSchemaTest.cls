@@ -47,7 +47,7 @@ private class CoverageCatalogSchemaTest {
     static void clashesKeepBothMeanings() {
         Site s = new Site(Name = 'Portal', MasterLabel = 'Portal');
         Assert.areEqual('Portal', s.MasterLabel, 'site record');
-        Assert.areEqual('local', Site.getName(), 'system site');
+        Assert.isNull(Site.getName(), 'system site');
         List<Site> sites = [SELECT Id FROM Site];
         Assert.areEqual(0, sites.size(), 'site query');
         Assert.areEqual('Site', Schema.Site.SObjectType.getDescribe().getName(), 'site token');

@@ -23,7 +23,7 @@ public static partial class SecurityRuntime
         foreach (var profile in All("Profile"))
         {
             if (profile.GetStoredField("UserLicenseId") != null) continue;
-            profile.put("UserLicenseId", license);
+            profile.put("UserLicenseId", LicenseFor(profile, license));
             LocalDatabase.StoreHandler(profile);
         }
     }

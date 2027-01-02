@@ -21,7 +21,7 @@ internal static class Wide8CCompat
             foreach (var call in tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
                 if (call.Expression is not MemberAccessExpressionSyntax { Name.Identifier.Text: "put" } access || call.ArgumentList.Arguments.Count != 2) continue;
-                if (call.ArgumentList.Arguments[0].Expression is LiteralExpressionSyntax { Token.ValueText: var lit } && (lit.Contains("__") || lit is "Id" or "Name")) continue;
+                if (call.ArgumentList.Arguments[0].Expression is LiteralExpressionSyntax { Token.ValueText: var lit } && (lit.Contains("__") && !lit.EndsWith("__r", StringComparison.OrdinalIgnoreCase) || lit is "Id")) continue;
                 model ??= compilation.GetSemanticModel(tree);
                 if (model.GetSymbolInfo(call).Symbol is not IMethodSymbol { ContainingType: { Name: "SObject" } t } || t.ContainingNamespace?.ToDisplayString() != "Apex.System") continue;
                 changes.Add(new TextChange(access.Name.Span, "UserPut"));

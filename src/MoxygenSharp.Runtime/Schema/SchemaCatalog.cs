@@ -94,8 +94,10 @@ public static partial class SchemaCatalog
         RegisterAssignmentRule();
         RegisterSecurityObjects();
         RegisterGeneratedSchema();
+        RegisterFeatureLicenseFields();
         RegisterEntityParticle();
         AddCompoundAddresses();
+        AddWide21BFields();
     }
 
     public static Map<string, SObjectType> GlobalDescribe()
@@ -303,7 +305,7 @@ public static partial class SchemaCatalog
         if (apiName.EndsWith("__e", StringComparison.OrdinalIgnoreCase))
             fields = fields.Concat(new[] { Field(apiName, "ReplayId", DisplayType.STRING), Field(apiName, "EventUuid", DisplayType.STRING) });
         if (apiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
-            fields = fields.Concat(new[] { "DeveloperName", "MasterLabel", "Label", "QualifiedApiName", "NamespacePrefix" }.Select(n => Field(apiName, n, DisplayType.STRING)));
+            fields = fields.Concat(new[] { "DeveloperName", "MasterLabel", "Label", "QualifiedApiName", "NamespacePrefix", "Language" }.Select(n => Field(apiName, n, DisplayType.STRING)));
         if (extraFields != null)
         {
             fields = fields.Concat(extraFields);
@@ -1050,7 +1052,8 @@ public static partial class SchemaCatalog
         Field("Partner", "AccountFromId", DisplayType.REFERENCE, "AccountFrom", "Account"),
         Field("Partner", "AccountToId", DisplayType.REFERENCE, "AccountTo", "Account"),
         Field("Partner", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
-        Field("Partner", "Role", DisplayType.PICKLIST)
+        Field("Partner", "Role", DisplayType.PICKLIST),
+        Field("Partner", "IsPrimary", DisplayType.BOOLEAN)
     }).ToArray();
 
     private static FieldDef[] TaskRelationFields() => CommonFields("TaskRelation").Concat(new[]

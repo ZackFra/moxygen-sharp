@@ -9,7 +9,8 @@ internal static class DoubleDecimal
     public static string Text(decimal value)
     {
         var text = value.ToString(CultureInfo.InvariantCulture);
-        if (value == 0 || global::System.Math.Abs(value) >= 0.000001m) return text;
+        if (value == 0) return value.Scale > 6 ? "0E-" + value.Scale : text;
+        if (global::System.Math.Abs(value) >= 0.000001m) return text;
         var sign = text[0] == '-' ? "-" : "";
         var fraction = text[(text.IndexOf('.') + 1)..];
         var lead = 0;
@@ -20,6 +21,7 @@ internal static class DoubleDecimal
 
     public static decimal From(double value)
     {
+        Wide19CCompat.CheckFinite(value);
         var fallback = (decimal)value;
         if (value == 0) return 0.0m;
         var text = value.ToString("R", CultureInfo.InvariantCulture);

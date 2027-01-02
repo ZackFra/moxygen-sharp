@@ -19,6 +19,7 @@ public static class DescribeMetadataSupport
         var values = new Dictionary<string, object>();
         Text(values, "Label", root, "label");
         Text(values, "PluralLabel", root, "pluralLabel");
+        Flag(values, "EnableSearch", root, "enableSearch");
         if (nameField != null)
         {
             var field = ReadFieldValues(nameField);

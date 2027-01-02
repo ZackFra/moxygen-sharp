@@ -66,43 +66,36 @@ public partial class Messaging
     public static void reserveSingleEmailCapacity(int amountReserved)
     {
         EnsureSingleEmailDay();
-        if (amountReserved < 0)
-        {
-            throw new IllegalArgumentException("amountReserved must be zero or greater.");
-        }
-
         // Reservations accumulate within a transaction.
         if (singleEmailRecipientsUsed + (long)singleEmailReserved + amountReserved > DailySingleEmailLimit)
         {
-            throw new HandledException("The daily limit for the org would be exceeded by this request.");
+            throw new HandledException("The daily limit for the org would be exceeded by this request");
         }
 
-        singleEmailReserved += amountReserved;
+        singleEmailReserved += global::System.Math.Max(0, amountReserved);
+        Limits.MarkPendingWork();
     }
 
     public static void reserveMassEmailCapacity(int amountReserved)
     {
         EnsureMassEmailDay();
-        if (amountReserved < 0)
-        {
-            throw new IllegalArgumentException("amountReserved must be zero or greater.");
-        }
-
         if (massEmailRecipientsUsed + amountReserved > DailyMassEmailLimit)
         {
-            throw new HandledException("The daily limit for the org would be exceeded by this request.");
+            throw new HandledException("The daily limit for the org would be exceeded by this request");
         }
     }
 
-    public static SingleEmailMessage renderStoredEmailTemplate(string templateId, string whoId, string whatId) =>
-        renderStoredEmailTemplate(ParseId(templateId), ParseId(whoId), ParseId(whatId));
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static SingleEmailMessage renderStoredEmailTemplate(string templateId, string whoId, string whatId) =>
+        RenderStored(TemplateId(templateId), ParseId(whoId), ParseId(whatId));
 
-    public static SingleEmailMessage renderStoredEmailTemplate(ID templateId, ID whoId, ID whatId)
+    public static SingleEmailMessage renderStoredEmailTemplate(ID templateId, ID whoId, ID whatId) => RenderStored(templateId, whoId, whatId);
+
+    private static SingleEmailMessage RenderStored(ID templateId, ID whoId, ID whatId, bool count = true)
     {
         var template = LoadEmailTemplate(templateId);
         var who = LoadRecord(whoId);
         var what = LoadRecord(whatId);
-        Limits.recordQuery(1 + (who != null ? 1 : 0) + (what != null ? 1 : 0));
+        if (count) Limits.recordQuery(1 + (who != null ? 1 : 0) + (what != null ? 1 : 0));
 
         var rendered = new SingleEmailMessage();
         rendered.setTemplateId(templateId);
@@ -139,7 +132,8 @@ public partial class Messaging
             Limits.recordQuery(rows);
             var result = new RenderEmailTemplateBodyResult();
             result.success = true;
-            result.mergedBody = RenderMergeFields(body, who, what);
+            result.mergedBody = body == null ? null : MergeClassic(body, who, what, result);
+            if (!result.success) result.mergedBody = null;
             results.add(result);
         }
 
@@ -171,7 +165,9 @@ public partial class Messaging
     public static List<SendEmailResult> sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
     {
         if (messages == null) throw new IllegalArgumentException("null is not a valid list.");
+        NoNulls(messages ?? throw new IllegalArgumentException("null is not a valid list."));
         Limits.recordEmailInvocation();
+        if (messages.Count > 0) Limits.MarkPendingWork();
         EnsureSingleEmailDay();
         var results = new List<SendEmailResult>();
         var deliveries = new List<(SingleEmailMessage Message, int Billable)>();
@@ -182,14 +178,7 @@ public partial class Messaging
         {
             foreach (var message in messages)
             {
-                ApplyTemplateIfNeeded(message);
-                ApplyTreatBodiesAsTemplate(message);
-                var limitFailure = EvaluateSingleEmailLimits(message, pendingBillable);
-                if (limitFailure == null && message != null && message.getTargetObjectId() == null &&
-                    AddressCount(message.getToAddresses()) + AddressCount(message.getCcAddresses()) + AddressCount(message.getBccAddresses()) == 0)
-                    limitFailure = MassEmailFailure("REQUIRED_FIELD_MISSING", allOrNothing ? "SendEmail failed. First exception on row 0; first error: REQUIRED_FIELD_MISSING, Add a recipient (To, CC, or BCC) to send an email.: []" : "Add a recipient (To, CC, or BCC) to send an email.");
-                if (limitFailure == null && !allOrNothing && message?.getTargetObjectId() is { Length: 15 or 18 } target && target.StartsWith("003") && CorpusApiRuntime.IsDeletedHandler != null && LoadRecord(ID.valueOf(target)) == null)
-                    limitFailure = MassEmailFailure("INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id");
+                                var limitFailure = CheckSingle(message, pendingBillable);
                 if (limitFailure != null)
                 {
                     results.add(limitFailure);
@@ -197,6 +186,8 @@ public partial class Messaging
                     continue;
                 }
 
+                ApplyTemplateIfNeeded(message);
+                ApplyTreatBodiesAsTemplate(message);
                 var evaluation = EvaluateOptOut(message);
                 if (evaluation.Failure != null)
                 {
@@ -215,7 +206,7 @@ public partial class Messaging
 
         if (allOrNothing && firstFailure != null)
         {
-            throw new EmailException(FirstErrorMessage(firstFailure));
+            throw EmailException.For(results);
         }
 
         for (var i = 0; i < deliveries.size(); i++)
@@ -236,6 +227,7 @@ public partial class Messaging
 
     public static List<SendEmailResult> sendEmail(MassEmailMessage[] messages, bool allOrNothing)
     {
+        if (messages == null) throw new IllegalArgumentException("null is not a valid list.");
         var list = new List<MassEmailMessage>();
         if (messages != null)
         {
@@ -250,7 +242,9 @@ public partial class Messaging
 
     public static List<SendEmailResult> sendEmail(List<MassEmailMessage> messages, bool allOrNothing)
     {
+        NoNulls(messages ?? throw new IllegalArgumentException("null is not a valid list."));
         Limits.recordEmailInvocation();
+        if (messages.Count > 0) Limits.MarkPendingWork();
         EnsureMassEmailDay();
         var results = new List<SendEmailResult>();
         var deliveries = new List<(MassEmailMessage Message, int Billable)>();
@@ -260,7 +254,7 @@ public partial class Messaging
         {
             foreach (var message in messages)
             {
-                var failure = EvaluateMassEmailLimits(message, pendingBillable);
+                var failure = CheckMass(message, pendingBillable);
                 if (failure != null)
                 {
                     results.add(failure);
@@ -277,7 +271,7 @@ public partial class Messaging
 
         if (allOrNothing && firstFailure != null)
         {
-            throw new EmailException(FirstErrorMessage(firstFailure));
+            throw EmailException.For(results);
         }
 
         foreach (var delivery in deliveries)
@@ -290,7 +284,7 @@ public partial class Messaging
         return results;
     }
 
-    public class SendEmailResult
+    public partial class SendEmailResult
     {
         public bool success { get; set; }
         public List<SendEmailError> errors { get; set; } = new();
@@ -298,20 +292,20 @@ public partial class Messaging
         public List<SendEmailError> getErrors() => errors ?? new List<SendEmailError>();
     }
 
-    public class SendEmailError : Database.Error
+    public partial class SendEmailError : Database.Error
     {
         public string targetObjectId { get; set; }
         public string getTargetObjectId() => targetObjectId;
     }
 
-    public class RenderEmailTemplateBodyResult
+    public partial class RenderEmailTemplateBodyResult
     {
         public bool success { get; set; }
         public string mergedBody { get; set; }
-        public List<RenderEmailTemplateError> errors { get; set; } = new();
+        public List<RenderEmailTemplateError> errors { get; set; }
         public bool getSuccess() => success;
         public string getMergedBody() => mergedBody;
-        public List<RenderEmailTemplateError> getErrors() => errors ?? new List<RenderEmailTemplateError>();
+        public List<RenderEmailTemplateError> getErrors() => errors;
     }
 
     public class RenderEmailTemplateError
@@ -326,7 +320,7 @@ public partial class Messaging
         public string getStatusCode() => statusCode;
     }
 
-    public class EmailFileAttachment
+    public partial class EmailFileAttachment
     {
         public string fileName { get; set; }
         public Blob body { get; set; }
@@ -343,13 +337,13 @@ public partial class Messaging
         
     }
 
-    public class SingleEmailMessage : Email
+    public partial class SingleEmailMessage : Email
     {
         public string plainTextBody { get; set; }
         public string htmlBody { get; set; }
-        public List<string> toAddresses { get; set; } = new();
-        public List<string> ccAddresses { get; set; } = new();
-        public List<string> bccAddresses { get; set; } = new();
+        public List<string> toAddresses { get; set; }
+        public List<string> ccAddresses { get; set; }
+        public List<string> bccAddresses { get; set; }
         public string targetObjectId { get; set; }
         public string whatId { get; set; }
         public string orgWideEmailAddressId { get; set; }
@@ -361,34 +355,34 @@ public partial class Messaging
         public bool treatBodiesAsTemplate { get; set; }
         public bool treatTargetObjectAsRecipient { get; set; } = true;
         public Map<string, string> customHeaders { get; set; }
-        public EmailFileAttachment[] fileAttachments { get; set; } = Array.Empty<EmailFileAttachment>();
+        public List<EmailFileAttachment> fileAttachments { get; set; }
         public List<ID> documentAttachments { get; set; } = new();
-        public List<string> entityAttachments { get; set; } = new();
+        public List<string> entityAttachments { get; set; }
 
         public void setPlainTextBody(string value) => plainTextBody = value;
         public string getPlainTextBody() => plainTextBody;
         public void setHtmlBody(string value) => htmlBody = value;
         public string getHtmlBody() => htmlBody;
-        public void setToAddresses(List<string> values) => toAddresses = values ?? new List<string>();
+        public void setToAddresses(List<string> values) => toAddresses = Copy(values);
         public void setToAddresses(string[] values) => setToAddresses(values == null ? null : new List<string>(values));
         public List<string> getToAddresses() => toAddresses;
-        public void setCcAddresses(List<string> values) => ccAddresses = values ?? new List<string>();
+        public void setCcAddresses(List<string> values) => ccAddresses = Copy(values);
         public void setCcAddresses(string[] values) => setCcAddresses(values == null ? null : new List<string>(values));
         public List<string> getCcAddresses() => ccAddresses;
-        public void setBccAddresses(List<string> values) => bccAddresses = values ?? new List<string>();
+        public void setBccAddresses(List<string> values) => bccAddresses = Copy(values);
         public void setBccAddresses(string[] values) => setBccAddresses(values == null ? null : new List<string>(values));
         public List<string> getBccAddresses() => bccAddresses;
         public void setTargetObjectId(ID value) => targetObjectId = value?.ToString();
-        public void setTargetObjectId(string value) => targetObjectId = value;
+        [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public void setTargetObjectId(string value) => targetObjectId = IdText(value);
         public string getTargetObjectId() => targetObjectId;
         public void setWhatId(ID value) => whatId = value?.ToString();
-        public void setWhatId(string value) => whatId = value;
+        [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public void setWhatId(string value) => whatId = IdText(value);
         public string getWhatId() => whatId;
-        public void setFileAttachments(List<EmailFileAttachment> attachments) => setFileAttachments(attachments?.ToArray());
-        public void setFileAttachments(EmailFileAttachment[] attachments) => fileAttachments = attachments ?? Array.Empty<EmailFileAttachment>();
-        public EmailFileAttachment[] getFileAttachments() => fileAttachments;
+        public void setFileAttachments(List<EmailFileAttachment> attachments) => fileAttachments = Copy(attachments);
+        public void setFileAttachments(EmailFileAttachment[] attachments) => fileAttachments = Copy(attachments);
+        public List<EmailFileAttachment> getFileAttachments() => fileAttachments;
         public void setOrgWideEmailAddressId(ID value) => orgWideEmailAddressId = value?.ToString();
-        public void setOrgWideEmailAddressId(string value) => orgWideEmailAddressId = value;
+        [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public void setOrgWideEmailAddressId(string value) => orgWideEmailAddressId = IdText(value);
         public string getOrgWideEmailAddressId() => orgWideEmailAddressId;
         public void setCharset(string value) => charset = value;
         public string getCharset() => charset;
@@ -403,12 +397,12 @@ public partial class Messaging
         public void setDocumentAttachments(string[] values) => documentAttachments = CopyIds(values);
         public void setDocumentAttachments(List<string> values) => documentAttachments = CopyIds(values);
         public List<ID> getDocumentAttachments() => documentAttachments;
-        public void setEntityAttachments(List<string> values) => entityAttachments = CopyStrings(values);
-        public void setEntityAttachments(string[] values) => entityAttachments = CopyStrings(values);
+        public void setEntityAttachments(List<string> values) => entityAttachments = Copy(values);
+        public void setEntityAttachments(string[] values) => entityAttachments = Copy(values);
         public void setEntityAttachments(List<ID> values) => entityAttachments = CopyStrings(values);
         public void setEntityAttachments(ID[] values) => entityAttachments = CopyStrings(values);
         public List<string> getEntityAttachments() => entityAttachments;
-        public void setOptOutPolicy(string value) => optOutPolicy = value;
+        public void setOptOutPolicy(string value) => optOutPolicy = Choice(value, "optOutPolicy", "SEND", "FILTER", "REJECT");
         public string getOptOutPolicy() => optOutPolicy;
         public void setTreatBodiesAsTemplate(bool value) => treatBodiesAsTemplate = value;
         public bool getTreatBodiesAsTemplate() => treatBodiesAsTemplate;
@@ -466,22 +460,9 @@ public partial class Messaging
             return copy;
         }
 
-        private static List<string> CopyStrings(IEnumerable<string> values)
-        {
-            var copy = new List<string>();
-            if (values != null)
-            {
-                foreach (var value in values)
-                {
-                    copy.add(value);
-                }
-            }
-
-            return copy;
-        }
-
         private static List<string> CopyStrings(IEnumerable<ID> values)
         {
+            if (values == null) return null;
             var copy = new List<string>();
             if (values != null)
             {
@@ -495,23 +476,23 @@ public partial class Messaging
         }
     }
 
-    public class MassEmailMessage : Email
+    public partial class MassEmailMessage : Email
     {
         private string description;
-        private List<ID> targetObjectIds = new();
-        private List<ID> whatIds = new();
+        private List<ID> targetObjectIds;
+        private List<ID> whatIds;
 
         public void setDescription(string value) => description = value;
-        public string getDescription() => description;
-        public void setTargetObjectIds(ID[] values) => targetObjectIds = CopyIds(values);
-        public void setTargetObjectIds(List<ID> values) => targetObjectIds = CopyIds(values);
-        public void setTargetObjectIds(string[] values) => targetObjectIds = CopyIds(values);
-        public void setTargetObjectIds(List<string> values) => targetObjectIds = CopyIds(values);
+        public string getDescription() => description ?? "Mass Email (API)";
+        public void setTargetObjectIds(ID[] values) => targetObjectIds = Copy(values);
+        public void setTargetObjectIds(List<ID> values) => targetObjectIds = Copy(values);
+        public void setTargetObjectIds(string[] values) => targetObjectIds = CopyIdTexts(values);
+        public void setTargetObjectIds(List<string> values) => targetObjectIds = CopyIdTexts(values);
         public List<ID> getTargetObjectIds() => targetObjectIds;
-        public void setWhatIds(ID[] values) => whatIds = CopyIds(values);
-        public void setWhatIds(List<ID> values) => whatIds = CopyIds(values);
-        public void setWhatIds(string[] values) => whatIds = CopyIds(values);
-        public void setWhatIds(List<string> values) => whatIds = CopyIds(values);
+        public void setWhatIds(ID[] values) => whatIds = Copy(values);
+        public void setWhatIds(List<ID> values) => whatIds = Copy(values);
+        public void setWhatIds(string[] values) => whatIds = CopyIdTexts(values);
+        public void setWhatIds(List<string> values) => whatIds = CopyIdTexts(values);
         public List<ID> getWhatIds() => whatIds;
 
         private static List<ID> CopyIds(IEnumerable<ID> values)
@@ -602,14 +583,14 @@ public partial class Messaging
 
         if (string.Equals(message.getOptOutPolicy(), "REJECT", StringComparison.OrdinalIgnoreCase))
         {
-            evaluation.Failure = OptOutFailure(optedOut[0].Id, message.getOptOutPolicy());
+            evaluation.Failure = OptOutFailure(optedOut[0].Id, message);
             return evaluation;
         }
 
         var plan = BuildFilterPlan(message, optedOut);
         if (!HasRemainingRecipient(message, plan, optedOut))
         {
-            evaluation.Failure = OptOutFailure(optedOut[0].Id, message.getOptOutPolicy());
+            evaluation.Failure = OptOutFailure(optedOut[0].Id, message);
             return evaluation;
         }
 
@@ -617,17 +598,13 @@ public partial class Messaging
         return evaluation;
     }
 
-    private static SendEmailResult OptOutFailure(string recipientId, string policy)
+    private static SendEmailResult OptOutFailure(string recipientId, SingleEmailMessage message)
     {
-        var setting = string.Equals(policy, "FILTER", StringComparison.OrdinalIgnoreCase) ? "FILTER" : "REJECT";
-        var error = new SendEmailError
-        {
-            statusCode = "EMAIL_OPTED_OUT",
-            message = "A single email message was sent with the " + setting + " setting in the optOutPolicy field to recipients that have opted out from receiving email.",
-            targetObjectId = recipientId
-        };
-        var result = new SendEmailResult { success = false };
-        result.errors.add(error);
+        var target = message.getTargetObjectId();
+        var result = target != null && IdsEqual(ParseId(recipientId), target)
+            ? Failure("EMAIL_OPTED_OUT", "The target object has been opted-out of email.", "targetObjectId", target)
+            : Failure("EMAIL_OPTED_OUT", "The target object has been opted-out of email.");
+        result.errors.get(0).targetObjectId = recipientId;
         return result;
     }
 
@@ -896,9 +873,9 @@ public partial class Messaging
         SingleEmailMessage rendered;
         try
         {
-            rendered = renderStoredEmailTemplate(templateId, ParseId(message.getTargetObjectId()), ParseId(message.getWhatId()));
+            rendered = RenderStored(templateId, ParseId(message.getTargetObjectId()), ParseId(message.getWhatId()), true);
         }
-        catch (QueryException)
+        catch (EmailTemplateRenderException)
         {
             return;
         }
@@ -961,12 +938,6 @@ public partial class Messaging
             return MassEmailFailure("LIMIT_EXCEEDED", "Too many recipients.");
         }
 
-        foreach (var (_, list) in new[] { ("toAddresses", message?.getToAddresses()), ("ccAddresses", message?.getCcAddresses()), ("bccAddresses", message?.getBccAddresses()) })
-            if (list != null)
-                foreach (var address in list)
-                    if (!string.IsNullOrWhiteSpace(address) && !address.Contains('@') && !global::System.Text.RegularExpressions.Regex.IsMatch(address, "^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$"))
-                        return MassEmailFailure("INVALID_EMAIL_ADDRESS", "Email address is invalid: " + address);
-
         var byteFailure = EvaluateSingleEmailAddressBytes(message);
         if (byteFailure != null)
         {
@@ -1011,21 +982,9 @@ public partial class Messaging
 
     private static SendEmailResult EvaluateSingleEmailAddressBytes(SingleEmailMessage message)
     {
-        if (AddressFieldUtf8Bytes(message?.getToAddresses()) > SingleEmailAddressFieldByteLimit)
-        {
-            return MassEmailFailure("LIMIT_EXCEEDED", "The toAddresses field exceeds 4,000 bytes.");
-        }
-
-        if (AddressFieldUtf8Bytes(message?.getCcAddresses()) > SingleEmailAddressFieldByteLimit)
-        {
-            return MassEmailFailure("LIMIT_EXCEEDED", "The ccAddresses field exceeds 4,000 bytes.");
-        }
-
-        if (AddressFieldUtf8Bytes(message?.getBccAddresses()) > SingleEmailAddressFieldByteLimit)
-        {
-            return MassEmailFailure("LIMIT_EXCEEDED", "The bccAddresses field exceeds 4,000 bytes.");
-        }
-
+        foreach (var (label, list) in new[] { ("To Address", message.getToAddresses()), ("CC Address", message.getCcAddresses()), ("BCC Address", message.getBccAddresses()) })
+            if (AddressFieldUtf8Bytes(list) > SingleEmailAddressFieldByteLimit)
+                { var joined = string.Join("; ", list); return Failure("STRING_TOO_LONG", label + ": data value too large: " + (joined.Length > 1980 ? joined[..1977] + "..." : joined) + " (max length=" + SingleEmailAddressFieldByteLimit + ")"); }
         return null;
     }
 
@@ -1091,7 +1050,7 @@ public partial class Messaging
             {
                 return MassEmailFailure(
                     "INVALID_ID_FIELD",
-                    "targetObjectIds must be contacts, leads, or users.");
+                    "Only Users, Contacts, Leads, and Person objects are allowed for targetObjectIds.");
             }
 
             if (recipientType == null)
@@ -1266,7 +1225,7 @@ public partial class Messaging
             var whatId = i < whatIds.size() ? whatIds[i] : null;
             var rendered = templateId == null
                 ? new SingleEmailMessage()
-                : renderStoredEmailTemplate(templateId, whoId, whatId);
+                : RenderStored(templateId, whoId, whatId, false);
             rendered.setTargetObjectId(whoId);
             rendered.setWhatId(whatId);
             rendered.setSaveAsActivity(message.getSaveAsActivity());
@@ -1279,18 +1238,8 @@ public partial class Messaging
 
     private static SObject LoadEmailTemplate(ID templateId)
     {
-        if (templateId == null)
-        {
-            throw new QueryException("Email template id is required");
-        }
-
-        var template = SafeGetById(templateId);
-        if (template == null || !string.Equals(template.ApiName, "EmailTemplate", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new QueryException("List has no rows for assignment to SObject");
-        }
-
-        return template;
+        TemplateId(templateId?.ToString());
+        return SafeGetById(templateId) ?? throw new EmailTemplateRenderException("INVALID_CROSS_REFERENCE_KEY: invalid cross reference id ");
     }
 
     private static SObject LoadRecord(ID id) => SafeGetById(id);
@@ -1343,116 +1292,7 @@ public partial class Messaging
         return FormatMergeValue(value);
     }
 
-    private static string RenderMergeFields(string content, SObject who, SObject what)
-    {
-        if (string.IsNullOrEmpty(content))
-        {
-            return content ?? string.Empty;
-        }
-
-        return MergeFieldPattern.Replace(content, match =>
-        {
-            var expression = match.Groups[1].Value.Trim();
-            var comma = expression.IndexOf(',');
-            if (comma >= 0)
-            {
-                expression = expression.Substring(0, comma).Trim();
-            }
-
-            return ResolveMergeField(expression, who, what);
-        });
-    }
-
-    private static string ResolveMergeField(string expression, SObject who, SObject what)
-    {
-        if (string.IsNullOrWhiteSpace(expression))
-        {
-            return string.Empty;
-        }
-
-        var parts = expression.Split('.');
-        if (parts.Length == 0)
-        {
-            return string.Empty;
-        }
-
-        var root = parts[0];
-        SObject record = null;
-        var fieldStart = 1;
-        if (string.Equals(root, "recipient", StringComparison.OrdinalIgnoreCase))
-        {
-            record = who;
-        }
-        else if (string.Equals(root, "relatedTo", StringComparison.OrdinalIgnoreCase))
-        {
-            record = what;
-        }
-        else if (who != null && string.Equals(who.ApiName, root, StringComparison.OrdinalIgnoreCase))
-        {
-            record = who;
-        }
-        else if (what != null && string.Equals(what.ApiName, root, StringComparison.OrdinalIgnoreCase))
-        {
-            record = what;
-        }
-        else if (who != null)
-        {
-            record = who.getSObject(root);
-            fieldStart = 1;
-            if (record != null)
-            {
-                return FormatMergeValue(ReadPath(record, parts, fieldStart));
-            }
-        }
-
-        if (record == null && what != null)
-        {
-            record = what.getSObject(root);
-            if (record != null)
-            {
-                return FormatMergeValue(ReadPath(record, parts, 1));
-            }
-        }
-
-        if (record == null)
-        {
-            // Salesforce classic templates render unresolved merge fields as blank.
-            return string.Empty;
-        }
-
-        return FormatMergeValue(ReadPath(record, parts, fieldStart));
-    }
-
-    private static object ReadPath(SObject record, string[] parts, int start)
-    {
-        if (record == null)
-        {
-            return null;
-        }
-
-        if (start >= parts.Length)
-        {
-            return record.Peek("Name") ?? record.Id;
-        }
-
-        object current = record;
-        for (var i = start; i < parts.Length; i++)
-        {
-            if (current is not SObject currentRecord)
-            {
-                return null;
-            }
-
-            if (i == parts.Length - 1)
-            {
-                return currentRecord.Peek(parts[i]);
-            }
-
-            current = currentRecord.getSObject(parts[i]);
-        }
-
-        return current;
-    }
+    private static string RenderMergeFields(string content, SObject who, SObject what) => MergeClassic(content, who, what, null);
 
     private static string FormatMergeValue(object value)
     {

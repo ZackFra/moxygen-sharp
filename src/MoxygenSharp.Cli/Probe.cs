@@ -282,7 +282,7 @@ internal static class Probe
             builds++;
             var (ok, log) = compiler.Build(files.Keys.ToList(), dll);
             if (ok) return remaining;
-            if (Regex.IsMatch(log, @"CS(0029|0266|1503|0019|0034|0121|0172|0173|0023)\b"))
+            if (Regex.IsMatch(log, @"CS(0029|0266|1503|0019|0034|0121|0172|0173|0023|0020|0030)\b"))
             {
                 foreach (var c in remaining)
                 {
@@ -372,7 +372,7 @@ internal static class Probe
             if (csc != null)
             {
                 var rsp = Path.Combine(work, "csc.rsp");
-                var lines = new List<string> { "-nologo", "-noconfig", "-nostdlib+", "-target:library", "-langversion:13", "-debug-", "-warn:0", "-preferreduilang:en-US", $"-out:\"{dll}\"" };
+                var lines = new List<string> { "-nologo", "-noconfig", "-nostdlib+", "-target:library", "-langversion:13", "-debug:embedded", "-warn:0", "-preferreduilang:en-US", $"-out:\"{dll}\"" };
                 lines.AddRange(references.Select(r => $"-r:\"{r}\""));
                 lines.AddRange(files.Select(f => $"\"{f}\""));
                 File.WriteAllLines(rsp, lines);
@@ -489,6 +489,7 @@ internal static class Probe
                     catch (Exception ex)
                     {
                         var inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                        inner = Apex.System.Wide10MCompat.Reported(inner);
                         error = $"{method.Name}: {inner.GetType().Name}: {Flatten(Describe(inner))}";
                         break;
                     }

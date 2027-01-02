@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>PLab__c</fullName><label>PLab</label><type>Text</type><formula>P__r.Lab__c</formula><formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs></CustomField>

@@ -18,10 +18,11 @@ public static class OrderBySort
 
     public static void Run(List<SObject> rows, global::Moxygen.SObjectComparator comparator)
     {
-        if (ClassStubs.Any || rows.Count < 2 || rows.Any(r => r == null)) { rows.sort(comparator); return; }
+        if (ClassStubs.Any && ClassStubs.IsStub(comparator) || rows.Count < 2 || rows.Any(r => r == null)) { rows.sort(comparator); return; }
         var columns = comparator.fields.keySet().Select(f => comparator.fields.get(f)).ToArray();
         var descending = columns.Select(c => ApexEquals.Eq(c.get("order"), "desc")).ToArray();
         var nullFirst = columns.Select(c => ApexEquals.Eq(c.get("nullDir"), "first") ? 1 : -1).ToArray();
+        var ranks = columns.Select(c => c.get("relationshipName") is string rel && rel.Contains('.') ? null : Wide10BSort.Ranks(rows[0].ApiName, c.get("fieldApiName"))).ToArray();
         var objects = new global::Moxygen.ObjectComparator();
         var items = rows.Select(r => new Row { Record = r, Keys = new object[columns.Length] }).ToList();
 
@@ -44,7 +45,7 @@ public static class OrderBySort
                     result = dx.getTime().CompareTo(dy.getTime());
                 }
                 else if (x is Date ex && y is Date ey) result = ex.CompareTo(ey);
-                else if (x is string sx && y is string sy) result = string.Compare(sx, sy, global::System.StringComparison.OrdinalIgnoreCase);
+                else if (x is string sx && y is string sy) result = ranks[i] != null ? Wide10BSort.Compare(ranks[i], sx, sy) : Wide19BCollation.Compare(sx, sy);
                 else
                 {
                     if (ApexEquals.Eq(x, y)) continue;

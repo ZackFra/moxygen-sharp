@@ -8,16 +8,14 @@ public static partial class Assert
     public static void isInstanceOfType(object instance, Type expectedType) => isInstanceOfType(instance, expectedType, null);
     public static void isInstanceOfType(object instance, Type expectedType, string msg)
     {
-        if (!IsInstance(instance, expectedType)) throw new AssertException(msg ?? "Assertion Failed: " + Describe(instance) + " is not an instance of " + expectedType.getName());
+        if (!IsInstance(instance, expectedType)) throw Wide9MCompat.Suffixed("The provided object is not an instance of class " + expectedType.getName(), msg);
     }
 
     public static void isNotInstanceOfType(object instance, Type expectedType) => isNotInstanceOfType(instance, expectedType, null);
     public static void isNotInstanceOfType(object instance, Type expectedType, string msg)
     {
-        if (IsInstance(instance, expectedType)) throw new AssertException(msg ?? "Assertion Failed: " + Describe(instance) + " is an instance of " + expectedType.getName());
+        if (IsInstance(instance, expectedType)) throw Wide9MCompat.Suffixed("The provided object is an instance of class " + expectedType.getName(), msg);
     }
-
-    private static string Describe(object value) => value == null ? "null" : Apex.ApexSharp.Extensions.ApexCast.RuntimeTypeName(value);
 
     private static bool IsInstance(object instance, Type expected)
     {
@@ -49,34 +47,58 @@ public static partial class Crypto
     {
         var data = Bytes(input);
         var key = Bytes(privateKey);
-        return new Blob(Norm(algorithmName) switch
+        var name = Norm(algorithmName);
+        if (name.StartsWith("HMAC-")) name = "HMAC" + name[5..];
+        if (key.Length == 0 && name is "HMACSHA224" or "HMACMD5" or "HMACSHA1" or "HMACSHA256" or "HMACSHA384" or "HMACSHA512") throw new SecurityException("Empty key");
+        return new Blob(name switch
         {
             "HMACMD5" => HMACMD5.HashData(key, data),
             "HMACSHA1" => HMACSHA1.HashData(key, data),
+            "HMACSHA224" => Wide24DSha224.Mac(key, data),
             "HMACSHA256" => HMACSHA256.HashData(key, data),
             "HMACSHA384" => HMACSHA384.HashData(key, data),
             "HMACSHA512" => HMACSHA512.HashData(key, data),
-            _ => throw new SecurityException("Unrecognized crypto algorithm: " + algorithmName)
+            _ => throw new SecurityException("Algorithm " + algorithmName + " not available")
         });
     }
 
     public static bool verifyHMac(string algorithmName, Blob data, Blob privateKey, Blob macToVerify) =>
         CryptographicOperations.FixedTimeEquals(generateMac(algorithmName, data, privateKey).bytes(), Bytes(macToVerify));
 
+    private static int KeySize(string algorithm) => (algorithm ?? throw new NullPointerException("Argument cannot be null.")) switch
+    {
+        "AES128" or "AES128-CBC" => 16,
+        "AES192" or "AES192-CBC" => 24,
+        "AES256" or "AES256-CBC" or "AES256-GCM" => 32,
+        _ => throw new InvalidParameterValueException("Invalid algorithm '" + algorithm + "'. Must be one of: AES128, AES192, AES256, AES128-CBC, AES192-CBC, AES256-CBC, or AES256-GCM.")
+    };
+
+    private static byte[] CipherKey(string algorithm, Blob key)
+    {
+        var size = KeySize(algorithm);
+        if (Bytes(key).Length != size) throw new InvalidParameterValueException("Invalid private key. Must be " + size + " bytes.");
+        return key.bytes();
+    }
+
     private static Aes Cipher(string algorithm, Blob key, Blob iv)
     {
-        var size = Norm(algorithm) switch
-        {
-            "AES128" => 16,
-            "AES192" => 24,
-            "AES256" => 32,
-            _ => throw new SecurityException("Unrecognized crypto algorithm: " + algorithm)
-        };
-        if (Bytes(key).Length != size) throw new InvalidParameterValueException("Invalid private key. Must be " + size + " bytes.");
+        if (algorithm == "AES256-GCM") throw new InvalidParameterValueException("Not expecting a customer provided IV for encrypt/decrypt with AES/GCM.");
+        var bytes = CipherKey(algorithm, key);
         if (Bytes(iv).Length != 16) throw new InvalidParameterValueException("Invalid initialization vector. Must be 16 bytes.");
         var aes = Aes.Create();
-        aes.Key = key.bytes();
+        aes.Key = bytes;
         return aes;
+    }
+
+    private static byte[] DecryptCbc(Aes aes, byte[] data, byte[] iv)
+    {
+        if (data.Length == 0) return data;
+        if (data.Length % 16 != 0) throw new SecurityException("Input length must be multiple of 16 when decrypting with padded cipher");
+        try { return aes.DecryptCbc(data, iv); }
+        catch (CryptographicException ex)
+        {
+            throw new SecurityException("Given final block not properly padded. Such issues can arise if a bad key is used during decryption.", ex);
+        }
     }
 
     public static Blob encrypt(string algorithmName, Blob privateKey, Blob initializationVector, Blob clearText)
@@ -88,14 +110,49 @@ public static partial class Crypto
     public static Blob decrypt(string algorithmName, Blob privateKey, Blob initializationVector, Blob cipherText)
     {
         using var aes = Cipher(algorithmName, privateKey, initializationVector);
-        try
+        return new Blob(DecryptCbc(aes, Bytes(cipherText), initializationVector.bytes()));
+    }
+
+    public static Blob encryptWithManagedIV(string algorithm, Blob key, Blob data)
+    {
+        var secret = CipherKey(algorithm, key);
+        var clear = Bytes(data);
+        if (algorithm == "AES256-GCM")
         {
-            return new Blob(aes.DecryptCbc(Bytes(cipherText), initializationVector.bytes()));
+            // IV length, IV, ciphertext, then the 16-byte tag.
+            var output = new byte[29 + clear.Length];
+            output[0] = 12;
+            RandomNumberGenerator.Fill(output.AsSpan(1, 12));
+            using var gcm = new AesGcm(secret, 16);
+            gcm.Encrypt(output.AsSpan(1, 12), clear, output.AsSpan(13, clear.Length), output.AsSpan(13 + clear.Length));
+            return new Blob(output);
         }
-        catch (CryptographicException ex)
+
+        using var aes = Aes.Create();
+        aes.Key = secret;
+        var iv = RandomNumberGenerator.GetBytes(16);
+        return new Blob(iv.Concat(aes.EncryptCbc(clear, iv)).ToArray());
+    }
+
+    public static Blob decryptWithManagedIV(string algorithm, Blob key, Blob data)
+    {
+        var secret = CipherKey(algorithm, key);
+        var packed = Bytes(data);
+        if (algorithm == "AES256-GCM")
         {
-            throw new SecurityException("Given final block not properly padded", ex);
+            if (packed.Length < 13 || packed[0] != 12) throw new InvalidParameterValueException("Invalid initialization vector. Must be 12 bytes.");
+            if (packed.Length < 29) throw new SecurityException("data too short");
+            var clear = new byte[packed.Length - 29];
+            using var gcm = new AesGcm(secret, 16);
+            try { gcm.Decrypt(packed.AsSpan(1, 12), packed.AsSpan(13, clear.Length), packed.AsSpan(13 + clear.Length), clear); }
+            catch (CryptographicException ex) { throw new SecurityException("mac check in GCM failed", ex); }
+            return new Blob(clear);
         }
+
+        if (packed.Length < 16) throw new InvalidParameterValueException("Invalid initialization vector. Must be 16 bytes.");
+        using var aes = Aes.Create();
+        aes.Key = secret;
+        return new Blob(DecryptCbc(aes, packed[16..], packed[..16]));
     }
 
     private static (bool Ec, HashAlgorithmName Hash) Signature(string algorithm)
@@ -110,8 +167,14 @@ public static partial class Crypto
             case "ECDSA-SHA256": return (true, HashAlgorithmName.SHA256);
             case "ECDSA-SHA384": return (true, HashAlgorithmName.SHA384);
             case "ECDSA-SHA512": return (true, HashAlgorithmName.SHA512);
-            default: throw new SecurityException("Unrecognized crypto algorithm: " + algorithm);
+            default: throw new SecurityException("Unrecognized algorithm: " + algorithm);
         }
+    }
+
+    private static void LoadKey(Action load)
+    {
+        try { load(); }
+        catch (CryptographicException ex) { throw new SecurityException("Invalid Crypto Key", ex); }
     }
 
     private static T Guard<T>(Func<T> action)
@@ -130,12 +193,12 @@ public static partial class Crypto
             if (ec)
             {
                 using var ecdsa = ECDsa.Create();
-                ecdsa.ImportPkcs8PrivateKey(key, out _);
+                LoadKey(() => ecdsa.ImportPkcs8PrivateKey(key, out _));
                 return ecdsa.SignData(data, hash, DSASignatureFormat.Rfc3279DerSequence);
             }
 
             using var rsa = RSA.Create();
-            Wide6ACompat.ImportRsa(rsa, key);
+            LoadKey(() => Wide6ACompat.ImportRsa(rsa, key));
             return rsa.SignData(data, hash, RSASignaturePadding.Pkcs1);
         }));
     }
@@ -151,12 +214,12 @@ public static partial class Crypto
             if (ec)
             {
                 using var ecdsa = ECDsa.Create();
-                ecdsa.ImportSubjectPublicKeyInfo(key, out _);
+                LoadKey(() => ecdsa.ImportSubjectPublicKeyInfo(key, out _));
                 return ecdsa.VerifyData(input, sig, hash, DSASignatureFormat.Rfc3279DerSequence);
             }
 
             using var rsa = RSA.Create();
-            rsa.ImportSubjectPublicKeyInfo(key, out _);
+            LoadKey(() => rsa.ImportSubjectPublicKeyInfo(key, out _));
             return rsa.VerifyData(input, sig, hash, RSASignaturePadding.Pkcs1);
         });
     }
@@ -164,6 +227,7 @@ public static partial class Crypto
     // Local stand-in for org certificates: each developer name gets a stable key pair for the process.
     private static (RSA Rsa, ECDsa Ec) Certificate(string name, bool ec)
     {
+        if (name == null) throw new NullPointerException("Argument cannot be null.");
         if (string.IsNullOrWhiteSpace(name)) throw new SecurityException("No such certificate: " + name);
         return Certificates.GetOrAdd((ec ? "ec:" : "rsa:") + name, _ => ec ? (null, ECDsa.Create(ECCurve.NamedCurves.nistP256)) : (RSA.Create(2048), null));
     }
@@ -196,92 +260,91 @@ public static partial class Crypto
         if (ec) throw new SecurityException("Unrecognized crypto algorithm: " + algorithmName);
         if (node == null) throw new NullPointerException("Argument cannot be null.");
         var cert = Certificate(certDevName, false);
-        var element = node.RawElement;
-        var doc = element.OwnerDocument;
         var idValue = string.IsNullOrEmpty(idAttributeName) ? null : node.getAttribute(idAttributeName, null);
         const string dsig = "http://www.w3.org/2000/09/xmldsig#";
         var bits = hash.Name.Substring(3);
         var sigAlg = bits == "1" ? dsig + "rsa-sha1" : "http://www.w3.org/2001/04/xmldsig-more#rsa-sha" + bits;
         var digAlg = bits == "1" ? dsig + "sha1" : bits == "384" ? "http://www.w3.org/2001/04/xmldsig-more#sha384" : "http://www.w3.org/2001/04/xmlenc#sha" + bits;
-        var content = Encoding.UTF8.GetBytes(element.OuterXml);
+        var content = Encoding.UTF8.GetBytes(node.Serialize());
         var digest = Convert.ToBase64String(bits switch { "1" => SHA1.HashData(content), "256" => SHA256.HashData(content), "384" => SHA384.HashData(content), _ => SHA512.HashData(content) });
         var info = "<SignedInfo xmlns=\"" + dsig + "\"><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#\"></CanonicalizationMethod>" +
             "<SignatureMethod Algorithm=\"" + sigAlg + "\"></SignatureMethod><Reference URI=\"" + (idValue == null ? "" : "#" + global::System.Security.SecurityElement.Escape(idValue)) + "\">" +
             "<Transforms><Transform Algorithm=\"" + dsig + "enveloped-signature\"></Transform></Transforms><DigestMethod Algorithm=\"" + digAlg + "\"></DigestMethod>" +
             "<DigestValue>" + digest + "</DigestValue></Reference></SignedInfo>";
         var value = Convert.ToBase64String(cert.Rsa.SignData(Encoding.UTF8.GetBytes(info), hash, RSASignaturePadding.Pkcs1));
-        var holder = new global::System.Xml.XmlDocument();
-        holder.LoadXml("<Signature xmlns=\"" + dsig + "\">" + info + "<SignatureValue>" + value + "</SignatureValue></Signature>");
-        var imported = doc.ImportNode(holder.DocumentElement, true);
-        element.InsertBefore(imported, refChild?.RawElement);
-        return imported.OuterXml;
+        var signature = "<Signature xmlns=\"" + dsig + "\">" + info + "<SignatureValue>" + value + "</SignatureValue></Signature>";
+        var holder = new Dom.Document();
+        holder.load(signature);
+        node.insertBefore(holder.getRootElement(), refChild);
+        return signature;
     }
 }
 
-internal static class UrlCodec
+internal static partial class UrlCodec
 {
     private static Encoding Charset(string encoding)
     {
-        if (string.IsNullOrEmpty(encoding)) return Encoding.UTF8;
+        Wide9MCompat.Required(encoding);
+        if (encoding.Length == 0) throw new StringException("Encoding is not supported");
+        if (encoding.Equals("utf8", StringComparison.OrdinalIgnoreCase)) return Encoding.UTF8;
+        if (encoding.Equals("utf-16", StringComparison.OrdinalIgnoreCase) || encoding.Equals("utf16", StringComparison.OrdinalIgnoreCase)) return Encoding.BigEndianUnicode;
+        if (encoding.Equals("utf-32", StringComparison.OrdinalIgnoreCase) || encoding.Equals("utf-32be", StringComparison.OrdinalIgnoreCase)) return new UTF32Encoding(true, false);
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         try { return Encoding.GetEncoding(encoding); }
-        catch (ArgumentException) { throw new StringException("Unsupported encoding: " + encoding); }
+        catch (global::System.Exception e) when (e is ArgumentException or NotSupportedException) { throw new StringException("Encoding " + encoding + " is not supported"); }
     }
 
     // application/x-www-form-urlencoded, matching java.net.URLEncoder.
     public static string Encode(string input, string encoding)
     {
-        var sb = new StringBuilder();
-        foreach (var b in Charset(encoding).GetBytes(input ?? ""))
-        {
-            var c = (char)b;
-            if (char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '*' or '_') sb.Append(c);
-            else if (c == ' ') sb.Append('+');
-            else sb.Append('%').Append(b.ToString("X2"));
-        }
-
-        return sb.ToString();
+        Wide9MCompat.Required(input);
+        return Wide24DEncode(input, Charset(encoding), Wide24DMarked(encoding));
     }
 
     public static string Decode(string input, string encoding)
     {
+        Wide9MCompat.Required(input);
         var charset = Charset(encoding);
-        input ??= "";
         var sb = new StringBuilder();
         var bytes = new global::System.Collections.Generic.List<byte>();
         for (var i = 0; i < input.Length; i++)
         {
             var c = input[i];
-            if (c == '%' && i + 2 < input.Length && Uri.IsHexDigit(input[i + 1]) && Uri.IsHexDigit(input[i + 2]))
+            if (c == '%')
             {
+                if (i + 2 >= input.Length) throw new StringException("URLDecoder: Incomplete trailing escape (%) pattern");
+                for (var k = 0; k < 2; k++)
+                    if (!Uri.IsHexDigit(input[i + 1 + k]))
+                        throw new StringException($"URLDecoder: Illegal hex characters in escape (%) pattern - Error at index {k} in: \"{input.Substring(i + 1, 2)}\"");
                 bytes.Add((byte)((Uri.FromHex(input[i + 1]) << 4) | Uri.FromHex(input[i + 2])));
                 i += 2;
                 continue;
             }
 
-            if (bytes.Count > 0) { sb.Append(charset.GetString(bytes.ToArray())); bytes.Clear(); }
+            if (bytes.Count > 0) { sb.Append(Wide24DDecode(charset, bytes.ToArray(), Wide24DMarked(encoding))); bytes.Clear(); }
             sb.Append(c == '+' ? ' ' : c);
         }
 
-        if (bytes.Count > 0) sb.Append(charset.GetString(bytes.ToArray()));
+        if (bytes.Count > 0) sb.Append(Wide24DDecode(charset, bytes.ToArray(), Wide24DMarked(encoding)));
         return sb.ToString();
     }
 }
 
-public class Location
+public partial class Location
 {
     private readonly double? lat;
     private readonly double? lon;
 
     internal Location(double? latitude, double? longitude) { lat = latitude; lon = longitude; }
 
-    public static Location newInstance(double latitude, double longitude) => new(latitude, longitude);
-    public static Location newInstance(int latitude, int longitude) => new(latitude, longitude);
-    public static Location newInstance(decimal? latitude, decimal? longitude) => new((double)ApexBoxing.V(latitude), (double)ApexBoxing.V(longitude));
-    public static Location newInstance(decimal? latitude, decimal longitude) => new((double)ApexBoxing.V(latitude), (double)longitude);
-    public static Location newInstance(decimal latitude, decimal? longitude) => new((double)latitude, (double)ApexBoxing.V(longitude));
-    public static Location newInstance(decimal? latitude, double longitude) => new((double)ApexBoxing.V(latitude), longitude);
-    public static Location newInstance(double latitude, decimal? longitude) => new(latitude, (double)ApexBoxing.V(longitude));
-    public static Location newInstance(decimal latitude, decimal longitude) => new((double)latitude, (double)longitude);
+    public static Location newInstance(double latitude, double longitude) => Checked(latitude, longitude);
+    public static Location newInstance(int latitude, int longitude) => Checked(latitude, longitude);
+    public static Location newInstance(decimal? latitude, decimal? longitude) => Checked((double?)latitude, (double?)longitude);
+    public static Location newInstance(decimal? latitude, decimal longitude) => Checked((double?)latitude, (double)longitude);
+    public static Location newInstance(decimal latitude, decimal? longitude) => Checked((double)latitude, (double?)longitude);
+    public static Location newInstance(decimal? latitude, double longitude) => Checked((double?)latitude, longitude);
+    public static Location newInstance(double latitude, decimal? longitude) => Checked(latitude, (double?)longitude);
+    public static Location newInstance(decimal latitude, decimal longitude) => Checked((double)latitude, (double)longitude);
 
     internal static Location FromJson(Map<string, object> json)
     {
@@ -307,17 +370,11 @@ public class Location
     public double getLatitude() => latitude;
     public double getLongitude() => longitude;
 
-    public double getDistance(Location toLocation, string unit) => getDistance(this, toLocation, unit);
+    public double getDistance(Location toLocation, string unit) => getDistance(this, Wide9MCompat.Arg(toLocation, 1), Wide9MCompat.Arg(unit, 2));
 
     public static double getDistance(Location firstLocation, Location secondLocation, string unit)
     {
-        if (firstLocation == null || secondLocation == null) throw new NullPointerException("Argument cannot be null.");
-        var radius = (unit ?? "").ToLowerInvariant() switch
-        {
-            "mi" => 3958.7613,
-            "km" => 6371.0088,
-            _ => throw new InvalidParameterValueException("Invalid unit for getDistance: " + unit)
-        };
+        var radius = Radius(firstLocation, secondLocation, unit);
         const double rad = global::System.Math.PI / 180;
         var dLat = (secondLocation.latitude - firstLocation.latitude) * rad;
         var dLon = (secondLocation.longitude - firstLocation.longitude) * rad;
@@ -328,10 +385,10 @@ public class Location
 
     public override bool Equals(object obj) => obj is Location other && other.GetType() == GetType() && other.lat == lat && other.lon == lon;
     public override int GetHashCode() => HashCode.Combine(lat, lon);
-    public override string ToString() => $"System.Location[getLatitude={DoubleFormat.Format(latitude)};getLongitude={DoubleFormat.Format(longitude)};]";
+    public override string ToString() => $"System.Location[getLatitude={Coord(lat)};getLongitude={Coord(lon)};]";
 }
 
-public class Address : Location
+public partial class Address : Location
 {
     private readonly string streetValue, cityValue, stateValue, postalValue, countryValue, stateCodeValue, countryCodeValue, accuracyValue;
 
@@ -377,6 +434,7 @@ public class Address : Location
     public static Address FromRecord(SObject record, string prefix)
     {
         if (record == null) return null;
+        if (record.W23BAddressRead(prefix, out var read)) return read;
         if (record.GetStoredField(prefix + "Address") is Map<string, object> json)
         {
             var parts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
@@ -419,5 +477,4 @@ public class Address : Location
 
     public override bool Equals(object obj) => base.Equals(obj) && obj.ToString() == ToString();
     public override int GetHashCode() => ToString().GetHashCode();
-    public override string ToString() => string.Join(", ", new[] { streetValue, cityValue, stateValue, postalValue, countryValue }.Where(p => p != null));
 }

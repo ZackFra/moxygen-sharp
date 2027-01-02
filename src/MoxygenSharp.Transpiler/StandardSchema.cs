@@ -4,7 +4,7 @@ namespace MoxygenSharp.Transpiler;
 
 // Compile-time view of the runtime's standard object catalog, read from the
 // embedded SchemaCatalog source.
-internal static class StandardSchema
+internal static partial class StandardSchema
 {
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, (string Type, string Relationship, string Target)> Fields = new(StringComparer.OrdinalIgnoreCase);
@@ -26,6 +26,8 @@ internal static class StandardSchema
             var name = match.Groups[2].Value;
             var relationship = match.Groups[4].Success ? match.Groups[4].Value : null;
             var target = match.Groups[5].Success ? match.Groups[5].Value : null;
+            Remember(owner, name);
+            Remember(owner, relationship);
             Fields.TryAdd(owner + "." + name, (match.Groups[3].Value, relationship, target));
             if (relationship != null && !target.Contains(','))
             {

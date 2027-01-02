@@ -6,6 +6,7 @@ private class CoverageFormulaGlobalTest {
         record.Name = 'Globals';
         insert record;
 
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual(UserInfo.getFirstName(), record.UserFirstName__c, 'in-memory user first name');
         Assert.areEqual(Label.CoverageGreeting, record.LabelGreeting__c, 'in-memory custom label');
 
@@ -28,6 +29,7 @@ private class CoverageFormulaGlobalTest {
         insert record;
 
         Assert.areEqual(Label.CoverageGreeting, Label.c.CoverageGreeting, 'apex default namespace label');
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual(Label.CoverageGreeting, record.LabelNamespaceGreeting__c, 'in-memory namespaced label');
 
         CoverageFormula__c found = [SELECT LabelNamespaceGreeting__c, LowerLabelNamespaceGreeting__c, OtherNamespaceLabel__c FROM CoverageFormula__c WHERE Id = :record.Id];
@@ -48,6 +50,7 @@ private class CoverageFormulaGlobalTest {
         Id roleId = UserInfo.getUserRoleId();
         UserRole role = [SELECT Id, Name FROM UserRole WHERE Id = :roleId LIMIT 1];
 
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual(org.Name, record.OrgName__c, 'in-memory organization name');
         Assert.areEqual(profile.Name, record.ProfileName__c, 'in-memory profile name');
         Assert.areEqual(role.Name, record.UserRoleName__c, 'in-memory user role name');
@@ -85,10 +88,13 @@ private class CoverageFormulaGlobalTest {
         Assert.areEqual(Date.today(), found.TodayDate__c, 'today matches the runtime date');
         Assert.areEqual(Date.today().addDays(1), found.TomorrowDate__c, 'today plus one day');
         Assert.areEqual(Date.today(), found.LowerTodayDate__c, 'lowercase today');
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual(Date.today(), record.TodayDate__c, 'in-memory today');
         Assert.isNotNull(nowStamp, 'now is present');
-        Assert.isTrue(nowStamp >= before && nowStamp <= after, 'now matches the runtime datetime');
-        Assert.isTrue(lowerNowStamp >= before && lowerNowStamp <= after, 'lowercase now matches the runtime datetime');
+        // Queried formula datetimes come back in whole seconds.
+        Datetime floor = Datetime.newInstance(before.getTime() - before.millisecond());
+        Assert.isTrue(nowStamp >= floor && nowStamp <= after, 'now matches the runtime datetime');
+        Assert.isTrue(lowerNowStamp >= floor && lowerNowStamp <= after, 'lowercase now matches the runtime datetime');
         Assert.isNotNull(timeNow, 'timenow is present');
         Assert.isTrue(timeNow >= before.timeGmt() && timeNow <= after.timeGmt() || before.timeGmt() > after.timeGmt(), 'timenow matches the runtime GMT time');
         Assert.isTrue(lowerTimeNow >= before.timeGmt() && lowerTimeNow <= after.timeGmt() || before.timeGmt() > after.timeGmt(), 'lowercase timenow matches the runtime GMT time');
@@ -100,6 +106,7 @@ private class CoverageFormulaGlobalTest {
         CoverageFormula__c blank = new CoverageFormula__c();
         blank.Name = 'Setup Blank';
         insert blank;
+        Formula.recalculateFormulas(new List<SObject>{ blank });
         Assert.areEqual(null, blank.SetupFlag__c, 'missing hierarchy setting stays blank');
 
         CoverageSetting__c setting = new CoverageSetting__c();
@@ -111,6 +118,7 @@ private class CoverageFormulaGlobalTest {
         record.Name = 'Setup';
         insert record;
 
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual('On', record.SetupFlag__c, 'in-memory hierarchy setting flag');
         Assert.areEqual(CoverageSetting__c.getInstance().Flag__c, record.SetupFlag__c, 'setup matches stored custom setting');
 
@@ -142,6 +150,7 @@ private class CoverageFormulaGlobalTest {
         record.Name = 'Setup Ignore';
         insert record;
 
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual(null, record.SetupInvoiceName__c, 'in-memory setup ignores an ordinary custom object');
         Assert.areEqual(null, record.SetupListValue__c, 'in-memory setup ignores a list custom setting');
 
@@ -162,6 +171,7 @@ private class CoverageFormulaGlobalTest {
         Datetime origin = Datetime.newInstanceGmt(1900, 1, 1, 0, 0, 0);
         String partnerUrl = 'https://local.moxygen.sharp/services/Soap/u/9.0/' + UserInfo.getOrganizationId();
 
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual(origin, record.OriginDateTime__c, 'in-memory origin datetime');
         Assert.areEqual(UserInfo.getSessionId(), record.ApiSessionId__c, 'in-memory session id');
         Assert.areEqual(false, record.PermissionMissing__c, 'in-memory missing custom permission is false');

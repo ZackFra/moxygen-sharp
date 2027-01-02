@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Apex.System;
 
 // Evaluates aliased FORMAT() and toLabel() in the select list of record queries.
-public static class SoqlFormat
+public static partial class SoqlFormat
 {
     private static readonly Regex Call = new(@"^(?<fn>FORMAT|TOLABEL)\s*\(\s*(?<path>[A-Za-z_][\w.]*)\s*\)\s*(?<alias>[A-Za-z_]\w*)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");
@@ -47,7 +47,7 @@ public static class SoqlFormat
         {
             var stored = SoqlCompat.Stored(row.Id) ?? row;
             var values = calls.Select(c => c.Label ? Label(SoqlCompat.Describe(shape.From, c.Path, out _), SoqlCompat.Read(stored, c.Path)) : Format(SoqlCompat.Read(stored, c.Path))).ToList();
-            for (var i = 0; i < calls.Count; i++) if (calls[i].Inline) row.PutFormatted(calls[i].Target, values[i]); else row.PutInternal(calls[i].Target, values[i]);
+            for (var i = 0; i < calls.Count; i++) if (calls[i].Inline) row.PutFormatted(calls[i].Target, values[i]); else { row.PutInternal(calls[i].Target, values[i]); if (values[i] == null && calls[i].Label && !SoqlCompat.Same(calls[i].Target, calls[i].Path)) Wide12BColumns.Hide(ref row.Columns, calls[i].Target); }
         }
         return rows;
     }
@@ -63,7 +63,7 @@ public static class SoqlFormat
     {
         null => null,
         Date d => OrgCCompat.DateText(d),
-        Datetime t => t.format(),
+        Datetime t => Wide14MCompat.DatetimeText(t),
         _ when SoqlCompat.IsNumber(value) => SoqlCompat.Number(value).ToString("#,##0.##########", Us),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)
     };

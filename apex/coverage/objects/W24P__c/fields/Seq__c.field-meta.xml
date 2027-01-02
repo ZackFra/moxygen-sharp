@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Seq__c</fullName><label>Seq</label><type>AutoNumber</type><displayFormat>Q-{0000}</displayFormat><startingNumber>10</startingNumber><externalId>true</externalId></CustomField>

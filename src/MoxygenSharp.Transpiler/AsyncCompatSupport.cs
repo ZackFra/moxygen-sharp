@@ -126,9 +126,18 @@ internal static class AsyncCompatSupport
     // Embeds static resources so Test.loadData finds them wherever the assembly runs.
     public static string EmitResources(IEnumerable<string> roots, IEnumerable<string> sources)
     {
-        if (!sources.Any(s => s.Contains("loadData", StringComparison.OrdinalIgnoreCase))) return null;
         var calls = new StringBuilder();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var load = sources.Any(s => s.Contains("loadData", StringComparison.OrdinalIgnoreCase));
+        if (sources.Any(s => s.Contains("forResource", StringComparison.OrdinalIgnoreCase)))
+            foreach (var folder in roots.Where(Directory.Exists).SelectMany(r => Directory.EnumerateDirectories(r, "staticresources", SearchOption.AllDirectories)))
+                foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
+                {
+                    var leaf = Path.GetFileName(entry);
+                    var resource = leaf.EndsWith(".resource-meta.xml") ? leaf[..^18] : Directory.Exists(entry) ? leaf : Path.GetFileNameWithoutExtension(entry);
+                    calls.AppendLine($"        Wide17CCompat.RegisterResource({DescribeMetadataSupport.Literal(resource)});");
+                }
+        if (load)
         foreach (var root in roots.Where(Directory.Exists))
         {
             foreach (var folder in Directory.EnumerateDirectories(root, "staticresources", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
@@ -137,6 +146,7 @@ internal static class AsyncCompatSupport
                 {
                     var ext = Path.GetExtension(file).ToLowerInvariant();
                     var name = Path.GetFileNameWithoutExtension(file);
+                    if (ext is not (".csv" or ".resource" or ".txt" or "")) calls.Append(Wide23DSupport.RefusedResource(file, name, ext));
                     if (ext is not (".csv" or ".resource" or ".txt" or "") || new FileInfo(file).Length > 5_000_000 || !seen.Add(name)) continue;
                     var data = Convert.ToBase64String(Encoding.UTF8.GetBytes(File.ReadAllText(file)));
                     calls.AppendLine($"        StaticDataLoader.Register(\"{name}\", global::System.Text.Encoding.UTF8.GetString(global::System.Convert.FromBase64String(\"{data}\")));");

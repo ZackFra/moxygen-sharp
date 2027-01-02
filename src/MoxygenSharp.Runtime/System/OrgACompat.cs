@@ -1,7 +1,7 @@
 namespace Apex.System;
 
 // Describe flags, defaults and picklists of common standard objects as a default org reports them.
-internal static class OrgACompat
+internal static partial class OrgACompat
 {
     [Flags]
     internal enum F
@@ -104,7 +104,7 @@ public partial class DescribeFieldResult
         {
             if (!orgLoaded)
             {
-                org = Metadata == null && AddressKind == 0 ? OrgACompat.Find(objectType?.ToString(), @field.Name) : null;
+                org = Metadata == null && AddressKind == 0 ? OrgACompat.Find(objectType?.ToString(), @field.Name) ?? Sized?.Core : null;
                 orgLoaded = true;
             }
             return org;
@@ -126,11 +126,11 @@ public partial class DescribeFieldResult
 
 public partial class DescribeSObjectResult
 {
-    private OrgACompat.Obj Org => customFlag ? null : OrgACompat.Object(objectName);
+    private OrgACompat.Obj Org => customFlag ? null : OrgACompat.Object(objectName) ?? Wide22BDescribe.Object(objectName)?.Core;
 }
 
 public partial class SObject
 {
     // Apex returns null from getSObjects when a subquery matched no rows.
-    public List<SObject> UserSObjects(string relationshipName) { CheckChildSelected(relationshipName); return getSObjects(relationshipName) is { Count: > 0 } rows ? rows : null; }
+    public List<SObject> UserSObjects(string relationshipName) { W24BCheckChildren(relationshipName); CheckChildSelected(relationshipName); return getSObjects(relationshipName) is { Count: > 0 } rows ? rows : null; }
 }

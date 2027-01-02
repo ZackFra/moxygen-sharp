@@ -201,6 +201,74 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - `Math.cbrt`, `Double.valueOf`, unicode regex folding, JSON number parsing, and `FormulaEval` division by zero follow the org. Async jobs from `@TestSetup` run at the end of setup.
 - Remaining gaps: `Datetime.now()` has whole-second precision, and flows lack screens and timed waits.
 
+## Coverage-17
+
+- `cursor/moxygen-coverage-17-3b68`: stricter assertions and platform API behavior checked against the org. Local coverage NUnit: 1,670. 3,059 of 3,072 default tests, 2,006 of 2,081 `wide3` tests (up from 1,979), 4,901 of 5,213 `wide4` tests (up from 4,797), and 6,314 of 6,562 `wide5` tests pass. 348 of 401 platform API probes match the org, up from 147.
+- Failed assertions can no longer be caught, compare strings case-sensitively, and use the org's messages. `String.join` and `String.valueOf` print booleans, doubles, and dates as the org does.
+- `Crypto` supports AES-CBC aliases and AES256-GCM. HTTP callouts, cursors, savepoints, `Test.setCreatedDate`, `PageReference`, and the Visualforce controllers follow the org's checks.
+- Async jobs keep their user, expired and namespaced permissions are honored, and numeric fields keep their precision. Event-triggered flows see `EventBus.TriggerContext`. Quote totals and syncing are approximated.
+- Life Sciences objects, `AppMenuItem`, and `ContentWorkspaceDoc` are available. `ContentDocumentLink` requires both ids, and `QueryLocator` rows reject reads of unqueried fields.
+- 192 of 213 language and standard library probes match the org, up from 149. `+=` on a null string writes `null`, dividing a Double by zero throws, `List.add(index, x)` requires an existing index, and adding or removing during iteration is fatal. `String.escapeSingleQuotes` escapes backslashes, and malformed JSON and regex errors use the org's wording.
+- `ContentNote` is backed by `ContentDocument` and `ContentVersion` records. Health Cloud Account fields appear when code uses them, and activity and attachment child relationships resolve. Service, campaign, feed, and email objects get org-observed defaults, derived fields, and integrity rules.
+- DML enforces more text lengths, rejects custom lookups to missing records, and blocks deleting accounts with cases or won opportunities. `Database.convertLead` counts as one DML statement. Picklist `ORDER BY` follows the defined order, and `FORMAT()` works over aggregates.
+- Muting permission sets work inside permission set groups, and permission inserts enforce dependency and duplicate rules. Collections created in Apex keep their declared type, so invalid narrowing casts fail. `UserRecordAccess` requires its filters.
+- `merge` keeps the master's fields and stores `MasterRecordId`. Deleting a parent clears self-lookups, and undelete restores them. Upsert by external id, `ROLLUP` and `CUBE` ordering, `TYPEOF`, date functions, and fixed SOSL results follow the org.
+- `Datetime.now()` has millisecond precision and saved values drop to whole seconds. Custom metadata fields omitted from a record take their defaults, and futures called from async jobs during `Test.stopTest()` stay queued.
+- 451 of 518 collection, access, and class probes match the org, up from 226. `Map.keySet()` is a live view, Minimum Access and Standard User follow the org's setup permissions, initializers run in source order, and `JSON.deserialize` rejects values read into `Object`.
+- `TYPEOF` returns `Name` rows from `ELSE`, `Birthdate` literals ignore the year, and an overall SOSL `LIMIT` is shared across objects. Triggers raise `SELF_REFERENCE_FROM_TRIGGER`, failed inserts clear Ids, and partial DML retries after before-trigger errors.
+- DML and triggers: `(Name)` casts on member chains, `Name` parents for Note and Attachment, org-matched validation of relationship references without an Id, per-type ordering in mixed DML, partial DML retries, stack frames in trigger exceptions, and before-trigger changes kept off the caller's record.
+- `scripts/check.sh golden` replays 3,648 recorded org results offline; `scripts/org-eval.py --record` adds more.
+- String escaping (HTML entities, ECMAScript, XML, octal Java escapes), `stripHtmlTags`, character index errors, strict `Date.parse`/`Datetime.parse`/`Date.valueOf`, and locale-style `Datetime.format()` and `formatLong()`, with the JDK format before API 45.0.
+- Async Apex: future and batch call restrictions, queueable chain depth and delays, `AsyncInfo`, batch chunking, per-phase limits and job status, cron validation, and scheduled jobs in tests. Formula `NOW()`/`TIMENOW()` clocks and custom metadata number scale.
+- Stack traces recover Apex line numbers. Partial DML retries after validation failures, auto-numbers roll back, callers see original values during after triggers, over-long text is refused before triggers, unknown owners fail, and trigger exceptions fail only their chunk in partial DML.
+- Subclass initializer order, per-object user-mode errors, User required fields, strict JSON coercion in user classes, exception traces and causes, null String arguments, regex replacement errors, and date rollover.
+- Java regex semantics for `Pattern` and `String.replaceAll`: ASCII `\w`/`\d`/`\s`, `\h`/`\v`/`\R`, ASCII-only `(?i)`, nested and intersected classes, Unicode properties, named group order, and Matcher errors. `SelectOption` setters and text, Id hash codes, and invalid email fields.
+- Golden replay runs in parallel, and `scripts/integrate.sh` applies a batch from another worktree.
+- `Dom`, `XmlStreamReader`, and `XmlStreamWriter` run on a dedicated parser that follows the org: whitespace and entity text nodes, dropped CDATA in `Dom`, `insertBefore` sharing nodes, generated `ns0` prefixes, split text events, and kXML and StAX error messages.
+- Subclass initializers run before `super()` arguments, negative Decimal scales are kept, and JSON truncation errors and top-level and collection coercion match the org.
+- Async job order in tests, refused callouts from jobs that disallow them, the flex queue, platform event retries and callbacks, `Test.invokeContinuationMethod`, and stricter mocks and stubs.
+- Trigger depth messages, `$RecordType` in validation rules, more formula functions and picklist handling, `recalculateFormulas` errors, and record type and dependent picklist enforcement.
+- `Blob` text and hash codes, `Messaging.sendEmail` validation and `EmailException` details, email message defaults and `toString()`, and formulas and formatting in email merge fields.
+- Custom field and object describe flags, geolocation describe, `Type` resolution and `newInstance`, platform cache validation, custom setting and custom metadata rules, and SOQL and DML limit counting.
+- `break` inside `switch` leaves the loop, operator expressions in `String.valueOf`, null handling in compound assignment and conditions, stricter numeric casts, value-based `Set<SObject>`, and more accurate stack traces.
+- `Limits.getHeapSize()` reports a growing estimate, the org URL uses a `.my.salesforce.com` host, and notification types from metadata carry their audit and channel fields.
+- Custom-object inserts keep defaults off the caller's record, formula fields read the value the record holds, and dynamic SOQL rejects invalid queries with org messages.
+- `ApexPages` messages and redirects, `StandardSetController` filters, REST headers, `Site` defaults, JWT and `UserManagement`, approval errors, `Test.loadData` validation, `stripInaccessible` copies, and locale date formatting.
+- Queried records list fields in select order with an implicit `Id` last, subquery rows carry their foreign key, unselected formulas stay hidden, the running user has its required fields, and `Page.Name` URLs are lowercase. `scripts/quick.sh` runs a few coverage test classes quickly.
+- User administration permissions: non-admins cannot edit other users, groups, or group members, users cannot deactivate themselves, and user-mode writes to permission sets and roles need the matching permission.
+- File access by ownership, links, and library membership, file validation and file types, API-version-gated fields, metadata-driven quick actions, stricter flow inputs, invocable actions, metadata deploys and search, ConnectApi equality, and time zone abbreviations and legacy ids.
+- Unset checkboxes read as false, SOQL rejects unknown relationships, unresolved binds, and ungroupable fields, `recalculateFormulas` fills unqueried formulas, and record text leaves out related records.
+- More standard record rules: date and number ranges, contract and order activation, required links on assets, roles, partners, and line items, standard prices before custom ones, email addresses and API names, month-end contract terms, and defaults such as `PushCount`.
+- SOQL: parents in collection initializers, unknown parent columns and dotted binds, empty addresses, `FIELDS(STANDARD)` order, field order of parents and deserialized records, semi-join and relationship limits, and Unicode `ORDER BY` collation.
+- Numbers: `Decimal.round` returns Long, overflow wrapping and saturation, `Math` domain and null errors, stricter parsing, cross-type `equals`, and `Decimal.hashCode`.
+- Security: permission dependencies, Modify All Data for non-admins, `stripInaccessible` over related records, `UserRecordAccess` limits, manual share validation, role hierarchy access, and secured query messages.
+- FormulaEval supports the functions Salesforce accepts there (BR, INITCAP, PI, TRUNC, UNIXTIMESTAMP, FROMUNIXTIME, trigonometry, DISTANCE, encodings and more), keeps decimal scale and surrounding whitespace, renders typed template values, and reports Salesforce's validation and evaluation errors.
+- `scripts/org-eval.py` accepts snippets that declare members, caches and records values that start with a bracket, and runs large cached batches in parallel.
+- SOQL and DML: unqueried fields on related rows, bind type checks, IN lists with null and date literals, UserRecordAccess relationships, FIELDS(STANDARD) gaps, campaign hierarchy costs, required fields, delete restrictions, cascades and undelete rules.
+- Strings, dates and collections: whitespace, case and null arguments, ICU-style String.format, date formatting and zone names, Double and NaN handling, collection hash codes, mixed numeric sorting and cross-type Map.equals.
+- Async Apex and events: AsyncOptions, job names, cron, async call limits, rollback of jobs, cursors and QueryLocator iterators, platform event DML and rollback in tests, and object-level permission dependencies.
+- Projects that declare `externalSharingModel` build again, and `EntityDefinition` reports the declared model.
+- A null `List<SObject>`, such as an empty `getSObjects` result, stays null when assigned to a typed list.
+- `without sharing` code can add versions to, update and delete other users' files, and adding a version to an invisible file reports the org's cross-reference error.
+- `scripts/org-eval.py` saves comparisons, reruns earlier mismatches, samples new matches to record and lists known gaps. `scripts/check.sh lean` skips the duplicate coverage run, and corpus reports show generated support code that failed to compile.
+- Describe metadata for 673 standard objects, 3,243 fields and 1,417 child relationships, more describe accessors, and org-matching record types and picklist labels.
+- DMLOptions, field truncation, assignment rule headers, upsert key validation, and the text and JSON forms of DML results follow the org.
+- SObject JSON deserialization coerces field values and raises the org's errors. Decimal equality in collections is scale-sensitive, and enum, safe-navigation and cast edge cases match the org.
+- Triggers: read-only trigger collections, more self-reference checks, validation before triggers run, addError rules, rollups after undelete, and bulk merge with rollback.
+- Test APIs: fixed search results, loadData validation and computed fields, runAs checks and more stub types. The flaky userChecks test is now deterministic.
+- Rows that break several rules report the error the org reports first, and more phone, fax and website fields enforce their length.
+- `scripts/org-eval.py --mask-ids` compares and records messages that quote record Ids.
+- DML validation errors follow the org's order, and more standard fields enforce their lengths.
+- SOQL, SOSL and address fields, casts, operators, JSON, uncatchable limit errors, callouts, cache, custom settings and custom metadata follow recorded org behavior.
+- SOQL, SOSL and address fields, casts, operators, JSON, uncatchable limit errors, callouts, cache, custom settings and custom metadata follow recorded org behavior.
+- A null Set bound in inline SOQL matches null values, dynamic SOQL rejects List<Object> binds, and empty collections work with date functions.
+- `scripts/org-eval.py --project` evaluates and records probes that use custom metadata, triggers and helper classes.
+- SObject put, isSet, putSObject, getSObject, clone and Formula.recalculateFormulas follow the org, and custom objects get more upsert, uniqueness and lookup checks.
+- System, Url, Crypto, EncodingUtil, Compression, BusinessHours and Messaging follow recorded org behavior, and inbound MIME email is parsed.
+- String.valueOf formats leftover and dynamic arguments like Apex, and inline COUNT() rejects OFFSET.
+- `scripts/corpus-pick.sh` reruns only projects whose source matches a pattern, and `scripts/corpus-known.txt` lists failures already investigated. `scripts/corpus-rebase.sh` folds newer results into a baseline, and `scripts/org-eval.py` accepts `--local`, `--brief`, and `MOXYGEN_ORG_CACHE`.
+- Remaining gaps: Decimal division keeps 28 digits where the org keeps 33. Formula `NOW()` stays at whole seconds. `FeatureManagement`, `Site`, `Network`, cache partitions, certificates, and approval locks are still approximations.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 80% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

@@ -4,7 +4,7 @@ private class CoverageEmailTemplateTest {
     static void renderStoredEmailTemplateMergesWhoAndWhat() {
         Account account = new Account(Name = 'Template Desk');
         insert account;
-        Contact contact = new Contact(FirstName = 'Ada', LastName = 'Lovelace', AccountId = account.Id);
+        Contact contact = new Contact(Email = 'person1@example.com', FirstName = 'Ada', LastName = 'Lovelace', AccountId = account.Id);
         insert contact;
         account = [SELECT Id, Name FROM Account WHERE Id = :account.Id];
         EmailTemplate template = insertTemplate(
@@ -82,7 +82,7 @@ private class CoverageEmailTemplateTest {
     static void sendEmailKeepsCallerSubjectAndBody() {
         Account account = new Account(Name = 'Keep Desk');
         insert account;
-        Contact contact = new Contact(FirstName = 'Alan', LastName = 'Turing', AccountId = account.Id);
+        Contact contact = new Contact(Email = 'person2@example.com', FirstName = 'Alan', LastName = 'Turing', AccountId = account.Id);
         insert contact;
         EmailTemplate template = insertTemplate(
             'Coverage Keep',
@@ -119,8 +119,8 @@ private class CoverageEmailTemplateTest {
             CloseDate = Date.today()
         );
         insert new List<Opportunity>{ firstDeal, secondDeal };
-        Contact first = new Contact(FirstName = 'Katherine', LastName = 'Johnson');
-        Contact second = new Contact(FirstName = 'Dorothy', LastName = 'Vaughan');
+        Contact first = new Contact(Email = 'person3@example.com', FirstName = 'Katherine', LastName = 'Johnson');
+        Contact second = new Contact(Email = 'person4@example.com', FirstName = 'Dorothy', LastName = 'Vaughan');
         insert new List<Contact>{ first, second };
         firstDeal = [SELECT Id, Name FROM Opportunity WHERE Id = :firstDeal.Id];
         secondDeal = [SELECT Id, Name FROM Opportunity WHERE Id = :secondDeal.Id];
@@ -163,6 +163,7 @@ private class CoverageEmailTemplateTest {
         EmailTemplate template = new EmailTemplate(
             Name = name,
             DeveloperName = developerName,
+            FolderId = UserInfo.getUserId(),
             Subject = subject,
             Body = body
         );

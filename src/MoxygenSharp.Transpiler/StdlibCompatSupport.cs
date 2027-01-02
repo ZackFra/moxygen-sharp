@@ -68,6 +68,7 @@ internal static class StdlibCompatSupport
             if (!Regex.IsMatch(name, @"^\w+$")) continue;
             var isDefault = root.Elements().Any(e => e.Name.LocalName == "isDefaultPartition" && e.Value.Trim() == "true");
             calls.AppendLine($"        Cache.RegisterPartition(\"local.{name}\", {(isDefault ? "true" : "false")});");
+            calls.Append(Wide23DSupport.DisabledCache(root, name));
         }
 
         if (calls.Length == 0) return null;

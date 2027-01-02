@@ -76,7 +76,7 @@ public partial class Messaging
         public string emailPriority { get; set; } = "Normal";
         public void setSubject(string value) => subject = value;
         public string getSubject() => subject;
-        public void setEmailPriority(string value) => emailPriority = value;
+        public void setEmailPriority(string value) => emailPriority = Choice(value, "emailPriority", "Highest", "High", "Normal", "Low", "Lowest");
         public string getEmailPriority() => emailPriority;
     }
 }
@@ -166,6 +166,7 @@ public static partial class SecurityRuntime
             if (Stored(id) != null) continue;
             var added = new Apex.SObjects.Profile { Id = id, Name = name, DeveloperName = name.Replace(' ', '_') };
             added.put("UserType", "Standard");
+            LicenseNamedProfile(added);
             LocalDatabase.StoreHandler(added);
             emitProfile(StandardDefinition(name), id);
         }
@@ -228,6 +229,7 @@ public static partial class SharingRuntime
     // Every role owns a group of type Role.
     public static void FillRoleGroups(string query)
     {
+        FillSubordinateGroups(query);
         if (query == null || query.IndexOf("RelatedId", StringComparison.OrdinalIgnoreCase) < 0 || query.IndexOf("Group", StringComparison.OrdinalIgnoreCase) < 0) return;
         var roles = CorpusApiRuntime.All("UserRole").ToArray();
         if (roles.Length == 0) return;
@@ -237,7 +239,7 @@ public static partial class SharingRuntime
         {
             if (have.Contains(role.Id)) continue;
             while (SecurityRuntime.Stored(ID.valueOf("00GSYS" + n.ToString("000000000"))) != null) n++;
-            Seed("Group", "00GSYS" + n.ToString("000000000"), ("Type", "Role"), ("DeveloperName", Str(role, "DeveloperName")), ("Name", Str(role, "Name")), ("RelatedId", role.Id));
+            Seed("Group", "00GSYS" + n.ToString("000000000"), ("Type", "Role"), ("DeveloperName", Str(role, "DeveloperName")), ("RelatedId", role.Id), ("DoesIncludeBosses", true));
         }
     }
 }

@@ -454,7 +454,7 @@ public static partial class NamedCredentials
         if (requestBody == null) throw new ConnectApiException("requestBody is required.");
         return new OAuthCredentialAuthUrl
         {
-            authenticationUrl = "https://moxygen-sharp.local/services/auth/xds/" + requestBody.externalCredential,
+            authenticationUrl = "https://moxygen-sharp.my.salesforce.com/services/auth/xds/" + requestBody.externalCredential,
             externalCredential = requestBody.externalCredential,
             principalName = requestBody.principalName,
             principalType = requestBody.principalType

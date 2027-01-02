@@ -88,7 +88,7 @@ public static partial class Metadata
 
     public abstract class MetadataComponent { public string FullName { get => fullName; set => fullName = value; } public string fullName { get; set; } }
 
-    public class CustomMetadata : MetadataComponent
+    public partial class CustomMetadata : MetadataComponent
     {
         public string Label { get => label; set => label = value; }
         public string label { get; set; }
@@ -97,7 +97,7 @@ public static partial class Metadata
         public List<CustomMetadataValue> values { get; set; } = new();
     }
 
-    public class CustomMetadataValue { public string Field { get => @field; set => @field = value; } public object Value { get => value; set => this.value = value; } public string field { get; set; } public object value { get; set; } }
+    public partial class CustomMetadataValue { public string Field { get => @field; set => @field = value; } public object Value { get => value; set => this.value = value; } public string field { get; set; } public object value { get; set; } }
 
     public class Layout : MetadataComponent
     {
@@ -162,13 +162,13 @@ public static partial class Metadata
         public SortOrder sortOrder { get; set; }
     }
 
-    public class DeployContainer
+    public partial class DeployContainer
     {
         private readonly List<MetadataComponent> items = new();
-        public void addMetadata(MetadataComponent md) => items.add(md);
-        public List<MetadataComponent> getMetadata() => new(items);
+        public void addMetadata(MetadataComponent md) => Add(md);
+        public List<MetadataComponent> getMetadata() => View();
         public bool removeMetadata(MetadataComponent md) => items.Remove(md);
-        public bool removeMetadataByFullName(string fullName) => items.RemoveAll(i => i.fullName == fullName) > 0;
+        public bool removeMetadataByFullName(string fullName) => fullName != null && items.RemoveAll(i => i.fullName == fullName) > 0;
     }
 
     public class DeployResult
@@ -226,16 +226,18 @@ public static partial class Metadata
 
     public class DeployCallbackContext { public virtual ID getCallbackJobId() => null; }
 
-    public static class Operations
+    public static partial class Operations
     {
         public static ID enqueueDeployment(DeployContainer container, DeployCallback callback) =>
-            throw new AsyncException("Metadata cannot be deployed from within a test");
+            throw (container == null ? new NullPointerException("Deploy container is null") : new AsyncException("Metadata cannot be deployed from within a test"));
 
         public static List<MetadataComponent> retrieve(MetadataType type, List<string> fullNames)
         {
+            if (fullNames == null || fullNames.Count == 0) throw Missing(type.ToString());
             var found = new List<MetadataComponent>();
             foreach (var name in fullNames)
             {
+                if (name == null) continue;
                 if (type == MetadataType.Layout)
                 {
                     var entry = SetupMetadata.Of("Layout").FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -243,14 +245,7 @@ public static partial class Metadata
                 }
                 else
                 {
-                    var parts = name.Split('.');
-                    if (parts.Length != 2 || !SchemaCatalog.Contains(parts[0] + "__mdt")) continue;
-                    var row = ConfigCompat.FindMetadata<SObject>(parts[0] + "__mdt", parts[1]);
-                    if (row == null) continue;
-                    var md = new CustomMetadata { fullName = name, label = row.get("MasterLabel") as string };
-                    foreach (var pair in row.getPopulatedFieldsAsMap())
-                        if (pair.Key.EndsWith("__c", StringComparison.OrdinalIgnoreCase)) md.values.add(new CustomMetadataValue { field = pair.Key, value = pair.Value });
-                    found.add(md);
+                    if (ReadCustom(name) is { } md) found.add(md);
                 }
             }
             return found;

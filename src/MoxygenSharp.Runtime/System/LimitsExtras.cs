@@ -26,12 +26,12 @@ public static partial class Limits
     // Retired describe and script limits that Apex still accepts.
     public static int getFieldsDescribes() => 0;
     public static int getLimitFieldsDescribes() => 100;
-    public static int getRunAs() => 0;
-    public static int getLimitRunAs() => 20;
-    public static int getSavepoints() => 0;
-    public static int getLimitSavepoints() => 20;
-    public static int getSavepointRollbacks() => 0;
-    public static int getLimitSavepointRollbacks() => 20;
+    public static int getRunAs() => dmlStatements;
+    public static int getLimitRunAs() => 150;
+    public static int getSavepoints() => dmlStatements;
+    public static int getLimitSavepoints() => 150;
+    public static int getSavepointRollbacks() => dmlStatements;
+    public static int getLimitSavepointRollbacks() => 150;
     public static int getScriptStatements() => 0;
     public static int getLimitScriptStatements() => 200000;
 }

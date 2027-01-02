@@ -17,7 +17,7 @@ public partial class AggregateResult
 
 // Evaluates aggregate SOQL, including ROLLUP, CUBE, and GROUPING(), over the
 // rows the Moxygen engine returns for the query's WHERE clause.
-public static class SoqlAggregate
+public static partial class SoqlAggregate
 {
     private static readonly HashSet<string> Aggregates = new() { "count", "count_distinct", "sum", "avg", "min", "max", "grouping" };
     private static readonly HashSet<string> DateFunctions = new()
@@ -31,10 +31,11 @@ public static class SoqlAggregate
 
     private sealed class Unsupported : global::System.Exception { }
 
-    private sealed class Expr
+    private sealed partial class Expr
     {
         public string Fn, Path, Alias, Name;
         public Expr Arg;
+        public bool Formatted;
         public DescribeFieldResult Field;
         public string Key => Fn == null ? Path.ToLowerInvariant() : Fn + "(" + Arg?.Key + ")";
         public bool IsAggregate => Fn != null && Aggregates.Contains(Fn);
@@ -85,9 +86,11 @@ public static class SoqlAggregate
         }
         e.Fn = m.Groups["fn"].Value.ToLowerInvariant();
         var arg = m.Groups["arg"].Value.Trim();
-        if (e.Fn == "tolabel")
+        if (e.Fn is "tolabel" or "format")
         {
             var inner = ParseExpr(plan, arg, false);
+            inner.Formatted = e.Fn == "format";
+            inner.Labeled = e.Fn == "tolabel" && e.Alias != null;
             inner.Alias = e.Alias;
             return inner;
         }
@@ -101,7 +104,10 @@ public static class SoqlAggregate
         if (e.Arg.IsAggregate || (e.Arg.Fn != null && e.Fn != "grouping")) throw new Unsupported();
         e.Field = e.Arg.Field;
         if (e.Fn is "sum" or "avg" && e.Field.getType() is not (DisplayType.INTEGER or DisplayType.DOUBLE or DisplayType.CURRENCY or DisplayType.PERCENT or DisplayType.LONG))
+        {
+            CheckSummable(e.Fn, e.Arg);
             throw new Unsupported();
+        }
         return e;
     }
 
@@ -147,7 +153,7 @@ public static class SoqlAggregate
                 if (!m.Success) throw new Unsupported();
                 var key = ParseExpr(plan, m.Groups["expr"].Value, false);
                 var desc = SoqlCompat.Same(m.Groups["dir"].Value, "DESC");
-                order.Add((key, desc, SoqlCompat.Same(m.Groups["nulls"].Value, "LAST") || desc && key.Fn == null && plan.Mode == null && OrgACompat.NullsLastDescending(key.Field)));
+                order.Add((key, desc, key.Fn == null && plan.Mode == null && OrgACompat.NullsLastDescending(key.Field) ? desc : SoqlCompat.Same(m.Groups["nulls"].Value, "LAST")));
             }
         }
 
@@ -166,11 +172,12 @@ public static class SoqlAggregate
         if (shape.Has("WHERE")) fetch.Append(" WHERE ").Append(shape.Get("WHERE"));
         var rows = SoqlCompat.Fetch(fetch.ToString(), plan.Binds) ?? new List<SObject>();
 
-        IEnumerable<Group> groups = Build(plan, rows);
+        IEnumerable<Group> groups = Arrange(plan, Build(plan, rows));
         if (having != null) groups = groups.Where(having).ToList();
         if (order.Count > 0)
         {
             var sorted = groups.Select(g => (Group: g, Values: order.Select(o => Value(plan, g, o.Expr)).ToArray())).ToList();
+            var ranks = order.Select(o => RanksOf(o.Expr)).ToArray();
             var comparer = Comparer<(Group Group, object[] Values)>.Create((a, b) =>
             {
                 for (var i = 0; i < order.Count; i++)
@@ -179,7 +186,7 @@ public static class SoqlAggregate
                     if (x == null && y == null) continue;
                     if (x == null) return order[i].NullsLast ? 1 : -1;
                     if (y == null) return order[i].NullsLast ? -1 : 1;
-                    var c = SoqlCompat.Compare(x, y);
+                    var c = CompareBy(ranks[i], x, y);
                     if (c != 0) return order[i].Desc ? -c : c;
                 }
                 return 0;
@@ -193,7 +200,8 @@ public static class SoqlAggregate
         foreach (var g in groups)
         {
             var result = new AggregateResult { Complete = true };
-            foreach (var e in plan.Selected) result.put(e.Alias, e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : Value(plan, g, e));
+            foreach (var e in plan.Selected) result.put(e.Alias, e.Formatted ? SoqlFormat.Aggregate(e.Fn, e.Field, Value(plan, g, e)) : e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : W23BExtremum(e, Value(plan, g, e)));
+            foreach (var e in plan.Selected) NoteColumn(result, e);
             results.Add(result);
         }
         return results;
@@ -213,7 +221,7 @@ public static class SoqlAggregate
             return groups;
         }
 
-        var keyed = rows.Select(r => (Row: r, Keys: plan.Keys.Select(k => Read(r, k)).ToArray())).ToList();
+        var keyed = rows.Select(r => (Row: r, Keys: plan.Keys.Select(k => GroupKey(r, k)).ToArray())).ToList();
         var masks = new List<int>();
         if (plan.Mode == "ROLLUP") for (var keep = n; keep >= 0; keep--) masks.Add((1 << keep) - 1);
         else if (plan.Mode == "CUBE")
@@ -248,7 +256,7 @@ public static class SoqlAggregate
         if (e.Fn != null)
         {
             var inner = Read(row, e.Arg);
-            return inner == null ? null : SoqlCompat.DateFunction(e.Fn, inner);
+            return inner == null ? null : Wide11BSoql.DateFunction(e.Fn, inner);
         }
         if (e.Path.Contains('.')) return SoqlCompat.Read(SoqlCompat.Stored(row.Id) ?? row, e.Path);
         return row.get(e.Name) ?? (row.isSet(e.Name) ? null : SoqlCompat.Stored(row.Id)?.get(e.Name));
@@ -273,9 +281,10 @@ public static class SoqlAggregate
             case "avg": return values.Count == 0 ? null : values.Sum(SoqlCompat.Number) / values.Count;
         }
         object best = null;
+        var ranks = values.Count > 1 ? RanksOf(e) : null;
         foreach (var v in values)
         {
-            if (best == null || (e.Fn == "max" ? SoqlCompat.Compare(v, best) > 0 : SoqlCompat.Compare(v, best) < 0)) best = v;
+            if (best == null || (e.Fn == "max" ? CompareBy(ranks, v, best) > 0 : CompareBy(ranks, v, best) < 0)) best = v;
         }
         return best != null && SoqlCompat.IsNumber(best) ? SoqlCompat.Number(best) : best;
     }

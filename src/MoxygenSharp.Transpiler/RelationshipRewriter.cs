@@ -83,6 +83,7 @@ internal sealed partial class StandardFieldRewriter
         var rewriter = new StandardFieldRewriter(new(), new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase), known);
         foreach (var pair in StandardRels) rewriter.rels[pair.Key] = new Dictionary<string, Rel>(pair.Value, StringComparer.OrdinalIgnoreCase);
         rewriter.AddCatalogRels();
+        foreach (var owner in new[] { "Note", "Attachment" }) Bucket(rewriter.rels, owner, StringComparer.OrdinalIgnoreCase)["Parent"] = new Rel("Parent", "Name", false);
 
         string TypeOf(string reference)
         {

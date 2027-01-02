@@ -18,6 +18,7 @@ public partial class List<T> : IJobCopyable
         var copy = this is QueryRows rows ? (List<T>)(object)new QueryRows { QueriedType = rows.QueriedType }
             : this is QueryList<T> query ? new QueryList<T> { Strict = query.Strict } : new List<T>();
         copy.Untyped = Untyped;
+        copy.Declared = Declared;
         copy.OpaqueSearch = OpaqueSearch;
         return copy;
     }
@@ -41,7 +42,7 @@ public partial class Set<T> : IJobCopyable
 
 public partial class Map<TKey, TValue> : IJobCopyable
 {
-    object IJobCopyable.EmptyCopy() => new Map<TKey, TValue>(Comparer) { TypedValues = TypedValues };
+    object IJobCopyable.EmptyCopy() => new Map<TKey, TValue>(Comparer) { TypedValues = TypedValues, Declared = Declared };
 
     void IJobCopyable.FillCopy(object source, Func<object, object> copy)
     {
@@ -293,7 +294,7 @@ public static class Wide6DCompat
     // new Set<T>(null) fails in Apex.
     internal static IEnumerable<T> SetSource<T>(IEnumerable<T> items)
     {
-        if (items != null) return items;
+        if (items != null) return typeof(T) == typeof(ID) && items is List<T> ids ? Wide23CCompat.Copied(ids) : items;
         foreach (var frame in new global::System.Diagnostics.StackTrace(1, false).GetFrames())
         {
             var method = frame.GetMethod();
@@ -319,7 +320,7 @@ public static class Wide6DCompat
     internal static SObjectType TypeOf(ID id)
     {
         // CaseComment Ids have no Apex type.
-        if (id.to15().StartsWith("00a", StringComparison.Ordinal)) throw new SObjectException("Cannot locate Apex Type for ID: " + id);
+        if (id.to15().Length == 0 || id.to15().StartsWith("00a", StringComparison.Ordinal) && !SecurityRuntime.InEngine) throw new SObjectException("Cannot locate Apex Type for ID: " + id);
         return SchemaCatalog.TypeFromId(id);
     }
 }

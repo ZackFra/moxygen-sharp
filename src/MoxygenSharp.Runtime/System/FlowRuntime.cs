@@ -17,6 +17,7 @@ public static class Flow
     {
         private readonly FlowExecution execution;
         private bool started;
+        private readonly Map<string, object> pending;
 
         public Interview(Map<string, object> values) : this(null, values) { }
 
@@ -24,17 +25,11 @@ public static class Flow
         {
             var definition = FlowRuntime.Find(name) ?? throw new TypeException("Invalid type: Flow.Interview." + name);
             execution = new FlowExecution(definition, 0);
-            if (inputs != null)
-            {
-                foreach (var input in inputs)
-                {
-                    execution.SetInput(input.Key, input.Value);
-                }
-            }
+            pending = inputs ?? throw new NullPointerException("Argument initialValues cannot be null");
         }
 
         public static Interview createInterview(string name, Map<string, object> inputs) => new(Wide8ACompat.FlowName(null, name), inputs);
-        public static Interview createInterview(string namespaceName, string name, Map<string, object> inputs) => new(Wide8ACompat.FlowName(namespaceName, name), inputs);
+        public static Interview createInterview(string namespaceName, string name, Map<string, object> inputs) => new(Wide18CFlow.FlowName(namespaceName, name), inputs);
         public static Interview createInterview<T>(string name, Map<string, T> inputs) where T : class => createInterview(name, ApexCovariance.Up<Map<string, object>>(inputs));
         public static Interview createInterview<T>(string namespaceName, string name, Map<string, T> inputs) where T : class => createInterview(namespaceName, name, ApexCovariance.Up<Map<string, object>>(inputs));
 
@@ -42,9 +37,10 @@ public static class Flow
         {
             if (started)
             {
-                throw new FlowException("The interview has already been started.");
+                throw new FlowException("Interview already started.");
             }
 
+            execution.ApplyInputs(pending);
             started = true;
             var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
             try
@@ -58,7 +54,7 @@ public static class Flow
             }
         }
 
-        public object getVariableValue(string name) => execution.GetOutput(name);
+        public object getVariableValue(string name) => started ? execution.ReadOutput(name) : throw new FlowException("Interview not started");
     }
 }
 
@@ -293,7 +289,7 @@ public static partial class FlowRuntime
                 execution.SetTrigger(Clone(item), null, true, false);
                 try
                 {
-                    if (execution.MeetsEntryCriteria()) execution.Run();
+                    if (execution.MeetsEntryCriteria()) EventBusRuntime.RunFlow(item, () => execution.Run());
                 }
                 catch (global::System.Exception error) when (error is not (LimitException or AssertException))
                 {

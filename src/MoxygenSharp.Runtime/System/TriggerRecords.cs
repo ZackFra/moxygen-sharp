@@ -25,29 +25,30 @@ public partial class SObject
 
     internal IEnumerable<KeyValuePair<string, object>> RawFields => fields;
 
-    public void addError(string message) => AddTriggerError(null, message);
-    public void addError(string message, bool escape) => AddTriggerError(null, message);
-    public void addError(Exception error) => AddTriggerError(null, error?.getMessage());
-    public void addError(Exception error, bool escape) => AddTriggerError(null, error?.getMessage());
-    public void addError(string fieldName, string message) => AddTriggerError(fieldName, message);
-    public void addError(string fieldName, string message, bool escape) => AddTriggerError(fieldName, message);
-    public void addError(SObjectField field, string message) => AddTriggerError(field?.getDescribe()?.getName(), message);
-    public void addError(SObjectField field, string message, bool escape) => AddTriggerError(field?.getDescribe()?.getName(), message);
+    public void addError(string message) => AddTriggerError(null, ErrorText(message));
+    public void addError(string message, bool escape) => AddTriggerError(null, ErrorText(message));
+    public void addError(Exception error) => AddTriggerError(null, ErrorText(error));
+    public void addError(Exception error, bool escape) => AddTriggerError(null, ErrorText(error));
+    public void addError(string fieldName, string message) => NamedError(fieldName, message);
+    public void addError(string fieldName, string message, bool escape) => NamedError(fieldName, message);
+    public void addError(SObjectField field, string message) => TokenError(field, message);
+    public void addError(SObjectField field, string message, bool escape) => TokenError(field, message);
 
-    internal void AddFieldError(string field, string message) => AddTriggerError(field, message);
+    internal void AddFieldError(string field, string message) => AddTriggerError(field, ErrorText(message));
 
-    public bool hasErrors() => triggerErrors is { Count: > 0 };
-    public List<Database.Error> getErrors() => triggerErrors == null ? new() : new List<Database.Error>(triggerErrors);
-    public void clearErrors() => triggerErrors = null;
+    public bool hasErrors() => triggerErrors is { Count: > 0 } || strayErrors is { Count: > 0 };
+    public List<Database.Error> getErrors() => Listed(AllErrors());
+    public void clearErrors() { triggerErrors = null; strayErrors = null; }
 
     internal void CopyErrorsTo(SObject target)
     {
-        if (!hasErrors() || ReferenceEquals(this, target)) return;
+        if (triggerErrors is not { Count: > 0 } || ReferenceEquals(this, target)) return;
         (target.triggerErrors ??= new()).AddRange(triggerErrors);
     }
 
     private void AddTriggerError(string field, string message)
     {
+        BeforeTriggerError(field);
         var error = new Database.Error { statusCode = StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION, message = message ?? "Trigger rejected the record" };
         if (!string.IsNullOrWhiteSpace(field))
         {
@@ -56,7 +57,8 @@ public partial class SObject
             error.AddField(known?.getDescribe().getName() ?? field);
         }
 
-        (triggerErrors ??= new()).add(error);
+        if (AddStray(error)) return;
+        Keep(triggerErrors ??= new(), error);
     }
 }
 
@@ -73,7 +75,7 @@ public partial class Map<TKey, TValue>
     }
 }
 
-public static class TriggerErrors
+public static partial class TriggerErrors
 {
     public static void Add(object owner, string member, object first, object second = null, object third = null)
     {
@@ -111,5 +113,5 @@ public static class TriggerErrors
         member.EndsWith("__c", StringComparison.OrdinalIgnoreCase) || record.isSet(member) ||
         (SchemaCatalog.Contains(record.ApiName) && SchemaCatalog.GetType(record.ApiName).getDescribe().fields.getMap().get(member) != null);
 
-    private static string Text(object value) => value is global::System.Exception error ? error.Message : Convert.ToString(value);
+    private static string Text(object value) => value is global::System.Exception error ? error.Message : value == null ? null : Convert.ToString(value);
 }

@@ -92,13 +92,13 @@ public partial class SObjectType
 
 public static partial class Security
 {
-    public static SObjectAccessDecision stripInaccessible(AccessType? accessType, List<SObject> records) => stripInaccessible(ApexEnumMethods.Required(accessType), records);
-    public static SObjectAccessDecision stripInaccessible(AccessType? accessType, List<SObject> records, bool enforceRootObjectCRUD) => stripInaccessible(ApexEnumMethods.Required(accessType), records, enforceRootObjectCRUD);
+    public static SObjectAccessDecision stripInaccessible(AccessType? accessType, List<SObject> records) => stripInaccessible((accessType ?? throw new NullPointerException("Argument cannot be null.")), records);
+    public static SObjectAccessDecision stripInaccessible(AccessType? accessType, List<SObject> records, bool enforceRootObjectCRUD) => stripInaccessible((accessType ?? throw new NullPointerException("Argument cannot be null.")), records, enforceRootObjectCRUD);
 }
 
 public partial class System
 {
-    public static void debug(LoggingLevel? level, object value) => debug(ApexEnumMethods.Required(level), value);
+    public static void debug(LoggingLevel? level, object value) => debug(level ?? throw new NullPointerException("Argument 1 cannot be null"), value);
 }
 }
 
@@ -106,14 +106,14 @@ namespace Apex.ApexSharp
 {
 public static partial class Search
 {
-    public static Results query(string sosl, AccessLevel? accessLevel) => query(sosl, ApexEnumMethods.Required(accessLevel));
-    public static SearchResults find(string sosl, AccessLevel? accessLevel) => find(sosl, ApexEnumMethods.Required(accessLevel));
+    public static Results query(string sosl, AccessLevel? accessLevel) => query(sosl, Sosl.Level(sosl, accessLevel));
+    public static SearchResults find(string sosl, AccessLevel? accessLevel) => find(sosl, Sosl.Level(sosl, accessLevel));
 }
 
 public static partial class Soql
 {
-    public static Results dynamicSearch(string sosl, AccessLevel? level, object scope, params object[] locals) => dynamicSearch(sosl, ApexEnumMethods.Required(level), scope, locals);
-    public static Search.SearchResults dynamicFind(string sosl, AccessLevel? level, object scope, params object[] locals) => dynamicFind(sosl, ApexEnumMethods.Required(level), scope, locals);
+    public static Results dynamicSearch(string sosl, AccessLevel? level, object scope, params object[] locals) => dynamicSearch(sosl, Sosl.Level(sosl, level), scope, locals);
+    public static Search.SearchResults dynamicFind(string sosl, AccessLevel? level, object scope, params object[] locals) => dynamicFind(sosl, Sosl.Level(sosl, level), scope, locals);
     public static QueryRows dynamicQuery(string soql, AccessLevel? level, object scope, params object[] locals) => dynamicQuery(soql, ApexEnumMethods.Required(level), scope, locals);
     public static int dynamicCount(string soql, AccessLevel? level, object scope, params object[] locals) => dynamicCount(soql, ApexEnumMethods.Required(level), scope, locals);
     public static Database.QueryLocator dynamicLocator(string soql, AccessLevel? level, object scope, params object[] locals) => dynamicLocator(soql, ApexEnumMethods.Required(level), scope, locals);

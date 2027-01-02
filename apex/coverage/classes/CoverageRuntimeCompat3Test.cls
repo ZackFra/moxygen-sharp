@@ -170,7 +170,7 @@ private class CoverageRuntimeCompat3Test {
         Assert.areEqual(Schema.AggregateResult.SObjectType, first(rows).getSObjectType());
         Map<String, Object> plain = (Map<String, Object>) JSON.deserializeUntyped(JSON.serialize(rows[0]));
         Assert.areEqual(1, plain.get('total'));
-        Assert.areEqual(UserInfo.getOrganizationId(), CoverageSetting__c.getOrgDefaults().SetupOwnerId);
+        Assert.isNull(CoverageSetting__c.getOrgDefaults().SetupOwnerId);
     }
 
     public class Job implements Queueable { public void execute(QueueableContext context) { } }

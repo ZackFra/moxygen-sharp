@@ -107,6 +107,7 @@ internal static class SourceNormalizeSupport
     public static string Apply(string apex, string ns)
     {
         if (ns == "Moxygen" || string.IsNullOrEmpty(apex)) return apex;
+        apex = Wide23CCompat.Preprocess(apex, ns);
         if (prefix != null) apex = StripNamespace(apex);
         apex = SourceCasingSupport.Apply(ComponentSupport.Rewrite(Wide5CCompat.Source(Wide6BCompat.Source(Wide6CCompat.Source(apex)))));
 

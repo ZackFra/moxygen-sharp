@@ -118,11 +118,11 @@ public partial class DescribeSObjectResult
     public FieldSetMapView FieldSets => fieldSets;
     public bool isFeedEnabled() => Org?.Has(OrgACompat.O.FeedEnabled) == true;
     public bool isDeprecatedAndHidden() => false;
-    public bool isMruEnabled() => false;
+    public bool isMruEnabled() => !customFlag && Wide22BDescribe.Object(objectName)?.Mru == true;
     public bool hasSubtypes() => false;
     public bool isSubtype() => false;
-    public string getAssociateEntityType() => Associate()?.Kind;
-    public string getAssociateParentEntity() => Associate()?.Parent;
+    public string getAssociateEntityType() => KnownAssociate()?.Kind;
+    public string getAssociateParentEntity() => KnownAssociate()?.Parent;
 
     private (string Kind, string Parent)? Associate()
     {

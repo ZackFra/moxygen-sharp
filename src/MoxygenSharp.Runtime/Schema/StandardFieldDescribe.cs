@@ -22,12 +22,13 @@ internal static class StandardFieldDescribe
     private static readonly global::System.Collections.Concurrent.ConcurrentDictionary<string, string> Derived = new();
 
     internal static Entry Find(string o, string f) =>
-        o == null || f == null || o.Contains("__") || f.Contains("__") ? null : Data.Value.GetValueOrDefault(o + "." + f);
+        o == null || f == null || o.Contains("__") || f.Contains("__") ? null : Data.Value.GetValueOrDefault(o + "." + f) ?? SchemaCatalog.GatedEntry(o, f);
 
     internal static string Label(string o, string f)
     {
         if (o == null || f == null || o.Contains("__") || f.Contains("__")) return f;
         if ((Find(o, f) ?? Find(Wide7CCompat.DescribeTwin(o, f), f)) is { } e) return e.Label;
+        if (Wide22BDescribe.Field(o, f)?.Label is { } seen) return seen;
         return Derived.GetOrAdd(f, n =>
         {
             var words = global::System.Text.RegularExpressions.Regex.Replace(n, "(?<=[a-z0-9])(?=[A-Z])", " ");

@@ -138,6 +138,7 @@ public static partial class StaticDataLoader
     private static void Put(SObject record, SObjectType type, string header, string text)
     {
         header = header.Trim();
+        text = text.Trim();
         var field = type.getDescribe()?.fields?.getMap()?.get(header)?.getDescribe();
         var name = field?.getName() ?? header;
         var inv = CultureInfo.InvariantCulture;
@@ -153,6 +154,7 @@ public static partial class StaticDataLoader
                 DisplayType.BOOLEAN => text.Trim().ToLowerInvariant() is "true" or "1",
                 _ => text
             };
+            value = Checked(field, text, value);
         }
 
         record.put(name, value);

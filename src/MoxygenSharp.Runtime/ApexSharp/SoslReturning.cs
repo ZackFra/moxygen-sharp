@@ -84,27 +84,31 @@ public static partial class Sosl
         }
         if (with.Success && with.Index < returning.Length) returning = returning.Substring(0, with.Index).Trim();
 
-        var remaining = total ?? int.MaxValue;
-        foreach (var clause in SoqlCompat.Split(returning))
+        var caps = new Apex.System.List<int>();
+        var specs = SoqlCompat.Split(returning);
+        CheckSpecs(specs, named != null || head.Groups["b"].Success);
+        Distinct(specs);
+        foreach (var clause in specs)
         {
             var spec = Spec.Match(clause);
             if (!spec.Success) continue;
             var target = spec.Groups["obj"].Value;
             objects?.Add(target);
-            var rows = SearchObject(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level);
-            if (rows.Count > remaining) rows.RemoveRange(remaining, rows.Count - remaining);
-            remaining -= rows.Count;
+            var rows = Limits.Unmetered(() => W23BSearchTracked(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level, named != null || head.Groups["b"].Success));
+            if (total != null) caps.Add(Cap(spec.Groups["body"].Value, binds));
             results.Add(rows);
         }
+        if (total != null) Share(results, caps, total.Value);
         return results;
     }
 
-    private static Rows SearchObject(string target, string body, string term, string scope, Map<string, object> binds, AccessLevel level)
+    private static Rows SearchObject(string target, string body, string term, string scope, Map<string, object> binds, AccessLevel level, bool dynamic = false)
     {
         var clauses = SoqlCompat.Clauses(body, SoqlCompat.Flat(DataCompatRuntime.Mask(body)), 0, out var first);
-        var fields = body.Substring(0, first).Trim();
+        var fields = ListView.Replace(body.Substring(0, first), "").Trim();
         string Get(string name) => clauses.FirstOrDefault(c => c.Name == name).Body;
-        var fixedIds = Test.FixedSearchResults;
+        W23BCheckSearch(target, fields, Get("WHERE"), Get("ORDER BY"), dynamic);
+        var fixedIds = Test.FixedIds;
         var shaped = clauses.Count > 0;
 
         if (fixedIds != null && !shaped)
@@ -114,9 +118,9 @@ public static partial class Sosl
             foreach (var id in fixedIds)
             {
                 var row = LocalDatabase.GetById(id);
-                if (row != null && SoqlCompat.Same(row.ApiName, target) && SharingRuntime.Visible(row, level)) kept.Add(row);
+                if (row != null && SoqlCompat.Same(row.ApiName, target) && !CorpusApiRuntime.IsDeleted(row.Id) && SharingRuntime.Visible(row, level)) kept.Add(row);
             }
-            return kept;
+            return ProjectFixed(target, fields, kept);
         }
 
         if (fields.Length == 0) fields = fixedIds != null ? "Id" : "Id, Name";
@@ -148,15 +152,19 @@ public static partial class Sosl
         var soql = new StringBuilder($"SELECT {fields} FROM {target}");
         if (conditions.Count > 0) soql.Append(" WHERE ").Append(string.Join(" AND ", conditions));
         if (order != null) soql.Append(" ORDER BY ").Append(order);
-        if (limit != null) soql.Append(" LIMIT ").Append(limit);
-        if (offset != null) soql.Append(" OFFSET ").Append(offset);
-        var found = Database.queryWithBinds(soql.ToString(), local, level);
-
+        // Fixed results keep their given order, so paging waits until they are sorted.
+        var paged = fixedIds != null && order == null && (limit != null || offset != null)
+            && int.TryParse(limit?.Trim() ?? "2147483647", out _) && int.TryParse(offset?.Trim() ?? "0", out _);
+        if (limit != null && !paged) soql.Append(" LIMIT ").Append(limit);
+        if (offset != null && !paged) soql.Append(" OFFSET ").Append(offset);
+        var found = W23BSearchRows(soql.ToString(), local, level, dynamic);
         if (!shaped) return new Rows(found.Where(row => Matches(row, term, scope)));
         if (fixedIds != null && order == null)
         {
             var rank = fixedIds.Select(id => id?.to15()).ToList();
-            return new Rows(found.OrderBy(row => rank.IndexOf(row.Id?.to15())));
+            var ranked = found.OrderBy(row => rank.IndexOf(row.Id?.to15())).AsEnumerable();
+            if (paged) ranked = ranked.Skip(int.Parse(offset?.Trim() ?? "0")).Take(int.Parse(limit?.Trim() ?? "2147483647"));
+            return new Rows(ranked);
         }
         return new Rows(found);
     }
@@ -164,18 +172,18 @@ public static partial class Sosl
 
 public static partial class Search
 {
-    public static Results query(string sosl, AccessLevel accessLevel) => Sosl.Execute(sosl, null, null, accessLevel, null);
+    public static Results query(string sosl, AccessLevel accessLevel) => Sosl.Execute(Sosl.Checked(sosl), null, null, accessLevel, null);
 
     public static SearchResults find(string sosl) => find(sosl, AccessLevel.SYSTEM_MODE);
 
     public static SearchResults find(string sosl, AccessLevel accessLevel)
     {
         var objects = new Apex.System.List<string>();
-        var rows = Sosl.Execute(sosl, null, null, accessLevel, objects);
+        var rows = Sosl.Execute(Sosl.Checked(sosl), null, null, accessLevel, objects);
         return new SearchResults(objects, rows);
     }
 
-    public class SearchResults
+    public partial class SearchResults
     {
         private readonly Dictionary<string, Apex.System.List<SearchResult>> byType = new(StringComparer.OrdinalIgnoreCase);
 
@@ -185,10 +193,10 @@ public static partial class Search
         }
 
         public Apex.System.List<SearchResult> get(string sObjectType) =>
-            sObjectType != null && byType.TryGetValue(sObjectType, out var found) ? found : new Apex.System.List<SearchResult>();
+            sObjectType != null && byType.TryGetValue(sObjectType, out var found) ? found : sObjectType == null || byType.Count == 0 ? new Apex.System.List<SearchResult>() : throw new NoDataFoundException($"You are trying to retrieve a SObject type that was not part of the search query [{sObjectType}]");
     }
 
-    public class SearchResult
+    public partial class SearchResult
     {
         private readonly SObject record;
         internal SearchResult(SObject record) { this.record = record; }
@@ -211,7 +219,7 @@ public static partial class Soql
     public static Results dynamicSearch(string sosl, AccessLevel level, object scope, params object[] locals)
     {
         var binds = Sosl.ResolveDynamic(ref sosl, (s) => { var b = ResolveBinds(ref s, scope, locals); return (s, b); });
-        return Sosl.Execute(sosl, null, binds, level, null);
+        return Sosl.Execute(Sosl.Checked(sosl), null, binds, level, null);
     }
 
     public static Search.SearchResults dynamicFind(string sosl, object scope, params object[] locals) => dynamicFind(sosl, AccessLevel.SYSTEM_MODE, scope, locals);
@@ -220,7 +228,7 @@ public static partial class Soql
     {
         var binds = Sosl.ResolveDynamic(ref sosl, (s) => { var b = ResolveBinds(ref s, scope, locals); return (s, b); });
         var objects = new Apex.System.List<string>();
-        var rows = Sosl.Execute(sosl, null, binds, level, objects);
+        var rows = Sosl.Execute(Sosl.Checked(sosl), null, binds, level, objects);
         return new Search.SearchResults(objects, rows);
     }
 }

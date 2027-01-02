@@ -18,11 +18,11 @@ public partial class Database
     public static EmptyRecycleBinResult emptyRecycleBin(SObject record) => emptyRecycleBin(new List<ID> { record?.Id }).get(0);
     public static EmptyRecycleBinResult emptyRecycleBin(ID id) => emptyRecycleBin(new List<ID> { id }).get(0);
     public static List<EmptyRecycleBinResult> emptyRecycleBin(List<SObject> records) =>
-        emptyRecycleBin(new List<ID>((records ?? new List<SObject>()).Select(r => r?.Id)));
+        emptyRecycleBin(new List<ID>((records ?? throw new NullPointerException("Attempt to de-reference a null object")).Select(r => r?.Id)));
 
     public static List<EmptyRecycleBinResult> emptyRecycleBin(List<ID> ids)
     {
-        ids ??= new List<ID>();
+        CheckRecycleBin(ids);
         if (ids.Count > 10000) throw new LimitException("Too many records for emptyRecycleBin: " + ids.Count);
         Limits.recordDml(ids.Count);
         var results = new List<EmptyRecycleBinResult>();
@@ -48,7 +48,7 @@ public partial class Database
 
     public static void releaseSavepoint(Savepoint savepoint)
     {
-        if (savepoint == null) throw new NullPointerException("Argument cannot be null.");
+        Unwind(savepoint, true);
         Limits.recordDml(0);
         savepoint.State = null;
     }
@@ -156,7 +156,7 @@ public partial class Database
 
     public static Cursor getCursor(string query) => getCursorWithBinds(query, null, AccessLevel.SYSTEM_MODE);
     public static Cursor getCursor(string query, AccessLevel level) => getCursorWithBinds(query, null, level);
-    public static Cursor getCursorWithBinds(string query, Map<string, object> binds, AccessLevel level) => new(queryWithBinds(query, binds, level));
+    public static Cursor getCursorWithBinds(string query, Map<string, object> binds, AccessLevel level) => OpenCursor(query, binds, level);
     public static Cursor getCursor(IEnumerable<SObject> rows) => new(rows);
     public static Cursor getCursor(IEnumerable<SObject> rows, AccessLevel level) => new(rows);
 
@@ -172,11 +172,17 @@ public partial class Database
 
         public int getNumRecords() => rows.Length;
 
+        public List<SObject> fetch(int? position, int? count) =>
+            fetch(position ?? throw new NullPointerException("Attempt to de-reference a null object"), count ?? throw new NullPointerException("Attempt to de-reference a null object"));
+
         public List<SObject> fetch(int position, int count)
         {
-            if (position < 0 || position > rows.Length || count < 0) throw new InvalidParameterValueException("Invalid cursor fetch position or count.");
-            if (count > 2000) throw new InvalidParameterValueException("Fetch size cannot exceed 2000.");
+            if (position < 0) throw new InvalidParameterValueException("Start position cannot be a negative value: " + position);
+            if (count < 0) throw new InvalidParameterValueException("Fetch size cannot be a negative value: " + count);
+            if (count > 2000) throw new InvalidParameterValueException("Fetch size cannot exceed 2000");
+            if ((long)position + count > rows.Length) throw new InvalidParameterValueException("Fetch beyond bound detected: " + ((long)position + count));
             Limits.RecordCursorFetch();
+            Limits.recordQuery(count);
             return new List<SObject>(rows.Skip(position).Take(count));
         }
     }

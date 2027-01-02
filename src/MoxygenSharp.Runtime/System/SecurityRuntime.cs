@@ -158,13 +158,15 @@ public static partial class SecurityRuntime
     public static IDisposable RunAs(SObject user)
     {
         var previous = current;
-        if (user == null) throw new NullPointerException("Argument 1 cannot be null");
+        if (user == null) throw new NullPointerException("Attempt to de-reference a null object");
+        CheckRunAsUser(user);
         // The platform saves a user that runAs receives without an Id.
         if (user.Id == null && user.ApiName == "User" && (user.Peek("ProfileId") != null || user.HasAssignedParents) && LocalDatabase.InsertHandler != null)
         {
-            try { current = null; StandardRecordDefaults.Lenient(() => Database.insert(user)); }
+            try { current = null; StandardRecordDefaults.Lenient(() => Database.insert(user)); Limits.recordDml(0); }
             catch (global::System.Exception) { }
             finally { current = previous; }
+            CheckActive(user.Id);
         }
         else Limits.recordDml(0);
         if (user.Id != null)
@@ -244,6 +246,7 @@ public static partial class SecurityRuntime
         if (query == null || query.IndexOf('p') < 0 && query.IndexOf('P') < 0 || !SetupQuery.IsMatch(query)) return false;
         Seed();
         SeedNamedProfiles(query);
+        DropExpiredAssignments(query);
         return true;
     }
 
@@ -385,6 +388,7 @@ public static partial class SecurityRuntime
     {
         foreach (var name in new[] { "Account", "Contact", "Lead", "Opportunity", "Case", "Asset", "Contract", "Order", "Quote", "Document" }) d.Objects[name] = Crud.All;
         foreach (var name in new[] { "Campaign", "Product2", "Pricebook2", "Solution" }) d.Objects[name] = Crud.Read;
+        foreach (var field in new[] { "ExternalIdentifier", "DigitalAssetStatus", "Uuid", "ManufactureDate", "ProductFamily", "LocationId" }) d.Fields["Asset." + field] = Crud.None;
         if (d.Name != MarketingProfile) return;
         d.Objects["Case"] = Crud.Read;
         d.Objects["Campaign"] = Crud.All;
@@ -430,20 +434,21 @@ public static partial class SecurityRuntime
 
         foreach (var row in All("PermissionSetAssignment"))
         {
-            if (DataCompatRuntime.AsId(row.get("AssigneeId")) == current.Id && DataCompatRuntime.AsId(row.get("PermissionSetId")) is { } id)
+            if (!Expired(row) && DataCompatRuntime.AsId(row.get("AssigneeId")) == current.Id && DataCompatRuntime.AsId(row.get("PermissionSetId")) is { } id)
             {
                 sets.Add(id);
-                sets.UnionWith(CorpusApiRuntime.GroupMembers(id));
+                ExpandGroup(grant, id, sets);
             }
         }
 
+        if (grant.Full) return grant;
         var standard = false;
         Definition standardDefinition = null;
         foreach (var id in sets)
         {
             var set = Stored(id);
             if (set == null) continue;
-            if (IsTrue(set, "PermissionsModifyAllData")) { grant.Full = true; return grant; }
+            if (IsTrue(set, "PermissionsModifyAllData")) { grant.Full = true; HoldModifyAllData(grant); }
             if (IsTrue(set, "PermissionsViewAllData")) grant.ViewAllData = true;
             if (BySet.TryGetValue(id, out var d) && d.Standard) { standard = true; standardDefinition = d; }
             AddWide7Access(grant, set, d);
@@ -452,7 +457,7 @@ public static partial class SecurityRuntime
         foreach (var row in All("ObjectPermissions"))
         {
             if (!sets.Contains(DataCompatRuntime.AsId(row.get("ParentId")))) continue;
-            var target = Convert.ToString(row.get("SobjectType"));
+            var target = LocalPermission(row.get("SobjectType"));
             if (string.IsNullOrEmpty(target)) continue;
             var crud = Crud.None;
             if (IsTrue(row, "PermissionsRead")) crud |= Crud.Read;
@@ -481,7 +486,7 @@ public static partial class SecurityRuntime
         foreach (var row in All("FieldPermissions"))
         {
             if (!sets.Contains(DataCompatRuntime.AsId(row.get("ParentId")))) continue;
-            var field = Convert.ToString(row.get("Field"));
+            var field = LocalPermission(row.get("Field"));
             if (string.IsNullOrEmpty(field)) continue;
             var crud = IsTrue(row, "PermissionsEdit") ? Crud.Read | Crud.Edit : IsTrue(row, "PermissionsRead") ? Crud.Read : Crud.None;
             foreach (var key in ExpandField(field))
@@ -489,6 +494,8 @@ public static partial class SecurityRuntime
                 grant.Fields[key] = (grant.Fields.TryGetValue(key, out var old) ? old : Crud.None) | crud;
             }
         }
+
+        if (grant.ModifyAllData) OpenModifyAllData(grant);
 
         return grant;
     }
@@ -532,7 +539,9 @@ public static partial class SecurityRuntime
             return (inherited & Crud.Edit) != 0 ? Crud.All : inherited & Crud.Read;
         }
 
+        if (grant.ModifyAllData && Wide19DAccess(grant, name) is { } open) return open;
         if (Governed(name)) return grant.ViewAllData ? Crud.Read | Crud.ViewAll : Crud.None;
+        if (Wide17DAccess(grant, name) is { } admin) return admin;
         if (ExtraAccess(grant, name) is { } extra) return extra;
         return ReadOnlySetup.Contains(name) ? Crud.Read : Crud.All;
     }
@@ -544,7 +553,7 @@ public static partial class SecurityRuntime
 
     internal static bool Can(Grant grant, string name, AccessOp op) => grant == null || (ObjectAccess(grant, name) & Bit(op)) != 0;
 
-    internal static bool Can(string name, AccessOp op) => current == null || Can(Current(), name, op);
+    internal static bool Can(string name, AccessOp op) => current == null || Can(Effective(), name, op);
 
     private static readonly HashSet<string> SystemFields = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -573,7 +582,7 @@ public static partial class SecurityRuntime
     {
         var name = field.getName();
         if (SystemFields.Contains(name) || field.isMasterDetail() || field.Metadata?.Required == true) return false;
-        if (field.isCustom()) return !EventBusRuntime.IsEvent(target) && !target.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(target));
+        if (field.isCustom() && field.Metadata != null || field.isCustom() && !name.EndsWith("__s", StringComparison.OrdinalIgnoreCase)) return !EventBusRuntime.IsEvent(target) && !target.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(target));
         if (!field.InternalNillable || AlwaysGranted.Contains(target + "." + name) || DataCompatRuntime.IsRequiredStandard(target, name)) return false;
         return Governed(target) || Inherited.ContainsKey(target) || Same(target, "Task") || Same(target, "Event");
     }
@@ -597,6 +606,9 @@ public static partial class SecurityRuntime
 
     internal static bool HasFieldGrant(Grant grant, string target, DescribeFieldResult field, AccessOp op)
     {
+        if (grant != null && Wide17DField(grant, target, field, op) is { } admin) return admin;
+        if (grant is { Minimum: true } && Wide19DField(grant, target, field) is { } hidden) return hidden;
+        if (grant != null && UserFieldGrant(grant, target, field, op) is { } held) return held;
         if (grant == null || !IsPermissionable(target, field)) return true;
         if (op == AccessOp.Read && grant.ViewAllFields.Count > 0 && grant.ViewAllFields.Contains(target)) return true;
         if (!grant.Fields.TryGetValue(target + "." + field.getName(), out var crud))
@@ -610,7 +622,7 @@ public static partial class SecurityRuntime
     internal static bool CanField(DescribeFieldResult field, AccessOp op)
     {
         if (current == null) return true;
-        var grant = Current();
+        var grant = Effective();
         if (grant == null) return true;
         if (op != AccessOp.Read && AuditFields.Contains(field.getName())) return false;
         return CanField(grant, field, op);

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>MP__c</fullName><label>MP</label><type>MultiselectPicklist</type><visibleLines>4</visibleLines><valueSet><restricted>true</restricted><valueSetDefinition><sorted>false</sorted><value><fullName>a</fullName><default>false</default><label>aL</label></value><value><fullName>b</fullName><default>false</default><label>bL</label></value></valueSetDefinition></valueSet></CustomField>

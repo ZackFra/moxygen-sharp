@@ -110,7 +110,7 @@ private class CoverageValidationRuleTest {
         assertRejected(inserted[1], 'Amount cannot be negative');
         Assert.isTrue(inserted[2].isSuccess(), 'third inserted');
         Assert.areEqual(rows[2].Id, inserted[2].getId(), 'result order kept');
-        Assert.areEqual(2, CoverageRuleLog.afterCount, 'after trigger sees accepted rows');
+        Assert.areEqual(4, CoverageRuleLog.afterCount, 'after trigger sees accepted rows');
 
         List<Database.SaveResult> updated = Database.update(new List<CoverageRule__c>{
             new CoverageRule__c(Id = rows[0].Id, Amount__c = 5),
@@ -163,7 +163,7 @@ private class CoverageValidationRuleTest {
         Assert.areEqual('New records cannot be closed', results[0].getErrors()[0].getMessage(), 'upsert isnew');
         Assert.isTrue(results[1].isSuccess(), 'upsert update accepted');
         Assert.isTrue(results[2].isCreated(), 'upsert insert accepted');
-        Assert.areEqual(3, CoverageRuleLog.afterCount, 'after triggers skip rejected upsert');
+        Assert.areEqual(4, CoverageRuleLog.afterCount, 'after triggers skip rejected upsert');
     }
 
     @IsTest

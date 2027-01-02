@@ -17,7 +17,7 @@ public partial class SObject
     {
         if (owner == null || name == null || owner.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) || owner.EndsWith("__Share", StringComparison.OrdinalIgnoreCase)) return null;
         var custom = name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
-        if (!custom && !StrictObject(owner) && owner != "User") return null;
+        if (!custom && !StrictObject(owner) && owner is not ("User" or "Task" or "Event")) return null;
         if (PutTypes.TryGetValue((owner, name), out var hit)) return hit;
         var field = SoqlCompat.Field(owner, name);
         if (field == null) return null;

@@ -14,7 +14,8 @@ private class CoverageActivityAccountTest {
         Assert.areEqual('Oakland', found.Account.get('BillingCity'), 'account relationship billing city');
         Assert.areEqual('Activity Account Triggered', found.get('AccountName__c'), 'account formula name');
         Assert.areEqual('Oakland', found.get('AccountBillingCity__c'), 'account formula billing city');
-        Assert.areEqual(account.Id, task.AccountId, 'in-memory account id after insert');
+        Assert.isNull(task.AccountId, 'in-memory account id stays unset after insert');
+        Formula.recalculateFormulas(new List<SObject>{ task });
         Assert.areEqual('Activity Account Triggered', task.get('AccountName__c'), 'in-memory account formula');
     }
 

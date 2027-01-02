@@ -15,13 +15,14 @@ public class ResetPasswordResult
 
 public partial class System
 {
-    public static int purgeOldAsyncJobs(Date dt) => 0;
+    public static int purgeOldAsyncJobs(Date dt) { Wide9MCompat.Arg(dt, 1); return 0; }
     public static ApplicationReadWriteMode getApplicationReadWriteMode() => ApplicationReadWriteMode.DEFAULT;
     public static void setPassword(ID userId, string password)
     {
-        if (userId == null || string.IsNullOrEmpty(password)) throw new InvalidParameterValueException("Invalid user or password");
+        Wide9MCompat.Arg(userId, 1);
+        if (string.IsNullOrEmpty(Wide9MCompat.Arg(password, 2))) throw new InvalidParameterValueException("Invalid user or password");
     }
-    public static ResetPasswordResult resetPassword(ID userId, bool sendUserEmail) => new("Local-" + Guid.NewGuid().ToString("N")[..12]);
+    public static ResetPasswordResult resetPassword(ID userId, bool sendUserEmail) { Wide9MCompat.Arg(userId, 1); return new("Local-" + Guid.NewGuid().ToString("N")[..12]); }
     public static ResetPasswordResult resetPasswordWithEmailTemplate(ID userId, bool sendUserEmail, string emailTemplateName) => resetPassword(userId, sendUserEmail);
 }
 
@@ -34,7 +35,10 @@ public static partial class WebServiceCallout
 {
     public static void invoke(object stub, object request, Map<string, object> response, List<string> infoArray)
     {
-        var mock = Test.SoapMock ?? throw new CalloutException("Methods defined as TestMethod do not support Web service callouts");
+        var mock = Test.SoapMock;
+        Wide15CCompat.CheckCallout(mock);
+        CalloutGuard.Check();
+        Limits.recordCallout();
         string At(int i) => infoArray != null && i < infoArray.size() ? infoArray.get(i) : null;
         mock.doInvoke(stub, request, response, At(0), At(1), At(3), At(4), At(5), At(6));
     }
@@ -56,7 +60,7 @@ public class Collator : Comparator<string>
 
 public static partial class Site
 {
-    private const string Base = "https://moxygen-sharp.local";
+    private const string Base = "";
     public static string getBaseUrl() => Base;
     public static string getBaseSecureUrl() => Base;
     public static string getBaseRequestUrl() => Base;
@@ -67,23 +71,23 @@ public static partial class Site
     public static string getCurrentSiteUrl() => Base + "/";
     public static string getCustomWebAddress() => "";
     public static string getSiteId() => null;
-    public static string getSiteType() => "ChatterNetwork";
-    public static string getSiteTypeLabel() => "Experience Builder Site";
-    public static string getMasterLabel() => "local";
-    public static string getAdminId() => UserInfo.getUserId();
-    public static string getAdminEmail() => UserInfo.getUserEmail();
+    public static string getSiteType() => null;
+    public static string getSiteTypeLabel() => null;
+    public static string getMasterLabel() => null;
+    public static string getAdminId() => null;
+    public static string getAdminEmail() => null;
     public static string getGuestUserId() => null;
     public static string getErrorMessage() => "";
     public static string getErrorDescription() => "";
-    public static string getExperienceId() => null;
-    public static void setExperienceId(string expIdValue) { }
-    public static string getPasswordPolicyStatement() => "Your password must be at least 8 characters long.";
-    public static PageReference getTemplate() => new("/StdExceptionTemplate");
+    public static string getExperienceId() => throw new RequiredFeatureMissingException("This method can be invoked only from within a community.");
+    public static void setExperienceId(string expIdValue) => throw new RequiredFeatureMissingException("This method can be invoked only from within a community.");
+    public static string getPasswordPolicyStatement() => "Your password must be at least 8 characters long. Your password must include letters and numbers";
+    public static PageReference getTemplate() => new("/site/SiteTemplate.apexp");
     public static bool isPasswordExpired() => false;
     public static bool isRegistrationEnabled() => false;
     public static bool isValidUsername(string username) => username != null && global::System.Text.RegularExpressions.Regex.IsMatch(username, @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
-    public static bool forgotPassword(string username) => isValidUsername(username);
-    public static bool forgotPassword(string username, string emailTemplate) => isValidUsername(username);
+    public static bool forgotPassword(string username) => false;
+    public static bool forgotPassword(string username, string emailTemplate) => false;
     public static PageReference login(string username, string password, string startUrl) => null;
     public static PageReference changePassword(string newPassword, string verifyNewPassword) => changePassword(newPassword, verifyNewPassword, null);
     public static PageReference changePassword(string newPassword, string verifyNewPassword, string oldPassword) => null;
@@ -102,7 +106,7 @@ public static partial class Site
 
 public static partial class Network
 {
-    public static PageReference forwardToAuthPage(string startUrl) => new("/login?startURL=" + Uri.EscapeDataString(startUrl ?? ""));
+    public static PageReference forwardToAuthPage(string startUrl) => null;
     public static PageReference forwardToAuthPage(string startUrl, string displayType) => forwardToAuthPage(startUrl);
     public static string createExternalUserAsync(SObject user, SObject contact, SObject account) => null;
     public static int loadAllPackageDefaultNetworkPulseSettings() => 0;
@@ -164,12 +168,12 @@ public partial class Database
 
 public static partial class Auth
 {
-    public enum VerificationMethod { EMAIL, SALESFORCE_U2F, SMS, TOTP, U2F, SALESFORCE_AUTHENTICATOR, PASSWORD, BUILT_IN_AUTHENTICATOR }
-    public enum VerificationPolicy { TWOFACTOR, HIGH_ASSURANCE, PAGE_ACCESS, STEPUP }
+    public enum VerificationMethod { TOTP, SMS, SALESFORCE_AUTHENTICATOR, U2F, EMAIL, PASSWORD, SECURITY_KEY, BUILT_IN_AUTHENTICATOR, CUSTOM_OTP_DELIVERY }
+    public enum VerificationPolicy { HIGH_ASSURANCE }
     public enum SessionLevel { LOW, STANDARD, HIGH_ASSURANCE }
     public enum LoginDiscoveryMethod { ExternalId, Email, Phone }
 
-    public class VerificationResult
+    public partial class VerificationResult
     {
         public string message { get; set; }
         public PageReference redirect { get; set; }
@@ -185,40 +189,6 @@ public static partial class Auth
     {
         s = s.Replace('-', '+').Replace('_', '/');
         return Convert.FromBase64String(s.PadRight(s.Length + (4 - s.Length % 4) % 4, '='));
-    }
-
-    public class JWT
-    {
-        private string iss, sub, aud;
-        private int validity = 300;
-        private int nbf;
-        private Map<string, object> claims = new();
-        public string getIss() => iss;
-        public void setIss(string iss) => this.iss = iss;
-        public string getSub() => sub;
-        public void setSub(string sub) => this.sub = sub;
-        public string getAud() => aud;
-        public void setAud(string aud) => this.aud = aud;
-        public int getValidityLength() => validity;
-        public void setValidityLength(int validityLength) => validity = validityLength;
-        public int getNbfClockSkew() => nbf;
-        public void setNbfClockSkew(int nbfClockSkew) => nbf = nbfClockSkew;
-        public Map<string, object> getAdditionalClaims() => claims;
-        public void setAdditionalClaims(Map<string, object> additionalClaims) => claims = additionalClaims ?? new();
-
-        public string toJSONString()
-        {
-            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            var o = new JsonObject();
-            if (iss != null) o["iss"] = iss;
-            if (sub != null) o["sub"] = sub;
-            if (aud != null) o["aud"] = aud;
-            o["iat"] = now;
-            o["exp"] = now + validity;
-            if (nbf > 0) o["nbf"] = now - nbf;
-            foreach (var k in claims.keySet()) o[k] = JsonNode.Parse(JSON.serialize(claims.get(k)));
-            return o.ToJsonString();
-        }
     }
 
     public class JWS
@@ -255,27 +225,6 @@ public static partial class Auth
         public string getAccessToken() => JsonNode.Parse(getHttpResponse().getBody())?["access_token"]?.GetValue<string>();
     }
 
-    public static class JWTUtil
-    {
-        public static JWT parseJWTFromStringWithoutValidation(string incomingJWT)
-        {
-            var parts = incomingJWT?.Split('.');
-            if (parts == null || parts.Length < 2) throw new JWTValidationException("Invalid JWT");
-            var o = JsonNode.Parse(global::System.Text.Encoding.UTF8.GetString(FromB64Url(parts[1]))).AsObject();
-            var jwt = new JWT();
-            var extra = new Map<string, object>();
-            foreach (var (k, v) in o)
-            {
-                if (k == "iss") jwt.setIss(v?.ToString());
-                else if (k == "sub") jwt.setSub(v?.ToString());
-                else if (k == "aud") jwt.setAud(v?.ToString());
-                else extra.put(k, v == null ? null : JSON.deserializeUntyped(v.ToJsonString()));
-            }
-            jwt.setAdditionalClaims(extra);
-            return jwt;
-        }
-    }
-
     public class JWTValidationException : Exception
     {
         public JWTValidationException() { }
@@ -297,9 +246,7 @@ public static partial class Auth
         public string getDefaultProfileForRegistration() => null;
         public bool isCommunityUsingSiteAsContainer() => false;
         public List<Apex.SObjects.AuthProvider> getAuthProviders() => new();
-        private static string Url(string communityUrl, string startUrl, string dev, string path) =>
-            (communityUrl ?? "") + path + dev + "?startURL=" + Uri.EscapeDataString(startUrl ?? "");
-        public static string getAuthProviderSsoUrl(string communityUrl, string startUrl, string developerName) => Url(communityUrl, startUrl, developerName, "/services/auth/sso/");
+        public static string getAuthProviderSsoUrl(string communityUrl, string startUrl, string developerName) => Wide17CCompat.SsoUrl(communityUrl, startUrl, developerName);
         public static string getSamlSsoUrl(string communityUrl, string startUrl, string samlId) => (communityUrl ?? "") + "/saml/authn-request.jsp?saml_request_id=" + samlId;
     }
 
@@ -329,7 +276,7 @@ public static partial class Auth
         }
         public static SessionLevel getRequiredSessionLevelForProfile(string profileId) => SessionLevel.STANDARD;
         public static void setSessionLevel(SessionLevel level) { }
-        public static bool inOrgNetworkRange(string ipAddress) => true;
+        public static bool inOrgNetworkRange(string ipAddress) => global::System.Net.IPAddress.TryParse(ipAddress, out _) ? false : throw new InvalidParameterValueException("Invalid IP address");
         public static bool validateTotpTokenForUser(string totpCode) => false;
         public static bool validateTotpTokenForUser(string totpCode, string description) => false;
         public static bool validateTotpTokenForKey(string sharedKey, string totpCode) => false;

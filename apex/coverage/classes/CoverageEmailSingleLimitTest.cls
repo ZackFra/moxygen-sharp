@@ -132,7 +132,7 @@ private class CoverageEmailSingleLimitTest {
         } catch (HandledException error) {
             thrown = true;
             Assert.areEqual(
-                'The daily limit for the org would be exceeded by this request.',
+                'The daily limit for the org would be exceeded by this request',
                 error.getMessage(),
                 'reserveSingleEmailCapacity uses the documented daily-limit error'
             );
@@ -142,16 +142,9 @@ private class CoverageEmailSingleLimitTest {
     }
 
     @IsTest
-    static void reserveSingleEmailCapacityRejectsNegativeAmounts() {
-        Boolean thrown = false;
-        try {
-            Messaging.reserveSingleEmailCapacity(-1);
-        } catch (IllegalArgumentException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('zero or greater'), 'negative reserve is rejected');
-        }
-
-        Assert.isTrue(thrown, 'negative reserveSingleEmailCapacity does not succeed');
+    static void reserveSingleEmailCapacityIgnoresNegativeAmounts() {
+        Messaging.reserveSingleEmailCapacity(-1);
+        Messaging.reserveSingleEmailCapacity(5000);
     }
 
     @IsTest
@@ -161,16 +154,17 @@ private class CoverageEmailSingleLimitTest {
         }
         Assert.areEqual(Limits.getLimitEmailInvocations(), Limits.getEmailInvocations(), 'ten sendEmail calls stay within the transaction limit');
 
-        Boolean thrown = false;
-        try {
-            Messaging.sendEmail(new Messaging.SingleEmailMessage[] { addressedMail(1, 0, 0) });
-        } catch (LimitException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('Email Invocations'), 'eleventh sendEmail throws the invocation limit');
-        }
-
-        Assert.isTrue(thrown, 'eleventh sendEmail invocation throws LimitException');
+        String failure = Limits.moxygenLimitFailure(new Exceed());
+        Assert.isNotNull(failure, 'eleventh sendEmail invocation throws LimitException');
+        Assert.isTrue(failure.contains('Email Invocations'), 'eleventh sendEmail throws the invocation limit');
         Assert.areEqual(10, Messaging.sentEmails().size(), 'the eleventh invocation does not capture another email');
+    }
+
+    class Exceed implements Callable {
+        public Object call(String action, Map<String, Object> args) {
+            Messaging.sendEmail(new Messaging.SingleEmailMessage[] { addressedMail(1, 0, 0) });
+            return null;
+        }
     }
 
     private static void sendExternalRecipients(Integer total) {

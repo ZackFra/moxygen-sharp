@@ -29,5 +29,5 @@ public partial class SObject
 
     // Direct access to an unset checkbox on a new record reads false; get() still returns null.
     protected bool? Checkbox(string fieldName) =>
-        fields.TryGetValue(fieldName, out var value) ? value as bool? : Id == null ? false : null;
+        fields.TryGetValue(fieldName, out var value) ? value as bool? ?? (value == null ? false : null) : false;
 }

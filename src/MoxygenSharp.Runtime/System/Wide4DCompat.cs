@@ -106,7 +106,7 @@ namespace Apex.System
                 }
                 var status = Convert.ToString(stored.GetStoredField("Status"));
                 if (!string.IsNullOrEmpty(status)) stored.put("StatusCode", status.Equals("Draft", StringComparison.OrdinalIgnoreCase) ? "Draft" : "Activated");
-                if (!updating && stored.GetStoredField("TotalAmount") == null) stored.put("TotalAmount", 0m);
+                if (!updating && stored.GetStoredField("TotalAmount") == null) stored.put("TotalAmount", 0.00m);
             }
             Refresh(orders);
         }
@@ -123,7 +123,7 @@ namespace Apex.System
         internal static void Refresh(HashSet<ID> orders)
         {
             if (orders == null) return;
-            var totals = orders.ToDictionary(o => o, _ => 0m);
+            var totals = orders.ToDictionary(o => o, _ => 0.00m);
             foreach (var line in CorpusApiRuntime.All("OrderItem"))
                 if (DataCompatRuntime.AsId(line.GetStoredField("OrderId")) is { } parent && totals.ContainsKey(parent)) totals[parent] += Amount(line.GetStoredField("TotalPrice"));
             foreach (var (id, total) in totals) CorpusApiRuntime.Stored(id)?.put("TotalAmount", total);
@@ -166,9 +166,9 @@ namespace Apex.System
 {
     public static partial class Math
     {
-        public static long mod(long a, long b) => a % b;
-        public static long mod(long a, int b) => a % b;
-        public static long mod(int a, long b) => a % b;
+        public static long mod(long a, long b) => Wide16ACompat.Mod(a, b);
+        public static long mod(long a, int b) => Wide16ACompat.Mod(a, b);
+        public static long mod(int a, long b) => Wide16ACompat.Mod(a, b);
         
     }
 

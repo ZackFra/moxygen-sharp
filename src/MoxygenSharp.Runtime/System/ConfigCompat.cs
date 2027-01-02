@@ -12,7 +12,8 @@ public static class ConfigCompat
     // Custom metadata queries are exempt from SOQL limits unless they select a long text area.
     internal static void RecordQuery(string query, int rows, bool subqueries = true)
     {
-        if (IsExempt(query)) return;
+        if (Limits.Quiet) return;
+        if (IsExempt(query)) { Limits.AddQueryRows(rows); return; }
         if (subqueries) Limits.RecordQuery(query, rows);
         else Limits.recordQuery(rows);
     }
@@ -35,7 +36,7 @@ public static class ConfigCompat
     }
 
     private static IEnumerable<SObject> MetadataRows(string type) =>
-        LocalDatabase.QueryHandler?.Invoke("SELECT " + string.Join(", ", FieldNames(type)) + " FROM " + type, new Map<string, object>())
+        LocalDatabase.QueryHandler?.Invoke("SELECT " + string.Join(", ", Wide16CSettings.MetadataFields(FieldNames(type), type)) + " FROM " + type, new Map<string, object>())
         ?? (IEnumerable<SObject>)Array.Empty<SObject>();
 
     private static IEnumerable<string> FieldNames(string type) =>
@@ -58,7 +59,7 @@ public static class ConfigCompat
         foreach (var row in MetadataRows(type))
         {
             var key = MetadataKey(row);
-            if (key != null) all.put(key, Typed<T>(row));
+            if (key != null) all.put(key, Wide16CSettings.Wide23DMetadata(Typed<T>(row)));
         }
 
         return all;
@@ -69,11 +70,16 @@ public static class ConfigCompat
     {
         if (string.IsNullOrWhiteSpace(key)) return null;
         var rows = MetadataRows(type).ToArray();
-        var match = rows.FirstOrDefault(r => string.Equals(MetadataKey(r), key, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Convert.ToString(r.GetStoredField("DeveloperName")), key, StringComparison.OrdinalIgnoreCase))
+        var match = rows.FirstOrDefault(r => string.Equals(MetadataKey(r), key, StringComparison.Ordinal)
+                || string.Equals(Convert.ToString(r.GetStoredField("DeveloperName")), key, StringComparison.Ordinal))
             ?? rows.FirstOrDefault(r => SameId(r.Id?.ToString(), key));
-        return match == null ? null : Typed<T>(match);
+        return match == null ? null : Wide16CSettings.Wide23DMetadata(Typed<T>(match));
     }
+
+    // Metadata.Operations.retrieve ignores case, unlike getInstance.
+    internal static SObject RetrieveMetadata(string type, string key) =>
+        MetadataRows(type).FirstOrDefault(r => string.Equals(MetadataKey(r), key, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(Convert.ToString(r.GetStoredField("DeveloperName")), key, StringComparison.OrdinalIgnoreCase)) is { } match ? Typed<SObject>(match) : null;
 
     private static bool SameId(string id, string key) =>
         id != null && key.Length is 15 or 18 && id.Length >= 15 && string.CompareOrdinal(id, 0, key, 0, 15) == 0;
@@ -125,13 +131,14 @@ public static partial class Formula
 {
     public static List<FormulaRecalcResult> recalculateFormulas(IEnumerable<SObject> records)
     {
-        if (records == null) throw new NullPointerException("Argument cannot be null.");
+        var none = W24BNothingToRecalculate(records);
         var results = new List<FormulaRecalcResult>();
         foreach (var record in records)
         {
             var errors = new List<FormulaRecalcFieldError>();
             if (record != null) FormulaRuntime.Recalculate(record, errors);
-            results.add(new FormulaRecalcResult(record, errors));
+            record?.ShowRecalculated();
+            if (!none) results.add(new FormulaRecalcResult(record, errors));
         }
 
         return results;
@@ -196,9 +203,10 @@ public static partial class FormulaRuntime
             if (describe.IsRollup()) { record.put(describe.getName(), RollupRuntime.Read(record, describe.getName())); continue; }
             var definition = Definition(record.ApiName, describe.getName());
             if (definition == null) continue;
-            var evaluation = Evaluate(source, definition);
-            if (evaluation.Supported) record.put(describe.getName(), evaluation.Value);
+            var evaluation = EvaluateForRecalc(source, definition, describe.getName(), errors);
+            if (evaluation.Supported) record.PutRecalculated(describe.getName(), Recalculated(evaluation.Value, definition, record, stored));
             else errors.add(new FormulaRecalcFieldError(describe.getName(), "Unable to evaluate formula"));
         }
+        MarkRecalculated(record);
     }
 }

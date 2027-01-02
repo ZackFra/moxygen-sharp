@@ -113,7 +113,7 @@ internal static class PlatformCompatSupport
             }
         }
 
-        foreach (var (suffix, method) in new[] { (".permissionsetgroup-meta.xml", "RegisterGroup"), (".app-meta.xml", "RegisterApp"), (".queue-meta.xml", "RegisterQueue"), (".group-meta.xml", "RegisterPublicGroup"), (".notiftype-meta.xml", "RegisterNotificationType") })
+        foreach (var (suffix, method) in new[] { (".permissionsetgroup-meta.xml", "RegisterGroup"), (".mutingpermissionset-meta.xml", "RegisterMuting"), (".app-meta.xml", "RegisterApp"), (".queue-meta.xml", "RegisterQueue"), (".group-meta.xml", "RegisterPublicGroup"), (".notiftype-meta.xml", "RegisterNotificationType") })
         {
             foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*" + suffix, SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.Ordinal))
             {
@@ -123,7 +123,7 @@ internal static class PlatformCompatSupport
             }
         }
 
-        foreach (var (suffix, kind, gate) in new[] { (".listView-meta.xml", "ListView", @"\bListView\b"), (".report-meta.xml", "Report", @"\bReport\b"), (".namedCredential-meta.xml", "NamedCredential", @"\bNamedCredential\b"), (".reportFolder-meta.xml", "Folder", @"\b(Folder|Report)\b"), (".layout-meta.xml", "Layout", @"\bMetadata\s*\.\s*Operations\b") })
+        foreach (var (suffix, kind, gate) in new[] { (".listView-meta.xml", "ListView", @"\bListView\b"), (".report-meta.xml", "Report", @"\bReport\b"), (".namedCredential-meta.xml", "NamedCredential", @"\bNamedCredential\b"), (".reportFolder-meta.xml", "Folder", @"\b(Folder|Report)\b"), (".quickAction-meta.xml", "QuickAction", @"\bQuickAction\s*\."), (".layout-meta.xml", "Layout", @"\bMetadata\s*\.\s*Operations\b") })
         {
             if (!sources.Any(s => Regex.IsMatch(s, gate, RegexOptions.IgnoreCase))) continue;
             foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*" + suffix, SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.Ordinal))
@@ -176,6 +176,7 @@ internal static class PlatformCompatSupport
         Wide4ECompat.EmitStandardValueSets(dirs, calls);
         StateCountryPicklists.Emit(dirs, calls);
         SharingRulesSupport.Emit(dirs, calls);
+        Wide18CCompat.Emit(dirs, sources, calls);
         if (calls.Length == 0) return null;
         return "using Apex.System;\n\nnamespace Apex.SObjects;\n\ninternal static class MoxygenPlatformRegistration\n{\n" +
             "    [global::System.Runtime.CompilerServices.ModuleInitializer]\n    internal static void Register()\n    {\n" + calls + "    }\n}\n";

@@ -145,7 +145,7 @@ private class CoveragePlatformCompatTest {
         Test.startTest();
         EventBus.publish(new CoverageCommit__e(Message__c = 'ok'));
         Test.stopTest();
-        Assert.areEqual('kept,commit:ok', log());
+        Assert.areEqual('commit:lost,commit:ok,kept', log());
     }
 
     @IsTest

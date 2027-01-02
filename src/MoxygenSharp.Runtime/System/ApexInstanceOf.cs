@@ -15,8 +15,8 @@ public static class ApexInstanceOf
 
     public static bool IsString(object value) => value is string or ID;
 
-    public static Datetime ToDatetime(object value) => value is Date date ? (Datetime)date : (Datetime)value;
-    public static ID ToId(object value) => value is string text ? (ID)text : (ID)value;
+    public static Datetime ToDatetime(object value) => value is Date date ? (Datetime)date : (Datetime)Wide10ACompat.Original(value);
+    public static ID ToId(object value) => value is string text ? (ID)text : (ID)Wide10ACompat.Original(value);
 
     // The org accepts any alphanumeric suffix on an 18 character Id.
     private static bool LooksLikeId(string text) => IdShape.IsMatch(text);
@@ -27,9 +27,9 @@ public static class ApexInstanceOf
         bool b => b ? "true" : "false",
         string s => s,
         double d => DoubleFormat.Text(d),
-        decimal m => DoubleDecimal.Text(m),
+        decimal m => Wide15ADecimal.TextOf(value) ?? DoubleDecimal.Text(m),
         Date day => day + " 00:00:00",
-        SObject or Exception or AggregateResult => ApexText.Format(value),
+        SObject or Exception or AggregateResult or System.AccessLevel => ApexText.Format(value),
         _ => value.ToString()
     };
 }

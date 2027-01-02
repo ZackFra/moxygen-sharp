@@ -26,7 +26,7 @@ internal static class NullableParse
             var changes = new List<TextChange>();
             foreach (var call in tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>())
             {
-                if (call.Expression is not MemberAccessExpressionSyntax { Name.Identifier.Text: "Integer" or "Double" } access
+                if (call.Expression is not MemberAccessExpressionSyntax { Name.Identifier.Text: "Integer" or "Double" or "Decimal" } access
                     || !access.Expression.ToString().EndsWith("ApexParse") || call.ArgumentList.Arguments.Count != 1) continue;
                 model ??= compilation.GetSemanticModel(tree);
                 if (model.GetSymbolInfo(call).Symbol is not IMethodSymbol method || !Runtime(method.ContainingType, "ApexParse")
@@ -34,6 +34,7 @@ internal static class NullableParse
                 var arg = model.GetTypeInfo(call.ArgumentList.Arguments[0].Expression).Type;
                 if (arg is { IsValueType: true } && arg.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T) continue;
                 if (arg?.SpecialType == SpecialType.System_String || arg?.TypeKind == TypeKind.Dynamic) continue;
+                if (access.Name.Identifier.Text == "Decimal" && !(arg?.Name is "ApexInteger" or "ApexLong" || arg is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } na && na.TypeArguments[0].SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64)) continue;
 
                 ExpressionSyntax e = call;
                 while (e.Parent is ParenthesizedExpressionSyntax p) e = p;
@@ -43,13 +44,14 @@ internal static class NullableParse
                     case ReturnStatementSyntax or ArrowExpressionClauseSyntax or EqualsValueClauseSyntax:
                     case AssignmentExpressionSyntax { RawKind: (int)SyntaxKind.SimpleAssignmentExpression } a when a.Right == e:
                     case InitializerExpressionSyntax { RawKind: (int)SyntaxKind.CollectionInitializerExpression }:
+                        if (model.GetTypeInfo(e).ConvertedType is { SpecialType: SpecialType.System_Object } && e.Parent is not EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax { Type.IsVar: true } } }) { box = true; break; }
                         if (!Wrapper(model.GetTypeInfo(e).ConvertedType)) continue;
                         break;
                     case ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax outer }:
                         if (model.GetSymbolInfo(outer).Symbol is IMethodSymbol { Name: "ToInteger" or "ToLong" or "ToDouble" or "ToDecimal" } conv
                             && Runtime(conv.ContainingType, "ApexBoxing")) break;
                         if (model.GetSymbolInfo(outer).Symbol is not IMethodSymbol callee || callee.IsGenericMethod
-                            || callee.ContainingType.IsGenericType && callee.ContainingType.TypeArguments.Any(t => !Wrapper(t))) continue;
+                            || callee.ContainingType.IsGenericType && callee.ContainingType.TypeArguments.Any(t => !Wrapper(t)) && !(callee.ContainingType.Name is "List" or "Map" or "Set" && callee.Name is "add" or "put" && callee.ContainingType.TypeArguments.Last().SpecialType == SpecialType.System_Object)) continue;
                         var target = model.GetTypeInfo(e).ConvertedType;
                         if (Wrapper(target)) break;
                         if (target?.SpecialType != SpecialType.System_Object || !Accepts(callee)) continue;
@@ -76,8 +78,10 @@ internal static class NullableParse
     {
         ("ApexStdlib", "Eq" or "Neq") => true,
         ("ApexText", "ValueOf") => true,
+        ("JSON", "UserSerialize" or "UserSerializePretty") => true,
+        ("List" or "Set", "add") or ("Map", "put") => true,
         ("Assert", "isNull" or "isNotNull") => true,
         ("ApexAssert", "areEqual" or "areNotEqual") => true,
-        _ => false,
+        _ => m.Locations.Any(l => l.IsInSource) && m.ContainingNamespace?.ToDisplayString() != "Apex.System",
     };
 }

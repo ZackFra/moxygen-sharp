@@ -13,6 +13,7 @@ public static class CustomSettingRuntime
 
     public static SObject GetInstance(string apiName, string owner)
     {
+        Wide16CSettings.CheckOwner(owner, true);
         var ownerId = string.IsNullOrWhiteSpace(owner) ? IdText(UserInfo.getUserId()) : owner.Trim();
         var rows = LoadRows(apiName);
         var organizationId = IdText(UserInfo.getOrganizationId());
@@ -39,13 +40,12 @@ public static class CustomSettingRuntime
             return Copy(apiName, organizationRow);
         }
 
-        var empty = Empty(apiName, true);
-        empty?.put("SetupOwnerId", UserInfo.getOrganizationId());
-        return empty;
+        return Wide16CSettings.Wide23DAccessor(SchemaCatalog.NewSObject(apiName), false);
     }
 
     public static SObject GetValues(string apiName, string owner)
     {
+        Wide16CSettings.CheckOwner(owner, false);
         if (string.IsNullOrWhiteSpace(owner))
         {
             return null;
@@ -62,7 +62,7 @@ public static class CustomSettingRuntime
             return null;
         }
 
-        var wanted = dataSetName.Trim();
+        var wanted = dataSetName;
         foreach (var row in LoadRows(apiName))
         {
             var name = Convert.ToString(row.GetStoredField("Name") ?? row.Peek("Name"));
@@ -97,21 +97,18 @@ public static class CustomSettingRuntime
 
     private static SObject Merge(string apiName, string ownerId, SObject lowest, SObject middle, SObject highest)
     {
-        var merged = Empty(apiName, true);
+        var any = lowest != null || middle != null || highest != null;
+        var merged = any ? Empty(apiName) : SchemaCatalog.NewSObject(apiName);
         Overlay(merged, highest);
         Overlay(merged, middle);
         Overlay(merged, lowest);
-        if (lowest == null)
-        {
-            merged.put("Id", null);
-        }
-
+        Wide16CSettings.Shape(merged, lowest == null);
         merged.put("SetupOwnerId", ID.valueOf(ownerId));
-        return merged;
+        return Wide16CSettings.Wide23DAccessor(merged, any);
     }
 
-    // Unset checkboxes read as false.
-    private static SObject Empty(string apiName, bool keepDefaults = false)
+    // Unset checkboxes of stored rows read as false.
+    private static SObject Empty(string apiName)
     {
         var record = SchemaCatalog.NewSObject(apiName);
         var fields = SchemaCatalog.GetType(apiName)?.getDescribe()?.fields?.getMap();
@@ -121,8 +118,6 @@ public static class CustomSettingRuntime
             var field = token.getDescribe();
             if (field.isCustom() && field.getType() == DisplayType.BOOLEAN)
             {
-                // Inserting an empty setting applies the declared checkbox default.
-                if (keepDefaults && field.getDefaultValue() is true) continue;
                 record.put(field.getName(), false);
             }
         }
@@ -158,7 +153,7 @@ public static class CustomSettingRuntime
             copy.put("SetupOwnerId", owner);
         }
 
-        return copy;
+        return Wide16CSettings.Wide23DAccessor(Wide16CSettings.Shape(copy, false), true);
     }
 
     private static QueryRows LoadRows(string apiName)
@@ -238,7 +233,7 @@ public static class CustomSettingRuntime
             return null;
         }
 
-        var rows = Database.query("SELECT Id, ProfileId FROM User WHERE Id = '" + userId.Replace("'", "\\'") + "'");
+        var rows = Limits.Unmetered(() => Database.query("SELECT Id, ProfileId FROM User WHERE Id = '" + userId.Replace("'", "\\'") + "'"));
         if (rows == null || rows.Count == 0)
         {
             return null;

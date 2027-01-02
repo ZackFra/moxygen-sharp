@@ -31,7 +31,7 @@ internal static class Wide5ACompat
         // System.Label.get(namespace, name[, language]) and Label.translationExists(...).
         if (apex.Contains("label", StringComparison.OrdinalIgnoreCase))
             foreach (Match x in Regex.Matches(M(), @"(?<![\w.])(?:System\s*\.\s*)?Label\s*\.\s*(get|translationExists)\s*(?=\()", I))
-                edits.Add((x.Index, x.Length, "Wide5ALabels." + (x.Groups[1].Value.Equals("get", StringComparison.OrdinalIgnoreCase) ? "get" : "translationExists")));
+                if (!Wide9CCompat.IsUserLabel(M(), x)) edits.Add((x.Index, x.Length, "Wide5ALabels." + (x.Groups[1].Value.Equals("get", StringComparison.OrdinalIgnoreCase) ? "get" : "translationExists")));
 
         // Whitespace between a method name and its arguments.
         if (Regex.IsMatch(apex, @"\w[ \t]+\("))
@@ -340,11 +340,11 @@ internal static class Wide5ACompat
         return -1;
     }
 
-    public static string LabelRegistration(IEnumerable<KeyValuePair<string, string>> labels)
+    public static string LabelRegistration(IEnumerable<KeyValuePair<string, string>> labels, string more = "")
     {
         var sb = new StringBuilder("internal static class MoxygenLabelRegistration\n{\n    [global::System.Runtime.CompilerServices.ModuleInitializer]\n    internal static void Register()\n    {\n");
         foreach (var l in labels) sb.Append("        Wide5ALabels.Register(").Append(DescribeMetadataSupport.Literal(l.Key)).Append(", ").Append(DescribeMetadataSupport.Literal(l.Value ?? "")).Append(");\n");
-        return sb.Append("    }\n}\n").ToString();
+        return sb.Append(more).Append("    }\n}\n").ToString();
     }
 }
 

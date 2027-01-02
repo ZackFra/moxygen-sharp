@@ -9,8 +9,8 @@ public static partial class StringExtensions
     public static string toUpperCase(this string value) => value?.ToUpperInvariant();
     public static bool contains(this string value, string other) => value != null && other != null && value.Contains(other);
     public static bool containsIgnoreCase(this string value, string other) => value != null && other != null && value.IndexOf(other, StringComparison.OrdinalIgnoreCase) >= 0;
-    public static bool startsWith(this string value, string other) => value != null && other != null && value.StartsWith(other);
-    public static bool endsWith(this string value, string other) => value != null && other != null && value.EndsWith(other);
+    public static bool startsWith(this string value, string other) => value != null && other != null && value.StartsWith(other, StringComparison.Ordinal);
+    public static bool endsWith(this string value, string other) => value != null && other != null && value.EndsWith(other, StringComparison.Ordinal);
     public static bool equals(this string value, string other) => string.Equals(value, other);
     public static bool equalsIgnoreCase(this string value, string other) => string.Equals(value, other, StringComparison.OrdinalIgnoreCase);
     public static int length(this string value) => value?.Length ?? 0;
@@ -36,7 +36,7 @@ public static partial class StringExtensions
     public static bool isWhitespace(this string value) => string.IsNullOrWhiteSpace(value);
     public static string valueOf(this string value) => value;
 
-    public static int indexOf(this string value, string other) => value.IndexOf(other);
+    public static int indexOf(this string value, string other) => value.IndexOf(other, StringComparison.Ordinal);
     public static int indexOf(this string value, string other, int start)
     {
         if (value == null) throw new NullPointerException();
@@ -116,22 +116,22 @@ public static partial class StringExtensions
     public static string right(this string value, int length) => value == null ? null : value.Substring(value.Length - global::System.Math.Clamp(length, 0, value.Length));
     public static string substringAfter(this string value, string token)
     {
-        var idx = value.IndexOf(token);
+        var idx = value.IndexOf(token, StringComparison.Ordinal);
         return idx < 0 ? string.Empty : value.Substring(idx + token.Length);
     }
     public static string substringBefore(this string value, string token)
     {
-        var idx = value.IndexOf(token);
+        var idx = value.IndexOf(token, StringComparison.Ordinal);
         return idx < 0 ? value : value.Substring(0, idx);
     }
     public static string substringAfterLast(this string value, string token)
     {
-        var idx = value.LastIndexOf(token);
+        var idx = value.LastIndexOf(token, StringComparison.Ordinal);
         return idx < 0 ? string.Empty : value.Substring(idx + token.Length);
     }
     public static string substringBeforeLast(this string value, string token)
     {
-        var idx = value.LastIndexOf(token);
+        var idx = value.LastIndexOf(token, StringComparison.Ordinal);
         return idx < 0 ? value : value.Substring(0, idx);
     }
     public static bool isBlank(this string value) => string.IsNullOrWhiteSpace(value);
@@ -146,8 +146,8 @@ public static partial class StringExtensions
     public static string normalizeSpace(this string value) => string.Join(" ", (value ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
     public static string capitalize(this string value) => string.IsNullOrEmpty(value) ? value : char.ToUpper(value[0]) + value.Substring(1);
     public static string remove(this string value, string token) => value.Replace(token, string.Empty);
-    public static string removeStart(this string value, string token) => value.StartsWith(token) ? value.Substring(token.Length) : value;
-    public static string removeEnd(this string value, string token) => value.EndsWith(token) ? value.Substring(0, value.Length - token.Length) : value;
+    public static string removeStart(this string value, string token) => value.StartsWith(token, StringComparison.Ordinal) ? value.Substring(token.Length) : value;
+    public static string removeEnd(this string value, string token) => value.EndsWith(token, StringComparison.Ordinal) ? value.Substring(0, value.Length - token.Length) : value;
     public static string abbreviate(this string value, int max) => StdlibStringExtensions.Abbreviate(value, max, 0);
     public static int compareTo(this string value, string other) => string.CompareOrdinal(value, other);
     public static int compareToIgnoreCase(this string value, string other) => string.Compare(value, other, StringComparison.OrdinalIgnoreCase);
@@ -164,12 +164,12 @@ public static partial class StringExtensions
         if (extra > 0) padded = padded.Substring(0, padded.Length - extra);
         return padded + value;
     }
-    public static string escapeHtml4(this string value) => EscapeHtml(value);
-    public static string escapeHtml3(this string value) => EscapeHtml(value);
+    public static string escapeHtml4(this string value) => global::Apex.System.Wide14MCompat.EscapeHtml(value, true);
+    public static string escapeHtml3(this string value) => global::Apex.System.Wide14MCompat.EscapeHtml(value, false);
     public static string unescapeHtml4(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, true);
     public static string unescapeHtml3(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, false);
     public static string escapeXml(this string value) => global::Apex.System.OrgCCompat.EscapeXml(value);
-    public static string unescapeXml(this string value) => UnescapeHtml(value?.Replace("&apos;", "'"));
+    public static string unescapeXml(this string value) => global::Apex.System.Wide14MCompat.UnescapeXml(value);
     public static string escapeCsv(this string value)
     {
         if (value == null) return null;
@@ -184,7 +184,7 @@ public static partial class StringExtensions
 
         return value;
     }
-    public static string escapeEcmaScript(this string value) => (value ?? string.Empty).Replace("\\", "\\\\").Replace("'", "\\'").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
+    public static string escapeEcmaScript(this string value) => global::Apex.System.Wide14MCompat.EscapeCode(value, true);
     public static int countMatches(this string value, string token) => string.IsNullOrEmpty(value) || string.IsNullOrEmpty(token) ? 0 : (value.Length - value.Replace(token, string.Empty).Length) / token.Length;
     public static bool startsWithIgnoreCase(this string value, string prefix) => value != null && prefix != null && value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     public static bool endsWithIgnoreCase(this string value, string suffix) => value != null && suffix != null && value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
@@ -194,7 +194,7 @@ public static partial class StringExtensions
     public static string swapCase(this string value) => value == null ? null : new string(value.Select(ch => char.IsUpper(ch) ? char.ToLowerInvariant(ch) : char.ToUpperInvariant(ch)).ToArray());
     public static bool isAllLowerCase(this string value) => !string.IsNullOrEmpty(value) && value.All(ch => !char.IsLetter(ch) || char.IsLower(ch));
     public static bool isAllUpperCase(this string value) => !string.IsNullOrEmpty(value) && value.All(ch => !char.IsLetter(ch) || char.IsUpper(ch));
-    public static string stripHtmlTags(this string value) => value == null ? null : global::System.Text.RegularExpressions.Regex.Replace(value, "<[^>]*>", string.Empty);
+    public static string stripHtmlTags(this string value) => global::Apex.System.Wide14MCompat.StripHtml(value);
     public static string substringBetween(this string value, string open, string close)
     {
         if (value == null || open == null || close == null) return null;
@@ -216,7 +216,7 @@ public static partial class StringExtensions
     public static int charAt(this string value, int index)
     {
         if (value == null) throw new NullPointerException();
-        if (index < 0 || index >= value.Length) throw new StringException("Starting index out of bounds: " + index);
+        if (index < 0 || index >= value.Length) throw new StringException("Specified index is invalid.");
         return value[index];
     }
     public static string center(this string value, int size) => center(value, size, " ");
@@ -281,13 +281,13 @@ public static partial class StringExtensions
     public static int codePointAt(this string value, int index)
     {
         if (value == null) throw new NullPointerException();
-        if (index < 0 || index >= value.Length) throw new StringException("Index out of bounds: " + index);
+        if (index < 0 || index >= value.Length) throw new StringException("Starting position out of bounds: " + index);
         return char.ConvertToUtf32(value, index);
     }
     public static int codePointBefore(this string value, int index)
     {
         if (value == null) throw new NullPointerException();
-        if (index <= 0 || index > value.Length) throw new StringException("Index out of bounds: " + index);
+        if (index <= 0 || index > value.Length) throw new StringException("Starting position out of bounds: " + index);
         var prior = index - 1;
         if (prior > 0 && char.IsLowSurrogate(value[prior]) && char.IsHighSurrogate(value[prior - 1])) prior--;
         return char.ConvertToUtf32(value, prior);
@@ -295,7 +295,8 @@ public static partial class StringExtensions
     public static int codePointCount(this string value, int start, int end)
     {
         if (value == null) throw new NullPointerException();
-        if (start < 0 || end < start || end > value.Length) throw new StringException("Index out of bounds");
+        if (end > value.Length || end < 0) throw new StringException("End position out of bounds: " + end);
+        if (start < 0 || end < start) throw new StringException("Starting position out of bounds: " + start);
         var count = 0;
         for (var i = start; i < end; i++)
         {
@@ -327,48 +328,8 @@ public static partial class StringExtensions
 
         return prev[m];
     }
-    public static string escapeJava(this string value)
-    {
-        if (value == null) return null;
-        var builder = new global::System.Text.StringBuilder();
-        foreach (var ch in value)
-        {
-            builder.Append(ch switch
-            {
-                '\\' => "\\\\",
-                '"' => "\\\"",
-                '\n' => "\\n",
-                '\r' => "\\r",
-                '\t' => "\\t",
-                '\b' => "\\b",
-                '\f' => "\\f",
-                _ => ch < 32 || ch > 126 ? "\\u" + ((int)ch).ToString("X4") : ch.ToString()
-            });
-        }
-
-        return builder.ToString();
-    }
-    public static string unescapeJava(this string value)
-    {
-        if (value == null) return null;
-        return global::System.Text.RegularExpressions.Regex.Replace(value, @"\\u([0-9a-fA-F]{4})|\\(.)", match =>
-        {
-            if (match.Groups[1].Success)
-            {
-                return ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString();
-            }
-
-            return match.Groups[2].Value switch
-            {
-                "n" => "\n",
-                "r" => "\r",
-                "t" => "\t",
-                "b" => "\b",
-                "f" => "\f",
-                var other => other
-            };
-        });
-    }
+    public static string escapeJava(this string value) => global::Apex.System.Wide14MCompat.EscapeCode(value, false);
+    public static string unescapeJava(this string value) => global::Apex.System.Wide14MCompat.UnescapeCode(value);
     public static string escapeUnicode(this string value)
     {
         if (value == null) return null;
@@ -390,21 +351,19 @@ public static partial class StringExtensions
         return builder.ToString().Substring(0, length);
     }
 
-    private static string EscapeHtml(string value) => (value ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&#39;");
-    private static string UnescapeHtml(string value) => (value ?? string.Empty).Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&amp;", "&");
 }
 
 public static class PrimitiveExtensions
 {
     public static decimal setScale(this decimal value, int scale) => setScale(value, scale, RoundingMode.HALF_EVEN);
     public static decimal? setScale(this decimal? value, int scale) => value == null ? null : setScale(value.Value, scale);
-    public static decimal setScale(this decimal value, int scale, RoundingMode mode) => DecimalMath.SetScale(value, scale, mode);
+    public static decimal setScale(this decimal value, int scale, RoundingMode mode) => DecimalMath.SetScale(value, Wide15ADecimal.CheckScale(scale), mode);
     public static decimal? setScale(this decimal? value, int scale, RoundingMode mode) => value == null ? null : setScale(value.Value, scale, mode);
-    public static decimal divide(this decimal value, decimal divisor, int scale) => DecimalMath.Divide(value, divisor, scale, RoundingMode.HALF_EVEN);
+    public static decimal divide(this decimal value, decimal divisor, int scale) => DecimalMath.Divide(value, divisor, Wide15ADecimal.CheckScale(scale), RoundingMode.HALF_EVEN);
     public static decimal? divide(this decimal? value, decimal divisor, int scale) => value == null ? null : divide(value.Value, divisor, scale);
-    public static decimal round(this decimal value) => decimal.Round(value, 0, MidpointRounding.ToEven);
-    public static decimal? round(this decimal? value) => value == null ? null : round(value.Value);
-    public static decimal round(this decimal value, RoundingMode mode) => setScale(value, 0, mode);
+    public static long round(this decimal value) => Wide19CCompat.Round(value);
+    public static long? round(this decimal? value) => value == null ? null : round(value.Value);
+    public static long round(this decimal value, RoundingMode mode) => Wide19CCompat.Round(value, mode);
     // Out-of-range values keep their low 32 bits, as java.math.BigDecimal.intValue does.
     public static int intValue(this decimal value)
     {
@@ -413,8 +372,8 @@ public static class PrimitiveExtensions
         return unchecked((int)(uint)((whole % 4294967296m + 4294967296m) % 4294967296m));
     }
     public static int? intValue(this decimal? value) => value == null ? null : intValue(value.Value);
-    public static long longValue(this decimal value) => (long)value;
-    public static long? longValue(this decimal? value) => value == null ? null : (long)value.Value;
+    public static long longValue(this decimal value) => Wide19CCompat.ToLong(value);
+    public static long? longValue(this decimal? value) => value == null ? null : longValue(value.Value);
     public static double doubleValue(this decimal value) => (double)value;
     public static string toPlainString(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
     public static string format(this decimal value) => global::Apex.System.NumberFormat.Format(value);
@@ -423,7 +382,7 @@ public static class PrimitiveExtensions
     public static string format(this double value) => global::Apex.System.NumberFormat.Format(value);
     public static int intValue(this double value) => (int)value;
     public static long longValue(this double value) => (long)value;
-    public static long round(this double value) => (long)global::System.Math.Round(value, MidpointRounding.AwayFromZero);
+    public static long round(this double value) => Wide19CCompat.Round(value);
     public static int intValue(this long value) => (int)value;
     public static int intValue(this int value) => value;
     public static long longValue(this int value) => value;
@@ -462,7 +421,7 @@ public static class PrimitiveExtensions
 
 public static class ObjectExtensions
 {
-    public static string toString(this object value) => value == null ? null : value.ToString();
+    public static string toString(this object value) => value == null ? null : value is Apex.System.Blob blob ? blob.toString() : value is Apex.System.System.AccessLevel or Apex.System.Exception ? Apex.System.ApexText.Format(value) : value.ToString();
     public static string toString(this int value) => value.ToString();
     public static string toString(this long value) => value.ToString();
     public static string toString(this decimal value) => value.ToString();
@@ -517,7 +476,7 @@ public static class ApexLists
 public static class ApexCast
 {
     // An Id held in an Object can be cast to String.
-    public static string ToString(object value) => value is ID id ? id.ToString() : (string)value;
+    public static string ToString(object value) => value is ID id ? id.ToString() : (string)Apex.System.Wide10ACompat.Original(value);
 
     public static T To<T>(object value)
     {
@@ -538,7 +497,7 @@ public static class ApexCast
         if (typeof(T) == typeof(string) && value is ID id) return (T)(object)id.ToString();
         if (typeof(T) == typeof(ID) && value is string idText) return (T)(object)ID.valueOf(idText);
 
-        throw new Apex.System.TypeException("Invalid conversion from runtime type " + CastSource(value) + " to " + ApexTypeName(typeof(T)));
+        throw new Apex.System.TypeException("Invalid conversion from runtime type " + CastSource(Apex.System.Wide10ACompat.Original(value)) + " to " + ApexTypeName(typeof(T)));
     }
 
     public static string RuntimeTypeName(object value)
@@ -570,12 +529,12 @@ public static class ApexCast
         return type.Assembly == typeof(Apex.System.ID).Assembly && Apex.System.ApexReflection.IsSchemaType(name) ? "Schema." + name : name;
     }
 
-    private static string CastSource(object value) => value is Apex.System.IApexCollection && value.GetType().IsGenericType ? CollectionName(value.GetType()) : value is Apex.System.SObject ? RuntimeTypeName(value) : value.GetType().IsNested ? UserName(value.GetType()) : RuntimeTypeName(value);
+    private static string CastSource(object value) => value is Apex.System.IApexCollection && value.GetType().IsGenericType ? CollectionName(value.GetType()) : value is Apex.System.SObject ? RuntimeTypeName(value) : value.GetType().IsNested ? UserName(value.GetType()) : Apex.System.Wide16ACompat.CastName(value.GetType(), RuntimeTypeName(value));
 
     private static string UserName(global::System.Type type) =>
         type.IsNested && type.Assembly != typeof(Apex.System.ID).Assembly ? Apex.System.ApexExceptions.QualifiedName(type) : type.Name;
 
-    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : UserName(type);
+    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : Apex.System.Wide16ACompat.CastName(type, UserName(type));
 }
 
 public static class ApexUnbox

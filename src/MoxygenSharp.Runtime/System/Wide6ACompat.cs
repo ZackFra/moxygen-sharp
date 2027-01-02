@@ -37,14 +37,18 @@ namespace Apex.System
     {
         internal static readonly global::System.Collections.Generic.List<ID> Order = new();
 
+        internal static void Prune() => Order.RemoveAll(id => AsyncRuntime.Find(id)?.Status != "Holding");
+
         private static bool Move(ID job, Func<int> target)
         {
-            var at = job == null ? -1 : Order.FindIndex(x => x == job);
-            if (at < 0) return false;
+            Prune();
+            if (job == null) throw new NullPointerException("Argument 1 cannot be null");
+            var at = Order.FindIndex(x => x == job);
+            if (at < 0) throw new NoSuchElementException("Job with id " + ID.valueOf(job.ToString()) + " not found in the queue");
             var id = Order[at];
             Order.RemoveAt(at);
             var to = target();
-            if (to < 0) { Order.Insert(at, id); return false; }
+            if (to < 0 || to == at) { Order.Insert(at, id); return false; }
             Order.Insert(to, id);
             return true;
         }
@@ -59,10 +63,10 @@ namespace Apex.System
     {
         public static void enqueueBatchJobs(int numberOfJobs)
         {
-            for (var i = 0; i < numberOfJobs; i++) FlexQueue.Order.Add(ID.valueOf("707FQ" + (FlexQueue.Order.Count + 1).ToString("0000000000")));
+            AsyncRuntime.EnqueueTestBatches(numberOfJobs);
         }
 
-        public static List<ID> getFlexQueueOrder() => new(FlexQueue.Order);
+        public static List<ID> getFlexQueueOrder() { FlexQueue.Prune(); return new(FlexQueue.Order); }
     }
 
     public static partial class aiplatform

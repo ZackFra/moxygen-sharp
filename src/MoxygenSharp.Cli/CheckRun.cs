@@ -560,6 +560,7 @@ internal static class CheckRun
             catch (Exception ex)
             {
                 while (ex is TargetInvocationException or TypeInitializationException && ex.InnerException != null) ex = ex.InnerException;
+                ex = Apex.System.Wide10MCompat.Reported(ex);
                 var text = string.IsNullOrWhiteSpace(ex.Message) ? "(empty message)" : ex.Message;
                 if (ex.InnerException != null) text += $" ({ex.InnerException.GetType().Name}: {ex.InnerException.Message})";
                 Send(new Message(i, Fail, phase + $"{ex.GetType().Name}: {Flatten(text, 400)}", Locate(ex), clock.ElapsedMilliseconds,

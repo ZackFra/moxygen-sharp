@@ -259,12 +259,13 @@ namespace Apex.System
             "Contact.IsEmailBounced", "Lead.ConvertedDate", "Lead.ConvertedAccountId", "Lead.ConvertedContactId", "Lead.ConvertedOpportunityId",
         };
 
-        public object UserPut(string name, object value) { CheckEditable(name); return put(name, value); }
+        public object UserPut(string name, object value) { value = W24BPut(name, value); name = W24BCanonical(name); CheckEditable(name); CheckMutingPut(name); return put(name, value is Date ? Wide23CCompat.Put(ApiName, name, value) : value); }
         public object UserPut(SObjectField field, object value) { CheckTokenOwner(field); return UserPut(field.getDescribe().getName(), value); }
 
         // Fields the platform derives cannot be assigned through put.
         private void CheckEditable(string name)
         {
+            if (EventBusRuntime.IsEvent(ApiName) && string.Equals(name, "EventUuid", StringComparison.OrdinalIgnoreCase)) throw new SObjectException("Field EventUuid is not editable");
             if (name == null || !StrictObject(ApiName)) return;
             if (!DerivedFields.Contains(name) && !DerivedFields.Contains(ApiName + "." + name)) return;
             if (OrgACompat.Find(ApiName, name) is { } f && !f.Has(OrgACompat.F.Createable) && !f.Has(OrgACompat.F.Updateable))
@@ -283,7 +284,7 @@ namespace Apex.System
         {
             var outer = userRead;
             userRead = true;
-            try { return Deserialize(json, apexType, strict); }
+            try { return Wide10ACompat.Mark(ReadUser(json, apexType, strict)); }
             finally { userRead = outer; }
         }
 

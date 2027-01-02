@@ -36,6 +36,7 @@ public static class ApexTranspiler
     {
         RegisterCanonicalTypes(StandardTypeNames);
         apexCode = MultilineStringSupport.Rewrite(apexCode);
+        apexCode = Wide16ACompat.Preprocess(apexCode, ns);
         apexCode = CatalogSchemaSupport.Preprocess(Wide5BCompat.Preprocess(LanguageFormsSupport.RenameSharingMethods(Wide5ACompat.Preprocess(SourceNormalizeSupport.Apply(apexCode, ns), ns), ns), ns));
         apexCode = NameResolutionSupport.Preprocess(ClassStructureSupport.Preprocess(apexCode, ns), ns);
         apexCode = StdlibCompatSupport.Preprocess(CorpusApiSupport.Preprocess(apexCode, ns), ns);
@@ -141,6 +142,7 @@ public static class ApexTranspiler
         RewriteGeneratedDoubleLiterals(csharpDir);
         StdlibSupport.Apply(csharpDir, ns);
         AsyncCompatSupport.Apply(csharpDir, ns);
+        Wide11CCompat.UsePreciseClock(csharpDir, ns);
         results = results.DistinctBy(result => result.OutputPath).ToList();
         ClassStubSupport.Instrument(results);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);
@@ -149,7 +151,9 @@ public static class ApexTranspiler
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenStandardFields.cs"), CustomObjectSupport.EmitStandardFields(customObjects, results));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenCustomObjects.cs"), customObjects.Count > 0 || CustomObjectSupport.HasStandardFields ? CustomObjectSupport.Emit(customObjects, roots) : null);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenPlatform.cs"), ns == "Moxygen" ? null : PlatformCompatSupport.Emit(roots, apexSources));
-        WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), MetadataSupport.EmitLabels(roots));
+        var wide23DLabels = MetadataSupport.EmitLabels(roots);
+        Wide23DSupport.RecaseLabels(wide23DLabels, results.Where(r => r.Success).Select(r => r.OutputPath));
+        WriteOrDelete(Path.Combine(csharpDir, "MoxygenLabels.cs"), wide23DLabels);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenRecordTypes.cs"), RecordTypeSupport.Emit(RecordTypeSupport.Discover(roots)));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenValidationRules.cs"), ValidationRuleSupport.Emit(roots));
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenApprovalProcesses.cs"), ApprovalProcessSupport.Emit(roots));
@@ -181,6 +185,9 @@ public static class ApexTranspiler
         Wide5BCompat.Apply(results, ns);
         Wide6BCompat.Apply(results, ns);
         Wide7ACompat.Apply(results);
+        Wide14MCompat.Apply(results, ns);
+        Wide9CCompat.Apply(results, triggers, ns);
+        Wide14BCompat.Apply(results, ns);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
@@ -225,7 +232,8 @@ public static class ApexTranspiler
                 className = "Future";
             }
 
-            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            Limits.recordFuture();\n            var __futureJob = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(__futureJob, () => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
+            var callout = Regex.IsMatch(code.Substring(attribute, signature.Index), @"callout\s*=\s*true", RegexOptions.IgnoreCase) ? "true" : "false";
+            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            AsyncRuntime.CheckFuture(\"" + className + "\", \"" + name + "\", \"" + Regex.Replace(parameters, @"[""\\\r\n]", " ") + "\");\n            Limits.recordFuture();\n            var __futureJob = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(__futureJob, () => AsyncRuntime.RunFuture(" + callout + ", () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
             var methodStart = attribute + signature.Index;
             code = code.Substring(0, methodStart) + replacement + code.Substring(closeBrace + 1);
             searchFrom = methodStart + replacement.Length;
@@ -2178,7 +2186,7 @@ public static class ApexTranspiler
 
     private static string RewriteObjectReferenceCasts(string code)
     {
-        return Regex.Replace(code, @"(?<![\w>])\((Name|StringParser|NumberParser|DateParser|BooleanParser|NullParser)\)(?!(?:is|as|instanceof)\b)(\w+)", "ApexCast.To<$1>($2)");
+        return Regex.Replace(Wide13BCompat.Casts(code), @"(?<![\w>])\((Name|StringParser|NumberParser|DateParser|BooleanParser|NullParser)\)(?!(?:is|as|instanceof)\b)(\w+)", "ApexCast.To<$1>($2)");
     }
 
     private static string RewriteMismatchedSObjectListCasts(string code)
@@ -2249,7 +2257,7 @@ public static class ApexTranspiler
     private static string RewriteDoubleNumericLiterals(string code, DoubleLiteralContext shared = null)
     {
         var masked = MaskStrings(code, out var strings);
-        masked = ApexDoubleSuffixRegex.Replace(masked, "$1m");
+        masked = ApexDoubleSuffixRegex.Replace(Wide21CCompat.Mark(masked), "$1m");
         var context = shared ?? new DoubleLiteralContext();
         if (shared == null)
         {
@@ -2267,9 +2275,9 @@ public static class ApexTranspiler
 
     private static void SeedRuntimeDoubleMethods(DoubleLiteralContext context)
     {
-        AddDoubleMethod(context, "floor", "double");
-        AddDoubleMethod(context, "ceil", "double");
-        AddDoubleMethod(context, "round", "double");
+        AddDoubleMethod(context, "floor", "decimal");
+        AddDoubleMethod(context, "ceil", "decimal");
+        AddDoubleMethod(context, "round", "decimal");
         AddDoubleMethod(context, "mod", "double", "double");
         AddDoubleMethod(context, "abs", "double");
         AddDoubleMethod(context, "abs", "decimal");
@@ -2434,7 +2442,7 @@ public static class ApexTranspiler
             for (var argIndex = 0; argIndex < args.Count; argIndex++)
             {
                 args[argIndex] = RewriteDoubleMethodArguments(args[argIndex], context);
-                if (ShouldUseDoubleArgument(context, name, args.Count, argIndex))
+                if (ShouldUseDoubleArgument(context, name, args.Count, argIndex) && !Wide19CCompat.KeepsDecimal(code, start, name))
                 {
                     args[argIndex] = ToDoubleNumericLiterals(args[argIndex]);
                 }

@@ -8,7 +8,7 @@ public class ConnectApiException : Apex.System.Exception
     public ConnectApiException(string message) : base(message) { }
 }
 
-public class PicklistValue
+public class PicklistValue : Wide18CValue
 {
     public AbstractPicklistValueAttributes attributes { get; set; }
     public string label { get; set; }
@@ -16,7 +16,7 @@ public class PicklistValue
     public string value { get; set; }
 }
 
-public abstract class AbstractPicklistValueAttributes
+public abstract class AbstractPicklistValueAttributes : Wide18CValue
 {
     public PicklistAttributesValueType picklistAtrributesValueType { get; set; }
 }
@@ -26,7 +26,7 @@ public enum PicklistAttributesValueType
     CaseStatus, LeadStatus, OpportunityStage, Standard, WorkStepStatus
 }
 
-public class PicklistValues
+public class PicklistValues : Wide18CValue
 {
     public Apex.System.Map<string, int> controllerValues { get; set; }
     public PicklistValue defaultValue { get; set; }
@@ -34,7 +34,7 @@ public class PicklistValues
     public Apex.System.List<PicklistValue> values { get; set; }
 }
 
-public class PicklistValuesCollection
+public class PicklistValuesCollection : Wide18CValue
 {
     public Apex.System.Map<string, PicklistValues> picklistFieldValues { get; set; }
 }
@@ -43,12 +43,13 @@ public static class RecordUi
 {
     public static PicklistValuesCollection getPicklistValuesByRecordType(string objectApiName, string recordTypeId)
     {
+        Wide18CValue.CheckPicklistArgs(objectApiName, recordTypeId);
         if (string.IsNullOrWhiteSpace(objectApiName) || !SchemaCatalog.Contains(objectApiName))
         {
             throw new ConnectApiException("Invalid object API name: " + objectApiName);
         }
 
-        var recordType = RecordTypeCatalog.Find(objectApiName, recordTypeId);
+        var recordType = RecordTypeCatalog.Find(objectApiName, recordTypeId) ?? Wide18CValue.Master(objectApiName, recordTypeId);
         if (recordType == null)
         {
             throw new ConnectApiException("Invalid record type id: " + recordTypeId);

@@ -42,8 +42,19 @@ internal static partial class StandardRecordDefaults
             "OpportunityLineItem" when inserting => CheckLine(r),
             _ => null,
         };
+        error ??= TooLong(r);
         if (error != null || !Lookups.TryGetValue(r.ApiName, out var lookups)) return error;
 
+        if (CheckLookups(r, prior, lookups, false) is { } broken) return broken;
+
+        if (r.ApiName == "Account" && Changed(r, prior, "OwnerId") is { } owner && owner.to15().StartsWith("005") &&
+            owner.to15() != SecurityRuntime.DefaultUserId.to15() && CorpusApiRuntime.Stored(owner) == null)
+            return Err(StatusCode.INVALID_CROSS_REFERENCE_KEY, "invalid cross reference id");
+        return null;
+    }
+
+    private static Database.Error CheckLookups(SObject r, SObject prior, (string Field, string Prefix, string Label)[] lookups, bool typeOnly)
+    {
         foreach (var (field, expected, label) in lookups)
         {
             if (Changed(r, prior, field) is not { } id) continue;
@@ -56,6 +67,7 @@ internal static partial class StandardRecordDefaults
                 _ => prefix != expected,
             };
             if (wrong) return Err(StatusCode.FIELD_INTEGRITY_EXCEPTION, label + ": id value of incorrect type: " + ID.valueOf(full), field);
+            if (typeOnly) continue;
             if (expected == null && prefix is not ("001" or "003" or "006" or "500" or "00Q")) continue;
             if (CorpusApiRuntime.IsDeleted(id)) return Err(StatusCode.ENTITY_IS_DELETED, "entity is deleted");
             if (CorpusApiRuntime.Stored(id) != null) continue;
@@ -64,9 +76,6 @@ internal static partial class StandardRecordDefaults
                 : Err(StatusCode.INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY, "insufficient access rights on cross-reference id: " + full);
         }
 
-        if (r.ApiName == "Account" && Changed(r, prior, "OwnerId") is { } owner && owner.to15().StartsWith("005") &&
-            owner.to15() != SecurityRuntime.DefaultUserId.to15() && CorpusApiRuntime.Stored(owner) == null)
-            return Err(StatusCode.INVALID_CROSS_REFERENCE_KEY, "invalid cross reference id");
         return null;
     }
 
@@ -106,8 +115,7 @@ internal static partial class StandardRecordDefaults
 
     private static Database.Error CheckUser(SObject r, bool inserting)
     {
-        var alias = Str(r, "Alias");
-        if (inserting && string.IsNullOrWhiteSpace(alias)) return Missing("Alias");
+        if (inserting && MissingUserFields(r) is { } missing) return missing;
         return TooLong(r) ?? Wide7CCompat.CheckUser(r, inserting);
     }
 
@@ -158,9 +166,10 @@ public static partial class Limits
 
     internal static void EnterTest()
     {
-        if (testPhase == 1) throw new FinalException("Testing already started");
-        if (testPhase == 2) throw new FinalException("Testing already stopped");
+        if (testPhase != 0) throw new FinalException("Testing already started");
+        if (TriggerDispatcher.InRecordTrigger) throw new FinalException("Cannot start testing while executing a trigger");
         testPhase = 1;
+        Database.ForgetSavepoints();
         StartTest();
     }
 
@@ -168,7 +177,9 @@ public static partial class Limits
     {
         if (testPhase == 0) throw new FinalException("Testing has not started");
         if (testPhase == 2) throw new FinalException("Testing already stopped");
+        if (TriggerDispatcher.InRecordTrigger) throw new FinalException("Cannot stop testing while executing a trigger");
         testPhase = 2;
+        Database.ForgetSavepoints();
         StopTest();
     }
 }
@@ -221,11 +232,11 @@ public partial class Database
                 results.add(failed);
             }
         }
-        else results = DmlErrors.Run("Upsert", records, () => TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities));
+        else results = AtomicUpsert(records, allOrNone, () => DmlErrors.Run("Upsert", records, () => TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities)));
         if (results != null && results.Count == fresh.Length)
             for (var i = 0; i < fresh.Length; i++)
                 if (fresh[i] && results[i] is { success: false }) results[i].created = true;
-        return results;
+        return allOrNone ? results : KeepFailedIds(records, results);
     }
 
     // Deleting the same id twice in one list succeeds for both positions.
@@ -262,8 +273,7 @@ public partial class Database
                 if (records[i]?.Id is not { } id) continue;
                 var error = new Error { statusCode = StatusCode.INVALID_FIELD_FOR_INSERT_UPDATE, message = "cannot specify Id in an insert call" };
                 error.AddField("Id");
-                e.AddDmlError(i, id.ToString(), error);
-                break;
+                throw TriggerDispatcher.DmlFailure("insert", i, id.ToString(), error);
             }
             throw;
         }
@@ -281,28 +291,4 @@ public partial class Database
 public static partial class Security
 {
     // Audit fields are never writable, even for unrestricted users.
-    private static SObjectAccessDecision StripAudit(AccessType type, List<SObject> records)
-    {
-        if (type == AccessType.READABLE || records.Count == 0) return new SObjectAccessDecision(records);
-        static bool Audit(string f) => !string.Equals(f, "Id", StringComparison.OrdinalIgnoreCase) && SecurityRuntime.AuditFields.Contains(f);
-        if (!records.Any(r => r != null && r.FlatFields.Any(p => p.Value != null && Audit(p.Key)))) return new SObjectAccessDecision(records);
-        var output = new List<SObject>();
-        var removed = new Map<string, Set<string>>();
-        var modified = new Set<int>();
-        for (var i = 0; i < records.Count; i++)
-        {
-            var r = records[i];
-            var drop = r?.FlatFields.Where(p => p.Value != null && Audit(p.Key)).Select(p => p.Key).ToArray();
-            if (drop == null || drop.Length == 0) { output.Add(r); continue; }
-            var copy = r.CopyRecord();
-            foreach (var pair in r.GetParents()) copy.putSObject(pair.Key, pair.Value);
-            foreach (var pair in r.GetChildren()) copy.putSObjects(pair.Key, pair.Value);
-            var set = removed.get(r.ApiName);
-            if (set == null) removed.put(r.ApiName, set = new Set<string>());
-            foreach (var f in drop) { copy.DropField(f); set.add(SecurityRuntime.AuditFields.First(a => SecurityRuntime.Same(a, f))); }
-            modified.add(i);
-            output.Add(copy);
-        }
-        return new SObjectAccessDecision(output, removed, modified);
-    }
 }

@@ -92,7 +92,7 @@ private class CoverageWide4ETest {
         }
         System.assert([SELECT RecordId, HasEditAccess FROM UserRecordAccess WHERE UserId = :UserInfo.getUserId() AND RecordId = :a.Id].HasEditAccess);
         delete a;
-        System.assertEquals(0, [SELECT COUNT() FROM UserRecordAccess WHERE UserId = :UserInfo.getUserId() AND RecordId = :a.Id AND HasEditAccess = true]);
+        System.assertEquals(0, [SELECT RecordId FROM UserRecordAccess WHERE UserId = :UserInfo.getUserId() AND RecordId = :a.Id AND HasEditAccess = true].size());
     }
     @IsTest static void invalidEmailField() {
         List<Database.SaveResult> results = Database.insert(new List<CoverageDescribe__c>{

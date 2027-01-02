@@ -6,7 +6,7 @@ public static partial class TriggerDispatcher
 {
     private const int ChunkSize = 200;
 
-    private sealed class Row
+    private sealed partial class Row
     {
         public int Index;
         public SObject Record;
@@ -19,11 +19,12 @@ public static partial class TriggerDispatcher
     }
 
     private static List<T> Execute<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new() =>
-        EventBusRuntime.Capture(records, operation, () => ExecuteCore(records, allOrNone, operation, handler));
+        EventBusRuntime.Capture(records, operation, () => ExecuteHeld(records, allOrNone, operation, handler));
 
     private static List<T> ExecuteCore<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new()
     {
         if (records == null) return handler(records, allOrNone);
+        FormulaRuntime.ForgetRecalculated(records);
         if (operation != "insert") CheckDuplicateIds(records);
 
         var relevant = operation == "upsert" ? HasRelevant(records, "insert") || HasRelevant(records, "update") : HasRelevant(records, operation);
@@ -33,34 +34,21 @@ public static partial class TriggerDispatcher
         if (!relevant) return Save(records, allOrNone, operation, handler);
 
         var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
+        var unsaved = Unsaved(records, operation);
         try
         {
             var results = new List<T>();
             var size = records.Any(r => r?.ApiName?.EndsWith("__e", StringComparison.OrdinalIgnoreCase) == true) ? 2000 : ChunkSize;
             // A live org runs delete and undelete triggers once for the whole statement.
             if (operation is "delete" or "undelete") size = int.MaxValue;
-            for (var start = 0; start < records.Count; start += size)
-            {
-                var rows = records.Skip(start).Take(size).Select((record, i) => new Row
-                {
-                    Index = start + i,
-                    Record = record,
-                    Operation = operation == "upsert" ? (record?.Id == null ? "insert" : "update") : operation
-                }).ToArray();
-                RunChunk(rows, allOrNone, operation, handler);
-                foreach (var row in rows)
-                {
-                    results.add(row.Errors != null
-                        ? new T { success = false, errors = row.Errors, id = row.Operation == "insert" ? null : row.Record.Id?.ToString() }
-                        : (T)row.Result);
-                }
-            }
+            RunStatement(records, size, allOrNone, operation, handler, results);
 
             return results;
         }
         catch
         {
             Rollback(savepoint);
+            foreach (var r in unsaved) r.DropField("Id");
             throw;
         }
     }
@@ -88,13 +76,14 @@ public static partial class TriggerDispatcher
                 ApplyRollupPrior(row);
             }
 
-            FirePhase(active, "before");
-            CollectErrors(active, allOrNone, operation);
+            FirePhase(Live(active, operation), "before");
+            var refused = Collect(active, allOrNone, operation);
+            if (operation == "delete") Database.RunAfterMergeDelete();
 
             var ready = active.Where(r => r.Errors == null).ToArray();
             var list = new List<SObject>(ready.Select(r => r.Record));
             if (ready.Length < active.Length && validation != null) validation = new ValidationRuleRuntime.Batch(list, operation);
-            var saved = list.Count == 0 ? new List<T>() : validation != null ? validation.Save(list, allOrNone, handler) : handler(list, allOrNone);
+            var saved = SaveRows(ready, list, validation, allOrNone, operation, handler);
             for (var i = 0; i < ready.Length; i++) ready[i].Result = saved[i];
 
             var succeeded = ready.Where(r => r.Record != null && r.Result != null && r.Result.isSuccess()).ToArray();
@@ -108,13 +97,16 @@ public static partial class TriggerDispatcher
                 continue;
             }
             var rollups = RecalculateRollups(succeeded);
+            if (operation == "undelete") AddRestored(succeeded, rollups);
             FirePhase(succeeded, "after");
-            var rejected = CollectErrors(succeeded, allOrNone, operation);
+            var rejected = Collect(succeeded, allOrNone, operation) | RetryBefore(refused && !allOrNone, active, succeeded) | RetryUnsaved(ready, succeeded);
+            if (allOrNone && DeferralOf(active) != null && (rejected || refused || succeeded.Length < ready.Length)) return;
             if (!rejected)
             {
                 if (operation is "insert" or "update" or "upsert") RunAssignmentRules(succeeded, allOrNone);
                 FireRollupUpdates(rollups, allOrNone);
-                rejected = CollectErrors(succeeded, allOrNone, operation);
+                rejected = Collect(succeeded, allOrNone, operation);
+                if (allOrNone) return;
             }
 
             if (!rejected) return;
@@ -124,6 +116,7 @@ public static partial class TriggerDispatcher
             for (var i = 0; i < rows.Length; i++)
             {
                 if (rows[i].Record != null) rows[i].Record.RestoreFields(originals[i]);
+                rows[i].Held = null;
             }
         }
     }
@@ -166,10 +159,10 @@ public static partial class TriggerDispatcher
         if (failed.Length == 0) return false;
         if (allOrNone)
         {
-            var exception = new DmlException(DmlMessage(operation, failed[0].Index, ErrorId(failed[0]), failed[0].Record.getErrors()[0]));
+            var exception = new DmlException(DmlMessage(operation, failed[0].Index, ErrorId(failed[0]), failed[0].Record.FirstError()[0]));
             foreach (var row in failed)
             {
-                foreach (var error in row.Record.getErrors()) exception.AddDmlError(row.Index, ErrorId(row), error);
+                foreach (var error in row.Record.FirstError()) exception.AddDmlError(row.Index, ErrorId(row), error);
                 // The errors now live on the exception, so a retry of the same record starts clean.
                 row.Record.clearErrors();
             }
@@ -179,7 +172,7 @@ public static partial class TriggerDispatcher
 
         foreach (var row in failed)
         {
-            row.Errors = row.Record.getErrors();
+            row.Errors = row.Record.SaveErrors();
             row.Record.clearErrors();
             if (row.Operation == "insert") row.Record.DropField("Id");
         }
@@ -228,6 +221,13 @@ public static partial class TriggerDispatcher
 
     private static void FirePhase(Row[] rows, string timing)
     {
+        var folding = Limits.Unfold();
+        try { FireEach(rows, timing); }
+        finally { Limits.Refold(folding); }
+    }
+
+    private static void FireEach(Row[] rows, string timing)
+    {
         foreach (var operation in new[] { "insert", "update", "delete", "undelete" })
         {
             if (operation == "undelete" && timing == "before") continue;
@@ -257,7 +257,7 @@ public static partial class TriggerDispatcher
             throw DmlFailure(operation, rows[0].Index, ErrorId(rows[0]), new Database.Error
             {
                 statusCode = StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY,
-                message = matches[0].Name + ": maximum trigger depth exceeded"
+                message = DepthMessage(matches[0].Name)
             });
         }
 
@@ -288,7 +288,9 @@ public static partial class TriggerDispatcher
                 row.Baseline = row.View.CopyRecord();
             }
             else row.View = row.Record;
+            if (!after) Isolate(row, operation);
 
+            if (!ReferenceEquals(row.View, row.Record)) row.View.LiveFormulas = true;
             if (after || operation == "delete") row.View.FreezeForTrigger();
             row.Old?.FreezeForTrigger();
         }
@@ -309,19 +311,22 @@ public static partial class TriggerDispatcher
             OldMap = BuildMap(olds)
         });
 
+        PrepareFrame(rows, timing, operation, matches[0].Name);
+        HoldRows(rows, operation);
+        if (after) Hide(rows, operation);
         try
         {
             foreach (var match in matches)
             {
                 try { SharingRuntime.InTrigger(match.Body); }
-                catch (global::System.Exception error) when ((error is FinalException || ApexExceptions.Matches<Exception>(error)) && error is not (LimitException or AssertException))
+                catch (global::System.Exception error) when ((error is FinalException || Wide10MCompat.Modified(error) || ApexExceptions.Matches<Exception>(error)) && error is not (LimitException or AssertException) && !PassesThrough(error))
                 {
                     var apex = ApexExceptions.Map(error);
                     var failure = new Database.Error
                     {
                         statusCode = StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY,
                         message = match.Name + ": execution of " + (after ? "After" : "Before") + char.ToUpperInvariant(operation[0]) + operation.Substring(1) +
-                            "\n\ncaused by: " + apex.getTypeName() + ": " + apex.getMessage()
+                            "\n\ncaused by: " + apex.getTypeName() + ": " + apex.getMessage() + Trace(match, apex)
                     };
                     var id = ErrorId(rows[0]);
                     var wrapped = new DmlException(DmlMessage(operation, rows[0].Index, id, failure), error);
@@ -332,7 +337,11 @@ public static partial class TriggerDispatcher
         }
         finally
         {
+            Unhide(rows);
+            ReleaseRows(rows, timing, operation);
+            EndFrame();
             Frames.Pop();
+            SetAside(rows);
             foreach (var row in rows)
             {
                 if (row.Baseline != null)
@@ -341,6 +350,7 @@ public static partial class TriggerDispatcher
                     {
                         if (!row.Baseline.isSet(pair.Key) || !Equals(row.Baseline.GetStoredField(pair.Key), row.View.GetStoredField(pair.Key)))
                         {
+                            Hold(row, pair.Key);
                             row.Record.PutInternal(pair.Key, pair.Value);
                         }
                     }
@@ -350,6 +360,7 @@ public static partial class TriggerDispatcher
                 if (row.Old != null && !ReferenceEquals(row.Old, row.View)) row.Old.CopyErrorsTo(row.Record);
             }
         }
+        if (!after && operation is "insert" or "update") CheckGrown(rows, matches);
     }
 
     private static SObject Merge(SObject incoming, SObject stored)

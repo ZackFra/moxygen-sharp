@@ -600,7 +600,7 @@ internal static class NullablePrimitiveSupport
             var type = m.Groups["type"].Value;
             var simple = type.Split('<')[0].Split('.')[^1];
             if (type.Contains('.') && !type.Contains('<') || Enums.Contains(simple) || context.Enums.Contains(simple)) continue;
-            if (type is "RoundingMode" or "AccessType" or "Quiddity" or "JSONToken" or "TriggerOperation" or "LoggingLevel" or "XmlTag" or "DisplayType" or "SoapType" or "ParentJobResult" or "DomainType") continue;
+            if (type is "RoundingMode" or "AccessType" or "Quiddity" or "JSONToken" or "TriggerOperation" or "LoggingLevel" or "XmlTag" or "DisplayType" or "SoapType" or "ParentJobResult" or "DomainType" or "ApplicationReadWriteMode") continue;
             edits.Add((m.Index + m.Length - 1, 0, " = default"));
         }
 
@@ -635,10 +635,10 @@ internal static class NullablePrimitiveSupport
             var body = masked.Substring(open + 1, close - open - 1);
             var bridges = new StringBuilder();
             void Bridge(string iface, string type, string name, string parameters, string args) =>
-                bridges.Append($" {type} {iface}.{name}({parameters}) => this.{name}({args}); ");
+                bridges.Append($" {type} {iface}.{name}({parameters}) => {Wide11ACompat.Compared(name, $"this.{name}({args})")}; ");
 
             var indirect = Regex.IsMatch(masked.Substring(Math.Max(0, cls.Index - 160), Math.Min(160, cls.Index)), @"ApexIndirectComparableAttribute\][^;{}]*$");
-            if ((indirect || Regex.IsMatch(bases, @"(?<![\w])(?:System\.)?Comparable\b")) && Regex.IsMatch(body, @"\bint\??\s+compareTo\s*\(\s*object\s"))
+            if ((indirect || Regex.IsMatch(bases, @"(?<![\w])(?:System\.)?Comparable\b")) && Regex.IsMatch(body, @"\b(?:int\??|ApexInteger)\s+compareTo\s*\(\s*object\s"))
                 Bridge("Comparable", "int", "compareTo", "object other", "other");
             if (Regex.IsMatch(bases, @"\bInstallContext\b"))
             {

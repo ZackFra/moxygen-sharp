@@ -181,12 +181,14 @@ public static class GeneratedFieldAccess
     public static T Parent<T>(SObject record, string relationship) where T : SObject
     {
         SObject parent;
+        record.CheckParentSelected(relationship);
         try { parent = record.getSObject(relationship); }
         catch (global::System.Exception) when (record.GetParents().All(p => !string.Equals(p.Key, relationship, StringComparison.OrdinalIgnoreCase))) { return null; }
         if (parent == null || parent is T) return (T)parent;
         var typed = (T)Activator.CreateInstance(typeof(T));
         foreach (var pair in parent.getPopulatedFieldsAsMap()) typed.put(pair.Key, pair.Value);
         foreach (var pair in parent.GetParents()) typed.putSObject(pair.Key, pair.Value);
+        typed.CopyRelated(parent);
         return typed;
     }
 }

@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public sealed class ID : IEquatable<ID>
+public sealed partial class ID : IEquatable<ID>
 {
     private readonly string value;
 

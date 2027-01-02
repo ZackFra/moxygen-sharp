@@ -12,6 +12,7 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
+        Wide16BSoql.CheckCounts(soql, binds);
         var records = binds.size() == 0
             ? Database.query(soql)
             : Database.queryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
@@ -30,6 +31,7 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
+        Wide16BSoql.CheckCounts(soql, binds);
         return binds.size() == 0
             ? Database.aggregateQuery(soql)
             : Database.aggregateQueryWithBinds(soql, binds);
@@ -40,6 +42,8 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = SecurityEnforcement.Prepare(soql, Apex.System.System.AccessLevel.SYSTEM_MODE, true);
         var binds = BuildBinds(ref soql, parameters);
+        W24MCheckCount(soql);
+        Wide16BSoql.CheckCounts(soql, binds);
         return binds.size() == 0
             ? Database.countQuery(soql)
             : Database.countQueryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
@@ -50,13 +54,13 @@ public static partial class Soql
     public static void insert<T>(T record) where T : SObject => Database.insert(Present(record));
     public static void insert<T>(Apex.System.List<T> records) where T : SObject => Database.insert(ToSObjects(records));
     public static void update<T>(T record) where T : SObject => Database.update(Present(record));
-    public static void update<T>(Apex.System.List<T> records) where T : SObject => Database.update(ToSObjects(records));
+    public static void update<T>(Apex.System.List<T> records) where T : SObject => Database.update(ToSObjects(records?.Writable()));
     public static void delete<T>(T record) where T : SObject => Database.delete(Present(record));
-    public static void delete<T>(Apex.System.List<T> records) where T : SObject => Database.delete(ToSObjects(records));
+    public static void delete<T>(Apex.System.List<T> records) where T : SObject => Database.delete(ToSObjects(records?.Writable()));
     public static void undelete<T>(T record) where T : SObject => Database.undelete(record, true);
     public static void undelete<T>(Apex.System.List<T> records) where T : SObject => Database.undelete(ToSObjects(records), true);
-    public static void upsert<T>(T record) where T : SObject => Database.upsert(Present(record));
-    public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(record, externalIdField);
+    public static void upsert<T>(T record) where T : SObject => Database.upsert(Upsertable(record));
+    public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(Upsertable(record), externalIdField);
     public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));
     public static void upsert<T>(Apex.System.List<T> records, string externalIdField) where T : SObject
         => Database.upsert(ToSObjects(records), externalIdField, true);
@@ -101,8 +105,13 @@ public static partial class Soql
             }
 
             var safe = "p" + i;
+            if (parameters[i] is W24MNullSet && W24MNullFilter(rewritten, names[i]) is { } filter)
+            {
+                rewritten = filter;
+                continue;
+            }
             rewritten = rewritten.Substring(0, names[i].Index) + ":" + safe + rewritten.Substring(names[i].Index + names[i].Length);
-            binds.put(safe, ApexBoxing.UnboxDeep(parameters[i]));
+            binds.put(safe, ApexBoxing.UnboxDeep(parameters[i] is W24MNullSet ? null : parameters[i]));
         }
 
         soql = rewritten;

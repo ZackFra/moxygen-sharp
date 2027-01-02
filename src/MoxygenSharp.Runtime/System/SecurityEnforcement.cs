@@ -62,7 +62,7 @@ internal static partial class SecurityEnforcement
             }
         }
 
-        if ((user || enforced) && SecurityRuntime.Current() is { } grant)
+        if ((user || enforced) && SecurityRuntime.Effective() is { } grant)
         {
             var check = new QueryCheck(grant, user) { Inline = inline };
             check.Run(DataCompatRuntime.Mask(soql), null, false);
@@ -72,7 +72,7 @@ internal static partial class SecurityEnforcement
         return soql;
     }
 
-    private sealed class QueryCheck
+    private sealed partial class QueryCheck
     {
         private readonly SecurityRuntime.Grant grant;
         private readonly bool user;
@@ -90,20 +90,11 @@ internal static partial class SecurityEnforcement
         private bool Object(string name)
         {
             if (SecurityRuntime.Can(grant, name, AccessOp.Read)) return true;
-            message ??= user ? $"sObject type '{name}' is not supported." : "Insufficient permissions: secure query included inaccessible field";
+            message ??= user ? $"sObject type '{name}' is not supported." + Wide13ACompat.Suffix(name) : "Insufficient permissions: secure query included inaccessible field";
             return false;
         }
 
-        private void Field(string target, DescribeFieldResult field)
-        {
-            if (SecurityRuntime.HasFieldGrant(grant, target, field, AccessOp.Read)) return;
-            var set = denied.get(target);
-            if (set == null) denied.put(target, set = new Set<string>());
-            set.add(field.getName());
-            message ??= user
-                ? $"No such column '{field.getName()}' on entity '{target}'. If you are attempting to use a custom field, be sure to append the '__c' after the custom field name. Please reference your WSDL or the describe call for the appropriate names."
-                : "Insufficient permissions: secure query included inaccessible field";
-        }
+        private void Field(string target, DescribeFieldResult field) => CheckField(target, field);
 
         public void Run(string soql, string parent, bool child)
         {
@@ -124,11 +115,12 @@ internal static partial class SecurityEnforcement
             if (target == null || !SchemaCatalog.Contains(target)) return;
             target = SecurityRuntime.Canonical(target);
             var list = top.Substring(select.Length, global::System.Math.Max(0, from.Index - select.Length));
+            if (child && ChildHidden(parent, from.Groups[1].Value, target)) return;
             if (user && Inline && !child) CheckCount(grant, target, list, true);
             if (!Object(target))
             {
                 // Every selected field of an unreadable object is inaccessible.
-                if (user)
+                if (user && !quiet)
                 {
                     foreach (Match m in Path.Matches(list))
                     {
@@ -146,12 +138,12 @@ internal static partial class SecurityEnforcement
             var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             list = TypeOf.Replace(list, m =>
             {
-                Walk(target, m.Groups[1].Value, alias);
+                if (!WalkTypeOf(target, m.Groups[1].Value, m.Groups[2].Value, alias)) return " ";
                 foreach (Match when in Regex.Matches(m.Groups[2].Value, @"\bWHEN\s+(\w+)\s+THEN\s+(.*?)(?=\bWHEN\b|\bELSE\b|$)", I | RegexOptions.Singleline))
                 {
                     if (!SchemaCatalog.Contains(when.Groups[1].Value)) continue;
                     var type = SecurityRuntime.Canonical(when.Groups[1].Value);
-                    if (Object(type)) Scan(type, when.Groups[2].Value, null, null);
+                    if (!WhenHidden(m.Groups[1].Value, type)) Scan(type, when.Groups[2].Value, null, null);
                 }
 
                 return " ";
@@ -167,19 +159,19 @@ internal static partial class SecurityEnforcement
                     text = named.Groups[1].Value;
                 }
 
-                Scan(target, text, alias, null);
+                CheckItem(target, item, text, alias);
             }
 
             foreach (var sub in subqueries)
             {
                 if (sub.Start < from.Index) Run(sub.Text, target, true);
-                else if (user) Run(sub.Text, target, false);
+                else if (user) RunSemiJoin(sub.Text, target);
             }
 
             if (!user) return;
             var tail = top.Substring(from.Index + from.Length);
             var clauses = Tail.Matches(tail);
-            for (var i = 0; i < clauses.Count; i++)
+            foreach (var i in Enumerable.Range(0, clauses.Count).OrderBy(n => TailRank(clauses[n].Value.ToUpperInvariant())))
             {
                 var kind = clauses[i].Value.ToUpperInvariant();
                 var start = clauses[i].Index + clauses[i].Length;
@@ -202,23 +194,7 @@ internal static partial class SecurityEnforcement
             }
         }
 
-        private void Walk(string target, string path, string alias)
-        {
-            var parts = path.Split('.').ToList();
-            if (parts.Count > 1 && (SecurityRuntime.Same(parts[0], alias) || (SecurityRuntime.Same(parts[0], target) && Relationship(target, parts[0]) == null))) parts.RemoveAt(0);
-            for (var i = 0; i < parts.Count; i++)
-            {
-                var field = SecurityRuntime.FieldOf(target, parts[i]);
-                if (i == parts.Count - 1 && field != null) { Field(target, field); return; }
-                var lookup = Relationship(target, parts[i]);
-                if (lookup == null) return;
-                Field(target, lookup);
-                var refs = lookup.getReferenceTo();
-                if (refs.Count != 1 || SecurityRuntime.Same(lookup.getName(), "OwnerId")) return;
-                target = refs[0].ToString();
-                if (!Object(target)) return;
-            }
-        }
+        private void Walk(string target, string path, string alias) => WalkPath(target, path, alias);
 
         private static string Extract(string soql, List<(int, string)> subqueries)
         {
@@ -302,7 +278,7 @@ internal static partial class SecurityEnforcement
         if (!SecurityRuntime.Can(grant, target, op) || (dml == Dml.Merge && !SecurityRuntime.Can(grant, target, AccessOp.Delete)))
         {
             objectDenied = true;
-            return Refusal(grant, dml, target, record, new Database.Error
+            return Wide17DRefusal(grant, dml, target, Refusal(grant, dml, target, record, new Database.Error
             {
                 statusCode = dml switch
                 {
@@ -311,7 +287,7 @@ internal static partial class SecurityEnforcement
                     _ => StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY
                 },
                 message = $"Access to entity '{target}' denied"
-            }, typed);
+            }, typed));
         }
 
         if (op == AccessOp.Delete) return null;
@@ -347,7 +323,7 @@ internal static partial class SecurityEnforcement
     // `insert as user` and the other DML statements.
     public static void Statement(Dml dml, IEnumerable<SObject> records, string externalId = null)
     {
-        var grant = SecurityRuntime.Current();
+        var grant = SecurityRuntime.Effective();
         if (grant == null || records == null) return;
         var index = 0;
         foreach (var record in records)
@@ -362,7 +338,7 @@ internal static partial class SecurityEnforcement
     public static List<R> Run<R>(Dml dml, List<SObject> records, bool allOrNone, AccessLevel level, Func<List<SObject>, List<R>> run, string externalId = null)
         where R : Database.SaveResult, new()
     {
-        if (level != AccessLevel.USER_MODE || records == null || SecurityRuntime.Current() is not { } grant) return run(records);
+        if (level != AccessLevel.USER_MODE || records == null || SecurityRuntime.Effective() is not { } grant) return run(records);
         using var sharing = SharingRuntime.EnterUser();
         var errors = new Database.Error[records.Count];
         var allowed = new List<SObject>();
@@ -393,7 +369,7 @@ internal static partial class SecurityEnforcement
     // Returns the error to report for a partial merge.
     public static Database.Error Merge(SObject master, AccessLevel level, bool allOrNone = true)
     {
-        if (level != AccessLevel.USER_MODE || SecurityRuntime.Current() is not { } grant) return null;
+        if (level != AccessLevel.USER_MODE || SecurityRuntime.Effective() is not { } grant) return null;
         var error = Check(grant, Dml.Merge, master, null, out var objectDenied);
         if (objectDenied && !allOrNone) return error;
         if (objectDenied) throw new SecurityException($"Access to entity '{SecurityRuntime.Canonical(master.ApiName)}' denied");

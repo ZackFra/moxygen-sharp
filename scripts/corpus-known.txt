@@ -1,0 +1,51 @@
+# Corpus failures already investigated and left alone. project|reason
+# scripts/corpus-show.py --skip-known hides these projects.
+Flow-er-POTS|process and custom metadata are missing
+LTComponents|setParams is missing
+salessphere|stale or buggy project code
+replicated-salesforce-fulfillment|stale or buggy project code
+aff|stale or buggy project code
+ai-integrated-food-order-management-system|stale or buggy project code
+Campus-IT-Triage-Agent|stale or buggy project code
+SF-SeatTracker|stale or buggy tests
+ngis-sgnl-sfdc-login-flow-apex|org also reports "Current session unavailable"
+ZapTapp|org also reports DUPLICATE_USERNAME
+salesforce-apex-framework|org also raises SecurityException
+RealEstateManagementSystem|org also resets email invocations after stopTest
+shopify-salesforce-order-hub|user-mode behavior matches the org; state picklists need opt-in settings
+ReportCraft|missing argument in source
+DCZoom|stray character in source
+apex-criterium|missing interface method; metadata deploy in test
+sf-record-lock-topology-analyzer|Pattern.CASE_INSENSITIVE does not exist
+events|logEventActivity is missing
+lwc-bedrock-claude|missing field; tests expect AuraHandledException messages
+Harvest-for-Salesforce|org also rejects unmocked test callouts
+salesforce-integration-gateway|stale tests
+salesforce-aes256-encryption-in-flow|tests predate the #mac header
+LightningVeComponent|stale expected URL
+open-af|DML between callouts in one transaction
+Salesforce.ChatGPTDialog|gpt-4 is not in the shipped picklist
+RelatedList|updates a record that exists only in an org
+OOB|depends on describe field order
+northstar-sales-cloud-example|stale tests
+nearbyAccounts|tests expect AuraHandledException messages
+tributary-for-salesforce|org id collision and an admin permission granted only in the org
+turbodocx-salesforce|test expects substring matching from List.contains
+empowered-sandbox-logins|ConnectApi credentials
+salt-yastf|person account fields create the cycle
+campaign-member-status|triggers excluded by the corpus config
+Controlled-Document-Tracker|needs org-specific business hours
+content-manager|calls startTest twice
+Cloud-Agentic-IoT|needs community licenses or Data Cloud
+uk-housing-easy-repair-locator-diagnostic|needs a sandbox
+salesforce-llm-document-pipeline|System.assertStartsWith does not exist
+salesforce-paymenthighway|new Date() is invalid
+sf-quality-search-lwc|empty source file
+MindMentor|Logger and labels are missing
+hlth-ivf|static start() method
+access-explainer|fake Id collides with the default user
+soql-sosl-query-builder|org contradicts the test
+LightningSurge|org also rejects ObjectPermissions without read access
+apex-json-schema|org also rejects Object collections in JSON at API 62.0
+pokepay-partner-apex-sdk|generated tests contradict the generated code
+ApexDatabaseContext|expects 21 DML rows where the org counts 20

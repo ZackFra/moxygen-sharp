@@ -1,0 +1,76 @@
+{"snippet": "return String.format('{-',new List<Object>{1.50,'x'});", "org": "throws System.StringException: Bad argument syntax: [at pattern index 1] \"-\""}
+{"snippet": "return String.format('{0,choice,}',new List<Object>{1.50,'x'});", "org": "throws System.StringException: Missing choice argument pattern in \"{0,choice,}\""}
+{"snippet": "return String.format('{0,time,long}',new List<Object>{1.50,'x'});", "org": "throws System.StringException: Cannot format given Object (java.lang.String) as a Date"}
+{"snippet": "return String.format('{5,number,x{1}y}z',new List<Object>{1.50,'x'});", "org": "{5}z"}
+{"snippet": "return String.format('{abcdefghijklmnop qrst}',new List<Object>{'b','x'});", "org": "throws System.StringException: Bad argument syntax: [at pattern index 1] \"abcdefghijklmnop qrst}\""}
+{"snippet": "return String.format('{0,number,000.0}',new List<Object>{1234.567,'x'});", "org": "throws System.StringException: Cannot format given Object as a Number"}
+{"snippet": "return String.format('{0,number,0.0E0}',new List<Object>{1234.567,'x'});", "org": "throws System.StringException: Cannot format given Object as a Number"}
+{"snippet": "return String.format('{0,number,integer}',new List<Object>{3.5});", "org": "throws System.StringException: Cannot format given Object as a Number"}
+{"snippet": "return String.format('x {} y',new List<Object>{1.50,'x'});", "org": "throws System.StringException: Bad argument syntax: [at pattern index 3] \"} y\""}
+{"snippet": "return String.format('{0,}',new List<Object>{1.50,'x'});", "org": "throws System.StringException: Bad argument syntax: [at pattern index 1] \"0,}\""}
+{"snippet": "return String.format('{0,time}',new List<Object>{1.50,'x'});", "org": "throws System.StringException: Cannot format given Object (java.lang.String) as a Date"}
+{"snippet": "return String.format('{0}}',new List<Object>{1.50,'x'});", "org": "1.50}"}
+{"snippet": "return String.format('{0,foo}',new List<Object>{null});", "org": "throws System.StringException: Unknown format type \"foo\""}
+{"snippet": "return new List<Decimal>{7}.hashCode();", "org": "248"}
+{"snippet": "return new List<Boolean>{true}.hashCode();", "org": "1262"}
+{"snippet": "return new Set<Integer>{1,null}.hashCode();", "org": "2"}
+{"snippet": "return new Set<Decimal>{Decimal.valueOf('1.50')}.hashCode();", "org": "4653"}
+{"snippet": "return new Map<String,Integer>().hashCode();", "org": "1"}
+{"snippet": "return new Map<String,Integer>{null=>1}.hashCode();", "org": "2"}
+{"snippet": "return new Map<Long,Integer>{5000000000L=>1}.hashCode();", "org": "705032705"}
+{"snippet": "return new List<Id>{'001000000000001'}.hashCode();", "org": "-1002649010"}
+{"snippet": "return new List<Decimal>{Decimal.valueOf('0.00')}.hashCode();", "org": "33"}
+{"snippet": "List<Double> l=new List<Double>{3.5,null,1,Double.valueOf('NaN')}; l.sort(); return l;", "org": "(null, 1.0, 3.5, NaN)"}
+{"snippet": "return new Map<String,Object>{'a'=>1}.equals(new Map<String,Integer>{'a'=>1});", "org": "true"}
+{"snippet": "List<Object> l=new List<Object>{1L,3,2}; l.sort(); return l;", "org": "(2, 3, 1)"}
+{"snippet": "return new Map<Object,Integer>{'a'=>1}.equals(new Map<String,Integer>{'a'=>1});", "org": "true"}
+{"snippet": "return new Map<String,Object>{'a'=>null}.equals(new Map<String,Integer>{'a'=>null});", "org": "true"}
+{"snippet": "return 'abc'.substringBetween('a',null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "Datetime t=Datetime.newInstanceGmt(2021,7,7,15,4,5); return t.format('z|zzzz','EST');", "org": "EST|Eastern Standard Time"}
+{"snippet": "Datetime t=Datetime.newInstanceGmt(2021,7,7,15,4,5); return t.format('z|zzzz','HST');", "org": "HST|Hawaii Standard Time"}
+{"snippet": "Datetime t=Datetime.newInstanceGmt(2021,7,7,15,4,5); return t.format('z|zzzz','CST6CDT');", "org": "CDT|Central Daylight Time"}
+{"snippet": "Datetime t=Datetime.newInstanceGmt(2021,7,7,15,4,5); return t.format('z|zzzz','PST8PDT');", "org": "PDT|Pacific Daylight Time"}
+{"snippet": "Datetime t=Datetime.newInstanceGmt(2021,7,7,15,4,5); return t.format('z|zzzz','Pacific/Kiritimati');", "org": "LINT|Line Is. Time"}
+{"snippet": "return 'abc'.substringBetween(null,'c');", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "Datetime t=Datetime.newInstanceGmt(2021,3,7,15,4,5); return t.format('yyyy\\'x');", "org": "throws System.StringException: Unrecognized format: yyyy'x"}
+{"snippet": "Datetime t=Datetime.newInstanceGmt(2021,3,7,15,4,5); return t.formatGmt('\\'');", "org": "throws System.StringException: Unrecognized format: '"}
+{"snippet": "Datetime t=Datetime.newInstanceGmt(2021,3,7,15,4,5); return t.format('zzzz','HST');", "org": "Hawaii Standard Time"}
+{"snippet": "Date d=Date.newInstance(2020,1,31); return d.daysBetween(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "Date d=Date.newInstance(2020,1,31); return Datetime.newInstance(d,null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return Date.newInstance(1,1,1).format();", "org": "1/1/0001"}
+{"snippet": "Double x=Double.valueOf('NaN'); return (x==1);", "org": "false"}
+{"snippet": "return JSON.deserializeUntyped(' [1, 99999999999999999999]');", "org": "throws System.JSONException: For input string: \"99999999999999999999\" at [line:1, column:4]"}
+{"snippet": "Double x=1.5; return x+x+1.10;", "org": "4.10"}
+{"snippet": "Double x=Double.valueOf('NaN'); return x+1.5;", "org": "throws System.MathException: Cannot represent Double 'NaN' as a Decimal"}
+{"snippet": "Double x=1.5; return x+-1.10;", "org": "0.40"}
+{"snippet": "Double x=1.5; return 1+x+1.10;", "org": "3.60"}
+{"snippet": "Double x=1.5; return (x+1.10).setScale(3);", "org": "2.600"}
+{"snippet": "Double x=0.3; return x-0.1;", "org": "0.2"}
+{"snippet": "Double x=Double.valueOf('NaN'); return (x!=x);", "org": "false"}
+{"snippet": "Double x=1.5; return x*1.10;", "org": "1.650"}
+{"snippet": "Double x=(-0.0); return x;", "org": "0.0"}
+{"snippet": "Double x=0.1; x=x+0.2; return x;", "org": "0.3"}
+{"snippet": "Double x=1.5; return -x+1.10;", "org": "-0.40"}
+{"snippet": "return 'abc'.indexOfIgnoreCase(null,1);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return 'abc'.repeat(null,2);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return 'abc'.containsNone(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return 'abc'.indexOfIgnoreCase(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return 'abc'.substringBefore(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return 'abc'.removeEnd(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return 'abc'.leftPad(5,null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return 'abc'.indexOfAny(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return ('a \\u00a0 b').normalizeSpace().getChars();", "org": "(97, 32, 32, 32, 98)"}
+{"snippet": "return ('\\u00a0').containsWhitespace();", "org": "false"}
+{"snippet": "return ('A\\u03a3\\u0301').toLowerCase().getChars();", "org": "(97, 962, 769)"}
+{"snippet": "return ('\\u01cb').capitalize().getChars();", "org": "(459)"}
+{"snippet": "return ('\\u2007a\\u2007').normalizeSpace().getChars();", "org": "(8199, 97, 8199)"}
+{"snippet": "return ('\\u2003\\u0001a').normalizeSpace().getChars();", "org": "(97)"}
+{"snippet": "return ('\\ud83d\\ude00a').isAllLowerCase();", "org": "false"}
+{"snippet": "return ('  x\\u00a0').reverse();", "org": " x "}
+{"snippet": "return ('  x\\u00a0').isAllLowerCase();", "org": "false"}
+{"snippet": "return ('\\u2003x\\u2003').uncapitalize();", "org": " x "}
+{"snippet": "return ('\\u01c5').capitalize();", "org": "\u01c5"}
+{"snippet": "return 'abc'.leftPad(6,'');", "org": " abc"}
+{"snippet": "return 'abcd'.compareTo('');", "org": "4"}
+{"snippet": "return ('A\\u03a31').toLowerCase().getChars();", "org": "(97, 962, 49)"}
+{"snippet": "return ('\\u0130').uncapitalize().getChars();", "org": "(105)"}

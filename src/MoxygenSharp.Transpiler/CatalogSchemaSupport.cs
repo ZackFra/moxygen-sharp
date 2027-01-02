@@ -212,6 +212,9 @@ internal static partial class CatalogSchemaSupport
         LoadProjectFile(roots);
         LoadMetadata(roots);
         AddLateFields(sources);
+        AddLifeSciences(sources);
+        AddIndustryFields(roots, sources);
+        FindAccessUse(sources);
 
         var masked = sources.Select(s => SourceScanner.Mask(s ?? "", false)).ToList();
         foreach (var m in masked) foreach (Match d in Declared.Matches(m)) project.UserTypes.Add(d.Groups[1].Value);
@@ -292,6 +295,7 @@ internal static partial class CatalogSchemaSupport
         }
 
         if (project.CodeAccessed.Any(a => a.StartsWith("Permissions", StringComparison.OrdinalIgnoreCase)) && project.Mentioned.Contains("PermissionSet")) Want("PermissionSet");
+        ActivateResourceObjects(roots);
         foreach (var name in wanted) Select(name);
         foreach (var name in metadataObjects) if (project.Mentioned.Contains(name) && Candidate(name, Use.Type)) Select(name);
         Expand();
@@ -495,6 +499,7 @@ internal static partial class CatalogSchemaSupport
             var rel = f.ParentName;
             if (rel == null || f.Name.Contains("__") || (o.Builtin && (!project.Traversed.Contains(rel) || HasMember(o, f.Name) || o.Name.EndsWith("ChangeEvent")))) continue;
             var target = TargetClr(Single(f));
+            if (!o.Builtin && o.Name == "SubjectAssignment" && rel == "Subject") { o.SelfNamed ??= new Member(rel, target, StandardMemberKind.Parent, rel, target, null); continue; }
             Add(new Member(rel, target, StandardMemberKind.Parent, rel, target, null));
         }
         // Objects that activities can relate to expose Tasks and Events.
@@ -502,7 +507,8 @@ internal static partial class CatalogSchemaSupport
             foreach (var (rel, target) in new[] { ("Tasks", "Task"), ("Events", "Event") })
                 if (project.Objects.ContainsKey(target) && !HasMember(o, rel) && !o.Entry.Children.Any(c => IC.Equals(c.Name, rel)))
                     o.ExtraChildren.Add(new StandardCatalog.Child(rel, target, "WhatId", false));
-        foreach (var c in o.Entry.Children)
+        AddAccessMember(o);
+        foreach (var c in ChildrenOf(o))
         {
             if (c.Name.Contains("__") || HasMember(o, c.Name)) continue;
             if (!(project.Traversed.Contains(c.Name) || project.Subqueries.Contains(c.Name)))
@@ -598,7 +604,7 @@ internal static partial class CatalogSchemaSupport
         var g = $"{r}get({key})";
         var getter = m.Clr switch
         {
-            "bool?" => $"{A}Flag({g})", "int?" => $"{A}Int({g})", "long?" => $"{A}Long({g})", "decimal?" => $"{A}Number({g})",
+            "bool?" => $"{A}Flag({g}) ?? false", "int?" => $"{A}Int({g})", "long?" => $"{A}Long({g})", "decimal?" => $"{A}Number({g})",
             "Date" => $"{A}Day({g})", "Datetime" => $"{A}Stamp({g})", "ID" => $"{A}Ref({g})",
             "Time" or "Blob" => $"{g} as {m.Clr}", "object" => g, "string" => $"{A}Text({g})",
             "Apex.System.Address" => $"Apex.System.Address.FromRecord({me}, {Q(m.Key[..^7])})",

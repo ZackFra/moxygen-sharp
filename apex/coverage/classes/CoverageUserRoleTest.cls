@@ -34,6 +34,7 @@ private class CoverageUserRoleTest {
 
         Id roleId = UserInfo.getUserRoleId();
         UserRole role = [SELECT Id, Name FROM UserRole WHERE Id = :roleId LIMIT 1];
+        Formula.recalculateFormulas(new List<SObject>{ record });
         Assert.areEqual(role.Name, record.UserRoleName__c, 'in-memory user role name');
         Assert.areEqual(roleId.to15(), record.UserRoleId__c, 'in-memory user role id');
 

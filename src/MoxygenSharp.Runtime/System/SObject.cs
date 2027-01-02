@@ -4,9 +4,9 @@ namespace Apex.System;
 
 public partial class SObject
 {
-    private readonly Dictionary<string, object> fields = new(ProjectNamespace.Comparer);
-    private readonly Dictionary<string, SObject> parents = new(ProjectNamespace.Comparer);
-    private readonly Dictionary<string, List<SObject>> children = new(ProjectNamespace.Comparer);
+    private Dictionary<string, object> fields = new(ProjectNamespace.Comparer);
+    private Dictionary<string, SObject> parents = new(ProjectNamespace.Comparer);
+    private Dictionary<string, List<SObject>> children = new(ProjectNamespace.Comparer);
 
     public SObject() : this("SObject") { }
 
@@ -81,7 +81,7 @@ public partial class SObject
 
     private Database.DMLOptions dmlOptions;
 
-    public void setOptions(Database.DMLOptions options) => dmlOptions = options;
+    public void setOptions(Database.DMLOptions options) => dmlOptions = options ?? throw new NullPointerException("Argument cannot be null.");
     public Database.DMLOptions getOptions() => dmlOptions;
 
     public virtual SObjectType getSObjectType() => SchemaCatalog.GetType(ApiName);
@@ -90,6 +90,7 @@ public partial class SObject
     {
         if (string.IsNullOrWhiteSpace(fieldName))
         {
+            W24BCheckBlankGet(fieldName);
             return null;
         }
 
@@ -98,6 +99,7 @@ public partial class SObject
 
         if (fieldName.Contains('.'))
         {
+            W23BRefuseDotted(fieldName);
             if (fieldName[0] == '.' || fieldName[^1] == '.' || fieldName.Contains("..")) RequireKnownField(fieldName);
             return getSObject(fieldName.Substring(0, fieldName.IndexOf('.')))
                 ?.get(fieldName.Substring(fieldName.IndexOf('.') + 1));
@@ -105,14 +107,17 @@ public partial class SObject
 
         if (stripped != null) CheckStripped(fieldName);
         if (selected != null) CheckSelected(fieldName);
+        else if (related != null) CheckRelated(fieldName);
+        else if (nameFields != null) W23BCheckNamedField(fieldName);
         if (formattedFields != null && formattedFields.TryGetValue(fieldName, out var formatted)) return formatted;
 
         if (FormulaRuntime.IsCalculated(ApiName, fieldName))
         {
+            if (HeldFormula(fieldName, out var held)) return held;
             return FormulaRuntime.Read(this, fieldName);
         }
 
-        if (fields.TryGetValue(fieldName, out var value)) return Coerce(fieldName, value);
+        if (fields.TryGetValue(fieldName, out var value)) return W23BStoredValue(fieldName, value);
         RequireKnownField(fieldName);
         // Unset custom metadata checkboxes read as false without being populated.
         if (ApiName != null && ApiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
@@ -239,13 +244,14 @@ public partial class SObject
         return Time.newInstance(hour, minute, second, millisecond);
     }
 
-    public object get(SObjectField field) { RequireOwnField(field); return get(field?.getDescribe()?.getName()); }
+    public object get(SObjectField field) { CheckTokenOwner(field); RequireOwnField(field); return get(field?.getDescribe()?.getName()); }
 
     public object put(string fieldName, object value)
     {
         CheckWritable();
         if (ProjectNamespace.Prefix != null) fieldName = ProjectNamespace.Local(fieldName);
         value = ApexBoxing.Unbox(value);
+        if (related != null) W23BNoteLinkWrite(fieldName);
         var existed = fields.TryGetValue(fieldName, out var previous);
         // No API name contains whitespace.
         if (!existed && fieldName != null && fieldName.Contains(' ') && KnownFor() is { } known && !known.Fields.Contains(fieldName) && CalledByUser())
@@ -271,6 +277,7 @@ public partial class SObject
             return parent;
         }
 
+        if (selected != null || related != null || w23bNamedParents != null) CheckParentSelected(relationshipName);
         var fieldName = relationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase)
             ? relationshipName.Substring(0, relationshipName.Length - 3) + "__c"
             : relationshipName + "Id";
@@ -286,9 +293,7 @@ public partial class SObject
 
     private object StoredOrFormula(string name) => fields.ContainsKey(name) || stripped != null || FormulaRuntime.IsCalculated(ApiName, name) ? Peek(name) : null;
 
-    public void putSObject(string relationshipName, SObject value) { parents[relationshipName] = value; NotePutParent(relationshipName, value); }
     public SObject getSObject(SObjectField field) => getSObject(field.getDescribe().getRelationshipName());
-    public void putSObject(SObjectField field, SObject value) => putSObject(field.getDescribe().getRelationshipName(), value);
 
     public List<SObject> getSObjects(string relationshipName)
     {
@@ -324,15 +329,19 @@ public partial class SObject
     public Map<string, object> UserPopulatedFields()
     {
         var map = getPopulatedFieldsAsMap();
+        if (HideNullFields) map = WithoutNulls(map);
+        if (Columns != null) map = Wide12BColumns.Shown(Columns, map);
+        map = Arranged(map);
+        Wide23DListAccessorFields(map);
         if (ProjectNamespace.Prefix != null)
         {
             var named = new Map<string, object>();
             foreach (var pair in map) named.put(ProjectNamespace.Qualified(pair.Key), pair.Value);
             map = named;
         }
-        foreach (var pair in parents) if (pair.Value != null || clearedParents?.Contains(pair.Key) == true) map.put(pair.Key, pair.Value);
+        foreach (var pair in parents) if (pair.Value != null || clearedParents?.Contains(pair.Key) == true || assignedParents?.Contains(pair.Key) == true) map.put(pair.Key, pair.Value);
         foreach (var pair in children) if (pair.Value != null && pair.Value.Count > 0) map.put(pair.Key, pair.Value);
-        return map;
+        return Listed(map).W24BFreeze();
     }
 
     public IEnumerable<KeyValuePair<string, SObject>> GetParents() => parents;

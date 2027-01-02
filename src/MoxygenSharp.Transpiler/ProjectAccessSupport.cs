@@ -9,7 +9,7 @@ internal static class ProjectAccessSupport
     private const string Rt = "global::Apex.System.";
     private static readonly Regex ClassDecl = new(@"(?<![\w.])class\s+(?<n>[A-Za-z_]\w*)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex Access = new(@"@\s*JsonAccess\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex Never = new(@"\b(?<k>serializable|deserializable)\s*=\s*'never'", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Never = new(@"\b(?<k>serializable|deserializable)\s*=\s*'(?:never|(?<p>samePackage))'", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex OwnName = new(@"(?m)^[ \t]*(?<m>(?:(?:public|private|protected|internal|static|virtual|abstract|override|new|sealed)\s+)*)string\s+getName\s*\(\s*\)", RegexOptions.Compiled);
 
@@ -46,7 +46,7 @@ internal static class ProjectAccessSupport
                 var open = m.Index + m.Length - 1;
                 var close = SourceScanner.FindClose(masked, open);
                 if (close < 0) continue;
-                var denied = Never.Matches(source.Substring(open, close - open)).Select(x => x.Groups["k"].Value.ToLowerInvariant()).ToHashSet();
+                var denied = Never.Matches(source.Substring(open, close - open)).Where(x => ns == null || !x.Groups["p"].Success).Select(x => x.Groups["k"].Value.ToLowerInvariant()).ToHashSet();
                 if (denied.Count == 0) continue;
                 var decl = ClassDecl.Match(masked, close);
                 if (!decl.Success) continue;

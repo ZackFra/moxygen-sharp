@@ -13,9 +13,7 @@ public static partial class String
         var sb = new StringBuilder();
         foreach (var c in charArray)
         {
-            if (c < 0 || c > 0x10FFFF) throw new StringException("Not a valid Unicode code point: " + c);
-            if (c <= 0xFFFF) sb.Append((char)c);
-            else sb.Append(char.ConvertFromUtf32(c));
+            sb.Append((char)c);
         }
 
         return sb.ToString();
@@ -54,7 +52,15 @@ public static partial class String
     public static string join(Set<ApexBoolean> values, string separator) => join<ApexBoolean>(values, separator);
     public static string format(string pattern, List<ApexBoolean> args) => format<ApexBoolean>(pattern, args);
     public static string join<T>(IEnumerable<T> values, string separator) =>
-        string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => v == null ? "" : Convert.ToString(ApexBoxing.Unbox(v), CultureInfo.InvariantCulture)));
+        string.Join(Wide13AText.Arg(separator), (values ?? Enumerable.Empty<T>()).Select(v => JoinText(v)));
+    private static string JoinText(object v) => v is Date day ? day.JavaText() : v is Blob blob ? blob.JavaText : ApexBoxing.Unbox(v) switch
+    {
+        null => "",
+        bool b => b ? "true" : "false",
+        double d => DoubleFormat.Text(d),
+        decimal m => Wide15ADecimal.TextOf(v) ?? DoubleDecimal.Text(m),
+        var o => Convert.ToString(o, CultureInfo.InvariantCulture)
+    };
     public static string valueOfGmt(object value) => value is Datetime dt ? dt.GmtText() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
     public static string format<T>(string pattern, List<T> args) => format(pattern, args == null ? null : new List<object>(args.Cast<object>().Select(ApexBoxing.Unbox)));
 }
@@ -78,10 +84,10 @@ public static class StdlibStringExtensions
         return "..." + v.Substring(v.Length - (max - 3));
     }
 
-    public static int indexOfAny(this string v, string chars) => string.IsNullOrEmpty(Req(v)) || string.IsNullOrEmpty(chars) ? -1 : v.IndexOfAny(chars.ToCharArray());
+    public static int indexOfAny(this string v, string chars) => string.IsNullOrEmpty(Req(v)) | string.IsNullOrEmpty(Wide13AText.Arg(chars)) ? -1 : v.IndexOfAny(chars.ToCharArray());
     public static int indexOfAnyBut(this string v, string chars)
     {
-        if (string.IsNullOrEmpty(Req(v)) || string.IsNullOrEmpty(chars)) return -1;
+        if (string.IsNullOrEmpty(Req(v)) | string.IsNullOrEmpty(Wide13AText.Arg(chars))) return -1;
         for (var i = 0; i < v.Length; i++) if (chars.IndexOf(v[i]) < 0) return i;
         return -1;
     }
@@ -98,7 +104,7 @@ public static class StdlibStringExtensions
     public static int indexOfDifference(this string v, string other)
     {
         Req(v);
-        if (other == null) return 0;
+        Wide13AText.Arg(other);
         if (v == other) return -1;
         var i = 0;
         while (i < v.Length && i < other.Length && v[i] == other[i]) i++;
@@ -122,16 +128,17 @@ public static class StdlibStringExtensions
     public static int offsetByCodePoints(this string v, int index, int offset)
     {
         Req(v);
-        if (index < 0 || index > v.Length) throw new StringException("Index out of bounds: " + index);
+        if (index < 0 || index > v.Length) throw new StringException("Starting position out of bounds: " + index);
+        var asked = offset;
         for (; offset > 0; offset--)
         {
-            if (index >= v.Length) throw new StringException("Index out of bounds");
+            if (index >= v.Length) throw new StringException("Code point offset out of bounds: " + asked);
             index += char.IsHighSurrogate(v[index]) && index + 1 < v.Length && char.IsLowSurrogate(v[index + 1]) ? 2 : 1;
         }
 
         for (; offset < 0; offset++)
         {
-            if (index <= 0) throw new StringException("Index out of bounds");
+            if (index <= 0) throw new StringException("Code point offset out of bounds: " + asked);
             index--;
             if (char.IsLowSurrogate(v[index]) && index > 0 && char.IsHighSurrogate(v[index - 1])) index--;
         }
@@ -142,7 +149,7 @@ public static class StdlibStringExtensions
     public static string overlay(this string v, string overlay, int start, int end)
     {
         Req(v);
-        overlay ??= "";
+        Wide13AText.Arg(overlay);
         start = global::System.Math.Clamp(start, 0, v.Length);
         end = global::System.Math.Clamp(end, 0, v.Length);
         if (start > end) (start, end) = (end, start);
@@ -150,10 +157,10 @@ public static class StdlibStringExtensions
     }
 
     public static string removeStartIgnoreCase(this string v, string remove) =>
-        !string.IsNullOrEmpty(remove) && Req(v).StartsWith(remove, StringComparison.OrdinalIgnoreCase) ? v.Substring(remove.Length) : Req(v);
+        !string.IsNullOrEmpty(Wide13AText.Arg(remove)) && Req(v).StartsWith(remove, StringComparison.OrdinalIgnoreCase) ? v.Substring(remove.Length) : Req(v);
     public static string removeEndIgnoreCase(this string v, string remove) =>
-        !string.IsNullOrEmpty(remove) && Req(v).EndsWith(remove, StringComparison.OrdinalIgnoreCase) ? v.Substring(0, v.Length - remove.Length) : Req(v);
-    public static string repeat(this string v, string separator, int count) => count <= 0 ? "" : string.Join(separator ?? "", Enumerable.Repeat(Req(v), count));
+        !string.IsNullOrEmpty(Wide13AText.Arg(remove)) && Req(v).EndsWith(remove, StringComparison.OrdinalIgnoreCase) ? v.Substring(0, v.Length - remove.Length) : Req(v);
+    public static string repeat(this string v, string separator, int count) => count <= 0 ? "" : string.Join(Wide13AText.Arg(separator), Enumerable.Repeat(Req(v), count));
     public static string replaceOnce(this string v, string target, string replacement)
     {
         if (string.IsNullOrEmpty(Req(v)) || string.IsNullOrEmpty(target) || replacement == null) return v;
@@ -204,7 +211,7 @@ public static class StdlibStringExtensions
     public static int getLevenshteinDistance(this string v, string other, int threshold)
     {
         if (threshold < 0) throw new StringException("Threshold must not be negative");
-        var d = Apex.ApexSharp.Extensions.StringExtensions.getLevenshteinDistance(v, other);
+        var d = Apex.ApexSharp.Extensions.StringExtensions.getLevenshteinDistance(v, Wide13AText.Arg(other));
         return d <= threshold ? d : -1;
     }
 
@@ -216,7 +223,7 @@ public static class StdlibStringExtensions
         return Regex.Replace(v, @"\$\{([^}]*)\}", m =>
         {
             var key = m.Groups[1].Value;
-            if (!args.containsKey(key)) throw new StringException("No value provided for key: " + key);
+            if (!args.containsKey(key)) throw new StringException("No value found for key " + key);
             return Convert.ToString(ApexBoxing.Unbox(args.get(key)), CultureInfo.InvariantCulture);
         });
     }
@@ -227,8 +234,8 @@ public static class StdlibEnumExtensions
     public static int compareTo<T>(this T value, T other) where T : struct, Enum => ApexEnumMethods.ordinal(value) - ApexEnumMethods.ordinal(other);
     public static bool equals<T>(this T value, object other) where T : struct, Enum => value.Equals(other);
     public static int hashCode<T>(this T value) where T : struct, Enum => value.GetHashCode();
-    public static int hashCode(this object value) => value is SObject record ? record.ContentHash() : value is IApexCollection collection ? collection.hashCode() : ApexValues.InstanceHash(value ?? throw new NullPointerException());
-    public static bool equals(this object value, object other) => ApexValues.Same(value ?? throw new NullPointerException(), other);
+    public static int hashCode(this object value) => value is SObject record ? record.ContentHash() : value is IApexCollection collection ? collection.hashCode() : Wide19CCompat.Hash(value ?? throw new NullPointerException());
+    public static bool equals(this object value, object other) => Wide19CCompat.Same(value ?? throw new NullPointerException(), other);
 }
 
 public static partial class ApexEnums
@@ -241,7 +248,7 @@ public static partial class ApexEnums
             if (string.Equals(value.ToString(), name, StringComparison.OrdinalIgnoreCase)) return value;
         }
 
-        throw new NoSuchElementException("No enum value found called " + name);
+        throw new NoSuchElementException("No enum value found called " + name.TrimStart());
     }
 }
 
@@ -252,6 +259,7 @@ public static class ApexStdlib
     {
         left = ApexBoxing.Unbox(left);
         right = ApexBoxing.Unbox(right);
+        if (left is ID || right is ID) ID.CheckCompared(left, right);
         if (left is not IApexCollection) left = IterableOrigin.Of(left);
         if (right is not IApexCollection) right = IterableOrigin.Of(right);
         if (left != null && right != null && !ReferenceEquals(left, right) && left is not string && !left.GetType().IsValueType &&
@@ -260,6 +268,7 @@ public static class ApexStdlib
             return ApexValues.Same(left, right);
         }
 
+        if ((left is double || right is double) && Wide21CCompat.Same(left, right) is { } same) return same;
         return Apex.ApexSharp.Extensions.ApexEquals.Eq(left, right);
     }
 
@@ -280,21 +289,23 @@ public static class ApexStdlib
 
     public static void apexSort<T>(this List<T> list)
     {
+        if (list != null && list.SortOrigins()) return;
         if (list != null) ApexCovariance.CheckSortable(list);
+        if (Wide11ACompat.Sort(list)) return;
         if (typeof(T) == typeof(string) || typeof(T) == typeof(object) || ApexBoxing.Underlying(typeof(T)) != null) list.StableSort((a, b) => ApexValues.Compare(a, b));
         else list.sort();
     }
 
     public static void apexSort<T>(this List<T> list, Comparator<T> comparator)
     {
-        if (comparator == null) throw new NullPointerException("Argument cannot be null.");
+        if (comparator == null) throw new NullPointerException("Argument cannot be null");
         list.StableSort(comparator.compare);
     }
 
     public static void apexSort(this object value, params object[] args) => Fallback(value, "sort", args);
 
     public static string apexFormat(this Datetime value, string pattern) => (value ?? throw new NullPointerException()).format(pattern, UserClock.Zone?.getID() ?? "GMT");
-    public static string apexFormat(this Datetime value, string pattern, string zone) => (value ?? throw new NullPointerException()).format(pattern, zone);
+    public static string apexFormat(this Datetime value, string pattern, string zone) => (value ?? throw new NullPointerException()).format(pattern, Wide13AText.Arg(zone));
     public static string apexFormatGmt(this Datetime value, string pattern) => (value ?? throw new NullPointerException()).format(pattern, "GMT");
     public static string apexFormat(this Date value, string pattern) => SimpleDateFormat.Format(value.toDateTime(), pattern, TimeZone.getTimeZone("GMT"));
     public static dynamic apexFormat(this object value, params object[] args) => Fallback(value, "format", args);
@@ -328,15 +339,9 @@ public static class ApexStdlib
 
 public static partial class ApexAssert
 {
-    public static void areEqual(object expected, object actual) => areEqual(expected, actual, null);
-    public static void areEqual(object expected, object actual, string message)
-    {
-        if (!ApexStdlib.Eq(expected, actual)) throw AssertException.Mismatch(message, expected, actual);
-    }
+    public static void areEqual(object expected, object actual) => Wide9MCompat.Equal(expected, actual, null);
+    public static void areEqual(object expected, object actual, string message) => Wide9MCompat.Equal(expected, actual, Wide9MCompat.Arg(message, 3));
+    public static void areNotEqual(object expected, object actual) => Wide9MCompat.NotEqual(expected, actual, null);
+    public static void areNotEqual(object expected, object actual, string message) => Wide9MCompat.NotEqual(expected, actual, Wide9MCompat.Arg(message, 3));
 
-    public static void areNotEqual(object expected, object actual) => areNotEqual(expected, actual, null);
-    public static void areNotEqual(object expected, object actual, string message)
-    {
-        if (ApexStdlib.Eq(expected, actual)) throw new AssertException(message ?? "Expected values to differ");
-    }
 }

@@ -7,7 +7,7 @@ internal static class StdlibSupport
 {
     private static readonly string[] BuiltinEnums =
     {
-        "RoundingMode", "AccessType", "Quiddity", "JSONToken", "TriggerOperation", "LoggingLevel", "XmlTag", "DisplayType", "SoapType", "ParentJobResult", "DomainType"
+        "RoundingMode", "AccessType", "Quiddity", "JSONToken", "TriggerOperation", "LoggingLevel", "XmlTag", "DisplayType", "SoapType", "ParentJobResult", "DomainType", "ApplicationReadWriteMode"
     };
 
     private static readonly Regex Qualifier = new(@"(?<![\w\.])System\.(Comparable|Comparator|TimeZone|Location|Address|Crypto|EncodingUtil|Blob|Assert|JSON|Math|Pattern|Matcher|Limits|UserInfo|Iterable|Iterator|LoggingLevel|AccessType|TriggerOperation|List|Set|Map|Date|Datetime|Time|Type|Test|Finalizer|FinalizerContext|ParentJobResult|Callable|OrgLimits|OrgLimit|EventBus|AsyncInfo|DomainCreator)\b");
@@ -93,7 +93,7 @@ internal static class StdlibSupport
         return SourceScanner.Apply(code, edits);
     }
 
-    private static bool KeepArray(string type) => type.StartsWith("Messaging.", StringComparison.Ordinal) || type.StartsWith("global", StringComparison.Ordinal) || type == "byte";
+    private static bool KeepArray(string type) => type.StartsWith("Messaging.", StringComparison.Ordinal) && type != "Messaging.EmailFileAttachment" || type.StartsWith("global", StringComparison.Ordinal) || type == "byte";
 
     // Apex arrays are lists.
     private static string RewriteArrays(string code)

@@ -68,7 +68,10 @@ internal static class Wide4CDerived
         if (record?.ApiName != "Contract") return;
         var start = GeneratedFieldAccess.Day(record.GetStoredField("StartDate"));
         var term = GeneratedFieldAccess.Int(record.GetStoredField("ContractTerm"));
-        if (start != null && term is > 0 and < 100000) record.put("EndDate", start.addMonths(term.Value).addDays(-1));
+        if (start == null || term is not (> 0 and < 100000)) return;
+        // When the target month is too short for the start day, the contract ends on that month's last day.
+        var next = start.addMonths(term.Value);
+        record.put("EndDate", next.day() < start.day() ? next : next.addDays(-1));
     }
 
     internal static void AfterSave(SObject record, ID id)

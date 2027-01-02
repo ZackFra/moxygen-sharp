@@ -165,7 +165,7 @@ internal static class DataWeaveSupport
 
 internal static partial class LanguageCompatSupport
 {
-    private static readonly Regex EnumCall2 = new(@"(?<![\w.])(FormulaEval\.FormulaGlobal|ConnectApi\.(?:Credential\w+|NamedCredential\w*Type|CreateCredentialAction|ExternalCredentialParameterType))\s*\.\s*(values|valueOf)\s*\(");
+    private static readonly Regex EnumCall2 = new(@"(?<![\w.])(FormulaEval\.FormulaGlobal|Auth\.(?:VerificationMethod|VerificationPolicy|SessionLevel)|ConnectApi\.(?:Credential\w+|NamedCredential\w*Type|CreateCredentialAction|ExternalCredentialParameterType))\s*\.\s*(values|valueOf)\s*\(");
 
     public static void PostprocessApi2(IEnumerable<TranspileResult> results, string ns)
     {

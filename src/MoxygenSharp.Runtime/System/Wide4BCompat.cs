@@ -126,7 +126,7 @@ public static class DomainCreator
     private const string Org = "moxygen-sharp";
     private static string Pkg(string packageName) => string.IsNullOrEmpty(packageName) ? "c" : packageName.ToLowerInvariant();
 
-    public static string getOrgMyDomainHostname() => "moxygen-sharp.local";
+    public static string getOrgMyDomainHostname() => "moxygen-sharp.my.salesforce.com";
     public static string getLightningHostname() => Org + ".lightning.force.com";
     public static string getVisualforceHostname(string packageName) => Org + "--" + Pkg(packageName) + ".vf.force.com";
     public static string getContentHostname() => Org + ".file.force.com";
@@ -252,8 +252,8 @@ namespace Apex.System
     {
         public static partial class SessionManagement
         {
-            public static PageReference finishLoginFlow() => new("/home/home.jsp");
-            public static PageReference finishLoginFlow(string startUrl) => new(startUrl ?? "/home/home.jsp");
+            public static PageReference finishLoginFlow() => new("/");
+            public static PageReference finishLoginFlow(string startUrl) => new(startUrl ?? "/");
         }
     }
 }
@@ -351,7 +351,7 @@ namespace Apex.System
             var mail = new Messaging.SingleEmailMessage();
             mail.setToAddresses(to);
             mail.setSubject(subject);
-            if (rich) mail.setHtmlBody(body); else mail.setPlainTextBody(body);
+            if (rich) mail.setHtmlBody(body); else mail.setPlainTextBody(body ?? "");
             Messaging.sendEmail(new[] { mail });
         }
     }

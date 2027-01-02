@@ -59,6 +59,7 @@ public static class MetadataSupport
     public static string EmitLabels(IEnumerable<string> roots)
     {
         var labels = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var languages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var root in roots.Where(Directory.Exists))
         {
             foreach (var file in Directory.GetFiles(root, "*.labels-meta.xml", SearchOption.AllDirectories))
@@ -72,6 +73,7 @@ public static class MetadataSupport
                     if (!string.IsNullOrWhiteSpace(name))
                     {
                         labels[name] = value;
+                        if (label.Element(ns + "language")?.Value.Trim() is { Length: > 0 } language && language != "en_US") languages[name] = language;
                     }
                 }
             }
@@ -101,6 +103,6 @@ public static class MetadataSupport
 
         builder.AppendLine("    }");
         builder.AppendLine("}");
-        return builder.Append(Wide5ACompat.LabelRegistration(labels.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))).ToString();
+        return builder.Append(Wide5ACompat.LabelRegistration(labels.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase), Wide23DSupport.LabelLanguages(languages))).ToString();
     }
 }

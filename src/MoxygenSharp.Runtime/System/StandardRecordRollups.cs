@@ -52,7 +52,7 @@ internal static partial class StandardRecordDefaults
 
     internal static Database.Error TooLong(SObject r)
     {
-        foreach (var (owner, field, max, label) in Lengths)
+        foreach (var (owner, field, max, label) in Lengths.Concat(MoreLengths))
         {
             if (owner != r.ApiName || r.GetStoredField(field) is not string text || text.Length <= max || text.Trim().Length <= max) continue;
             if (r.getOptions()?.AllowFieldTruncation == true) { r.put(field, text.Trim().Substring(0, max)); continue; }
@@ -86,6 +86,7 @@ internal static partial class StandardRecordDefaults
         var campaign = DataCompatRuntime.AsId(r.GetStoredField("CampaignId"));
         var statuses = campaign == null ? Array.Empty<SObject>() : CorpusApiRuntime.All("CampaignMemberStatus").Where(s => Is(s.GetStoredField("CampaignId"), campaign)).ToArray();
         var chosen = statuses.FirstOrDefault(s => GeneratedFieldAccess.Flag(s.GetStoredField("IsDefault")) == true);
+        KnownMemberStatus(r, campaign, statuses);
         Fill(r, "Status", chosen == null ? "Sent" : Str(chosen, "Label"));
         var status = Str(r, "Status");
         var match = statuses.FirstOrDefault(s => string.Equals(Str(s, "Label"), status, StringComparison.OrdinalIgnoreCase));
@@ -123,6 +124,7 @@ internal static partial class StandardRecordDefaults
     {
         "OpportunityLineItem" => "OpportunityId",
         "CampaignMember" => "CampaignId",
+        "QuoteLineItem" => "QuoteId",
         _ => null,
     };
 
@@ -140,17 +142,18 @@ internal static partial class StandardRecordDefaults
         if (parents == null) return;
         var groups = new Dictionary<string, List<SObject>>();
         foreach (var p in parents) groups[p.to15()] = new();
-        foreach (var (type, f) in new[] { ("OpportunityLineItem", "OpportunityId"), ("CampaignMember", "CampaignId") })
+        foreach (var (type, f) in new[] { ("OpportunityLineItem", "OpportunityId"), ("CampaignMember", "CampaignId"), ("QuoteLineItem", "QuoteId") })
             foreach (var child in CorpusApiRuntime.All(type))
                 if (DataCompatRuntime.AsId(child.GetStoredField(f)) is { } p && groups.TryGetValue(p.to15(), out var list)) list.Add(child);
         foreach (var p in parents)
         {
             if (CorpusApiRuntime.Stored(p) is not { } parent || CorpusApiRuntime.IsDeleted(p)) continue;
             var kids = groups[p.to15()];
+            if (parent.ApiName == "Quote") { RefreshQuote(parent, kids); continue; }
             if (parent.ApiName == "Campaign")
             {
                 Put(parent, "NumberOfContacts", kids.Count(k => k.GetStoredField("ContactId") != null));
-                Put(parent, "NumberOfLeads", kids.Count(k => k.GetStoredField("ContactId") == null && k.GetStoredField("LeadId") != null));
+                Put(parent, "NumberOfLeads", kids.Count(k => k.GetStoredField("LeadId") != null));
                 Put(parent, "NumberOfResponses", kids.Count(k => GeneratedFieldAccess.Flag(k.GetStoredField("HasResponded")) == true));
                 continue;
             }

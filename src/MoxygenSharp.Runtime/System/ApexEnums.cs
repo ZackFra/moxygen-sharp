@@ -10,13 +10,13 @@ public static partial class ApexEnums
             list.add(value);
         }
 
-        return list;
+        return Wide22CLanguage.ReadOnly(list);
     }
 
     public static List<T?> NullableValues<T>() where T : struct, Enum
     {
         var list = new List<T?>();
         foreach (var value in Enum.GetValues<T>()) list.add(value);
-        return list;
+        return Wide22CLanguage.ReadOnly(list);
     }
 }

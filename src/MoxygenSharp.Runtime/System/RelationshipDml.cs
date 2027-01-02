@@ -174,6 +174,7 @@ internal static class RelationshipDml
                     var current = TriggerDispatcher.Find(child.Id);
                     if (current == null || current.IsDeleted) continue;
                     current.PutInternal(field, null);
+                    if (field == "ParentId" && current.ApiName == "Asset") continue;
                     changes.Add(new Cleared(child.Id, field, member));
                 }
             }

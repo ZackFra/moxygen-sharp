@@ -32,6 +32,7 @@ public partial class List<T> : IApexCollection
 
     public void sort()
     {
+        Mutable();
         var sample = default(T);
         var found = false;
         foreach (var item in this)
@@ -53,11 +54,13 @@ public partial class List<T> : IApexCollection
         }
 
         Sort();
+        Changed();
         RawSync();
     }
 
     public void sort(Comparator<T> comparator)
     {
+        Mutable();
         if (comparator == null)
         {
             Sort();
@@ -75,6 +78,7 @@ public partial class List<T> : IApexCollection
         var buffer = new T[sorted.Length];
         MergeSort(sorted, buffer, 0, sorted.Length, comparison);
         for (var i = 0; i < sorted.Length; i++) RawSet(i, sorted[i]);
+        Changed();
         RawSync();
     }
 
@@ -94,10 +98,11 @@ public partial class List<T> : IApexCollection
     bool IApexCollection.ApexEquals(object other)
     {
         if (ReferenceEquals(this, other)) return true;
+        if ((views != null || other is IApexView { Group: not null }) && Wide23CCompat.Same(this, other) is { } same) return same;
         if (other is not IApexCollection || other is not IList list || list.Count != Count) return false;
         for (var i = 0; i < Count; i++)
         {
-            if (!ApexValues.Same(this[i], list[i])) return false;
+            if (!Wide22CCompat.Same(this[i], list[i])) return false;
         }
 
         return true;
@@ -108,7 +113,7 @@ public partial class List<T> : IApexCollection
 
 public partial class Set<T> : IApexCollection
 {
-    public Iterator<T> iterator() => new(this);
+    public Iterator<T> iterator() => CheckedIterator();
 
     bool IApexCollection.ApexEquals(object other)
     {
@@ -116,7 +121,7 @@ public partial class Set<T> : IApexCollection
         if (other is Set<T> set) return set.Count == Count && this.All(set.Contains);
         if (other is not IApexCollection || other is IList || other is IDictionary) return false;
         var rest = ((IEnumerable)other).Cast<object>().ToList();
-        return rest.Count == Count && this.All(item => rest.Any(o => ApexValues.Same(item, o)));
+        return rest.Count == Count && this.All(item => rest.Any(o => Wide22CCompat.Same(item, o)));
     }
 
     int IApexCollection.ApexHashCode() => StableHash();
@@ -126,7 +131,7 @@ public partial class Map<TKey, TValue> : IApexCollection
 {
     public Map<TKey, TValue> deepClone()
     {
-        var copy = new Map<TKey, TValue>(Comparer);
+        var copy = new Map<TKey, TValue>(Comparer) { Declared = Declared };
         foreach (var pair in Entries()) copy[pair.Key] = ApexValues.CloneRecord(pair.Value, true, false, false);
         return copy;
     }
@@ -139,7 +144,7 @@ public partial class Map<TKey, TValue> : IApexCollection
             if (map.Count != Count) return false;
             foreach (var pair in Entries())
             {
-                if (!map.TryGetValue(pair.Key, out var value) || !ApexValues.Same(pair.Value, value)) return false;
+                if (!map.TryGetValue(pair.Key, out var value) || !Wide22CCompat.Same(pair.Value, value)) return false;
             }
 
             return true;
@@ -150,9 +155,9 @@ public partial class Map<TKey, TValue> : IApexCollection
         {
             try
             {
-                if (pair.Key is null) { if (other is not INullKeyMap { HasNullKey: true } o || !ApexValues.Same(pair.Value, o.NullKeyValue)) return false; continue; }
+                if (pair.Key is null) { if (other is not INullKeyMap { HasNullKey: true } o || !Wide22CCompat.Same(pair.Value, o.NullKeyValue)) return false; continue; }
                 var key = ApexBoxing.Coerce(pair.Key, other.GetType().GetGenericArguments()[0]);
-                if (!dict.Contains(key) || !ApexValues.Same(pair.Value, dict[key])) return false;
+                if (!dict.Contains(key) || !Wide22CCompat.Same(pair.Value, dict[key])) return false;
             }
             catch (ArgumentException)
             {
@@ -166,7 +171,7 @@ public partial class Map<TKey, TValue> : IApexCollection
     int IApexCollection.ApexHashCode() => StableHash();
 }
 
-public static class ApexValues
+public static partial class ApexValues
 {
     private sealed class CustomEquality
     {
@@ -193,7 +198,7 @@ public static class ApexValues
     {
         try
         {
-            return ApexBoxing.Unbox(method.Invoke(target, args));
+            return ApexBoxing.Unbox(method.Invoke(target, args)) ?? throw ApexBoxing.Npe();
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -205,6 +210,7 @@ public static class ApexValues
     internal static IEqualityComparer<T> ComparerFor<T>(IEqualityComparer<T> fallback)
     {
         var type = typeof(T);
+        if (Wide16ACompat.ComparerFor<T>() is { } exact) return exact;
         if (type.IsValueType || type == typeof(string) || type == typeof(ID)) return fallback;
         if (type == typeof(object)) return new ObjectComparer<T>();
         if (type == typeof(SObject) || typeof(IApexCollection).IsAssignableFrom(type) || Custom(type) != null || type.IsInterface || (type.IsClass && !type.IsSealed && type != typeof(object) && type.Assembly != typeof(ApexValues).Assembly && type.Assembly != typeof(object).Assembly))
@@ -225,8 +231,8 @@ public static class ApexValues
     // Keys of type object match whether they arrive wrapped or plain.
     private sealed class ObjectComparer<T> : IEqualityComparer<T>
     {
-        public bool Equals(T x, T y) => x is SObject record ? record.SameRecord(y as SObject) : global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
-        public int GetHashCode(T obj) => obj is SObject ? Hash(obj) : ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
+        public bool Equals(T x, T y) => x is SObject record ? record.SameRecord(y as SObject) : x is decimal or ApexDecimal ? Wide22CCompat.Same(x, y) : Hashed(x) ? ReferenceEquals(x, y) || Same(x, y) : global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
+        public int GetHashCode(T obj) => obj is SObject || Hashed(obj) ? Hash(obj) : ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
     }
 
     private static bool Unhashed(object value) =>
@@ -290,6 +296,7 @@ public static class ApexValues
             (Time a, Time b) => a == b ? 0 : a < b ? -1 : 1,
             (ID a, ID b) => string.CompareOrdinal(a.ToString(), b.ToString()),
             (string a, string b) => string.CompareOrdinal(a, b),
+            (double a, double b) when double.IsNaN(a) || double.IsNaN(b) => double.IsNaN(a).CompareTo(double.IsNaN(b)),
             _ => Comparer<object>.Default.Compare(left, right)
         };
     }

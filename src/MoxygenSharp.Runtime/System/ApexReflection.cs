@@ -4,7 +4,7 @@ using ClrType = global::System.Type;
 namespace Apex.System;
 
 // Type.forName and Type.newInstance as user Apex sees them. Moxygen keeps the lenient Type.forName.
-public static class ApexReflection
+public static partial class ApexReflection
 {
     private static readonly Dictionary<string, (ClrType Type, string Name)> Primitives = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -53,6 +53,7 @@ public static class ApexReflection
                 }
             }
 
+            IndexSourceNames(index);
             users = index;
             indexed = assemblies.Length;
             return index;
@@ -77,7 +78,7 @@ public static class ApexReflection
     private static Type User(string name)
     {
         if (!Users().TryGetValue(name, out var t)) return null;
-        return new Type(t, ApexExceptions.QualifiedName(t));
+        return new Type(t, SourceName(t));
     }
 
     internal static bool IsSchemaType(string name) => SchemaTypes.Contains(name);
@@ -93,16 +94,30 @@ public static class ApexReflection
     {
         if (SchemaTypes.Contains(name) || Primitives.ContainsKey(name)) return null;
         var t = Builtins.Value.FirstOrDefault(b => !b.IsNested && b.Namespace == "Apex.System" && Eq(b.Name, name));
+        if (t == typeof(Limits)) return null;
+        if (t == null && MoreSystemType(name) is { } more) return more;
+        if (t == null && Raw.TryGetValue(name, out var raw)) return new Type(raw.Type, raw.Name);
         return t == null ? null : new Type(t, "System." + t.Name);
     }
 
+    // Generic built-ins named without type arguments.
+    private static readonly Dictionary<string, (ClrType Type, string Name)> Raw = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Iterable"] = (typeof(Iterable<object>), "System.Iterable"), ["Iterator"] = (typeof(Iterator<object>), "System.Iterator"),
+        ["Comparator"] = (typeof(Comparator<object>), "System.Comparator"), ["List"] = (typeof(List<object>), "List<Object>"),
+        ["Set"] = (typeof(Set<object>), "Set<Object>"), ["Map"] = (typeof(Map<object, object>), "Map<Object,Object>"),
+    };
+
     private static Type Nested(string outer, string name)
     {
+        if (Eq(outer, "Database") && Eq(name, "Batchable")) return new Type(typeof(Database.Batchable<object>), "Database.Batchable");
         var t = Builtins.Value.FirstOrDefault(b => b.IsNested && Eq(b.DeclaringType.Name, outer) && Eq(b.Name, name));
-        return t == null ? null : new Type(t, t.DeclaringType.Name + "." + t.Name);
+        return t == null ? null : new Type(t, Namespace(t.DeclaringType) + "." + t.Name);
     }
 
-    public static Type ForName(string name)
+    public static Type ForName(string name) => Padded(Required(name)) ? null : Checked(Resolve(name));
+
+    private static Type Resolve(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         name = name.Trim();
@@ -118,11 +133,13 @@ public static class ApexReflection
         var outer = name.Substring(0, dot);
         var rest = name.Substring(dot + 1);
         if (Eq(outer, "Schema")) return RecordType(rest) ?? Schema(rest);
-        if (Eq(outer, "System")) return SystemType(rest) ?? (rest.Contains('.') ? ForName(rest) : null);
+        if (Eq(outer, "System")) return SystemType(rest) ?? (rest.Contains('.') ? Resolve(rest) : null);
         return User(name) ?? Nested(outer, rest);
     }
 
-    public static Type ForName(string namespaceName, string name)
+    public static Type ForName(string namespaceName, string name) => Checked(Resolve(namespaceName, Required(name)));
+
+    private static Type Resolve(string namespaceName, string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         if (string.IsNullOrEmpty(namespaceName)) return ForName(name);
@@ -138,6 +155,8 @@ public static class ApexReflection
         if (!name.EndsWith(">")) return null;
         var head = name.Substring(0, open).Trim();
         if (head.StartsWith("System.", StringComparison.OrdinalIgnoreCase)) head = head.Substring(7);
+        if (Eq(head, "Database.Batchable")) return Nested("Database", "Batchable");
+        if (RawGeneric(head, out var raw)) return new Type(raw.Type, raw.Name);
         var def = head.ToLowerInvariant() switch { "list" => typeof(List<>), "set" => typeof(Set<>), "map" => typeof(Map<,>), _ => null };
         if (def == null) return null;
 
@@ -153,7 +172,7 @@ public static class ApexReflection
 
         parts.Add(body.Substring(start));
         if (parts.Count != def.GetGenericArguments().Length) return null;
-        var args = parts.Select(ForName).ToArray();
+        var args = parts.Select(Resolve).ToArray();
         if (args.Any(a => a == null)) return null;
         var clr = def.MakeGenericType(args.Select(a => a.clr()).ToArray());
         var text = string.Join(",", args.Select(a => a.clr() == typeof(object) ? "ANY" : a.getName()));
@@ -164,12 +183,17 @@ public static class ApexReflection
 public partial class Type
 {
     internal static string LiteralName(ClrType type) =>
-        type == typeof(int) ? "Integer" : type == typeof(long) ? "Long" :
+        type == typeof(int) ? "Integer" : type == typeof(long) ? "Long" : Wide16CName(type) is { } known ? known :
         type.DeclaringType?.Name == "MoxygenFlowInterviews" ? (type.IsDefined(typeof(MissingFlowAttribute), false) ? "Flow.Interview" : "Flow.Interview." + type.Name) :
-        type.DeclaringType == typeof(Database) ? "Database." + type.Name :
+        type.DeclaringType == typeof(Database) ? "Database." + type.Name.Split('`')[0] :
+        type == typeof(Exception) ? "Exception" :
+        type == typeof(HTTPCalloutMock) ? "System.HttpCalloutMock" :
         type.Assembly == typeof(Type).Assembly && typeof(Exception).IsAssignableFrom(type) ? ApexExceptions.TypeName(type) :
         type.IsGenericType && type.Assembly == typeof(Type).Assembly && type.GetGenericTypeDefinition() is var def && (def == typeof(List<>) || def == typeof(Set<>) || def == typeof(Map<,>)) ? ApexCovariance.Name(type) :
-        type.IsNested && type.Assembly != typeof(Type).Assembly ? ApexExceptions.QualifiedName(type) : type.Name;
+        type.IsNested && type.Assembly != typeof(Type).Assembly ? ApexReflection.SourceName(type) :
+        type.Assembly == typeof(Type).Assembly && type.Namespace == "Apex.System" && !type.IsNested && !type.IsGenericType &&
+            type != typeof(Date) && type != typeof(Datetime) && type != typeof(Time) && type != typeof(Blob) && type != typeof(ID) &&
+            !typeof(SObject).IsAssignableFrom(type) && !ApexReflection.IsSchemaType(type.Name) ? "System." + type.Name : type.Name;
 
     internal object Construct()
     {
@@ -177,10 +201,11 @@ public partial class Type
         if (clrType == typeof(Location)) return new Location(null, null);
         if (clrType == null || clrType.IsAbstract || clrType.IsInterface || clrType.IsValueType || clrType == typeof(string) ||
             clrType.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, ClrType.EmptyTypes, null) == null)
-            throw new TypeException(name + " cannot be constructed");
+            throw new TypeException(Unconstructable());
         try { return Activator.CreateInstance(clrType, true); }
         catch (TargetInvocationException e) when (e.InnerException != null && clrType.Assembly != typeof(Type).Assembly)
         {
+            Wide16ACompat.FromNewInstance(e.InnerException);
             global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
             throw;
         }

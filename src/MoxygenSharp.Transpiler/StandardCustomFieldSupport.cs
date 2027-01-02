@@ -124,7 +124,7 @@ public static partial class CustomObjectSupport
             var map = For(owner.Name);
             foreach (var field in owner.Fields)
             {
-                if (!field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !field.Name.EndsWith("__pc", StringComparison.OrdinalIgnoreCase))
+                if (!field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !field.Name.EndsWith("__pc", StringComparison.OrdinalIgnoreCase) && !field.Name.EndsWith("__s", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -219,7 +219,7 @@ public static partial class CustomObjectSupport
                     var get = "record.get(" + key + ")";
                     var getter = member.Type switch
                     {
-                        "bool?" => access + "Flag(" + get + ")",
+                        "bool?" => access + "Flag(" + get + ") ?? false",
                         "decimal?" => access + "Number(" + get + ")",
                         "ID" => access + "Reference(" + get + ")",
                         "string" => access + "Text(" + get + ")",

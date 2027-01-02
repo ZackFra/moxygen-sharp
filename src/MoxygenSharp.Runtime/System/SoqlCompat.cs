@@ -6,7 +6,7 @@ namespace Apex.System;
 
 // SOQL features layered over the Moxygen engine: query shape, FIELDS(),
 // object aliases, date constants, SObject binds, and relationship reads.
-public static class SoqlCompat
+public static partial class SoqlCompat
 {
     private const RegexOptions I = RegexOptions.IgnoreCase | RegexOptions.Compiled;
     private const RegexOptions IS = I | RegexOptions.Singleline;
@@ -298,13 +298,15 @@ public static class SoqlCompat
     {
         if (string.IsNullOrWhiteSpace(soql)) return soql;
         binds = Binds(binds);
+        Wide10CCompat.FillUserTypes(soql);
         soql = ProjectNamespace.LocalPrefixFilter(soql, binds);
-        soql = Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds);
+        soql = PrepareInLists(soql);
+        soql = PrepareWide12B(PrepareDateFilters(Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds), binds), binds);
         // Without translations toLabel() returns the stored value.
         if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
         {
             // Aliased calls stay intact for SoqlFormat.
-            var keepAliased = SoqlFormat.KeepsAliased(soql);
+            var keepAliased = SoqlFormat.KeepsAliased(soql) || KeepsGroupedLabels(soql);
             soql = Regex.Replace(soql, @"(?<![\w.])toLabel\s*\(\s*([\w.]+)\s*\)" + (keepAliased ? @"(?!\s*(?!from\b|as\b)[A-Za-z_]\w*\s*(?:,|from\b))" : ""), "$1", RegexOptions.IgnoreCase);
         }
         // SOQL treats an empty string literal as null.
@@ -335,7 +337,7 @@ public static class SoqlCompat
         // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
         foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
         soql = Apply(soql, edits);
-        return SoqlDistance.Rewrite(ResolveNestedJoins(Rewrite(soql, null, false), binds), binds);
+        return SoqlDistance.Rewrite(ResolveNestedJoins(WidenShortIds(Rewrite(soql, null, false), binds), binds), binds);
     }
 
     private static readonly Regex JoinHead = new(@"\bIN\s*$", I);
@@ -470,32 +472,15 @@ public static class SoqlCompat
             }
         }
 
+        if (shape.Has("ORDER BY") && (soql = TidyOrder(soql, shape, target)) != shape.Text) shape = Parse(soql);
+        if (shape.Has("ORDER BY") && (soql = PicklistNulls(soql, shape, target)) != shape.Text) shape = Parse(soql);
         if (!child && shape.Has("WHERE") && soql.Contains("false", StringComparison.OrdinalIgnoreCase))
             soql = UnsetFlags(soql, shape, target);
 
         if (!AnyFields.IsMatch(shape.Select) || FieldsOf(target) == null) return soql;
         var items = Split(shape.Select);
-        var explicitNames = new HashSet<string>(items.Where(i => !FieldsCall.IsMatch(i)), StringComparer.OrdinalIgnoreCase);
-        var output = new List<string>();
-        var expanded = false;
-        foreach (var item in items)
-        {
-            var call = FieldsCall.Match(item);
-            if (!call.Success) { output.Add(item); continue; }
-            expanded = true;
-            var kind = call.Groups[1].Value.ToUpperInvariant();
-            if (kind is not ("ALL" or "CUSTOM" or "STANDARD")) throw new QueryException("Invalid FIELDS() argument: " + call.Groups[1].Value);
-            // Apex supports only FIELDS(STANDARD); the other forms are for API queries.
-            if (kind != "STANDARD") throw new QueryException("The SOQL FIELDS function is not supported with an unbounded set of fields in this API.");
-            foreach (var token in FieldsOf(target).Values)
-            {
-                var field = token.getDescribe();
-                if (field.isCustom()) continue;
-                if (explicitNames.Add(field.getName())) output.Add(field.getName());
-            }
-        }
-        if (!expanded) return soql;
-        if (output.Count == 0) output.Add("Id");
+        var output = ExpandFields(shape, target, items);
+        if (output == null) return soql;
         return "SELECT " + string.Join(", ", output) + " FROM " + shape.From + soql.Substring(shape.FromEnd);
     }
 
@@ -536,6 +521,7 @@ public static class SoqlCompat
 
     public static void ValidateOffset(string soql)
     {
+        EventBusRuntime.CheckQueryable(soql);
         if (soql == null || soql.IndexOf("offset", StringComparison.OrdinalIgnoreCase) < 0) return;
         var shape = Parse(soql);
         if (shape != null && long.TryParse(shape.Get("OFFSET")?.Trim(), out var offset) && offset > 2000)

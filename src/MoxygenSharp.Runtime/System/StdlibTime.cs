@@ -5,7 +5,7 @@ using DT = global::System.DateTime;
 
 namespace Apex.System;
 
-public class TimeZone
+public partial class TimeZone
 {
     private static readonly ConcurrentDictionary<string, TimeZoneInfo> Zones = new();
     private static readonly Dictionary<string, (string Name, string Short)> Names = new()
@@ -54,7 +54,7 @@ public class TimeZone
                 }
             }
 
-            var zone = Zones.GetOrAdd(id, Resolve);
+            var zone = Zones.GetOrAdd(id, ResolveKnown);
             if (zone != null) return new TimeZone(id, zone);
         }
 
@@ -90,11 +90,15 @@ public class TimeZone
     public string getId() => id;
     public int getOffset(Datetime date)
     {
-        if (date == null) throw new NullPointerException("Argument cannot be null.");
+        if (date == null) throw new NullPointerException("Null argument for TimeZone.getOffset()");
         return (int)OffsetAt(date.toDateTime()).TotalMilliseconds;
     }
 
-    public string getDisplayName() => Names.TryGetValue(id, out var known) ? known.Name : zone.StandardName;
+    public string getDisplayName()
+    {
+        var now = DT.UtcNow;
+        return "(GMT" + Offset(OffsetAt(now), ":") + ") " + DisplayName(IsDaylight(now), true) + " (" + id + ")";
+    }
 
     internal string DisplayName(bool daylight, bool full)
     {
@@ -122,6 +126,7 @@ internal static class SimpleDateFormat
     public static string Format(DT utc, string pattern, TimeZone zone)
     {
         if (pattern == null) throw new NullPointerException("Argument cannot be null.");
+        Wide21CCompat.Checked(pattern);
         var offset = zone.OffsetAt(utc);
         var t = utc + offset;
         var sb = new StringBuilder();
@@ -151,7 +156,7 @@ internal static class SimpleDateFormat
             var n = 1;
             while (i + n < pattern.Length && pattern[i + n] == c) n++;
             i += n;
-            sb.Append(Field(c, n, t, utc, offset, zone));
+            sb.Append(Field(c, n, t, utc, offset, zone) ?? throw new StringException("Unrecognized format: " + pattern));
         }
 
         return sb.ToString();
@@ -172,7 +177,7 @@ internal static class SimpleDateFormat
             case 'M':
             case 'L':
                 return n >= 4 ? info.GetMonthName(t.Month) : n == 3 ? info.GetAbbreviatedMonthName(t.Month) : Num(t.Month, n);
-            case 'w': return Num(info.Calendar.GetWeekOfYear(t, CalendarWeekRule.FirstDay, DayOfWeek.Sunday), n);
+            case 'w': return Num(Wide13AText.WeekOfYear(t), n);
             case 'W': return Num(((t.Day - 1 + (int)new DT(t.Year, t.Month, 1).DayOfWeek) / 7) + 1, n);
             case 'D': return Num(t.DayOfYear, n);
             case 'd': return Num(t.Day, n);
@@ -187,12 +192,12 @@ internal static class SimpleDateFormat
             case 'm': return Num(t.Minute, n);
             case 's': return Num(t.Second, n);
             case 'S': return Num(t.Millisecond, n);
-            case 'z': return zone.DisplayName(zone.IsDaylight(utc), n >= 4);
+            case 'z': return (n < 4 ? zone.ShortName(utc) : null) ?? (n >= 4 ? Wide21CCompat.ZoneName(zone.getID()) : null) ?? zone.DisplayName(zone.IsDaylight(utc), n >= 4);
             case 'Z': return TimeZone.Offset(offset, "");
             case 'X':
                 if (offset == TimeSpan.Zero) return "Z";
                 return n == 1 ? TimeZone.Offset(offset, "").Substring(0, 3) : TimeZone.Offset(offset, n >= 3 ? ":" : "");
-            default: throw new StringException("Unrecognized format: \"" + c + "\"");
+            default: return null;
         }
     }
 }
@@ -212,6 +217,6 @@ public sealed partial class Datetime
     public static Datetime valueOfGmt(object value) => valueOf(value);
     public int dayOfYear() => Local.DayOfYear;
     public int dayOfYearGmt() => value.DayOfYear;
-    public bool isSameDay(Datetime other) => other != null && Local.Date == other.Local.Date;
+    public bool isSameDay(Datetime other) => Wide13AText.Arg(other) != null && Local.Date == other.Local.Date;
     public string format(string pattern, string timezone) => SimpleDateFormat.Format(value, pattern, TimeZone.getTimeZone(timezone));
 }

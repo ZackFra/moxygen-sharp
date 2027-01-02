@@ -70,20 +70,20 @@ public static partial class String
     public static string valueOf(Date value) => value?.format();
     public static string format(string pattern, List<string> args) => MessageFormat.Format(pattern, args);
 
-    public static bool isBlank(string value) => string.IsNullOrWhiteSpace(value);
+    public static bool isBlank(string value) => Wide13AText.Blank(value);
     public static bool isNotBlank(string value) => !isBlank(value);
     public static bool isEmpty(string value) => string.IsNullOrEmpty(value);
-    public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
+    public static string join(List<string> values, string separator) => global::System.String.Join(Wide13AText.Arg(separator), values ?? new List<string>());
     public static string join(Set<string> values, string separator) => join<string>(values, separator);
-    public static string join(Iterable<string> values, string separator) => global::System.String.Join(separator, values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<string>());
-    public static string escapeSingleQuotes(string value) => value?.Replace("'", "\\'");
+    public static string join(Iterable<string> values, string separator) => global::System.String.Join(Wide13AText.Arg(separator), values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<string>());
+    public static string escapeSingleQuotes(string value) => value?.Replace("\\", "\\\\").Replace("'", "\\'");
     public static string format(string pattern, List<object> args) => MessageFormat.Format(pattern, args);
 }
 
 public static class StringExtensions
 {
     public static string rightPad(this string value, int length) => (value ?? string.Empty).PadRight(length);
-    public static string rightPad(this string value, int length, string pad) => MessageFormat.RightPad(value ?? string.Empty, length, pad);
+    public static string rightPad(this string value, int length, string pad) => MessageFormat.RightPad(value ?? string.Empty, length, Wide13AText.Arg(pad));
 }
 
 public static partial class Math
@@ -94,7 +94,7 @@ public static partial class Math
     public static int max(int a, int b) => global::System.Math.Max(a, b);
     public static int min(int a, int b) => global::System.Math.Min(a, b);
     public static decimal max(decimal a, decimal b) => global::System.Math.Max(a, b);
-    public static decimal min(decimal a, decimal b) => global::System.Math.Min(a, b);
+    public static decimal min(decimal a, decimal b) => b < a ? b : a;
     public static decimal? max(decimal? a, decimal b) => a == null ? b : global::System.Math.Max(a.Value, b);
     public static decimal? min(decimal? a, decimal b) => a == null ? b : global::System.Math.Min(a.Value, b);
     public static decimal? max(decimal? a, decimal? b) => a == null ? b : b == null ? a : global::System.Math.Max(a.Value, b.Value);
@@ -102,15 +102,15 @@ public static partial class Math
     public static double max(double a, double b) => global::System.Math.Max(a, b);
     public static double min(double a, double b) => global::System.Math.Min(a, b);
     public static double mod(double a, double b) => a % b;
-    public static int mod(int a, int b) => a % b;
+    public static int mod(int a, int b) => Wide16ACompat.Mod(a, b);
     public static double floor(double value) => global::System.Math.Floor(value);
     public static decimal floor(decimal value) => global::System.Math.Floor(value);
     public static double ceil(double value) => global::System.Math.Ceiling(value);
     public static decimal ceil(decimal value) => global::System.Math.Ceiling(value);
     public static double round(double value) => DecimalMath.Round(value);
-    public static int round(decimal value) => (int)DecimalMath.Round(value);
+    public static int round(decimal value) => unchecked((int)DecimalMath.Round(value));
     public static double random() => global::System.Random.Shared.NextDouble();
-    public static double sqrt(double value) => global::System.Math.Sqrt(value);
+    public static double sqrt(double value) => Wide19CCompat.Sqrt(value);
     public static double pow(double value, double exponent) => global::System.Math.Pow(value, exponent);
     public static int signum(int value) => global::System.Math.Sign(value);
     public static int signum(long value) => global::System.Math.Sign(value);
@@ -123,8 +123,8 @@ public static partial class Math
     public static double sin(double value) => global::System.Math.Sin(value);
     public static double cos(double value) => global::System.Math.Cos(value);
     public static double tan(double value) => global::System.Math.Tan(value);
-    public static double asin(double value) => global::System.Math.Asin(value);
-    public static double acos(double value) => global::System.Math.Acos(value);
+    public static double asin(double value) => Wide19CCompat.Asin(value);
+    public static double acos(double value) => Wide19CCompat.Acos(value);
     public static double atan(double value) => global::System.Math.Atan(value);
     public static double atan2(double y, double x) => global::System.Math.Atan2(y, x);
     public static long abs(long value) => value == long.MinValue ? value : global::System.Math.Abs(value);
@@ -277,17 +277,20 @@ public static partial class Test
     public static bool isRunningTest() => Running;
     public static void startTest() { Limits.EnterTest(); }
     public static void stopTest() { Limits.LeaveTest(); }
-    public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page;
+    public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page ?? throw new NullPointerException("Null passed into Test.setCurrentPage()");
     public static void setCurrentPageReference(PageReference page) => setCurrentPage(page);
     public static void setCreatedDate(ID recordId, Datetime createdDate)
     {
-        if (recordId != null && LocalDatabase.GetByIdHandler != null && CorpusApiRuntime.Stored(recordId) == null)
+        if (Limits.InTest) throw new NoAccessException("Use Test.setCreatedDate() only before Test.startTest().");
+        if (recordId == null) throw new InvalidParameterValueException("Provide the ID of a test-context sObject as the first parameter for setCreatedDate().");
+        if (createdDate == null) throw new InvalidParameterValueException("Provide a DateTime value as the second parameter for setCreatedDate().");
+        if (LocalDatabase.GetByIdHandler != null && Gone(recordId))
             throw new NoDataFoundException("The sObject with the ID " + ID.valueOf(recordId.to15()) + " isn\u2019t part of this transaction. Provide the ID of an sObject that this test method created.");
-        LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate);
+        LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate.WholeSecond());
     }
     public static List<ID> FixedSearchResults { get; set; }
-    public static void setFixedSearchResults(List<ID> ids) => FixedSearchResults = ids;
-    public static void setFixedSearchResults(ID[] ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids);
+    public static void setFixedSearchResults(List<ID> ids) => Fix(ids);
+    public static void setFixedSearchResults(ID[] ids) { fixedSource = null; FixedSearchResults = Distinct(ids); }
     public static List<SObject> loadData(SObjectType type, string resourceName) => StaticDataLoader.Load(type, resourceName);
     public static ID getStandardPricebookId()
     {
@@ -297,19 +300,12 @@ public static partial class Test
     public static object createStub(Type type, StubProvider provider) => StubFactory.Create(type?.clr(), provider);
     public static object createStub(global::System.Type type, StubProvider provider) => StubFactory.Create(type, provider);
     public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
-    public static void setMock(global::System.Type interfaceType, object mock)
-    {
-        if (mock is WebServiceMock soap) SoapMock = soap;
-        if (mock is HttpCalloutMock callout)
-        {
-            CalloutMock = callout;
-        }
-    }
+    public static void setMock(global::System.Type interfaceType, object mock) => Wide15CCompat.SetMock(interfaceType, mock);
 
     public static void testInstall(InstallHandler handler, Version version) => testInstall(handler, version, false);
     public static void testInstall(InstallHandler handler, Version version, bool isPush)
     {
-        handler?.onInstall(new LocalInstallContext(version, version != null, isPush));
+        Script(handler, "testInstall").onInstall(new LocalInstallContext(version, version != null, isPush));
     }
 
     // Local hook that grants a custom permission to the current user without
@@ -426,19 +422,20 @@ public partial class Type
 
     public object newInstance()
     {
+        if (Wide16CInstance(out var made)) return made;
         if (typeof(SObject).IsAssignableFrom(clrType))
         {
             return SchemaCatalog.NewSObject(name);
         }
 
-        return Construct();
+        return Wide10ACompat.Mark(Construct());
     }
 
     public string getName() => name;
 
     public string MxName() => getName();
     public global::System.Type clr() => clrType;
-    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, LiteralName(ApexBoxing.Clr(type)));
+    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, LiteralName(ApexBoxing.Clr(type))).ForUser();
     public override bool Equals(object obj)
     {
         if (obj is Type other) return clrType == other.clrType || (clrType != null && other.clrType != null && ApexBoxing.Clr(clrType) == ApexBoxing.Clr(other.clrType)) || string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
@@ -458,16 +455,19 @@ public partial class System
 
     public static ID schedule(string jobName, string cron, Schedulable job) => AsyncCompat.Schedule(jobName, cron, job ?? throw new NullPointerException("schedulable object cannot be null"));
 
-    public static void abortJob(ID jobId) => AsyncRuntime.Abort(jobId);
-    public static void abortJob(string jobId) => abortJob(jobId == null ? null : ID.valueOf(jobId));
+    public static void abortJob(string jobId) => Wide9MCompat.Abort(jobId);
 
-    public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
-    public static ID enqueueJob(Queueable job, int delayMinutes)
+    public static ID enqueueJob(Queueable job) => EnqueueChained(job, null);
+    public static ID enqueueJob(Queueable job, int delayMinutes) => EnqueueChained(job, delayMinutes);
+    private static ID EnqueueChained(Queueable job, int? delayMinutes)
     {
         if (job == null) throw new NullPointerException("Argument cannot be null.");
         QueueableState.Check(job);
+        var chain = CorpusApiRuntime.Chain(delayMinutes);
+        Wide12CCompat.CheckQueueableLimit();
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, AsyncRuntime.JobClassName(job), null);
-        Limits.recordQueueable();
+        CorpusApiRuntime.Remember(jobId, chain);
+        Limits.RecordEnqueued();
         // A queueable submitted by a scheduled job during Test.stopTest() stays queued.
         if (Test.Running && AsyncRuntime.Draining && AsyncRuntime.IsScheduled) return jobId.AsShort();
         job = JobCopy.Of(job);
@@ -484,33 +484,21 @@ public partial class System
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(Wide6BCompat.Unwrap(batch), jobName, minutesFromNow, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value is IApexCollection collection ? collection.hashCode() : value.GetHashCode();
-    public static bool equals(object left, object right)
-    {
-        left = ApexBoxing.Unbox(left);
-        right = ApexBoxing.Unbox(right);
-        if (left is string leftText && right is string rightText)
-        {
-            return string.Equals(leftText, rightText, StringComparison.Ordinal);
-        }
-
-        return Apex.ApexSharp.Extensions.ApexEquals.Eq(left, right);
-    }
+    public static int hashCode(object value) => Wide9MCompat.Hash(Wide9MCompat.Arg(ApexBoxing.Unbox(value), 1));
+    public static bool equals(object left, object right) => ApexStdlib.Eq(Wide9MCompat.Arg(left, 1), right);
     public static PageReference currentPageReference() => ApexPages.currentPage();
 
     public static void debug(object value) => Console.WriteLine(value);
     public static void debug(LoggingLevel level, object value) => Console.WriteLine(value);
     public static Datetime now() => Datetime.now();
     public static Date today() => Date.today();
-    public static void assert(bool condition) { if (!condition) throw new AssertException("Assertion failed"); }
-    public static void assert(bool condition, object message) { if (!condition) throw new AssertException(Convert.ToString(message)); }
-    public static void assertEquals(object expected, object actual) => assertEquals(expected, actual, null);
-    public static void assertEquals(object expected, object actual, object message)
-    {
-        if (!Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw AssertException.Mismatch(Convert.ToString(message), expected, actual);
-    }
-    public static void assertNotEquals(object expected, object actual) { if (Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException("Expected values to differ"); }
-    public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
+    public static void assert(bool condition) { if (!condition) throw Wide9MCompat.Failed(); }
+    public static void assert(bool condition, object message) { if (!condition) throw Wide9MCompat.Failed(message == null ? null : Wide9MCompat.Text(message)); }
+    public static void assertEquals(object expected, object actual) => ApexAssert.areEqual(expected, actual);
+    public static void assertEquals(object expected, object actual, object message) => ApexAssert.areEqual(expected, actual, message);
+    public static void assertNotEquals(object expected, object actual) => ApexAssert.areNotEqual(expected, actual);
+    public static IDisposable runAs(Version version) => SecurityRuntime.RunAsVersion(version);
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
 }
 
 public enum LoggingLevel { NONE, INTERNAL, FINEST, FINER, FINE, DEBUG, INFO, WARN, ERROR }
@@ -518,21 +506,19 @@ public enum LoggingLevel { NONE, INTERNAL, FINEST, FINER, FINE, DEBUG, INFO, WAR
 
 public static partial class Assert
 {
-    public static void areEqual(object expected, object actual) => System.assertEquals(expected, actual);
-    public static void areEqual(object expected, object actual, string message) => System.assertEquals(expected, actual, message);
-    public static void areNotEqual(object expected, object actual) => System.assertNotEquals(expected, actual);
-    public static void areNotEqual(object expected, object actual, string message)
-    {
-        if (Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException(message ?? "Expected values to differ");
-    }
-    public static void fail() => throw new AssertException("Assertion failed");
-    public static void fail(string message) => throw new AssertException(message ?? "Assertion failed");
+    public static void areEqual(object expected, object actual) => ApexAssert.areEqual(expected, actual);
+    public static void areEqual(object expected, object actual, string message) => ApexAssert.areEqual(expected, actual, message);
+    public static void areNotEqual(object expected, object actual) => ApexAssert.areNotEqual(expected, actual);
+    public static void areNotEqual(object expected, object actual, string message) => ApexAssert.areNotEqual(expected, actual, message);
+    public static void fail() => throw Wide9MCompat.Failed("Assertion failed");
+    public static void fail(string message) => throw Wide9MCompat.Suffixed("Assertion failed", Wide9MCompat.Message(message));
     public static void isTrue(bool condition) => System.assert(condition);
-    public static void isTrue(bool condition, string message) => System.assert(condition, message);
+    public static void isTrue(bool condition, string message) => System.assert(condition, Wide9MCompat.Message(message));
     public static void isFalse(bool condition) => System.assert(!condition);
-    public static void isFalse(bool condition, string message) => System.assert(!condition, message);
-    public static void isNull(object value) => System.assert(value == null);
-    public static void isNotNull(object value) => System.assert(value != null);
-    public static void isNotNull(object value, string message) => System.assert(value != null, message);
-    public static void isNull(object value, string message) => System.assert(value == null, message);
+    public static void isFalse(bool condition, string message) => System.assert(!condition, Wide9MCompat.Message(message));
+    public static void isNull(object value) => Wide9MCompat.Check(value == null, "Nullable object asserted with non null value", null);
+    public static void isNotNull(object value) => Wide9MCompat.Check(value != null, "Instance expected to be a non null value", null);
+    public static void isNotNull(object value, string message) => Wide9MCompat.Check(value != null, "Instance expected to be a non null value", Wide9MCompat.Message(message));
+    public static void isNull(object value, string message) => Wide9MCompat.Check(value == null, "Nullable object asserted with non null value", Wide9MCompat.Message(message));
+
 }

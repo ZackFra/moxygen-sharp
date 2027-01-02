@@ -99,7 +99,7 @@ private class CoverageStdlibCompatTest {
         Datetime winter = Datetime.newInstanceGmt(2024, 1, 15, 13, 5, 0);
         Datetime summer = Datetime.newInstanceGmt(2024, 7, 15, 13, 5, 0);
         Assert.areEqual('America/New_York', tz.getID());
-        Assert.areEqual('Eastern Standard Time', tz.getDisplayName());
+        Assert.isTrue(new Set<String>{ '(GMT-05:00) Eastern Standard Time (America/New_York)', '(GMT-04:00) Eastern Daylight Time (America/New_York)' }.contains(tz.getDisplayName()), tz.getDisplayName());
         Assert.areEqual(-18000000, tz.getOffset(winter));
         Assert.areEqual(-14400000, tz.getOffset(summer));
         Assert.areEqual('America/New_York', tz.toString());
@@ -164,6 +164,8 @@ private class CoverageStdlibCompatTest {
         Assert.isTrue(miles > 340 && miles < 355);
         Assert.isTrue(sf.getLatitude() > 37);
         Account acct = new Account(Name = 'Geo', BillingCity = 'Paris', BillingCountry = 'France');
+        insert acct;
+        acct = [SELECT BillingAddress, ShippingAddress FROM Account WHERE Id = :acct.Id];
         Address addr = acct.BillingAddress;
         Assert.areEqual('Paris', addr.getCity());
         Assert.areEqual('France', addr.country);

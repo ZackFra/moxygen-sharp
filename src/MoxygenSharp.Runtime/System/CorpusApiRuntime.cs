@@ -9,10 +9,10 @@ public enum Quiddity
     ANONYMOUS, AURA, BATCH_ACS, BATCH_CHUNK_PARALLEL, BATCH_CHUNK_SERIAL, BULK_API, COMMERCE_INTEGRATION,
     DISCOVERABLE_LOGIN, EXTERNAL_SERVICE_CALLBACK, FUNCTION_CALLBACK, INBOUND_EMAIL_SERVICE, INVOCABLE_ACTION,
     IOT, POST_INSTALL_SCRIPT, QUICK_ACTION, REMOTE_ACTION, REST, RUNTEST_DEPLOY, SOAP, TRANSACTION_FINALIZER_QUEUEABLE,
-    TRANSACTION_SECURITY_POLICY, UNDEFINED, VF
+    TRANSACTION_SECURITY_POLICY, UNDEFINED, VF, RUN_INTEGRATION_TESTS
 }
 
-public class Request
+public partial class Request
 {
     private static Request root = new(null);
     private static readonly Stack<Request> Scopes = new();
@@ -26,7 +26,8 @@ public class Request
 
     public Quiddity getQuiddity()
     {
-        if (quiddity is { } fixedValue) return fixedValue;
+        if (quiddity is { } fixedValue) return Wide12CCompat.Quiddity(fixedValue);
+        if (Test.Running && (AsyncRuntime.IsQueueable || AsyncRuntime.IsBatch || AsyncRuntime.IsFuture || AsyncRuntime.IsScheduled)) return Quiddity.RUNTEST_ASYNC;
         if (AsyncRuntime.IsQueueable) return Quiddity.QUEUEABLE;
         if (AsyncRuntime.IsBatch) return Quiddity.BATCH_APEX;
         if (AsyncRuntime.IsFuture) return Quiddity.FUTURE;
@@ -76,9 +77,9 @@ public partial class AsyncOptions
 public static class AsyncInfo
 {
     public static int getCurrentQueueableStackDepth() => CorpusApiRuntime.QueueDepth > 0 ? CorpusApiRuntime.QueueDepth : throw new AsyncException("getCurrentQueueableStackDepth is not allowed outside a Queueable of Finalizer execution");
-    public static int getMaximumQueueableStackDepth() => CorpusApiRuntime.MaxQueueDepth ?? 0;
-    public static bool hasMaxStackDepth() => CorpusApiRuntime.MaxQueueDepth != null;
-    public static int getMinimumQueueableDelayInMinutes() => CorpusApiRuntime.QueueDelay;
+    public static int? getMaximumQueueableStackDepth() => Wide12CCompat.InQueue("getMaximumQueueableStackDepth", CorpusApiRuntime.MaxQueueDepth);
+    public static bool hasMaxStackDepth() => Wide12CCompat.InQueue("hasMaxStackDepth", CorpusApiRuntime.MaxQueueDepth != null);
+    public static int? getMinimumQueueableDelayInMinutes() => Wide12CCompat.InQueue("getMinimumQueueableDelayInMinutes", CorpusApiRuntime.ChainDelay);
 }
 
 public interface UninstallContext
@@ -101,8 +102,8 @@ public partial class System
 
     public static ID enqueueJob(Queueable job, AsyncOptions options)
     {
-        if (options?.MaximumQueueableStackDepth is <= 0) throw new AsyncException("Maximum stack depth must be greater than zero.");
-        return AsyncCompat.Enqueue(options, () => CorpusApiRuntime.EnqueueWith(options, () => enqueueJob(job, options?.MinimumQueueableDelayInMinutes ?? 0)));
+        Wide21DCompat.CheckOptions(options);
+        return AsyncCompat.Enqueue(options, () => CorpusApiRuntime.EnqueueWith(options, () => EnqueueChained(job, options?.MinimumQueueableDelayInMinutes)));
     }
 }
 
@@ -132,7 +133,7 @@ public partial class Type
         return nested == null ? null : new Type(nested, nested.DeclaringType.Name + "." + nested.Name);
     }
 
-    public bool isAssignableFrom(Type sourceType) => sourceType != null && clrType != null && sourceType.clrType != null && (clrType.IsAssignableFrom(sourceType.clrType) || ApexCovariance.Assignable(sourceType.clrType, clrType));
+    public bool isAssignableFrom(Type sourceType) => Wide16CAssignable(this, sourceType) || sourceType != null && clrType != null && sourceType.clrType != null && (clrType.IsAssignableFrom(sourceType.clrType) || ApexCovariance.Assignable(sourceType.clrType, clrType));
     public override string ToString() => name;
     public string toString() => name;
 }
@@ -148,13 +149,13 @@ public static partial class Test
         foreach (var text in permissionSetGroupIds ?? throw new NullPointerException("Argument cannot be null."))
         {
             var group = CorpusApiRuntime.Stored(DataCompatRuntime.AsId(text));
-            if (group?.ApiName != "PermissionSetGroup") throw new IllegalArgumentException("Invalid permission set group ID: " + text);
+            if (group?.ApiName != "PermissionSetGroup") throw CorpusApiRuntime.BadGroupId(text);
             group.put("Status", "Updated");
             CorpusApiRuntime.AggregateGroupAccess(CorpusApiRuntime.GroupPermissionSet(group));
         }
     }
 
-    public static void testUninstall(UninstallHandler handler) => handler?.onUninstall(new LocalUninstallContext());
+    public static void testUninstall(UninstallHandler handler) => Script(handler, "testUninstall").onUninstall(new LocalUninstallContext());
 
 }
 
@@ -163,7 +164,6 @@ public static partial class CorpusApiRuntime
     public static Func<ID, bool> IsDeletedHandler { get; set; }
     public static Action<ID> PurgeHandler { get; set; }
 
-    private static readonly Dictionary<ID, AsyncOptions> Options = new();
     private static AsyncOptions pendingOptions;
     private static bool inQueueable;
     private static Finalizer attached;
@@ -172,17 +172,19 @@ public static partial class CorpusApiRuntime
     private static readonly Dictionary<string, ID> Entities = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, ID> Access = new();
 
-    internal static int QueueDepth, QueueDelay;
+    internal static int QueueDepth;
     internal static int? MaxQueueDepth;
 
     public static void Reset()
     {
-        Options.Clear();
         AsyncCompat.Reset();
+        Test.SoapMock = null;
         pendingOptions = null;
         inQueueable = false;
         attached = null;
-        QueueDepth = QueueDelay = 0;
+        QueueDepth = 0;
+        ChainDelay = null;
+        Chains.Clear();
         MaxQueueDepth = null;
         seeded = 0;
         SeededFields.Clear();
@@ -221,9 +223,7 @@ public static partial class CorpusApiRuntime
         pendingOptions = options;
         try
         {
-            var id = enqueue();
-            if (options != null && !Options.ContainsKey(id)) Options[id] = options;
-            return id;
+            return enqueue();
         }
         finally { pendingOptions = null; }
     }
@@ -237,11 +237,8 @@ public static partial class CorpusApiRuntime
 
     internal static void RunQueueable(Queueable job, ID jobId)
     {
-        var options = Options.GetValueOrDefault(jobId) ?? pendingOptions;
-        var (outerDepth, outerMax, outerDelay, outerIn, outerAttached) = (QueueDepth, MaxQueueDepth, QueueDelay, inQueueable, attached);
-        QueueDepth = 1;
-        MaxQueueDepth = options?.MaximumQueueableStackDepth;
-        QueueDelay = options?.MinimumQueueableDelayInMinutes ?? 0;
+        var (outerDepth, outerMax, outerDelay, outerIn, outerAttached) = (QueueDepth, MaxQueueDepth, ChainDelay, inQueueable, attached);
+        EnterChain(jobId);
         inQueueable = true;
         attached = null;
         try
@@ -249,7 +246,7 @@ public static partial class CorpusApiRuntime
             Request.Within(Quiddity.QUEUEABLE, () =>
             {
                 global::System.Exception failure = null;
-                try { job.execute(new JobContext(jobId)); }
+                try { Wide15CCompat.RunQueueable(job, () => job.execute(new JobContext(jobId))); }
                 catch (global::System.Exception error) when (attached != null) { failure = error; }
                 inQueueable = false;
                 var finalizer = attached;
@@ -263,7 +260,8 @@ public static partial class CorpusApiRuntime
                         Error = failure == null ? null : ApexExceptions.Map(failure)
                     };
                     CorpusApiRuntime.InFinalizer = true;
-                try { Request.Within(Quiddity.TRANSACTION_FINALIZER_QUEUEABLE, () => { finalizer.execute(context); return true; }); }
+                    AsyncRuntime.Settle(jobId, failure);
+                try { Limits.Isolate(() => Request.Within(Quiddity.TRANSACTION_FINALIZER_QUEUEABLE, () => { finalizer.execute(context); return true; })); }
                 finally { CorpusApiRuntime.InFinalizer = false; }
                 }
 
@@ -273,13 +271,13 @@ public static partial class CorpusApiRuntime
         }
         finally
         {
-            (QueueDepth, MaxQueueDepth, QueueDelay, inQueueable, attached) = (outerDepth, outerMax, outerDelay, outerIn, outerAttached);
+            (QueueDepth, MaxQueueDepth, ChainDelay, inQueueable, attached) = (outerDepth, outerMax, outerDelay, outerIn, outerAttached);
         }
     }
 
     internal static void RunBatch(object batch, ID jobId, Action body)
     {
-        Request.Within(Quiddity.BATCH_APEX, () =>
+        Wide15CCompat.RunBatch(batch, () => Request.Within(Quiddity.BATCH_APEX, () =>
         {
             if (batch is not Database.RaisesPlatformEvents)
             {
@@ -309,7 +307,7 @@ public static partial class CorpusApiRuntime
             }
 
             return true;
-        });
+        }));
     }
 
     // ---------- Derived fields ----------
@@ -318,6 +316,7 @@ public static partial class CorpusApiRuntime
     {
         RecipesCompat.AfterSave(record, record.Id ?? id);
         Wide4CDerived.AfterSave(record, record.Id ?? id);
+        AfterGroupSave(record, record.Id ?? id);
         switch (record.ApiName)
         {
             case "Event":
@@ -356,6 +355,8 @@ public static partial class CorpusApiRuntime
 
     internal static void ExpandPermissionGroup(ID permissionSet, HashSet<string> assigned)
     {
+        var muting = MutingSets(permissionSet);
+        if (muting.Count > 0) { AggregateGroupAccess(GroupPermissionSet(Stored(DataCompatRuntime.AsId(Stored(permissionSet).GetStoredField("PermissionSetGroupId"))))); return; }
         foreach (var member in GroupMembers(permissionSet)) assigned.Add(member.to15());
     }
 
@@ -486,6 +487,7 @@ public static partial class CorpusApiRuntime
     {
         if (soql == null || LocalDatabase.StoreHandler == null) return;
         RecipesCompat.Prepare(soql);
+        StandardRecordDefaults.PrepareDerived(soql);
         DuplicateRuleRuntime.Prepare(soql);
         SetupMetadata.Prepare(soql);
         SharingRuntime.Prepare(soql);
@@ -520,8 +522,9 @@ public static partial class CorpusApiRuntime
                     var viewer = grant == null ? null : new SharingRuntime.Viewer(user, grant) { UserMode = true };
                     foreach (var id in ids.Where(i => !users.Contains(i) || targets.Contains(i)))
                     {
-                        if (IsDeleted(id)) { RevokeAccess(user, id); continue; }
-                        if (Stored(id) is not { } record) continue;
+                        if (IsDeleted(id)) { if (targets.Contains(id)) NoAccess(user, id); else RevokeAccess(user, id); continue; }
+                        if (Stored(id) is not { } record) { if (targets.Contains(id)) NoAccess(user, id); continue; }
+                        if (Wide19DAccess(user, id, record, grant)) continue;
                         var crud = SecurityRuntime.ObjectAccess(grant, record.ApiName);
                         // Every user can read their own User record.
                         var read = crud.HasFlag(Crud.Read) || id == user;

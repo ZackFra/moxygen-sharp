@@ -7,7 +7,7 @@ public enum FeedItemVisibilityType { AllUsers, InternalUsers }
 public enum MarkupType { Bold, Code, Hyperlink, Italic, ListItem, OrderedList, Paragraph, Strikethrough, Underline, UnorderedList }
 public enum FeedType { Bookmarks, Company, DirectMessageDrafts, DirectMessages, Draft, FeedItem, Files, Filter, Groups, Home, Isolated, Moderation, Muted, News, PendingReview, Record, Streams, To, Topics, UserProfile }
 
-public abstract class MessageSegmentInput { }
+public abstract class MessageSegmentInput : Wide18CValue { }
 public class TextSegmentInput : MessageSegmentInput { public string text { get; set; } }
 public class MentionSegmentInput : MessageSegmentInput { public string id { get; set; } public string username { get; set; } }
 public class HashtagSegmentInput : MessageSegmentInput { public string tag { get; set; } }
@@ -17,14 +17,14 @@ public class InlineImageSegmentInput : MessageSegmentInput { public string altTe
 public class MarkupBeginSegmentInput : MessageSegmentInput { public string altText { get; set; } public MarkupType markupType { get; set; } public string url { get; set; } }
 public class MarkupEndSegmentInput : MessageSegmentInput { public MarkupType markupType { get; set; } }
 
-public class MessageBodyInput { public Apex.System.List<MessageSegmentInput> messageSegments { get; set; } = new(); }
+public class MessageBodyInput : Wide18CValue { public Apex.System.List<MessageSegmentInput> messageSegments { get; set; } = new(); }
 
-public class FileIdInput { public string id { get; set; } }
-public class FilesCapabilityInput { public Apex.System.List<FileIdInput> items { get; set; } = new(); }
-public class LinkCapabilityInput { public string url { get; set; } public string urlName { get; set; } }
-public class FeedElementCapabilitiesInput { public FilesCapabilityInput files { get; set; } public LinkCapabilityInput link { get; set; } }
+public class FileIdInput : Wide18CValue { public string id { get; set; } }
+public class FilesCapabilityInput : Wide18CValue { public Apex.System.List<FileIdInput> items { get; set; } = new(); }
+public class LinkCapabilityInput : Wide18CValue { public string url { get; set; } public string urlName { get; set; } }
+public class FeedElementCapabilitiesInput : Wide18CValue { public FilesCapabilityInput files { get; set; } public LinkCapabilityInput link { get; set; } }
 
-public abstract class FeedElementInput
+public abstract class FeedElementInput : Wide18CValue
 {
     public FeedElementCapabilitiesInput capabilities { get; set; }
     public FeedElementType feedElementType { get; set; }
@@ -38,10 +38,10 @@ public class FeedItemInput : FeedElementInput
     public FeedItemVisibilityType visibility { get; set; }
 }
 
-public class CommentInput { public MessageBodyInput body { get; set; } }
-public class FeedBody { public string text { get; set; } public bool isRichText { get; set; } }
+public class CommentInput : Wide18CValue { public MessageBodyInput body { get; set; } }
+public class FeedBody : Wide18CValue { public string text { get; set; } public bool isRichText { get; set; } }
 
-public class FeedElement
+public class FeedElement : Wide18CValue
 {
     public FeedBody body { get; set; }
     public Datetime createdDate { get; set; }
@@ -53,7 +53,7 @@ public class FeedElement
 
 public class FeedItem : FeedElement { public FeedItemVisibilityType visibility { get; set; } }
 
-public class Comment
+public class Comment : Wide18CValue
 {
     public FeedBody body { get; set; }
     public Datetime createdDate { get; set; }
@@ -61,7 +61,7 @@ public class Comment
     public string url { get; set; }
 }
 
-public class BatchInput
+public partial class BatchInput
 {
     internal object input;
     public BatchInput(object input) { this.input = input; }
@@ -102,7 +102,8 @@ public static class ChatterFeeds
         var record = new Apex.SObjects.FeedItem { Body = text, Type = "TextPost" };
         if (feedElement?.subjectId != null && feedElement.subjectId != "me") record.put("ParentId", (ID)feedElement.subjectId);
         else record.put("ParentId", (ID)UserInfo.getUserId());
-        var saved = Database.insert(record);
+        Database.SaveResult saved = null;
+        Apex.System.StandardRecordDefaults.Lenient(() => saved = Database.insert(record));
         return new FeedItem { id = saved.getId(), body = new FeedBody { text = text, isRichText = input?.isRichText ?? false }, createdDate = Datetime.now(), feedElementType = FeedElementType.FeedItem, visibility = input?.visibility ?? default, url = "/services/data/v60.0/chatter/feed-elements/" + saved.getId() };
     }
 
@@ -114,7 +115,8 @@ public static class ChatterFeeds
         var record = new Apex.SObjects.FeedComment();
         record.put("FeedItemId", (ID)feedElementId);
         record.put("CommentBody", text);
-        var saved = Database.insert(record);
+        Database.SaveResult saved = null;
+        Apex.System.StandardRecordDefaults.Lenient(() => saved = Database.insert(record));
         return new Comment { id = saved.getId(), body = new FeedBody { text = text }, createdDate = Datetime.now() };
     }
 

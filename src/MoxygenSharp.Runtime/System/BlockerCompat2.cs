@@ -2,25 +2,25 @@ namespace Apex.System;
 
 public static partial class ApexValueExtensions
 {
-    public static decimal setScale(this ApexDecimal value, int scale, RoundingMode? mode) => setScale(value, scale, ApexEnumMethods.Required(mode));
-    public static decimal divide(this ApexDecimal value, decimal divisor, int scale, RoundingMode? mode) => divide(value, divisor, scale, ApexEnumMethods.Required(mode));
-    public static decimal round(this ApexDecimal value, RoundingMode? mode) => round(value, ApexEnumMethods.Required(mode));
+    public static decimal setScale(this ApexDecimal value, int scale, RoundingMode? mode) => setScale(value, scale, Wide19CCompat.A(mode));
+    public static decimal divide(this ApexDecimal value, decimal divisor, int scale, RoundingMode? mode) => divide(value, divisor, scale, Wide19CCompat.A(mode));
+    public static long round(this ApexDecimal value, RoundingMode? mode) => round(value, Wide19CCompat.A(mode));
 }
 
 public static class NullableEnumExtensions
 {
-    public static decimal setScale(this decimal value, int scale, RoundingMode? mode) => DecimalMath.SetScale(value, scale, ApexEnumMethods.Required(mode));
-    public static decimal divide(this decimal value, decimal divisor, int scale, RoundingMode? mode) => DecimalMath.Divide(value, divisor, scale, ApexEnumMethods.Required(mode));
-    public static decimal round(this decimal value, RoundingMode? mode) => DecimalMath.SetScale(value, 0, ApexEnumMethods.Required(mode));
+    public static decimal setScale(this decimal value, int scale, RoundingMode? mode) => DecimalMath.SetScale(value, Wide15ADecimal.CheckScale(scale), Wide19CCompat.A(mode));
+    public static decimal divide(this decimal value, decimal divisor, int scale, RoundingMode? mode) => DecimalMath.Divide(value, divisor, Wide15ADecimal.CheckScale(scale), Wide19CCompat.A(mode));
+    public static long round(this decimal value, RoundingMode? mode) => Wide19CCompat.Round(value, Wide19CCompat.A(mode));
 }
 
 public partial class AggregateResult
 {
-    public Map<string, object> UserPopulatedFields() => getPopulatedFieldsAsMap();
+    public Map<string, object> UserPopulatedFields() => Wide12BColumns.Shown(Columns, getPopulatedFieldsAsMap());
 
     internal static AggregateResult From(SObject record)
     {
-        var result = new AggregateResult { Complete = record.CompleteAggregate };
+        var result = new AggregateResult { Complete = record.CompleteAggregate, Columns = record.Columns };
         foreach (var field in record.getPopulatedFieldsAsMap()) result.put(field.Key, field.Value);
         return result;
     }
@@ -32,7 +32,7 @@ public partial class AggregateResult
     public static implicit operator SObject(AggregateResult result)
     {
         if (result == null) return null;
-        var record = new Apex.SObjects.AggregateResultSObject { CompleteAggregate = result.Complete };
+        var record = new Apex.SObjects.AggregateResultSObject { CompleteAggregate = result.Complete, Columns = result.Columns };
         foreach (var field in result.values) record.put(field.Key, field.Value);
         return record;
     }

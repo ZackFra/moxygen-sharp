@@ -11,11 +11,11 @@ public static partial class StatusCode
 public static partial class EventBus
 {
     public static Database.SaveResult publish(SObject eventRecord) =>
-        EventBusRuntime.Publish(new List<SObject> { eventRecord ?? throw new NullPointerException("Argument cannot be null.") }).get(0);
+        EventBusRuntime.Publish(new List<SObject> { EventBusRuntime.Given(eventRecord) }).get(0);
 
-    public static List<Database.SaveResult> publish(List<SObject> eventRecords) => EventBusRuntime.Publish(eventRecords ?? new List<SObject>());
+    public static List<Database.SaveResult> publish(List<SObject> eventRecords) => EventBusRuntime.Publish(EventBusRuntime.Given(eventRecords));
 
-    public static string getOperationId(Database.SaveResult result) => result?.getErrors().FirstOrDefault()?.getMessage();
+    public static string getOperationId(Database.SaveResult result) => result?.isSuccess() == true ? result.getErrors().FirstOrDefault()?.getMessage() : null;
 
     public class RetryableException : Exception
     {
@@ -49,14 +49,14 @@ public static partial class EventBus
         public string lastError { get; internal set; }
 
         public static TriggerContext currentContext() =>
-            EventBusRuntime.Current ?? throw new IllegalArgumentException("EventBus.TriggerContext is only available in a platform event trigger.");
+            EventBusRuntime.Current ?? EventBusRuntime.Idle();
 
         public string getResumeCheckpoint() => Checkpoint < 0 ? null : EventBusRuntime.ReplayId(Batch[Checkpoint]);
 
         public void setResumeCheckpoint(string resumeReplayId)
         {
             var index = Array.FindIndex(Batch, e => EventBusRuntime.ReplayId(e) == resumeReplayId);
-            if (index < 0) throw new InvalidReplayIdException("Invalid Replay ID: " + resumeReplayId);
+            if (index < 0) throw new InvalidReplayIdException(resumeReplayId ?? "null");
             Checkpoint = index;
         }
     }
@@ -73,6 +73,7 @@ public partial class SObjectType
     public SObject newSObject(ID recordTypeId, bool loadDefaults)
     {
         var record = newSObject();
+        recordTypeId = Wide23BDml.RecordTypeFor(describe, recordTypeId, loadDefaults);
         if (recordTypeId != null) record.RecordTypeId = recordTypeId;
         if (!loadDefaults) return record;
         foreach (var token in describe.fields.getMap().Values)
@@ -80,7 +81,7 @@ public partial class SObjectType
             var field = token.getDescribe();
             var fieldName = field.getName();
             if (field.isCalculated() || record.isSet(fieldName)) continue;
-            var value = FieldDefaults.Evaluate(field, record);
+            var value = Wide12CCompat.Default(field, record);
             if (value is bool && field.Metadata == null && !field.InternalCreateable) value = null;
             if (value == null && field.getType() == DisplayType.BOOLEAN && field.InternalCreateable) value = false;
             if (value != null) record.put(fieldName, value);
@@ -95,9 +96,16 @@ public static partial class TriggerDispatcher
 {
     internal static void FireEventTrigger(TriggerRegistration trigger, IEnumerable<SObject> events)
     {
-        var views = new List<SObject>(events.Select(e => e.CopyRecord()));
-        foreach (var view in views) view.FreezeForTrigger();
-        Frames.Push(new TriggerFrame { IsAfter = true, IsInsert = true, NewRecords = views, NewMap = new Map<ID, SObject>() });
+        var views = new List<SObject>();
+        var byId = new Map<ID, SObject>();
+        foreach (var e in events)
+        {
+            var view = e.CopyRecord();
+            view.FreezeForTrigger();
+            views.add(view);
+            if (EventBusRuntime.IdOf(e) is { } id) byId.put(id, view);
+        }
+        Frames.Push(new TriggerFrame { IsAfter = true, IsInsert = true, NewRecords = views, NewMap = byId });
         try { trigger.Body(); }
         finally { Frames.Pop(); }
     }
@@ -146,6 +154,7 @@ public static partial class EventBusRuntime
         Current = null;
         EventBus.Reset();
         ResetCapture();
+        ResetDelivery();
         FlowRuntime.ResetWaits();
     }
 
@@ -155,26 +164,30 @@ public static partial class EventBusRuntime
     {
         var results = new List<Database.SaveResult>();
         if (events.Count == 0) return results;
-        var asDml = countAsDml;
+        var asDml = CheckPublishable(events) || countAsDml;
         countAsDml = false;
         if (!asDml && events.Any(e => e != null && !AfterCommit(e.ApiName))) Limits.RecordPublishImmediate();
         var deferred = events.Count(e => e != null && (asDml || AfterCommit(e.ApiName)));
         if (deferred > 0) Limits.recordDml(deferred);
 
         var checks = new FieldConstraints.Batch();
+        runType = null;
         foreach (var source in events)
         {
             if (source == null) throw new NullPointerException("Argument cannot be null.");
             var copy = source.CopyRecord();
             FieldConstraints.ApplyDefaults(new List<SObject> { copy });
             var errors = checks.Check(copy, null);
+            Reword(copy, errors);
             Wide8ACompat.CheckStandardEvent(copy, errors);
+            CheckStandardNeeds(copy, errors);
             if (errors.Count > 0)
             {
                 results.add(new Database.SaveResult { success = false, errors = errors });
                 continue;
             }
 
+            copy.ScaleEventNumbers();
             var uuid = copy.get("EventUuid") as string ?? Guid.NewGuid().ToString();
             copy.PutInternal("EventUuid", uuid);
             copy.PutInternal("ReplayId", (++replay).ToString(CultureInfo.InvariantCulture));
@@ -182,9 +195,7 @@ public static partial class EventBusRuntime
             copy.PutInternal("CreatedDate", Datetime.now());
             queue.Add(new Pending { Event = copy, Sequence = ++sequence, AfterCommit = AfterCommit(copy.ApiName) });
             Published++;
-            var result = new Database.SaveResult { success = true };
-            result.errors.add(new Database.Error { statusCode = StatusCode.OPERATION_ENQUEUED, message = uuid });
-            results.add(result);
+            results.add(Enqueued(source, copy, uuid, NextIndex(copy.ApiName)));
         }
 
         if (deliver && !Test.Running && Current == null) DeliverAll();
@@ -203,7 +214,13 @@ public static partial class EventBusRuntime
         if (savepoint == null) return;
         Limits.recordDml(0);
         Limits.MarkPendingWork();
-        Restore(savepoint);
+        // Inside a test, published events survive a rollback whatever their publish behavior.
+        if (!Test.Running) Restore(savepoint);
+        else
+        {
+            Database.InternalRollback(savepoint);
+            if (Marks.TryGetValue(savepoint, out var mark)) queue.RemoveAll(p => p.Change && p.Sequence > mark.Value);
+        }
     }
 
     private static Savepoint Mark()
@@ -235,28 +252,19 @@ public static partial class EventBusRuntime
         transactionKey = null;
         changeSequence = 0;
         var requeued = new global::System.Collections.Generic.List<Pending>();
-        foreach (var group in due.GroupBy(p => (p.Event.ApiName.ToLowerInvariant(), p.Trigger, p.Retries, p.LastError)))
-        {
-            var triggers = TriggerDispatcher.RegisteredTriggers.Where(t =>
-                string.Equals(t.SObjectName, group.Key.Item1, StringComparison.OrdinalIgnoreCase) && t.Events.Contains("after insert") &&
-                (group.Key.Trigger == null || t.Name == group.Key.Trigger)).ToArray();
-            foreach (var trigger in triggers)
-            {
-                foreach (var chunk in group.Chunk(BatchSize)) Run(trigger, chunk, requeued);
-            }
-            if (group.Key.Trigger == null) FlowRuntime.DeliverEvents(group.Select(p => p.Event).ToArray());
-        }
+        foreach (var group in due.GroupBy(p => p.Event.ApiName.ToLowerInvariant())) DeliverGroup(group.ToArray(), requeued);
 
         queue.InsertRange(0, requeued);
     }
 
     private static void Run(TriggerRegistration trigger, Pending[] chunk, global::System.Collections.Generic.List<Pending> requeued)
     {
+        var state = StateOf(trigger, chunk[0]);
         var context = new EventBus.TriggerContext
         {
             Batch = chunk.Select(p => p.Event).ToArray(),
-            retries = chunk[0].Retries,
-            lastError = chunk[0].LastError
+            retries = state.Retries,
+            lastError = state.Error
         };
         var outer = Current;
         var user = SecurityRuntime.RunAsAutomatedProcess();
@@ -270,7 +278,7 @@ public static partial class EventBusRuntime
         catch (EventBus.RetryableException error)
         {
             Restore(savepoint);
-            if (context.retries < MaxRetries) Requeue(chunk, trigger, context.retries + 1, error.getMessage(), requeued);
+            Retried(trigger, context, chunk, error.getMessage(), requeued);
         }
         catch (global::System.Exception error) when (Test.Running && !Wide6DCompat.IsAssertion(error))
         {

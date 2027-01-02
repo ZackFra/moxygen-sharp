@@ -34,7 +34,7 @@ namespace Apex.System
             }
         }
 
-        internal static decimal SetScale(decimal value, int scale, RoundingMode mode) => Divide(value, 1m, scale, mode);
+        internal static decimal SetScale(decimal value, int scale, RoundingMode mode) => mode == RoundingMode.UNNECESSARY && Divide(value, 1m, scale, RoundingMode.DOWN) != value ? throw new MathException("Scale insufficient") : Divide(value, 1m, scale, mode);
 
         internal static decimal Divide(decimal value, decimal divisor, int scale, RoundingMode mode)
         {
@@ -69,7 +69,7 @@ namespace Apex.System
             RoundingMode.HALF_UP => half >= 0,
             RoundingMode.HALF_DOWN => half > 0,
             RoundingMode.HALF_EVEN => half > 0 || (half == 0 && !quotient.IsEven),
-            RoundingMode.UNNECESSARY => throw new MathException("Rounding necessary"),
+            RoundingMode.UNNECESSARY => throw new MathException("Scale insufficient to represent division"),
             _ => half > 0 || (half == 0 && !quotient.IsEven)
         };
 
@@ -99,7 +99,7 @@ namespace Apex.System
 
         // Apex Math.round and Math.roundToLong use HALF_EVEN.
         internal static double Round(double value) => double.IsNaN(value) ? 0 : global::System.Math.Round(value, MidpointRounding.ToEven);
-        internal static long Round(decimal value) => (long)decimal.Round(value, 0, MidpointRounding.ToEven);
+        internal static long Round(decimal value) => Wide19CCompat.Round(value);
     }
 
     public static partial class Math
@@ -115,9 +115,9 @@ namespace Apex.ApexSharp.Extensions
 {
     public static class PlatformDecimalExtensions
     {
-        public static decimal divide(this decimal value, decimal divisor, int scale, RoundingMode mode) => DecimalMath.Divide(value, divisor, scale, mode);
-        public static decimal? divide(this decimal? value, decimal divisor, int scale, RoundingMode mode) => value == null ? null : DecimalMath.Divide(value.Value, divisor, scale, mode);
-        public static decimal? round(this decimal? value, RoundingMode mode) => value == null ? null : DecimalMath.SetScale(value.Value, 0, mode);
+        public static decimal divide(this decimal value, decimal divisor, int scale, RoundingMode mode) => DecimalMath.Divide(value, divisor, Wide15ADecimal.CheckScale(scale), mode);
+        public static decimal? divide(this decimal? value, decimal divisor, int scale, RoundingMode mode) => value == null ? null : DecimalMath.Divide(value.Value, divisor, Wide15ADecimal.CheckScale(scale), mode);
+        public static long? round(this decimal? value, RoundingMode mode) => value == null ? null : Wide19CCompat.Round(value.Value, mode);
         public static decimal? pow(this decimal? value, int exponent) => value == null ? null : value.Value.pow(exponent);
         public static double? doubleValue(this decimal? value) => value == null ? null : (double)value.Value;
         public static int? precision(this decimal? value) => value == null ? null : value.Value.precision();

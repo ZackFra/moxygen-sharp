@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Self__c</fullName><label>Self</label><type>Lookup</type><referenceTo>W24R__c</referenceTo><relationshipName>Selfs</relationshipName><deleteConstraint>SetNull</deleteConstraint></CustomField>

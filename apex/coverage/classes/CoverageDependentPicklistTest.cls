@@ -123,7 +123,7 @@ private class CoverageDependentPicklistTest {
     }
 
     @IsTest
-    static void dmlAcceptsDependentValueInvalidForController() {
+    static void dmlRejectsDependentValueInvalidForController() {
         Invoice__c invoice = new Invoice__c(
             Name = 'Invalid Dependency',
             Channel__c = 'Retail',
@@ -131,17 +131,15 @@ private class CoverageDependentPicklistTest {
             Rush__c = false,
             RushReason__c = 'Overnight'
         );
-        insert invoice;
-
-        Invoice__c stored = [
-            SELECT Channel__c, Fulfillment__c, Rush__c, RushReason__c
-            FROM Invoice__c
-            WHERE Id = :invoice.Id
-        ];
-        Assert.areEqual('Retail', stored.Channel__c, 'controlling channel stored');
-        Assert.areEqual('Freight', stored.Fulfillment__c, 'invalid dependent value stored');
-        Assert.areEqual(false, stored.Rush__c, 'controlling checkbox stored');
-        Assert.areEqual('Overnight', stored.RushReason__c, 'invalid checkbox dependent value stored');
+        Database.SaveResult result = Database.insert(invoice, false);
+        Assert.isFalse(result.isSuccess(), 'invalid dependent values rejected');
+        Set<String> fields = new Set<String>();
+        for (Database.Error e : result.getErrors()) {
+            Assert.areEqual(StatusCode.INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST, e.getStatusCode(), e.getMessage());
+            fields.addAll(e.getFields());
+        }
+        Assert.isTrue(fields.contains('Fulfillment__c'), 'channel dependency');
+        Assert.isTrue(fields.contains('RushReason__c'), 'checkbox dependency');
     }
 
     private static ConnectApi.PicklistValue findValue(List<ConnectApi.PicklistValue> values, String expected) {

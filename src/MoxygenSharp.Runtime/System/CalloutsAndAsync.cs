@@ -66,18 +66,20 @@ public partial class HttpRequest
     public int timeout { get; set; } = 10000;
     public bool compressed { get; set; }
 
-    public void setMethod(string value) { method = value; methodSet = true; }
+    public void setMethod(string value) { method = Wide9MCompat.Arg(value, 1); methodSet = true; }
     public string getMethod() => methodSet || method != "GET" ? method : null;
-    public void setEndpoint(string value) => endpointValue = value;
+    public void setEndpoint(string value) => endpointValue = Wide9MCompat.Arg(value, 1);
     public string getEndpoint() => endpointValue;
     private Blob binary;
 
-    public void setBody(string value) { body = value; binary = null; }
+    public void setBody(string value) { Wide9MCompat.Arg(value, 1); CheckNoDocument(); body = value; binary = null; }
     public string getBody() => body ?? "";
     public void setBodyAsBlob(Blob value)
     {
+        Wide9MCompat.Arg(value, 1);
+        CheckNoDocument();
         binary = null;
-        try { body = value?.toString(); }
+        try { body = Wide9MCompat.Arg(value, 1).toString(); }
         catch (StringException)
         {
             // Binary payloads travel as bytes.
@@ -85,12 +87,12 @@ public partial class HttpRequest
             body = global::System.Text.Encoding.UTF8.GetString(value.bytes());
         }
     }
-    public Blob getBodyAsBlob() => binary ?? Blob.valueOf(body);
-    public void setTimeout(int value) => timeout = value;
+    public Blob getBodyAsBlob() => binary ?? (body == null ? null : Blob.valueOf(body));
+    public void setTimeout(int value) => timeout = value is < 1 or > 120000 ? throw new CalloutException("Timeout must be between 1 and 120000") : value;
     public int getTimeout() => timeout;
     public void setCompressed(bool value) => compressed = value;
-    public void setHeader(string key, string value) => headers.put(key, value);
-    public string getHeader(string key) => headers.get(key);
+    public void setHeader(string key, string value) { Wide9MCompat.Arg(key, 1); Wide9MCompat.Arg(value, 2); headers.put(HeaderName(key), value); }
+    public string getHeader(string key) => headers.get(Wide9MCompat.Arg(key, 1));
     public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
 
@@ -103,13 +105,14 @@ public partial class HttpResponse
 
     public void setStatusCode(int value) => statusCode = value;
     public int getStatusCode() => statusCode;
-    public void setStatus(string value) => status = value;
+    public void setStatus(string value) => status = Wide9MCompat.Arg(value, 1);
     public string getStatus() => status;
-    public void setBody(string value) => body = value;
+    private Blob binary;
+    public void setBody(string value) { body = Wide9MCompat.Arg(value, 1); binary = null; }
     public string getBody() => body ?? "";
-    public Blob getBodyAsBlob() => Blob.valueOf(body);
-    public void setHeader(string key, string value) => headers.put(key, value);
-    public string getHeader(string key) => headers.get(key);
+    public Blob getBodyAsBlob() => binary ?? (body == null ? null : Blob.valueOf(body));
+    public void setHeader(string key, string value) => headers.put(Wide9MCompat.Arg(key, 1), Wide9MCompat.Arg(value, 2));
+    public string getHeader(string key) => headers.get(Wide9MCompat.Arg(key, 1));
     public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
 
@@ -120,21 +123,12 @@ public interface HttpCalloutMock
     HttpResponse respond(HttpRequest request);
 }
 
-public class Http
+public partial class Http
 {
     public HttpResponse send(HttpRequest request)
     {
-        var mock = Test.CalloutMock;
-        if (mock == null)
-        {
-            throw new CalloutException("Methods defined as TestMethod do not support Web service callouts");
-        }
-
-        CalloutGuard.Check();
         // Mocks see the endpoint as given, including the callout: form.
-
-        Limits.recordCallout();
-        return mock.respond(request);
+        return Wide15CCompat.Send(request);
     }
 }
 
@@ -142,8 +136,8 @@ public static partial class Crypto
 {
     public static Blob generateDigest(string algorithm, Blob input)
     {
-        var bytes = input == null ? Array.Empty<byte>() : input.bytes();
-        var hash = (algorithm ?? "SHA-256").Replace("-", string.Empty).ToUpperInvariant() switch
+        var bytes = Bytes(input);
+        var hash = Wide9MCompat.Required(algorithm).Replace("-", string.Empty).ToUpperInvariant() switch
         {
             "MD5" => MD5.HashData(bytes),
             "SHA1" or "SHA" => SHA1.HashData(bytes),
@@ -153,6 +147,8 @@ public static partial class Crypto
             "SHA3384" => Sha3.Hash(bytes, 384),
             "SHA3512" => Sha3.Hash(bytes, 512),
             "SHA512" => SHA512.HashData(bytes),
+            "SHA384" => SHA384.HashData(bytes),
+            "SHA224" => Wide24DSha224.Hash(bytes),
             _ => throw new SecurityException(algorithm + " MessageDigest not available")
         };
         return Blob.valueOf(hash);
@@ -169,27 +165,6 @@ public static partial class Crypto
         return Blob.valueOf(key);
     }
 
-    public static Blob encryptWithManagedIV(string algorithm, Blob key, Blob data)
-    {
-        using var aes = Aes.Create();
-        aes.Key = key?.bytes() ?? Array.Empty<byte>();
-        aes.GenerateIV();
-        var cipher = aes.EncryptCbc(data?.bytes() ?? Array.Empty<byte>(), aes.IV);
-        var packed = new byte[aes.IV.Length + cipher.Length];
-        Buffer.BlockCopy(aes.IV, 0, packed, 0, aes.IV.Length);
-        Buffer.BlockCopy(cipher, 0, packed, aes.IV.Length, cipher.Length);
-        return Blob.valueOf(packed);
-    }
-
-    public static Blob decryptWithManagedIV(string algorithm, Blob key, Blob data)
-    {
-        var packed = data?.bytes() ?? Array.Empty<byte>();
-        using var aes = Aes.Create();
-        aes.Key = key?.bytes() ?? Array.Empty<byte>();
-        var iv = packed.Take(16).ToArray();
-        var cipher = packed.Skip(16).ToArray();
-        return Blob.valueOf(aes.DecryptCbc(cipher, iv));
-    }
 }
 
 public interface Queueable
@@ -234,7 +209,7 @@ public enum AsyncJobKind
     Scheduled
 }
 
-public sealed class TrackedAsyncJob
+public sealed partial class TrackedAsyncJob
 {
     public ID Id { get; init; }
     public string JobType { get; init; }
@@ -251,7 +226,7 @@ public sealed class TrackedAsyncJob
     public ID WorkerId { get; set; }
 }
 
-public sealed class TrackedCronTrigger
+public sealed partial class TrackedCronTrigger
 {
     public ID Id { get; init; }
     public ID CronJobDetailId { get; init; }
@@ -261,7 +236,7 @@ public sealed class TrackedCronTrigger
     public string State { get; set; }
     public Datetime NextFireTime { get; set; }
     public Datetime PreviousFireTime { get; set; }
-    public Datetime StartTime { get; init; }
+    public Datetime StartTime { get; set; }
     public int TimesTriggered { get; set; }
     public bool Aborted { get; set; }
     public ID OwnerId { get; init; }
@@ -290,6 +265,8 @@ public static partial class AsyncRuntime
     public static void Reset()
     {
         Jobs.Clear();
+        ForgetMarks();
+        Nested.Clear();
         History.Clear();
         CronTriggers.Clear();
         jobCount = 0;
@@ -318,7 +295,10 @@ public static partial class AsyncRuntime
 
     public static void Enqueue(ID jobId, Action job)
     {
-        Jobs.Enqueue(new QueuedJob { Id = jobId, Action = job });
+        if (HoldsFuture(jobId)) return;
+        var queued = new QueuedJob { Id = jobId, Action = job, User = SecurityRuntime.RunAsUser };
+        if (HoldNested(queued)) return;
+        Jobs.Enqueue(queued);
         if (!Test.Running)
         {
             Drain();
@@ -354,7 +334,7 @@ public static partial class AsyncRuntime
                 Mark(queued.Id, "Processing");
                 try
                 {
-                    queued.Action();
+                    using (SecurityRuntime.ResumeAs(queued.User)) queued.Action();
                     Mark(queued.Id, "Completed");
                 }
                 catch (Exception ex)
@@ -373,7 +353,7 @@ public static partial class AsyncRuntime
     public static ID NextJobId()
     {
         jobCount++;
-        return ID.valueOf("707" + jobCount.ToString("000000000000"));
+        return ID.valueOf("707" + (Wide8ACompat.FirstSavedId + jobCount).ToString("000000000000"));
     }
 
     // AsyncApexJob rows point at the top-level class.
@@ -396,7 +376,7 @@ public static partial class AsyncRuntime
             Status = "Queued",
             CronTriggerId = cronTriggerId,
             CreatedDate = Datetime.now(),
-            TotalJobItems = kind == AsyncJobKind.Batch ? 1 : 0
+            TotalJobItems = 0
         });
         return jobId;
     }
@@ -406,7 +386,7 @@ public static partial class AsyncRuntime
         cronCount++;
         var detailId = ID.valueOf("08a" + cronCount.ToString("000000000000"));
         var triggerId = ID.valueOf("08e" + cronCount.ToString("000000000000"));
-        var jobId = BeginJob(AsyncJobKind.Scheduled, className, "execute", triggerId);
+        var jobId = BeginJob(AsyncJobKind.Scheduled, className, null, triggerId);
         CronTriggers.Add(new TrackedCronTrigger
         {
             Id = triggerId,
@@ -443,6 +423,7 @@ public static partial class AsyncRuntime
         if (matchedTrigger != null)
         {
             if (matchedTrigger.Aborted) throw new StringException("Job does not exist or is already aborted.");
+            BeforeAbort(jobId);
             matchedTrigger.Aborted = true;
             matchedTrigger.NextFireTime = null;
             AbortJob(matchedTrigger.AsyncJobId);
@@ -461,6 +442,7 @@ public static partial class AsyncRuntime
                 throw new StringException("You can't abort scheduled apex jobs by calling system.abortjob with an AsyncApexJob ID. You must call system.abortjob with the parent CronTrigger ID.");
             }
 
+            BeforeAbort(job.Id);
             AbortJob(job.Id);
             return;
         }
@@ -477,8 +459,7 @@ public static partial class AsyncRuntime
                 continue;
             }
 
-            job.Status = "Aborted";
-            job.CompletedDate = Datetime.now();
+            MarkAborted(job);
             return;
         }
     }
@@ -542,11 +523,12 @@ public static partial class AsyncRuntime
 
             // A scheduled job that aborts itself stays aborted.
             if (job.CronTriggerId != null && job.Status == "Aborted") return;
+            if (StaysQueued(job, status)) return;
             job.Status = status;
             if (status == "Completed" || status == "Failed")
             {
                 job.CompletedDate ??= Datetime.now();
-                job.JobItemsProcessed = status == "Completed" ? (job.TotalJobItems > 0 ? job.TotalJobItems : 1) : job.JobItemsProcessed;
+                job.JobItemsProcessed = status == "Completed" ? job.TotalJobItems : job.JobItemsProcessed;
                 job.NumberOfErrors = status == "Failed" ? 1 : 0;
                 job.ExtendedStatus = error;
             }
@@ -592,10 +574,11 @@ public static partial class AsyncRuntime
         _ => kind.ToString()
     };
 
-    private sealed class QueuedJob
+    private sealed partial class QueuedJob
     {
         public ID Id { get; init; }
         public Action Action { get; init; }
+        public SObject User { get; init; }
     }
 
     private static void Enter(AsyncJobKind kind)
@@ -637,7 +620,7 @@ public static partial class AsyncRuntime
     }
 }
 
-internal sealed class JobContext : QueueableContext, BatchableContext, Database.BatchableContext, SchedulableContext
+internal sealed partial class JobContext : QueueableContext, BatchableContext, Database.BatchableContext, SchedulableContext
 {
     private readonly ID id;
     private readonly ID triggerId;
@@ -647,6 +630,6 @@ internal sealed class JobContext : QueueableContext, BatchableContext, Database.
         this.triggerId = triggerId ?? id;
     }
     public ID getJobId() => id;
-    public ID getChildJobId() => id;
+    public ID getChildJobId() => Child;
     public ID getTriggerId() => triggerId;
 }

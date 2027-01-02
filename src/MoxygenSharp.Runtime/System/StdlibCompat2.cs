@@ -64,7 +64,7 @@ internal static class Sha3
     }
 }
 
-public class UUID
+public partial class UUID
 {
     private readonly ulong high;
     private readonly ulong low;
@@ -84,24 +84,12 @@ public class UUID
     {
         if (value == null) throw new NullPointerException("Argument cannot be null");
         var parts = value.Split('-');
-        if (value.Length > 36 || parts.Length != 5) throw new IllegalArgumentException("Invalid UUID string: " + value);
-        var n = parts.Select(Part).ToArray();
+        if (value.Length > 36) throw new IllegalArgumentException("UUID string too large");
+        if (parts.Length != 5) throw new IllegalArgumentException("Invalid UUID string: " + value);
+        var n = parts.Select(Group).ToArray();
         var high = ((n[0] & 0xffffffff) << 32) | ((n[1] & 0xffff) << 16) | (n[2] & 0xffff);
         var low = ((n[3] & 0xffff) << 48) | (n[4] & 0xffffffffffff);
         return new UUID(high, low);
-    }
-
-    private static ulong Part(string part)
-    {
-        if (part.Length == 0) throw new IllegalArgumentException("For input string: \"\" under radix 16");
-        ulong result = 0;
-        for (var i = 0; i < part.Length; i++)
-        {
-            if (!Uri.IsHexDigit(part[i])) throw new IllegalArgumentException($"Error at index {i} in: \"{part}\"");
-            result = unchecked(result * 16 + (ulong)Uri.FromHex(part[i]));
-        }
-
-        return result;
     }
 
     public override string ToString() => value;
@@ -117,7 +105,7 @@ public class UUID
 }
 
 // Keeps the components as written, the way Apex reports them.
-public class Url
+public partial class Url
 {
     private static readonly Regex Scheme = new(@"^([A-Za-z][A-Za-z0-9+.\-]*):");
     private string protocol, authority, userInfo, host = "", path = "", query, fragment;
@@ -128,90 +116,35 @@ public class Url
     public Url(string spec)
     {
         if (spec == null) throw new NullPointerException("Argument cannot be null.");
-        Check(spec);
+        Wide24DCheck(spec);
         var m = Scheme.Match(spec);
         if (!m.Success) throw new StringException("no protocol: " + spec);
         protocol = m.Groups[1].Value;
-        Parse(spec.Substring(m.Length));
+        Wide24DParse(spec.Substring(m.Length));
     }
 
     public Url(Url context, string spec)
     {
         if (spec == null) throw new NullPointerException("Argument cannot be null.");
-        Check(spec);
+        Wide24DCheck(spec);
         var m = Scheme.Match(spec);
         if (m.Success)
         {
             protocol = m.Groups[1].Value;
-            Parse(spec.Substring(m.Length));
+            Wide24DParse(spec.Substring(m.Length));
             return;
         }
 
         if (context == null) throw new StringException("no protocol: " + spec);
-        protocol = context.protocol;
-        if (spec.StartsWith("//", StringComparison.Ordinal))
-        {
-            Parse(spec);
-            return;
-        }
-
-        authority = context.authority; userInfo = context.userInfo; host = context.host; port = context.port;
-        ParseFile(spec);
-        if (path.Length == 0)
-        {
-            path = context.path;
-            query ??= context.query;
-        }
-        else if (!path.StartsWith('/'))
-        {
-            var cut = context.path.LastIndexOf('/');
-            path = Normalize((cut < 0 ? "/" : context.path.Substring(0, cut + 1)) + path);
-        }
-        else path = Normalize(path);
+        if (spec.StartsWith("//", StringComparison.Ordinal)) { protocol = context.protocol; Wide24DParse(spec); return; }
+        Wide24DResolve(context, spec);
     }
 
     public Url(string protocol, string host, string file) : this(protocol, host, -1, file) { }
 
     public Url(string protocol, string host, int port, string file)
     {
-        this.protocol = protocol ?? throw new NullPointerException("Argument cannot be null.");
-        this.host = host ?? "";
-        this.port = port;
-        authority = port == -1 ? this.host : this.host + ":" + port;
-        ParseFile(file ?? "");
-    }
-
-    private static void Check(string spec)
-    {
-        for (var i = 0; i < spec.Length; i++)
-        {
-            if (char.IsWhiteSpace(spec[i]) || char.IsControl(spec[i]) || "\"<>\\^`{|}".IndexOf(spec[i]) >= 0)
-                throw new StringException($"Illegal character in path at index {i}: {spec}");
-        }
-    }
-
-    private void Parse(string rest)
-    {
-        if (rest.StartsWith("//", StringComparison.Ordinal))
-        {
-            var end = rest.IndexOfAny(new[] { '/', '?', '#' }, 2);
-            if (end < 0) end = rest.Length;
-            authority = rest.Substring(2, end - 2);
-            rest = rest.Substring(end);
-            var at = authority.LastIndexOf('@');
-            if (at >= 0) userInfo = authority.Substring(0, at);
-            host = authority.Substring(at + 1);
-            var colon = host.LastIndexOf(':');
-            if (colon > host.LastIndexOf(']'))
-            {
-                var digits = host.Substring(colon + 1);
-                host = host.Substring(0, colon);
-                if (digits.Length > 0 && !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out port))
-                    throw new StringException("For input string: \"" + digits + "\"");
-            }
-        }
-
-        ParseFile(rest);
+        Wide24DBuild(protocol, host, port, file);
     }
 
     private void ParseFile(string file)
@@ -230,7 +163,8 @@ public class Url
         for (var i = 1; i < segments.Length; i++)
         {
             var s = segments[i];
-            if (s == "..") { if (kept.Count > 0) kept.RemoveAt(kept.Count - 1); }
+            if (s == ".." && (kept.Count == 0 || kept[^1] == "..")) { kept.Add(s); continue; }
+            if (s == "..") kept.RemoveAt(kept.Count - 1);
             else if (s != ".") { kept.Add(s); continue; }
             if (i == segments.Length - 1) kept.Add("");
         }
@@ -238,23 +172,23 @@ public class Url
         return "/" + string.Join("/", kept);
     }
 
-    public static Url getOrgDomainUrl() => new("https://moxygen-sharp.local");
+    public static Url getOrgDomainUrl() => new("https://moxygen-sharp.my.salesforce.com");
     public static Url getSalesforceBaseUrl() => getOrgDomainUrl();
     public static Url getCurrentRequestUrl()
     {
         var page = ApexPages.CurrentPage?.getUrl();
-        return string.IsNullOrEmpty(page) ? getOrgDomainUrl() : new(page.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? page : "https://moxygen-sharp.local" + (page.StartsWith('/') ? "" : "/") + page);
+        return string.IsNullOrEmpty(page) ? getOrgDomainUrl() : new(page.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? page : "https://moxygen-sharp.my.salesforce.com" + (page.StartsWith('/') ? "" : "/") + page);
     }
     public string getHost() => host;
-    public string getPath() => path;
+    public string getPath() => wide24DOpaque ? null : path;
     public string getProtocol() => protocol;
     public string getFile() => query == null ? path : path + "?" + query;
     public int getPort() => port;
     public string getQuery() => query;
     public string getRef() => fragment;
     public string getUserInfo() => userInfo;
-    public string getAuthority() => authority;
-    public int getDefaultPort() => protocol.ToLowerInvariant() switch { "http" => 80, "https" => 443, "ftp" => 21, _ => -1 };
+    public string getAuthority() => authority ?? "";
+    public int getDefaultPort() => wide24DRegistry || protocol == null ? -1 : protocol.ToLowerInvariant() switch { "http" => 80, "https" => 443, "ftp" => 21, _ => -1 };
 
     public bool sameFile(Url other)
     {
@@ -265,7 +199,7 @@ public class Url
         return mine == theirs && string.Equals(host, other.host, StringComparison.OrdinalIgnoreCase);
     }
 
-    public string toExternalForm() => protocol + ":" + (authority == null ? "" : "//" + authority) + getFile() + (fragment == null ? "" : "#" + fragment);
+    public string toExternalForm() => (protocol == null ? "" : protocol + ":") + (authority == null ? "" : "//" + authority) + getFile() + (fragment == null ? "" : "#" + fragment);
     public override string ToString() => toExternalForm();
 }
 
@@ -344,47 +278,7 @@ internal static class MessageFormat
     }
 
     // '' is a quote. A paired quote hides placeholders. An unpaired quote stays literal.
-    public static string Format<T>(string pattern, List<T> args)
-    {
-        if (args == null || pattern == null) return pattern;
-        var sb = new StringBuilder(pattern.Length);
-        var quoted = false;
-        for (var i = 0; i < pattern.Length; i++)
-        {
-            var c = pattern[i];
-            if (c == '\'')
-            {
-                if (i + 1 < pattern.Length && pattern[i + 1] == '\'') { sb.Append('\''); i++; }
-                else if (quoted) quoted = false;
-                else if (HasClosingQuote(pattern, i + 1)) quoted = true;
-                else sb.Append('\'');
-                continue;
-            }
-
-            if (c == '{' && !quoted)
-            {
-                var end = pattern.IndexOf('}', i + 1);
-                if (end > i)
-                {
-                    var spec = pattern.Substring(i + 1, end - i - 1).Trim();
-                    if (int.TryParse(spec, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
-                    {
-                        if (index < args.Count) sb.Append(Text(args[index]));
-                        else sb.Append('{').Append(index).Append('}');
-                        i = end;
-                        continue;
-                    }
-
-                    if (Regex.IsMatch(spec, @"^[A-Za-z_]\w*$"))
-                        throw new StringException("This method is not available in MessageFormat objects that use alphanumeric argument names.");
-                }
-            }
-
-            sb.Append(c);
-        }
-
-        return sb.ToString();
-    }
+    public static string Format<T>(string pattern, List<T> args) => Wide21CFormat.Format(pattern, args, Text, HasClosingQuote);
 
     private static bool HasClosingQuote(string pattern, int from)
     {
@@ -398,13 +292,15 @@ internal static class MessageFormat
         return false;
     }
 
-    // MessageFormat renders numbers without trailing fractional zeros.
     private static string Text(object value) => ApexBoxing.Unbox(value) switch
     {
         null => "null",
-        decimal d => d.ToString("0.############################", CultureInfo.InvariantCulture),
+        Date day => day.format() + " 00:00:00",
+        decimal d => Wide15ADecimal.TextOf(value) ?? DoubleDecimal.Text(d),
+        double f => DoubleFormat.Text(f),
         bool b => b ? "true" : "false",
         SObject record => ApexText.Format(record),
+        System.AccessLevel level => Wide11ACompat.LevelText(level),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)
     };
 }

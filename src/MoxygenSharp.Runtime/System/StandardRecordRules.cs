@@ -111,7 +111,7 @@ internal static partial class StandardRecordDefaults
                 break;
             case "EmailMessage":
                 if (updating) break;
-                Fill(r, "Status", "3");
+                Fill(r, "Status", r.GetStoredField("ParentId") != null ? "3" : "5");
                 Flags(r, "Incoming", "HasAttachment");
                 Fill(r, "MessageDate", Datetime.now());
                 Fill(r, "RelatedToId", r.GetStoredField("ParentId"));
@@ -151,6 +151,7 @@ internal static partial class StandardRecordDefaults
         foreach (var type in new[] { "Task", "Event" })
             foreach (var a in CorpusApiRuntime.All(type))
                 if (Is(a.GetStoredField("WhoId"), lead.Id)) { a.PutInternal("WhoId", contact); Fill(a, "AccountId", account); }
+        if (created && opportunity != null) ConvertedCampaign(lead, opportunity);
         HashSet<ID> campaigns = null;
         foreach (var m in CorpusApiRuntime.All("CampaignMember"))
         {

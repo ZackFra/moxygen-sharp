@@ -154,7 +154,7 @@ public static partial class DataCompatRuntime
         var unitGiven = record.GetStoredField("UnitPrice") != null;
         var totalGiven = record.GetStoredField("TotalPrice") != null;
         if (updating && !unitGiven && !totalGiven && !record.isSet("Quantity") && !record.isSet("Discount")) return;
-        if (unit != null && (total == null || (updating && unitGiven && !totalGiven)))
+        if (unit != null && (total == null || (updating && !totalGiven && (unitGiven || Wide9ACompat.KeepsUnitPrice(stored)))))
             stored.put("TotalPrice", unit.Value * scale);
         else if (total != null && scale != 0m && (unit == null || (updating && !unitGiven)))
             stored.put("UnitPrice", global::System.Math.Round(total.Value / scale, 8));

@@ -74,7 +74,7 @@ class Component:
 
 # ---------------------------------------------------------------- metadata
 
-META_EXT = ("-meta.xml", ".object", ".field", ".labels", ".resource")
+META_EXT = ("-meta.xml", ".object", ".field", ".labels", ".resource", ".approvalProcess")
 # folder -> (Metadata API type, file extension)
 META_KINDS = {
     "customMetadata": ("CustomMetadata", "md"),
@@ -97,6 +97,7 @@ META_KINDS = {
     "remoteSiteSettings": ("RemoteSiteSetting", "remoteSite"),
     "namedCredentials": ("NamedCredential", "namedCredential"),
     "settings": ("Settings", "settings"),
+    "cachePartitions": ("PlatformCachePartition", "cachePartition"),
 }
 # Decomposed sfdx object children -> Metadata API child type.
 OBJECT_CHILDREN = {

@@ -7,7 +7,7 @@ public static partial class Limits
     private static int queryRows;
 
     public static int getQueries() => queries;
-    public static int getLimitQueries() => IsAsync ? 200 : 100;
+    public static int getLimitQueries() => IsAsync && !CorpusApiRuntime.InFinalizer ? 200 : 100;
     public static int getDmlStatements() => dmlStatements;
     public static int getLimitDmlStatements() => 150;
     public static int getQueryRows() => queryRows;
@@ -15,17 +15,17 @@ public static partial class Limits
     public static int getDmlRows() => dmlRows;
     public static int getLimitDmlRows() => 10000;
     public static int getCpuTime() => 0;
-    public static int getLimitCpuTime() => IsAsync ? 60000 : 10000;
-    public static int getHeapSize() => 0;
-    public static int getLimitHeapSize() => IsAsync ? 12000000 : 10000000;
+    public static int getLimitCpuTime() => IsAsync && !CorpusApiRuntime.InFinalizer ? 60000 : 10000;
+    public static int getHeapSize() => HeapEstimate();
+    public static int getLimitHeapSize() => IsAsync ? 25000000 : 10000000;
     public static int getCallouts() => callouts;
-    public static int getLimitCallouts() => 100;
+    public static int getLimitCallouts() => Wide15CCompat.CalloutLimit;
     public static int getFutureCalls() => futureCalls;
-    public static int getLimitFutureCalls() => AsyncRuntime.IsBatch || AsyncRuntime.IsFuture ? 0 : 50;
+    public static int getLimitFutureCalls() => AsyncRuntime.IsBatch ? 0 : CorpusApiRuntime.InFinalizer ? 1 : 50;
     public static int getQueueableJobs() => queueableJobs;
     public static int getLimitQueueableJobs() => IsAsync ? 1 : 50;
     public static int getAsyncCalls() => asyncCalls;
-    public static int getLimitAsyncCalls() => 200;
+    public static int getLimitAsyncCalls() => AsyncCallLimit;
     public static int getSoslQueries() => soslQueries;
     public static int getLimitSoslQueries() => 20;
     public static int getEmailInvocations() => emailInvocations;
@@ -52,6 +52,7 @@ public static partial class Limits
 
     public static void recordDml(int rows)
     {
+        if (Fold()) return;
         dmlStatements++;
         if (rows > 0) pendingWork = true;
         dmlRows += rows;
@@ -67,7 +68,7 @@ public static partial class Limits
 
     public static void recordQueueable() => queueableJobs++;
 
-    public static void recordFuture() => futureCalls++;
+    public static void recordFuture() => CountFuture();
 
     public static void reset()
     {
@@ -77,12 +78,14 @@ public static partial class Limits
         dmlRows = 0;
         callouts = 0;
         futureCalls = 0;
+        ForgetEnqueued();
         queueableJobs = 0;
         asyncCalls = 0;
         soslQueries = 0;
         emailInvocations = 0;
         ResetExtra();
         ResetExtended();
+        ResetHeap();
     }
 
     public static void recordSosl()
@@ -151,13 +154,13 @@ public partial class Blob
 {
     private readonly byte[] data;
     public Blob(byte[] data) { this.data = data ?? Array.Empty<byte>(); }
-    public static Blob valueOf(string value) => new(global::System.Text.Encoding.UTF8.GetBytes(value ?? string.Empty));
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static Blob valueOf(string value) => new(global::System.Text.Encoding.UTF8.GetBytes(Wide9MCompat.Required(value)));
     public static Blob valueOf(byte[] value) => new(value);
     public byte[] bytes() => data;
     public int size() => data.Length;
     public override bool Equals(object obj) => obj is Blob other && data.AsSpan().SequenceEqual(other.data);
-    public override int GetHashCode() { var h = new HashCode(); h.AddBytes(data); return h.ToHashCode(); }
-    public override string ToString() => global::System.Text.Encoding.UTF8.GetString(data);
+    public override int GetHashCode() { var h = 1; foreach (var b in data) h = unchecked(31 * h + (sbyte)b); return h; }
+    public override string ToString() => Shown;
     public string toString()
     {
         try { return StrictUtf8.GetString(data); }
@@ -167,19 +170,21 @@ public partial class Blob
 
 public static class EncodingUtil
 {
-    public static string base64Encode(Blob input) => Convert.ToBase64String(input == null ? Array.Empty<byte>() : input.bytes());
+    public static string base64Encode(Blob input) => Convert.ToBase64String(Wide9MCompat.Required(input).bytes());
     public static Blob base64Decode(string input)
     {
-        var text = string.Concat((input ?? string.Empty).Where(c => !char.IsWhiteSpace(c)));
+        var text = string.Concat(Wide9MCompat.Required(input).Where(c => !char.IsWhiteSpace(c)));
         // Apex ignores padding wherever it appears, accepts unpadded input and drops a dangling final character.
         text = text.Replace("=", "");
-        if (text.Length % 4 == 1 && text[^1] is var last && !(char.IsAsciiLetterOrDigit(last) || last is '+' or '/')) throw new StringException("Unrecognized base64 character: " + last);
+        foreach (var c in text)
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '+' or '/')) throw new StringException("Unrecognized base64 character: " + c);
         if (text.Length % 4 != 0)
             text = text.Length % 4 == 1 ? text.Substring(0, text.Length - 1) : text.PadRight(text.Length + 4 - text.Length % 4, '=');
         return new(Convert.FromBase64String(text));
     }
     public static string urlEncode(string input, string encoding) => UrlCodec.Encode(input, encoding);
     public static string urlDecode(string input, string encoding) => UrlCodec.Decode(input, encoding);
-    public static string convertToHex(Blob input) => Convert.ToHexString(input?.bytes() ?? Array.Empty<byte>()).ToLowerInvariant();
-    public static Blob convertFromHex(string input) => Blob.valueOf(OrgCCompat.FromHex(input));
+    public static string convertToHex(Blob input) => Convert.ToHexString(Wide9MCompat.Required(input).bytes()).ToLowerInvariant();
+    public static Blob convertFromHex(string input) => Blob.valueOf(OrgCCompat.FromHex(Wide9MCompat.Required(input)));
+
 }

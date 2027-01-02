@@ -39,7 +39,7 @@ public class QueryRows : List<SObject>
 
         foreach (var row in rows)
         {
-            var aggregate = new AggregateResult { Complete = row?.CompleteAggregate == true };
+            var aggregate = new AggregateResult { Complete = row?.CompleteAggregate == true, Columns = row?.Columns };
             if (row != null)
             {
                 foreach (var field in row.getPopulatedFieldsAsMap())
@@ -68,19 +68,22 @@ public partial class Database
         query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
-        try { rows = SharingRuntime.Query(LocalDatabase.QueryHandler, query, unbound, accessLevel) ?? new List<SObject>(); }
-        catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide4ECompat.Malformed(query)) { throw new QueryException(e.Message); }
+        try { rows = SharingRuntime.Query(Wide21BAccess.Wrap(Wide13BSoql.Wrap(Wide12BSoql.Wrap(LocalDatabase.QueryHandler))), query, unbound, accessLevel) ?? new List<SObject>(); }
+        catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide9CCompat.NotSelect(query) is { } token) { throw new QueryException("unexpected token: '" + token + "'"); }
+        catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && (Wide4ECompat.Malformed(query) || Wide9BCompat.DoubledOperator(query))) { throw new QueryException(e.Message); }
         catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
         {
             var aggregates = new QueryRows();
             foreach (var row in aggregateQueryWithBinds(query, binds)) aggregates.add(row);
             return aggregates;
         }
-        ConfigCompat.RecordQuery(query, rows.size());
+        ConfigCompat.RecordQuery(query, rows.size() + (query.Contains('(') && !Limits.InLocator ? rows.Sum(r => r?.ChildRowCount() ?? 0) : 0));
         ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
         SObject.MarkQueried(query, rows);
+        SObject.OrderQueried(query, rows);
+        foreach (var row in rows) { row?.ScaleMetadataNumbers(); row?.KeepRelatedLive(); }
         return new QueryRows(rows) { QueriedType = rows.size() == 0 ? SoqlCompat.Parse(query)?.From : null };
     }
 
@@ -99,6 +102,7 @@ public partial class Database
 
     public static int countQuery(string query)
     {
+        EventBusRuntime.CheckQueryable(query);
         using var sharing = SharingRuntime.Enter(query, Apex.System.System.AccessLevel.SYSTEM_MODE);
         query = SecurityEnforcement.Strip(query);
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) : Database.query(query).size();
@@ -112,11 +116,12 @@ public partial class Database
     public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel)
     {
         using var sharing = SharingRuntime.Enter(query, accessLevel);
-        return countQuery(SecurityEnforcement.Prepare(query, accessLevel, true));
+        return countQuery(SecurityEnforcement.Prepare(query, accessLevel));
     }
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
-        query = SecurityEnforcement.Prepare(query, accessLevel, true);
+        EventBusRuntime.CheckQueryable(query);
+        query = SecurityEnforcement.Prepare(query, accessLevel);
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), accessLevel) : Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
@@ -127,44 +132,60 @@ public partial class Database
     }
 
     public static SaveResult insert(SObject record) => insert(record, AllOrNone(record, true));
-    public static SaveResult insert(SObject record, bool allOrNone) => insert(new List<SObject> { record }, allOrNone).get(0);
+    public static SaveResult insert(SObject record, bool allOrNone) { EventBusRuntime.CheckInsert(record); return insert(Wide22BDml.Single(record), allOrNone).get(0); }
     public static SaveResult insert(SObject record, DMLOptions options)
     {
+        Wide22BDml.Required(options);
         ApplyOptions(record, options);
         return insert(record, options != null ? options.OptAllOrNone ?? false : AllOrNone(record, true));
     }
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
+        Wide22BDml.NoNulls(records);
+        try { return Wide16BDml.Keep(records, () => InsertAll(records, allOrNone)); }
+        catch (DmlException e) when (e.TagRows(records)) { throw; }
+    }
+
+    private static List<SaveResult> InsertAll(List<SObject> records, bool allOrNone)
+    {
+        if (EventBusRuntime.InsertSkippingEvents(records, kept => InsertAll(kept, allOrNone)) is { } mixed) return mixed;
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckInsert(records, allOrNone);
         SetupReferences.CheckInsert(records, allOrNone);
         return SaveHolidays(records, allOrNone, updating: false, (ready, flag) =>
         {
             if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
-            RelationshipAccess.Resolve(ready);
-            ActivityAccountRuntime.Prepare(ready);
-            return InsertRows(ready, flag);
+            return RelationshipAccess.WithParents(ready, flag, "insert", ok =>
+            {
+                ActivityAccountRuntime.Prepare(ok);
+                return InsertMembers(ok, flag);
+            });
         });
     }
     internal static List<SaveResult> InsertChunk(List<SObject> records, bool allOrNone) => TriggerDispatcher.Insert(records, allOrNone, InsertActivities);
 
     public static List<SaveResult> insert(List<SObject> records, DMLOptions options)
     {
+        Wide22BDml.Required(options);
         ApplyOptions(records, options);
         return insert(records, options == null || (options.OptAllOrNone ?? false));
     }
 
     public static SaveResult update(SObject record) => update(record, AllOrNone(record, true));
-    public static SaveResult update(SObject record, bool allOrNone) => update(new List<SObject> { record }, allOrNone).get(0);
+    public static SaveResult update(SObject record, bool allOrNone) => update(Wide22BDml.Single(record), allOrNone).get(0);
     public static SaveResult update(SObject record, DMLOptions options)
     {
+        Wide22BDml.Required(options);
         ApplyOptions(record, options);
         return update(record, options != null ? options.OptAllOrNone ?? false : AllOrNone(record, true));
     }
     public static List<SaveResult> update(List<SObject> records) => update(records, true);
-    public static List<SaveResult> update(List<SObject> records, bool allOrNone)
+    public static List<SaveResult> update(List<SObject> records, bool allOrNone) => Wide16BDml.Keep(records, () => UpdateAll(records, allOrNone));
+
+    private static List<SaveResult> UpdateAll(List<SObject> records, bool allOrNone)
     {
+        Wide22BDml.NoNulls(records);
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckUpdate(records, allOrNone);
         if (!allOrNone && records != null && CorpusApiRuntime.IsDeletedHandler != null)
@@ -193,26 +214,31 @@ public partial class Database
     {
         return SaveHolidays(records, allOrNone, updating: true, (ready, flag) =>
         {
-            RelationshipAccess.Resolve(ready);
-            ActivityAccountRuntime.Prepare(ready);
-            return TriggerDispatcher.Update(ready, flag, UpdateActivities);
+            return RelationshipAccess.WithParents(ready, flag, "update", ok =>
+            {
+                ActivityAccountRuntime.Prepare(ok);
+                return TriggerDispatcher.Update(ok, flag, UpdateActivities);
+            });
         });
     }
     public static List<SaveResult> update(List<SObject> records, DMLOptions options)
     {
+        Wide22BDml.Required(options);
         ApplyOptions(records, options);
         return update(records, options == null || (options.OptAllOrNone ?? false));
     }
 
-    public static UpsertResult upsert(SObject record) => upsert(new List<SObject> { record }, true).get(0);
-    public static UpsertResult upsert(SObject record, string externalIdField) => upsert(new List<SObject> { record }, externalIdField, true).get(0);
+    public static UpsertResult upsert(SObject record) => upsert(Wide22BDml.Single(record), true).get(0);
+    public static UpsertResult upsert(SObject record, string externalIdField) => upsert(Wide22BDml.Single(record), externalIdField, true).get(0);
     public static List<UpsertResult> upsert(List<SObject> records, string externalIdField, bool allOrNone)
     {
+        Wide22BDml.NoNulls(records);
         if (records != null && !string.IsNullOrWhiteSpace(externalIdField))
         {
             var field = externalIdField.Substring(externalIdField.LastIndexOf('.') + 1);
             if (!string.Equals(field, "Id", StringComparison.OrdinalIgnoreCase))
             {
+                if (UpsertByKey(records, field, allOrNone) is { } keyed) return keyed;
                 var missing = new bool[records.Count];
                 var any = false;
                 for (var i = 0; i < records.Count; i++)
@@ -267,6 +293,13 @@ public partial class Database
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
     {
+        Wide22BDml.NoNulls(records);
+        try { return Wide16BDml.Keep(records, () => UpsertAll(records, allOrNone)); }
+        catch (DmlException e) when (e.TagRows(records)) { throw; }
+    }
+
+    private static List<UpsertResult> UpsertAll(List<SObject> records, bool allOrNone)
+    {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         if (records != null)
         {
@@ -280,16 +313,18 @@ public partial class Database
             }
         }
 
-        RelationshipAccess.Resolve(records);
-        ActivityAccountRuntime.Prepare(records);
-        return UpsertRows(records, allOrNone);
+        return RelationshipAccess.WithParents(records, allOrNone, "upsert", ok =>
+        {
+            ActivityAccountRuntime.Prepare(ok);
+            return UpsertRows(ok, allOrNone);
+        });
     }
-    public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
+    public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(Wide22BDml.Single(record), allOrNone).get(0);
     public static UpsertResult upsert(SObject record, SObjectField field) => upsert(record, field, true);
-    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(new List<SObject> { record }, field, allOrNone).get(0);
+    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(Wide22BDml.Single(record), field, allOrNone).get(0);
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field) => upsert(records, field, true);
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone) =>
-        upsert(records ?? new List<SObject>(), field?.getDescribe()?.getName(), allOrNone);
+        upsert(records ?? new List<SObject>(), Wide22BDml.UpsertKey(records, field), allOrNone);
 
     public static UndeleteResult undelete(SObject record) => undelete(record, true);
     public static UndeleteResult undelete(ID id) => undelete(id, true);
@@ -297,7 +332,7 @@ public partial class Database
     public static List<DeleteResult> delete(List<ID> ids) => delete(ids, true);
 
     public static DeleteResult delete(SObject record) => delete(record, true);
-    public static DeleteResult delete(SObject record, bool allOrNone) => delete(new List<SObject> { record }, allOrNone).get(0);
+    public static DeleteResult delete(SObject record, bool allOrNone) => delete(Wide22BDml.Single(record), allOrNone).get(0);
     public static DeleteResult delete(ID id) => delete(id, true);
     public static DeleteResult delete(ID id, bool allOrNone)
     {
@@ -307,6 +342,7 @@ public partial class Database
             failed[0].id = id.ToString();
             return failed[0];
         }
+        if (record == null && id != null && allOrNone) return DeleteIds(new List<ID> { id }, true, System.AccessLevel.SYSTEM_MODE).get(0);
         return delete(record, allOrNone);
     }
     public static List<DeleteResult> delete(List<SObject> records) => delete(records, true);
@@ -314,34 +350,41 @@ public partial class Database
     private static List<DeleteResult> DeleteRecords(List<SObject> records, bool allOrNone, bool byId)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
+        if (!byId) Wide22BDml.RequireIds(records, true);
         DmlErrors.CheckDelete(records, allOrNone);
-        return DeleteDistinct(records, allOrNone, byId);
+        var deleted = DeleteOrdered(records, allOrNone, byId);
+        return allOrNone ? deleted : Wide22BDml.Shape(records, deleted, true);
     }
 
-    public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
+    public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(Wide22BDml.Single(record), allOrNone).get(0);
     public static List<UndeleteResult> undelete(List<SObject> records) => undelete(records, true);
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
-        return UndeleteRows(records, allOrNone);
+        Wide22BDml.RequireIds(records, false);
+        var restored = UndeleteChecked(records, allOrNone);
+        return allOrNone ? restored : Wide22BDml.Shape(records, restored, false);
     }
-    public static UndeleteResult undelete(ID id, bool allOrNone) => allOrNone ? undelete(LocalDatabase.GetById(id), allOrNone) : undelete(new List<ID> { id }, false).get(0);
+    public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(new List<ID> { id }, allOrNone).get(0);
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
     {
         var records = new List<SObject>();
-        foreach (var id in ids) records.add(LocalDatabase.GetById(id));
+        foreach (var id in ids) records.add(LocalDatabase.GetById(id) is { ApiName: "CaseComment" } ? throw new TypeException("Invalid id: " + id) : LocalDatabase.GetById(id));
         if (!allOrNone && UndeleteKnown(ids, records) is { } partial) return partial;
-        return undelete(records, allOrNone);
+        if (allOrNone && AnyUnknown(ids, records)) return UndeleteIds(ids, true, System.AccessLevel.SYSTEM_MODE);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
+        return UndeleteChecked(records, allOrNone);
     }
     public static List<DeleteResult> delete(List<ID> ids, bool allOrNone)
     {
         var records = new List<SObject>();
         foreach (var id in ids) records.add(LocalDatabase.GetById(id));
         if (!allOrNone && DeleteKnown(ids, records) is { } partial) return partial;
+        if (allOrNone && AnyUnknown(ids, records)) return DeleteIds(ids, true, System.AccessLevel.SYSTEM_MODE);
         return DeleteRecords(records, allOrNone, true);
     }
 
-    public class Error
+    public partial class Error
     {
         public string message { get; set; }
         public string statusCode { get; set; }
@@ -352,7 +395,7 @@ public partial class Database
         public string getStatusCode() => statusCode;
     }
 
-    public class SaveResult
+    public partial class SaveResult
     {
         public bool success { get; set; }
         public string id { get; set; }
@@ -362,7 +405,7 @@ public partial class Database
         public List<Error> getErrors() => errors ?? new List<Error>();
     }
 
-    public class UpsertResult : SaveResult
+    public partial class UpsertResult : SaveResult
     {
         public bool created { get; set; }
         public bool isCreated() => created;
@@ -371,7 +414,7 @@ public partial class Database
     public class DeleteResult : SaveResult { }
     public class UndeleteResult : SaveResult { }
 
-    public class MergeResult
+    public partial class MergeResult
     {
         public bool success { get; set; } = true;
         public bool isSuccess() => success;
@@ -397,7 +440,7 @@ public partial class Database
     {
         if (master == null || duplicates == null) return new List<MergeResult>();
         // A merge counts as one DML statement on one row.
-        return Wide6ECompat.OneMerge(Limits.AsOneDml(() => MergeEach(master, duplicates, allOrNone)));
+        return Wide6ECompat.OneMerge(Limits.AsMergeDml(() => MergeChecked(master, duplicates, allOrNone)));
     }
 
     private static List<MergeResult> MergeEach(SObject master, List<SObject> duplicates, bool allOrNone)
@@ -424,26 +467,14 @@ public partial class Database
                 continue;
             }
 
-            var masterFields = master.getSObjectType()?.getDescribe()?.fields?.getMap();
-            foreach (var field in duplicate.getPopulatedFieldsAsMap())
-            {
-                if (masterFields != null && masterFields.get(field.Key) == null)
-                {
-                    continue;
-                }
-
-                if (master.Peek(field.Key) == null)
-                {
-                    master.put(field.Key, field.Value);
-                }
-            }
-
+            DropSharedMemberships(master, duplicate);
             var updatedRelatedIds = ReparentMergeChildren(master, duplicate);
-            StandardRecordDefaults.Lenient(() => Database.update(master));
             if (duplicate.Id != null)
             {
                 MergeTriggers.DeleteLoser(master, duplicate);
+                MarkMerged(master, duplicate);
             }
+            StandardRecordDefaults.Lenient(() => Database.update(master));
 
             var mergedRecordIds = new List<ID>();
             if (duplicate.Id != null)
@@ -486,7 +517,7 @@ public partial class Database
         return result;
     }
 
-    private static List<ID> ReparentMergeChildren(SObject master, SObject duplicate)
+    private static List<ID> ReparentMergeChildren(SObject master, SObject duplicate, bool quiet = false)
     {
         var updatedRelatedIds = new List<ID>();
         if (master?.Id == null || duplicate?.Id == null)
@@ -532,10 +563,11 @@ public partial class Database
                         continue;
                     }
 
+                    if (KeepsMergeChild(objectName, child, seen, updatedRelatedIds)) continue;
                     var patch = SchemaCatalog.NewSObject(child.ApiName);
                     patch.Id = child.Id;
                     patch.put(fieldName, master.Id);
-                    Database.update(patch);
+                    MoveChild(patch, quiet);
                     if (seen.add(child.Id))
                     {
                         updatedRelatedIds.add(child.Id);
@@ -587,14 +619,14 @@ public partial class Database
     {
         var binds = new Map<string, object>();
         binds.put("duplicateId", duplicateId);
-        return Database.queryWithBinds(
+        return Limits.Unmetered(() => Database.queryWithBinds(
             "SELECT Id FROM " + objectName + " WHERE " + fieldName + " = :duplicateId",
             binds,
-            Apex.System.System.AccessLevel.SYSTEM_MODE);
+            Apex.System.System.AccessLevel.SYSTEM_MODE));
     }
 
-    public static Savepoint setSavepoint() => EventBusRuntime.Savepoint();
-    public static void rollback(Savepoint savepoint) => EventBusRuntime.Rollback(savepoint);
+    public static Savepoint setSavepoint() => OpenSavepoint();
+    public static void rollback(Savepoint savepoint) => UndoTo(savepoint);
 
     public partial class QueryLocator
     {
@@ -604,17 +636,17 @@ public partial class Database
         public QueryLocator(string query, Func<List<SObject>> source) { Query = query; this.source = source; }
         public string getQuery() => Query;
         public List<SObject> records() => Evaluate();
-        public QueryLocatorIterator iterator() => new(records());
+        public QueryLocatorIterator iterator() => Reader();
     }
 
-    public class QueryLocatorIterator : Iterator<SObject>
+    public partial class QueryLocatorIterator : Iterator<SObject>
     {
         public QueryLocatorIterator(IEnumerable<SObject> source) : base(source) { }
     }
 
-    public class DMLOptions
+    public partial class DMLOptions
     {
-        public ApexBoolean AllowFieldTruncation { get; set; } = false;
+        public ApexBoolean AllowFieldTruncation { get; set; }
         public string LocaleOptions { get; set; }
         // Unset in Salesforce. Passed to Database.insert or update, unset means partial success.
         public ApexBoolean OptAllOrNone { get; set; }
@@ -642,33 +674,34 @@ public partial class Database
         public void setOptAllOrNone(bool value) => OptAllOrNone = value;
     }
 
-    public class AssignmentRuleHeader
+    public partial class AssignmentRuleHeader
     {
         // Apex declares this header field as a String and does not validate it.
         public string assignmentRuleId { get; set; }
         public ApexBoolean useDefaultRule { get; set; }
     }
 
-    public class DuplicateRuleHeader
+    public partial class DuplicateRuleHeader
     {
-        public bool allowSave { get; set; }
-        public bool runAsCurrentUser { get; set; }
-        public bool AllowSave { get => allowSave; set => allowSave = value; }
-        public bool RunAsCurrentUser { get => runAsCurrentUser; set => runAsCurrentUser = value; }
-        public bool getAllowSave() => allowSave;
+        public ApexBoolean allowSave { get; set; }
+        public ApexBoolean runAsCurrentUser { get; set; }
+        public ApexBoolean AllowSave { get => allowSave; set => allowSave = value; }
+        public ApexBoolean RunAsCurrentUser { get => runAsCurrentUser; set => runAsCurrentUser = value; }
+        public bool getAllowSave() => allowSave ?? false;
         public void setAllowSave(bool value) => allowSave = value;
-        public bool getRunAsCurrentUser() => runAsCurrentUser;
+        public bool getRunAsCurrentUser() => runAsCurrentUser ?? false;
         public void setRunAsCurrentUser(bool value) => runAsCurrentUser = value;
     }
 
-    public class EmailHeader
+    public partial class EmailHeader
     {
-        public bool triggerAutoResponseEmail { get; set; }
-        public bool triggerOtherEmail { get; set; }
-        public bool triggerUserEmail { get; set; }
+        public ApexBoolean triggerAutoResponseEmail { get; set; }
+        public ApexBoolean triggerOtherEmail { get; set; }
+        public ApexBoolean triggerUserEmail { get; set; }
     }
 
-    private static bool AllOrNone(SObject record, bool fallback) => record?.getOptions()?.OptAllOrNone ?? fallback;
+    // optAllOrNone counts only when the options are passed to Database.insert or update.
+    private static bool AllOrNone(SObject record, bool fallback) => fallback;
 
     private static void ApplyOptions(SObject record, DMLOptions options)
     {
@@ -722,7 +755,9 @@ public partial class Database
     }
 
     public static LeadConvertResult convertLead(LeadConvert request) => convertLead(new List<LeadConvert> { request }, true).get(0);
-    public static List<LeadConvertResult> convertLead(List<LeadConvert> requests, bool allOrNone)
+    public static List<LeadConvertResult> convertLead(List<LeadConvert> requests, bool allOrNone) => Limits.AsConversion(requests?.Count ?? 0, () => ConvertEach(requests, allOrNone));
+
+    private static List<LeadConvertResult> ConvertEach(List<LeadConvert> requests, bool allOrNone)
     {
         var results = new List<LeadConvertResult>();
         foreach (var request in requests ?? new List<LeadConvert>())
@@ -845,12 +880,15 @@ public partial class Database
     public static QueryLocator getQueryLocator(IEnumerable<SObject> rows, Apex.System.System.AccessLevel accessLevel) => getQueryLocator(rows);
 
     public static ID executeBatch(object batch) => executeBatch(batch, 200);
-    public static ID executeBatch(object batch, int? scope) => executeBatch(batch, scope ?? 200);
+    public static ID executeBatch(object batch, int? scope) => executeBatch(batch, Wide21DCompat.BatchSize(scope));
     public static ID executeBatch(object batch, int scope)
     {
-        batch = Wide6BCompat.Unwrap(batch);
+        batch = Wide6BCompat.Unwrap(batch) ?? throw new NullPointerException("Argument 'batchable' cannot be null");
+        Wide12CCompat.CheckBatch(scope);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
-        Limits.recordQueueable();
+        Limits.RecordAsyncCall();
+        AsyncRuntime.HoldOverflow(jobId);
+        if (Wide12CCompat.HoldsBatch) return jobId;
         batch = JobCopy.Of(batch);
         AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));
         return jobId;
@@ -877,17 +915,19 @@ public partial class Database
         {
             var context = new JobContext(jobId);
             Wide6BCompat.TrackBatch("START");
+            if (AsyncRuntime.Find(jobId) is { } tracked) tracked.Status = "Preparing";
             var submitted = batch is Stateful ? null : JobCopy.Of(batch);
-            var start = AsyncCompat.BatchMethod(batch, "start")?.Invoke(batch, new object[] { context });
+            var starter = AsyncCompat.BatchMethod(batch, "start");
+            var start = starter?.Invoke(batch, new object[] { context });
+            Wide21DCompat.CheckStart(start, starter != null);
             var rows = AsyncCompat.BatchRows(start);
-            if (start is QueryLocator && rows.Count > 0) AsyncRuntime.AddWorker(jobId);
             if (submitted != null) JobCopy.Restore(batch, submitted);
             else JobCopy.DropTransient(batch);
             var execute = AsyncCompat.BatchMethod(batch, "execute");
-            var size = scope <= 0 ? 200 : scope;
-            AsyncCompat.RunChunks(batch, context, execute, rows, size);
+            Wide12CCompat.BatchStarted(jobId, start, rows.Count, scope);
+            AsyncCompat.RunChunks(batch, context, execute, rows, scope);
 
-            AsyncRuntime.StampCompletion(jobId);
+            Wide12CCompat.BatchFinishing(jobId);
             Wide6BCompat.TrackBatch("FINISH");
             AsyncCompat.BatchMethod(batch, "finish")?.Invoke(batch, new object[] { context });
         }));

@@ -142,7 +142,7 @@ public static partial class CustomObjectSupport
 
         foreach (var custom in objects.Values)
         {
-            if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase)
+            if ((string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase) || string.Equals(custom.CustomSettingsType, "List", StringComparison.OrdinalIgnoreCase))
                 && custom.Fields.All(existing => !string.Equals(existing.Name, "SetupOwnerId", StringComparison.OrdinalIgnoreCase)))
             {
                 custom.Fields.Add(new CustomField
@@ -174,7 +174,8 @@ public static partial class CustomObjectSupport
                 var fieldName = match.Groups[1].Value;
                 foreach (var custom in mentioned)
                 {
-                    if (custom.Fields.All(existing => !string.Equals(existing.Name, fieldName, StringComparison.OrdinalIgnoreCase)))
+                    if (custom.Fields.All(existing => !string.Equals(existing.Name, fieldName, StringComparison.OrdinalIgnoreCase))
+                        && !Wide11CCompat.OwnedElsewhere(text, match.Groups[1].Index, fieldName, custom, schema))
                     {
                         custom.Fields.Add(new CustomField { Name = fieldName, Type = "Text" });
                     }
@@ -273,12 +274,14 @@ public static partial class CustomObjectSupport
             builder.AppendLine("    public static SObjectType SObjectType => SchemaCatalog.GetType(\"" + custom.Name + "\");");
             builder.Append(ShareMembers(custom, objects));
             builder.Append(HistoryMembers(custom, objects));
+            builder.Append(AccessMember(custom));
             builder.Append(ChangeEventMembers(custom));
             if (metadata)
             {
                 builder.AppendLine("    public string DeveloperName { get => get(\"DeveloperName\") as string; set => put(\"DeveloperName\", value); }");
                 builder.AppendLine("    public string MasterLabel { get => get(\"MasterLabel\") as string; set => put(\"MasterLabel\", value); }");
                 builder.AppendLine("    public string Label { get => get(\"Label\") as string; set => put(\"Label\", value); }");
+                if (!custom.Fields.Any(f => string.Equals(f.Name, "Language", StringComparison.OrdinalIgnoreCase))) builder.AppendLine("    public string Language { get => get(\"Language\") as string; set => put(\"Language\", value); }");
                 builder.AppendLine("    public static " + custom.Name + " getInstance(string developerName) => ConfigCompat.FindMetadata<" + custom.Name + ">(\"" + custom.Name + "\", developerName);");
             }
             else if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase))

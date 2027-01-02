@@ -2,7 +2,7 @@ using Apex.System;
 
 namespace ConnectApi;
 
-public class BinaryInput
+public partial class BinaryInput
 {
     internal Blob Data;
     internal string ContentType, Filename;

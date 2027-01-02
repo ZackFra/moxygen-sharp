@@ -10,7 +10,7 @@ public static class Wide8BCompat
     internal static object RecordView<T>(object value) =>
         value is AggregateResult a && typeof(T) == typeof(SObject) ? (SObject)a
         : value is SObject { ApiName: "AggregateResult" } s && typeof(T) == typeof(AggregateResult) ? AggregateResult.From(s)
-        : value;
+        : Wide13BSoql.Cast<T>(value);
 
     internal static SObjectException UnknownColumn(string field) => new($"Invalid field {field} for AggregateResult");
 
@@ -34,7 +34,7 @@ public partial class AggregateResult
     public object UserGet(string field)
     {
         var value = Find(field);
-        if (value == null && Complete && field != null && !values.ContainsKey(field) && !values.Keys.Any(k => SoqlCompat.Same(k, field))) throw Wide8BCompat.UnknownColumn(field);
+        if (value == null && Complete && field != null && !SoqlCompat.Same(field, "Id") && !values.ContainsKey(field) && !values.Keys.Any(k => SoqlCompat.Same(k, field))) throw Wide8BCompat.UnknownColumn(field);
         return value;
     }
 }
@@ -45,8 +45,9 @@ public partial class SObject
 
     public object UserGet(string field)
     {
-        if (CompleteAggregate && field != null && !fields.ContainsKey(ProjectNamespace.Local(field))) throw Wide8BCompat.UnknownColumn(field);
-        return get(field);
+        if (CompleteAggregate && field != null && !SoqlCompat.Same(field, "Id") && !fields.ContainsKey(ProjectNamespace.Local(field))) throw Wide8BCompat.UnknownColumn(field);
+        CheckNameField(field);
+        return UserRead(field);
     }
 }
 

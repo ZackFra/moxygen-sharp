@@ -97,6 +97,7 @@ internal static partial class StandardRecordDefaults
     internal static void AfterSave(SObject record, SObject stored, bool updating)
     {
         SideEffects(record, stored, updating);
+        QuoteSaved(record, stored, updating);
         if (stored.ApiName == "OpportunityLineItem")
         {
             Line(stored);
@@ -106,6 +107,7 @@ internal static partial class StandardRecordDefaults
         var fresh = !updating || (stored.ApiName == "Opportunity" && stored.GetStoredField("IsWon") == null && stored.GetStoredField("IsClosed") == null);
         if (fresh) Defaults(stored);
         Derive(stored, record, fresh);
+        if (stored.ApiName == "Opportunity" && stored.Id != null && !fresh) StageMoved(stored);
         if (stored.ApiName == "Opportunity" && stored.Id != null) Stages[stored.Id.to15()] = Str(stored, "StageName");
     }
 

@@ -18,6 +18,15 @@ namespace Apex.System
             if (r.ApiName == "ContentDocumentLink")
             {
                 ID doc = Ref(r, "ContentDocumentId"), target = Ref(r, "LinkedEntityId");
+                if (doc == null || target == null)
+                {
+                    var missing = new List<string>();
+                    if (doc == null) missing.add("ContentDocumentId");
+                    if (target == null) missing.add("LinkedEntityId");
+                    var error = new Database.Error { statusCode = StatusCode.REQUIRED_FIELD_MISSING, message = "Required fields are missing: [" + string.Join(", ", missing) + "]" };
+                    foreach (var name in missing) error.AddField(name);
+                    return error;
+                }
                 return doc != null && target != null && LinkOf(doc, target) != null
                     ? new Database.Error { statusCode = StatusCode.DUPLICATE_VALUE, message = $"Document with ID: {doc.to15()} is already linked with the entity with ID: {target.to15()}" }
                     : null;
@@ -111,8 +120,12 @@ namespace Apex.System
 
         internal static void AfterFileSave(SObject record, SObject stored, bool updating)
         {
+            AfterFileRules(record, stored, updating);
             switch (stored.ApiName)
             {
+                case "ContentNote":
+                    SaveNote(record, stored, updating);
+                    break;
                 case "ContentVersion" when updating && GeneratedFieldAccess.Flag(stored.GetStoredField("IsLatest")) == true:
                     Mirror(record, stored, CorpusApiRuntime.Stored(Ref(stored, "ContentDocumentId")));
                     break;
@@ -121,6 +134,9 @@ namespace Apex.System
                     break;
                 case "ContentDocumentLink" when !updating:
                     ShareFile(stored);
+                    break;
+                case "ContentWorkspaceDoc" when !updating:
+                    AddToLibrary(stored);
                     break;
                 case "FeedItem" when !updating:
                     Default(stored, "HasContent", false);
@@ -168,7 +184,7 @@ namespace Apex.System
         {
             var now = Datetime.now().getTime();
             foreach (global::System.Text.RegularExpressions.Match m in global::System.Text.RegularExpressions.Regex.Matches(name, @"(?<!\d)\d{13}(?!\d)"))
-                if (long.Parse(m.Value) is var stamp && stamp % 1000 == 0 && global::System.Math.Abs(stamp - now) < 3_600_000) return true;
+                if (long.Parse(m.Value) is var stamp && (stamp % 1000 == 0 || Wide11CClock.Issued(stamp)) && global::System.Math.Abs(stamp - now) < 3_600_000) return true;
             return false;
         }
 

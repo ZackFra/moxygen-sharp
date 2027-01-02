@@ -23,6 +23,7 @@ public static partial class SecurityRuntime
 
     public static void PrepareAutomatedProcessBind(object value)
     {
+        SeedBoundProfile(value);
         if (value is string text && (text.StartsWith("autoproc", StringComparison.OrdinalIgnoreCase) || text.Equals("Automated Process", StringComparison.OrdinalIgnoreCase) || text.Equals("AutomatedProcess", StringComparison.OrdinalIgnoreCase)))
             SeedAutomatedProcess();
     }

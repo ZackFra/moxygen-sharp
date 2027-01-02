@@ -1,5 +1,6 @@
 @IsTest
 private class CoverageEmailMassLimitTest {
+
     @IsTest
     static void massEmailAllowsDocumentedTargetIdMaximum() {
         Messaging.MassEmailMessage mail = massMail(contactIds(250));
@@ -115,7 +116,7 @@ private class CoverageEmailMassLimitTest {
         } catch (HandledException error) {
             thrown = true;
             Assert.areEqual(
-                'The daily limit for the org would be exceeded by this request.',
+                'The daily limit for the org would be exceeded by this request',
                 error.getMessage(),
                 'reserveMassEmailCapacity uses the documented daily-limit error'
             );
@@ -144,6 +145,11 @@ private class CoverageEmailMassLimitTest {
 
     private static Messaging.MassEmailMessage massMail(List<Id> targetIds) {
         Messaging.MassEmailMessage mail = new Messaging.MassEmailMessage();
+        if ([SELECT COUNT() FROM EmailTemplate] == 0) {
+            EmailTemplate massTemplate = new EmailTemplate(FolderId = UserInfo.getUserId(), Name = 'Mass', DeveloperName = 'Mass_T', Subject = 's', Body = 'b');
+            insert massTemplate;
+        }
+        mail.setTemplateId([SELECT Id FROM EmailTemplate LIMIT 1].Id);
         mail.setTargetObjectIds(targetIds);
         mail.setSaveAsActivity(false);
         mail.setDescription('Mass limit');

@@ -12,11 +12,22 @@ public interface Callable
 
 public partial class SelectOption
 {
-    private readonly string value;
-    private readonly string label;
+    private string value;
+    private string label;
     private bool disabled;
-    public SelectOption(string value, string label) { this.value = value; this.label = label; }
-    public SelectOption(string value, string label, bool disabled) { this.value = value; this.label = label; this.disabled = disabled; }
+    private bool escapeItem = true;
+    public SelectOption(string value, string label) : this(value, label, false) { }
+    public SelectOption(string value, string label, bool disabled)
+    {
+        this.value = value ?? throw new NullPointerException("Argument 1 cannot be null");
+        this.label = label ?? throw new NullPointerException("Argument 2 cannot be null");
+        this.disabled = disabled;
+    }
+    public void setValue(string value) => this.value = value ?? throw new NullPointerException("Argument 1 cannot be null");
+    public void setLabel(string label) => this.label = label ?? throw new NullPointerException("Argument 1 cannot be null");
+    public bool getEscapeItem() => escapeItem;
+    public void setEscapeItem(bool escape) => escapeItem = escape;
+    public override string ToString() => $"System.SelectOption[value=\"{value}\", label=\"{label}\", disabled=\"{(disabled ? "true" : "false")}\"]";
     public string getValue() => value;
     public string getLabel() => label;
     public bool getDisabled() => disabled;
@@ -25,7 +36,7 @@ public partial class SelectOption
 
 public enum RoundingMode
 {
-    CEILING, DOWN, FLOOR, HALF_DOWN, HALF_EVEN, HALF_UP, UNNECESSARY, UP
+    UP, DOWN, CEILING, FLOOR, HALF_UP, HALF_DOWN, HALF_EVEN, UNNECESSARY
 }
 
 public enum AccessType
@@ -71,6 +82,8 @@ public static class CustomMetadataStore
                 copy.put(field.Key, field.Value);
             }
 
+            Wide11CCompat.FillMetadataDefaults(copy);
+            Wide16CSettings.SeedMetadata(copy);
             copies.add(copy);
         }
 
@@ -95,30 +108,26 @@ public static partial class StaticDataLoader
     public static List<SObject> Load(SObjectType type, string resourceName)
     {
         var rows = new List<SObject>();
-        if (type == null)
-        {
-            return rows;
-        }
+        if (type == null) throw new NullPointerException("sObject type token cannot be null");
+        if (resourceName == null) throw new NullPointerException("staticResourceName cannot be null");
 
-        var lines = Lines(resourceName).Where(line => !string.IsNullOrWhiteSpace(line)).ToList();
-        if (lines.Count < 2)
-        {
-            return rows;
-        }
-
-        var headers = SplitCsv(lines[0]);
+        var lines = Wide23DRecords(resourceName);
+        var headers = lines[0];
         var keys = new List<string>();
         var links = new List<(SObject Row, string Field, string Key)>();
         var owner = type.ToString();
+        CheckHeaders(owner, headers);
         for (var i = 1; i < lines.Count; i++)
         {
-            var values = SplitCsv(lines[i]);
+            var values = lines[i];
+            Wide23DCheckWidth(resourceName, i + 1, headers, values);
             var record = type.newSObject();
             string key = null;
             for (var column = 0; column < headers.Count && column < values.Count; column++)
             {
                 var header = headers[column].Trim();
                 var text = values[column].Trim();
+                CheckCalculated(owner, resourceName, i + 1, header, text);
                 if (text.Length > 0 && string.Equals(header, "Id", StringComparison.OrdinalIgnoreCase)) { key = text; continue; }
                 if (text.Length > 0 && SoqlCompat.Field(owner, header) is { } field && field.getType() == DisplayType.REFERENCE)
                 {
@@ -139,7 +148,7 @@ public static partial class StaticDataLoader
 
         if (rows.size() > 0)
         {
-            StandardRecordDefaults.Lenient(() => Database.insert(rows));
+            Insert(rows);
         }
 
         for (var i = 0; i < rows.Count; i++) if (keys[i] != null && rows[i].Id != null) Keys[owner + ":" + keys[i]] = rows[i].Id;
@@ -148,6 +157,7 @@ public static partial class StaticDataLoader
             if (Loaded(owner, key) is { } target) { row.put(field, target); if (!relinked.Contains(row)) relinked.Add(row); }
         if (relinked.Count > 0) StandardRecordDefaults.Lenient(() => Database.update(relinked));
 
+        FillStored(rows);
         return rows;
     }
 
@@ -211,47 +221,12 @@ public static partial class StaticDataLoader
             }
         }
     }
-
-    private static List<string> SplitCsv(string line)
-    {
-        var values = new List<string>();
-        var current = new global::System.Text.StringBuilder();
-        var quoted = false;
-        for (var i = 0; i < line.Length; i++)
-        {
-            var ch = line[i];
-            if (ch == '"')
-            {
-                if (quoted && i + 1 < line.Length && line[i + 1] == '"')
-                {
-                    current.Append('"');
-                    i++;
-                }
-                else
-                {
-                    quoted = !quoted;
-                }
-            }
-            else if (ch == ',' && !quoted)
-            {
-                values.add(current.ToString());
-                current.Clear();
-            }
-            else
-            {
-                current.Append(ch);
-            }
-        }
-
-        values.add(current.ToString());
-        return values;
-    }
 }
 
 public static partial class Site
 {
-    public static string getName() => "local";
-    public static string getDomain() => "moxygen-sharp.local";
+    public static string getName() => null;
+    public static string getDomain() => null;
     public static bool isLoginEnabled() => false;
 }
 
@@ -280,7 +255,7 @@ public static class RestContext
 public static partial class Network
 {
     public static ID getNetworkId() => null;
-    public static PageReference communitiesLanding() => new PageReference("");
+    public static PageReference communitiesLanding() => null;
 }
 
 public static partial class FeatureManagement
@@ -306,7 +281,7 @@ public static class StubFactory
 {
     public static object Create(global::System.Type type, StubProvider provider)
     {
-        if (type == null) return null;
+        Wide15CCompat.CheckStub(type, provider);
         if (type.IsInterface)
         {
             var proxy = DispatchProxy.Create(type, typeof(StubDispatchProxy));
@@ -325,7 +300,7 @@ public class StubDispatchProxy : DispatchProxy
     public override string ToString()
     {
         var declared = Provider == null ? null : StubType?.GetInterfaces().Prepend(StubType).Select(i => i.GetMethod("toString", global::System.Type.EmptyTypes)).FirstOrDefault(x => x?.ReturnType == typeof(string));
-        return declared == null ? base.ToString() : (string)Invoke(declared, global::System.Array.Empty<object>());
+        return declared == null ? (Provider == null ? base.ToString() : StubType.Name + "__sfdc_ApexStub:[stubProvider=" + Wide5AObject.Text(Provider) + "]") : (string)Invoke(declared, global::System.Array.Empty<object>());
     }
 
     public StubProvider Provider { get; set; }
@@ -340,7 +315,7 @@ public class StubDispatchProxy : DispatchProxy
         foreach (var parameter in targetMethod.GetParameters())
         {
             paramTypes.add(ClassStubs.Describe(parameter.ParameterType));
-            paramNames.add(parameter.Name);
+            paramNames.add("unnamed__" + parameter.Position);
         }
 
         if (args != null)
@@ -349,7 +324,7 @@ public class StubDispatchProxy : DispatchProxy
         }
 
         var result = Provider.handleMethodCall(this, targetMethod.Name, ClassStubs.Describe(targetMethod.ReturnType), paramTypes, paramNames, paramValues);
-        return ClassStubs.Convert(result, targetMethod.ReturnType);
+        return Wide15CCompat.StubResult(result, targetMethod.ReturnType);
     }
 }
 
@@ -363,12 +338,16 @@ public class Continuation
     private readonly Map<string, HttpRequest> requests = new();
     public string addHttpRequest(HttpRequest request)
     {
-        var label = "callout-" + (requests.size() + 1);
+        if (request == null) throw new NullPointerException("Argument cannot be null.");
+        var label = "Continuation-" + (++issued);
         requests.put(label, request);
         return label;
     }
-    public Map<string, HttpRequest> getRequests() => requests;
-    public static HttpResponse getResponse(string label) => label != null && Responses.TryGetValue(label, out var r) ? r : new();
+    private static int issued;
+    internal static void ResetLabels() { issued = 0; Responses.Clear(); }
+    public override string ToString() => "Continuation:[ContinuationMethod: " + (continuationMethod ?? "null") + ", Timeout: " + timeout + "]";
+    public Map<string, HttpRequest> getRequests() => requests.clone();
+    public static HttpResponse getResponse(string label) => label != null && Responses.TryGetValue(label, out var r) ? r : null;
 }
 
 public static class LabelCatalog

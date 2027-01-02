@@ -40,10 +40,11 @@ private class CoverageFormulaRollupTest {
         second.Due__c = Date.newInstance(2026, 2, 1);
         insert second;
 
+        Formula.recalculateFormulas(new List<SObject>{ parent });
         Assert.areEqual(2, parent.LineCount__c, 'in-memory count after insert');
         Assert.areEqual(14, parent.AmountSum__c, 'in-memory sum after insert');
 
-        CoverageRollup__c found = [SELECT LineCount__c, AmountSum__c, LowestAmount__c, HighestAmount__c, OpenCount__c, EarliestDue__c, LatestDue__c, AverageAmount__c FROM CoverageRollup__c WHERE Id = :parent.Id];
+        CoverageRollup__c found = [SELECT LineCount__c, AmountSum__c, LowestAmount__c, HighestAmount__c, OpenCount__c, OpenAmountCount__c, ClosedOrBlankCount__c, EarliestDue__c, LatestDue__c, AverageAmount__c FROM CoverageRollup__c WHERE Id = :parent.Id];
         Assert.areEqual(2, found.LineCount__c, 'count after insert');
         Assert.areEqual(14, found.AmountSum__c, 'sum after insert');
         Assert.areEqual(4, found.LowestAmount__c, 'lowest after insert');

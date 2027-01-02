@@ -17,6 +17,7 @@ public partial class Map<TKey, TValue> : INullKeyMap, INullKeyEntry
 
     private void RawPut(TKey key, TValue value)
     {
+        if (keyViews != null && !ContainsKey(key)) KeyAdded(key);
         if (key is null) { hasNullKey = true; nullKeyValue = value; }
         else base[key] = value;
     }
@@ -43,6 +44,7 @@ public partial class Map<TKey, TValue> : INullKeyMap, INullKeyEntry
 
     public new bool Remove(TKey key)
     {
+        if (keyViews != null) KeyDropped(key);
         if (key is not null) return base.Remove(key);
         var had = hasNullKey;
         hasNullKey = false;
@@ -53,6 +55,7 @@ public partial class Map<TKey, TValue> : INullKeyMap, INullKeyEntry
     public new void Clear()
     {
         base.Clear();
+        if (keyViews != null) KeysDropped();
         hasNullKey = false;
         nullKeyValue = default;
     }

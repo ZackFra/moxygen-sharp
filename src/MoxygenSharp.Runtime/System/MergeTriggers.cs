@@ -8,7 +8,7 @@ namespace Apex.SObjects
 namespace Apex.System
 {
     // MasterRecordId is visible only to after-delete triggers during a merge.
-    internal static class MergeTriggers
+    internal static partial class MergeTriggers
     {
         private static (ID Loser, ID Winner)? pending;
 
@@ -22,7 +22,7 @@ namespace Apex.System
 
         internal static SObject AfterDelete(SObject old)
         {
-            if (pending is not { } merge || old?.Id == null || !old.Id.Equals(merge.Loser)) return old;
+            if (pending is not { } merge || old?.Id == null || !Loses(old.Id)) return old;
             var copy = old.CopyRecord();
             copy.PutInternal("MasterRecordId", merge.Winner);
             return copy;
