@@ -151,6 +151,7 @@ public partial class Messaging
         var hasBody = m.getPlainTextBody() != null || m.getHtmlBody() != null;
         if (!hasBody && template == null) return Failure("REQUIRED_FIELD_MISSING", "Email body is required.");
 
+        if (Wide24DSender(m) is { } sender) return sender;
         var limit = EvaluateSingleEmailLimits(m, pending);
         if (limit != null) return limit;
 
@@ -225,6 +226,7 @@ public partial class Messaging
             return Failure("UNKNOWN_EXCEPTION", "Cannot read the array length because the return value of \"common.api.soap.wsdl.MassEmailMessage.getTargetObjectIds()\" is null");
         var template = m.getTemplateId();
         if (template == null) return Failure("REQUIRED_FIELD_MISSING", "Missing template id.");
+        if (Wide24DMass(m) is { } refused) return refused;
         var limit = EvaluateMassEmailLimits(m, pending);
         if (limit != null) return limit;
         if (!IsTemplateId(template)) return Failure("INVALID_ID_FIELD", "Invalid template id.");
@@ -277,16 +279,17 @@ public partial class Messaging
     private static string MergeClassic(string content, SObject who, SObject what, RenderEmailTemplateBodyResult result)
     {
         if (string.IsNullOrEmpty(content)) return content ?? "";
+        content = content.Replace("{!}", "");
         return MergeFieldPattern.Replace(content, match =>
         {
             var expression = match.Groups[1].Value.Trim();
             if (MergePath.IsMatch(expression))
             {
                 var path = expression.Split(',')[0].Trim();
-                if (GlobalPath(path, who) is { } global) return FormatMergeValue(FormulaRuntime.FlowGlobal(global));
+                if (GlobalPath(path, who) is { } global) return Wide24DMerged(FormulaRuntime.FlowGlobal(global), global);
                 var (record, type, field) = MergeSource(path, who, what);
                 var value = record?.Peek(field);
-                return value == null ? "" : MergeText(value, FormulaRuntime.FlowField(type, field));
+                return value == null ? "" : value is ID || field.Equals("Id", StringComparison.OrdinalIgnoreCase) ? Wide24DMerged(value, field) : MergeText(value, FormulaRuntime.FlowField(type, field));
             }
 
             var inputs = new Seq.List<(string, DisplayType, object, object, bool)>();

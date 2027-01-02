@@ -86,7 +86,7 @@ public partial class SObject
         if (ProjectNamespace.Prefix != null) name = ProjectNamespace.Local(name);
         var known = KnownFor();
         if (known != null && known.Children.Count > 0 && !known.Children.Contains(name) && CalledByUser())
-            throw new SObjectException($"Invalid relationship {name} for {ApiName}");
+            throw new SObjectException($"Invalid aggregate relationship {name} for {ApiName}");
     }
 
     private void NotePutParent(string name, SObject value)

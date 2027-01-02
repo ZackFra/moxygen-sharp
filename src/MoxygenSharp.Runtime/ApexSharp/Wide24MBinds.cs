@@ -8,6 +8,15 @@ public static partial class Soql
     private static readonly W24MNullSet W24MNull = new();
     private static readonly Regex W24MIn = new(@"(?<![\w.:])(?<f>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s+(?<not>NOT\s+)?IN\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex W24MOffset = new(@"\bOFFSET\s+(?:\d|:)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // The org reports inline COUNT() with OFFSET as the uncatchable ORDER BY error.
+    private static void W24MCheckCount(string soql)
+    {
+        if (soql != null && soql.Contains("offset", StringComparison.OrdinalIgnoreCase) && W24MOffset.IsMatch(MaskLiterals(soql)))
+            throw new Apex.System.UnexpectedException("COUNT() and ORDER BY may not be used together");
+    }
+
     public static object W24MSetBind<T>(Apex.System.Set<T> set) => (object)set ?? W24MNull;
 
     // Inline SOQL treats a null Set as a list holding only null.

@@ -369,7 +369,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public List<TValue> values() => views is { Strict: true } && views.Root.ElementType != typeof(TValue) ? ApexCovariance.Values<TValue>(views.Root) : new(AllValues) { Untyped = typeof(TValue) == typeof(SObject) && !TypedValues, Declared = Declared };
     public int size() => Count;
     public bool isEmpty() => Count == 0;
-    public void clear() { Clear(); Sync(); }
+    public void clear() { Mutable(); Clear(); Sync(); }
     public Map<TKey, TValue> clone() => SameShape(new(this));
     public string toString() => ApexText.Format(this);
     public bool equals(object other)

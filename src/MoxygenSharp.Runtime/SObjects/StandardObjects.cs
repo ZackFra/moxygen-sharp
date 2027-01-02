@@ -894,16 +894,18 @@ public partial class BusinessHours : SObject
     public Time FridayEndTime { get => AsTime(get("FridayEndTime")); set => put("FridayEndTime", value); }
     public Time SaturdayStartTime { get => AsTime(get("SaturdayStartTime")); set => put("SaturdayStartTime", value); }
     public Time SaturdayEndTime { get => AsTime(get("SaturdayEndTime")); set => put("SaturdayEndTime", value); }
-    public static bool isWithin(ID businessHoursId, Datetime target) => BusinessHoursRuntime.IsWithin(businessHoursId, target);
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static bool isWithin(ID businessHoursId, Datetime target) => BusinessHoursRuntime.IsWithin(businessHoursId, target);
     public static bool isWithin(string businessHoursId, Datetime target) => isWithin(businessHoursId == null ? null : ID.valueOf(businessHoursId), target);
-    public static Datetime add(ID businessHoursId, Datetime startDate, long intervalMilliseconds) => BusinessHoursRuntime.Add(businessHoursId, startDate, intervalMilliseconds);
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static Datetime add(ID businessHoursId, Datetime startDate, long intervalMilliseconds) => BusinessHoursRuntime.Add(businessHoursId, startDate, intervalMilliseconds);
     public static Datetime add(string businessHoursId, Datetime startDate, long intervalMilliseconds) => add(businessHoursId == null ? null : ID.valueOf(businessHoursId), startDate, intervalMilliseconds);
-    public static Datetime addGmt(ID businessHoursId, Datetime startDate, long intervalMilliseconds) => add(businessHoursId, startDate, intervalMilliseconds);
-    public static Datetime addGmt(string businessHoursId, Datetime startDate, long intervalMilliseconds) => add(businessHoursId, startDate, intervalMilliseconds);
-    public static long diff(ID businessHoursId, Datetime startDate, Datetime endDate) => BusinessHoursRuntime.Diff(businessHoursId, startDate, endDate);
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static Datetime addGmt(ID businessHoursId, Datetime startDate, long intervalMilliseconds) => BusinessHoursRuntime.Wide24DAddGmt(businessHoursId, startDate, intervalMilliseconds);
+    public static Datetime addGmt(string businessHoursId, Datetime startDate, long intervalMilliseconds) => addGmt(businessHoursId, startDate, intervalMilliseconds);
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static long diff(ID businessHoursId, Datetime startDate, Datetime endDate) => BusinessHoursRuntime.Diff(businessHoursId, startDate, endDate);
     public static long diff(string businessHoursId, Datetime startDate, Datetime endDate) => diff(businessHoursId == null ? null : ID.valueOf(businessHoursId), startDate, endDate);
-    public static Datetime nextStartDate(ID businessHoursId, Datetime target) => BusinessHoursRuntime.NextStartDate(businessHoursId, target);
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static Datetime nextStartDate(ID businessHoursId, Datetime target) => BusinessHoursRuntime.NextStartDate(businessHoursId, target);
     public static Datetime nextStartDate(string businessHoursId, Datetime target) => nextStartDate(businessHoursId == null ? null : ID.valueOf(businessHoursId), target);
+    public static Datetime add(ID businessHoursId, Datetime startDate, long? intervalMilliseconds) => BusinessHoursRuntime.Wide24DAdd(businessHoursId, startDate, intervalMilliseconds);
+    public static Datetime addGmt(ID businessHoursId, Datetime startDate, long? intervalMilliseconds) => BusinessHoursRuntime.Wide24DAddGmt(businessHoursId, startDate, intervalMilliseconds);
     public static ID defaultHours() => ID.valueOf("01m000000000001");
 
     private static bool? AsBool(object value)

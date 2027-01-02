@@ -24,6 +24,7 @@ public static class ConcatenationText
         compilation = IterableCasts.Apply(compilation, isUser);
         compilation = Wide12BCompat.Apply(compilation, isUser);
         compilation = Wide8CCompat.UserPuts(compilation, isUser);
+        compilation = Wide24BCompat.Apply(compilation, isUser);
         compilation = Wide10MCompat.Apply(compilation, isUser);
         compilation = Wide10ACompat.Apply(compilation, isUser);
         compilation = Wide13AInit.Apply(compilation, isUser);

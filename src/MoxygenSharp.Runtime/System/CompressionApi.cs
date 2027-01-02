@@ -49,11 +49,12 @@ public static partial class Compression
         private Level level = Level.BEST_SPEED;
         private Method method = Method.DEFLATED;
 
-        public void addEntry(string entryName, Blob data)
+        public ZipEntry addEntry(string entryName, Blob data)
         {
             var bytes = Bytes(entryName, data);
             if (entries.Any(e => e.Name == entryName)) throw new ZipException($"Duplicate entry \"{entryName}\" specified");
             entries.Add((entryName, bytes));
+            return wide24DAdded[entryName] = new ZipEntry(entryName, null, -1, bytes.Length, method, Datetime.now(), bytes);
         }
 
         public void removeEntry(string entryName)
@@ -61,7 +62,7 @@ public static partial class Compression
             if (entries.RemoveAll(e => e.Name == entryName) == 0) throw new ZipException($"Entry \"{entryName}\" not found");
         }
 
-        public List<ZipEntry> getEntries() => new(entries.Select(e => new ZipEntry(e.Name, null, -1, e.Data.Length, method, Datetime.now(), e.Data)));
+        public List<ZipEntry> getEntries() => new(entries.Select(e => wide24DAdded[e.Name]));
         public Level getLevel() => level;
         public void setLevel(Level level) => this.level = level;
         public Method getMethod() => method;

@@ -49,7 +49,7 @@ public partial class SObject
         throw new SObjectException($"SObject row was retrieved via SOQL without querying the requested field: Name.{known}");
     }
 
-    internal void CopyCloneMark(SObject from) => cloned = from.cloned;
+    internal void CopyCloneMark(SObject from) { cloned = from.cloned; w24bCloneSource = from.w24bCloneSource; }
 
     internal bool ErrorsRefused;
 }

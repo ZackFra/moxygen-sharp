@@ -98,7 +98,7 @@ public static partial class Security
 
 public partial class System
 {
-    public static void debug(LoggingLevel? level, object value) => debug(ApexEnumMethods.Required(level), value);
+    public static void debug(LoggingLevel? level, object value) => debug(level ?? throw new NullPointerException("Argument 1 cannot be null"), value);
 }
 }
 

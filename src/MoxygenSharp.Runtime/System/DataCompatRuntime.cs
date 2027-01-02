@@ -89,6 +89,7 @@ public static partial class DataCompatRuntime
         || RecipesCompat.ChecksFileRules(record)
         || StandardRecordDefaults.CheckAssignment(record, true) != null
         || StandardRecordDefaults.MayFailReferences(record)
+        || Wide24BDml.MayFail(record)
         || StandardRecordDefaults.MayLackOwner(record)
         || record.ApiName == "PermissionSetAssignment");
 
@@ -108,6 +109,7 @@ public static partial class DataCompatRuntime
         ?? RecipesCompat.CheckFile(record, inserting)
         ?? RecipesCompat.CheckFileRules(record, inserting)
         ?? StandardRecordDefaults.CheckReferences(record, inserting)
+        ?? Wide24BDml.Check(record, inserting)
         ?? StandardRecordDefaults.CheckPermissionNeeds(record, inserting)
         ?? StandardRecordDefaults.CheckOwnerExists(record, inserting);
 

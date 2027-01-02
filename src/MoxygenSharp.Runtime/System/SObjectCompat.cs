@@ -61,7 +61,7 @@ public partial class SObject
     public dynamic clone(bool preserveId, bool isDeepClone, bool preserveReadonlyTimestamps, bool preserveAutonumber)
     {
         var copy = SchemaCatalog.NewSObject(ApiName);
-        copy.cloned = true;
+        copy.W24BMarkClone(this, preserveId);
         copy.selected = selected;
         copy.Wide23DaccessorFields = Wide23DaccessorFields; copy.Wide23DaccessorLists = Wide23DaccessorLists;
         copy.FieldOrder = FieldOrder;
@@ -76,7 +76,7 @@ public partial class SObject
         {
             if (!preserveId && string.Equals(pair.Key, "Id", StringComparison.OrdinalIgnoreCase)) continue;
             if (!preserveReadonlyTimestamps && IsAuditField(pair.Key)) continue;
-            if (describe?.get(pair.Key)?.getDescribe().Metadata?.AutoNumber == true) continue;
+            if (describe?.get(pair.Key)?.getDescribe().Metadata?.AutoNumber == true || describe != null && W24BDropsNumber(ApiName, pair.Key)) continue;
             copy.put(pair.Key, pair.Value);
         }
 
@@ -88,7 +88,7 @@ public partial class SObject
         foreach (var pair in children)
         {
             copy.children[pair.Key] = isDeepClone && pair.Value != null
-                ? new List<SObject>(pair.Value.Select(child => child == null ? null : (SObject)child.clone(true, true, true, true)))
+                ? new List<SObject>(pair.Value)
                 : pair.Value;
         }
 
@@ -96,5 +96,5 @@ public partial class SObject
     }
 
     private static bool IsAuditField(string name) => name.ToLowerInvariant() is
-        "createddate" or "createdbyid" or "lastmodifieddate" or "lastmodifiedbyid" or "systemmodstamp";
+        "createddate" or "createdbyid" or "lastmodifieddate" or "lastmodifiedbyid";
 }

@@ -180,6 +180,7 @@ public partial class Database
         UndeleteResult[] preset = null;
         var first = new Dictionary<ID, int>();
         var repeat = new Dictionary<int, int>();
+        var restored = new FieldConstraints.Batch();
         for (var i = 0; i < records.Count; i++)
         {
             if (records[i]?.Id is not { } id) continue;
@@ -190,7 +191,7 @@ public partial class Database
                 continue;
             }
             first[id] = i;
-            var refusal = DataCompatRuntime.UndeleteRefusal(id) ?? (DataCompatRuntime.WasCascaded(id) ? NotInBin() : null);
+            var refusal = DataCompatRuntime.UndeleteRefusal(id) ?? (DataCompatRuntime.WasCascaded(id) ? NotInBin() : null) ?? restored.W24BRestore(id);
             if (refusal == null) continue;
             if (allOrNone) throw TriggerDispatcher.DmlFailure("undelete", i, id.ToString(), refusal);
             (preset ??= new UndeleteResult[records.Count])[i] = Wide11BCompat.Failed<UndeleteResult>(refusal, id);
@@ -253,6 +254,7 @@ public partial class Database
                 {
                     var literal = Convert.ToString(records[i].Peek(field), CultureInfo.InvariantCulture).Replace("'", "\\'");
                     var found = LocalDatabase.QueryHandler("SELECT Id FROM " + type + " WHERE " + field + " = '" + literal + "'", new Map<string, object>());
+                    found = Wide24BDml.Exact(describe, type, field, ApexBoxing.Unbox(records[i].Peek(field)), literal, found);
                     if (found != null && found.size() > 1)
                         errors[i] = Wide11BCompat.Error(StatusCode.DUPLICATE_EXTERNAL_ID, (SoqlCompat.Field(type, field)?.getLabel() ?? field) + ": more than one record found for external id field: [" + string.Join(", ", found.Select(f => f.Id.ToString())) + "]", field);
                     else if (found != null && found.size() == 1) matches[i] = found.get(0).Id;

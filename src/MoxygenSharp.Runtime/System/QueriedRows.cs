@@ -45,8 +45,8 @@ public partial class SObject
     }
 
     // A selected field counts as set even when its value is null.
-    public bool UserIsSet(string field) => W23BAggregateSet(field) || !W23BHidesLink(field) && isSet(field) || FieldOrder?.ListsAddress(field) == true || selected != null && field != null && selected.Contains(field) && stripped?.Contains(field) != true || RelatedSet(field) || Wide23DAccessorHas(field);
-    public bool UserIsSet(SObjectField field) => UserIsSet(field.getDescribe().getName());
+    public bool UserIsSet(string field) => field == null ? W24BUnknownSet(null) : W23BAggregateSet(field) || !W23BHidesLink(field) && isSet(field) || FieldOrder?.ListsAddress(field) == true || selected != null && field != null && selected.Contains(field) && stripped?.Contains(field) != true || RelatedSet(field) || Wide23DAccessorHas(field) || W24BUnknownSet(field);
+    public bool UserIsSet(SObjectField field) => field.getDescribe().getName() is var n && (W23BAggregateSet(n) || !W23BHidesLink(n) && isSet(n) || FieldOrder?.ListsAddress(n) == true || selected != null && n != null && selected.Contains(n) && stripped?.Contains(n) != true || RelatedSet(n) || Wide23DAccessorHas(n));
 
     // Reads made by the engine itself are exempt.
     internal object Peek(string field)

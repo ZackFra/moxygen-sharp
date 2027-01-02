@@ -132,7 +132,7 @@ public partial class Messaging
             Limits.recordQuery(rows);
             var result = new RenderEmailTemplateBodyResult();
             result.success = true;
-            result.mergedBody = MergeClassic(body, who, what, result);
+            result.mergedBody = body == null ? null : MergeClassic(body, who, what, result);
             if (!result.success) result.mergedBody = null;
             results.add(result);
         }

@@ -85,7 +85,7 @@ internal sealed partial class Wide19MOrder
         if (shape == null || shape.Has("GROUP BY") || SoqlCompat.FieldsOf(target) == null || DataCompatRuntime.IsAggregate(soql)) return null;
         var chosen = new HashSet<string>(ProjectNamespace.Comparer) { "Id" };
         foreach (Match m in Word.Matches(shape.Select)) chosen.Add(m.Value);
-        return new Wide19MOrder { Chosen = chosen, Names = Array.Empty<string>(), Target = target, HideFormulas = true,
+        return new Wide19MOrder { Chosen = chosen, Names = W24BLooseNames(shape, target, chosen), Target = target, HideFormulas = true,
             HideAccount = (SoqlCompat.Same(target, "Task") || SoqlCompat.Same(target, "Event")) && !chosen.Contains("AccountId") };
     }
 

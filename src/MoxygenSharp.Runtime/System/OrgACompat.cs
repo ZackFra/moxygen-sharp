@@ -132,5 +132,5 @@ public partial class DescribeSObjectResult
 public partial class SObject
 {
     // Apex returns null from getSObjects when a subquery matched no rows.
-    public List<SObject> UserSObjects(string relationshipName) { CheckChildSelected(relationshipName); return getSObjects(relationshipName) is { Count: > 0 } rows ? rows : null; }
+    public List<SObject> UserSObjects(string relationshipName) { W24BCheckChildren(relationshipName); CheckChildSelected(relationshipName); return getSObjects(relationshipName) is { Count: > 0 } rows ? rows : null; }
 }

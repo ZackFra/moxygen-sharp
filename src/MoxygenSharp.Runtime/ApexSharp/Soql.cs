@@ -42,6 +42,7 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = SecurityEnforcement.Prepare(soql, Apex.System.System.AccessLevel.SYSTEM_MODE, true);
         var binds = BuildBinds(ref soql, parameters);
+        W24MCheckCount(soql);
         Wide16BSoql.CheckCounts(soql, binds);
         return binds.size() == 0
             ? Database.countQuery(soql)

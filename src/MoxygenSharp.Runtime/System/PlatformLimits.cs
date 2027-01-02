@@ -208,7 +208,7 @@ public partial class Database
     }
 }
 
-public class OrgLimit
+public partial class OrgLimit
 {
     private readonly string name;
     private readonly int limit;

@@ -165,8 +165,8 @@ public partial class Map<TKey, TValue> : IKeyOwner<TKey>
     private void KeysDropped() => EachView(v => v.Reset(null));
     private void KeysReplaced() => EachView(v => v.Reset(AllKeys));
 
-    void IKeyOwner<TKey>.DropKey(TKey key) => remove(key);
-    void IKeyOwner<TKey>.DropKeys() => clear();
+    void IKeyOwner<TKey>.DropKey(TKey key) => W24BDropKey(key);
+    void IKeyOwner<TKey>.DropKeys() => W24BDropKeys();
 }
 
 public partial class Set<T>

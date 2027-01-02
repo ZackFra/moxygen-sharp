@@ -2,7 +2,7 @@ using Apex.SObjects;
 
 namespace Apex.System;
 
-internal static class BusinessHoursRuntime
+internal static partial class BusinessHoursRuntime
 {
     private static readonly string[] StartFields =
     {
@@ -18,10 +18,7 @@ internal static class BusinessHoursRuntime
 
     public static bool IsWithin(ID businessHoursId, Datetime target)
     {
-        if (target == null)
-        {
-            throw new NullPointerException();
-        }
+        Wide24DCheck(businessHoursId, target, "Target");
 
         var hours = Load(businessHoursId);
         RefreshHolidays();
@@ -30,10 +27,7 @@ internal static class BusinessHoursRuntime
 
     public static Datetime NextStartDate(ID businessHoursId, Datetime target)
     {
-        if (target == null)
-        {
-            throw new NullPointerException();
-        }
+        Wide24DCheck(businessHoursId, target, "Target");
 
         var hours = Load(businessHoursId);
         if (!IsActive(hours))
@@ -54,13 +48,10 @@ internal static class BusinessHoursRuntime
 
     public static Datetime Add(ID businessHoursId, Datetime startDate, long intervalMilliseconds)
     {
-        if (startDate == null)
-        {
-            throw new NullPointerException();
-        }
+        Wide24DCheck(businessHoursId, startDate, "Start");
 
         var hours = Load(businessHoursId);
-        var remaining = intervalMilliseconds / 60000L * 60000L;
+        var remaining = Wide24DAlwaysOpen(hours) ? intervalMilliseconds : intervalMilliseconds / 60000L * 60000L;
         if (remaining == 0 || !IsActive(hours))
         {
             return startDate;
@@ -73,10 +64,8 @@ internal static class BusinessHoursRuntime
 
     public static long Diff(ID businessHoursId, Datetime startDate, Datetime endDate)
     {
-        if (startDate == null || endDate == null)
-        {
-            throw new NullPointerException();
-        }
+        Wide24DCheck(businessHoursId, startDate, "Start");
+        Wide24DCheck(businessHoursId, endDate, "End");
 
         var hours = Load(businessHoursId);
         if (!IsActive(hours))
@@ -99,14 +88,14 @@ internal static class BusinessHoursRuntime
     {
         if (businessHoursId == null)
         {
-            throw new MathException("null");
+            throw new MathException(Wide24DMissing);
         }
 
         EnsureSeeded();
         var record = LocalDatabase.GetById(businessHoursId);
         if (record == null || !string.Equals(record.ApiName, "BusinessHours", StringComparison.OrdinalIgnoreCase))
         {
-            throw new MathException("null");
+            throw new MathException(Wide24DMissing);
         }
 
         return record;
@@ -197,6 +186,7 @@ internal static class BusinessHoursRuntime
 
     private static global::System.DateTime Walk(SObject hours, global::System.DateTime local, long remainingMs)
     {
+        if (Wide24DAlwaysOpen(hours)) return local.AddMilliseconds(remainingMs);
         var cursor = local;
         var guard = 0;
         if (remainingMs < 0)
@@ -280,6 +270,7 @@ internal static class BusinessHoursRuntime
 
     private static long DiffLocal(SObject hours, global::System.DateTime start, global::System.DateTime end)
     {
+        if (Wide24DAlwaysOpen(hours)) return (long)(end - start).TotalMilliseconds;
         long total = 0;
         var cursor = start;
         var guard = 0;

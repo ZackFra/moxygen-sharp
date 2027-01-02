@@ -58,6 +58,7 @@ internal static class Wide9MCompat
         ID id => Apex.ApexSharp.Extensions.StringExtensions.hashCode(((string)id).ToUpperInvariant()),
         string text => Apex.ApexSharp.Extensions.StringExtensions.hashCode(text),
         IApexCollection collection => collection.hashCode(),
+        SObject record => record.ContentHash(),
         _ => ApexValues.SystemHash(value)
     };
 

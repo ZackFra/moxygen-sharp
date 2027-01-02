@@ -151,7 +151,7 @@ public static partial class ApprovalRuntime
     {
         if (requests.Any(request => request == null))
         {
-            throw new NullPointerException();
+            throw new ListException("DML statement found null SObject at position " + requests.ToList().IndexOf(null));
         }
 
         Limits.recordDml(requests.Count);

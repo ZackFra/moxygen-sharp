@@ -131,14 +131,14 @@ public static partial class Formula
 {
     public static List<FormulaRecalcResult> recalculateFormulas(IEnumerable<SObject> records)
     {
-        if (records == null) throw new NullPointerException("Argument cannot be null.");
+        var none = W24BNothingToRecalculate(records);
         var results = new List<FormulaRecalcResult>();
         foreach (var record in records)
         {
             var errors = new List<FormulaRecalcFieldError>();
             if (record != null) FormulaRuntime.Recalculate(record, errors);
             record?.ShowRecalculated();
-            results.add(new FormulaRecalcResult(record, errors));
+            if (!none) results.add(new FormulaRecalcResult(record, errors));
         }
 
         return results;

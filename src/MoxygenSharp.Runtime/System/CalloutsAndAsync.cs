@@ -147,6 +147,8 @@ public static partial class Crypto
             "SHA3384" => Sha3.Hash(bytes, 384),
             "SHA3512" => Sha3.Hash(bytes, 512),
             "SHA512" => SHA512.HashData(bytes),
+            "SHA384" => SHA384.HashData(bytes),
+            "SHA224" => Wide24DSha224.Hash(bytes),
             _ => throw new SecurityException(algorithm + " MessageDigest not available")
         };
         return Blob.valueOf(hash);

@@ -90,6 +90,7 @@ public partial class SObject
     {
         if (string.IsNullOrWhiteSpace(fieldName))
         {
+            W24BCheckBlankGet(fieldName);
             return null;
         }
 
@@ -243,7 +244,7 @@ public partial class SObject
         return Time.newInstance(hour, minute, second, millisecond);
     }
 
-    public object get(SObjectField field) { RequireOwnField(field); return get(field?.getDescribe()?.getName()); }
+    public object get(SObjectField field) { CheckTokenOwner(field); RequireOwnField(field); return get(field?.getDescribe()?.getName()); }
 
     public object put(string fieldName, object value)
     {
@@ -292,9 +293,7 @@ public partial class SObject
 
     private object StoredOrFormula(string name) => fields.ContainsKey(name) || stripped != null || FormulaRuntime.IsCalculated(ApiName, name) ? Peek(name) : null;
 
-    public void putSObject(string relationshipName, SObject value) { parents[relationshipName] = value; NotePutParent(relationshipName, value); }
     public SObject getSObject(SObjectField field) => getSObject(field.getDescribe().getRelationshipName());
-    public void putSObject(SObjectField field, SObject value) => putSObject(field.getDescribe().getRelationshipName(), value);
 
     public List<SObject> getSObjects(string relationshipName)
     {
@@ -340,9 +339,9 @@ public partial class SObject
             foreach (var pair in map) named.put(ProjectNamespace.Qualified(pair.Key), pair.Value);
             map = named;
         }
-        foreach (var pair in parents) if (pair.Value != null || clearedParents?.Contains(pair.Key) == true) map.put(pair.Key, pair.Value);
+        foreach (var pair in parents) if (pair.Value != null || clearedParents?.Contains(pair.Key) == true || assignedParents?.Contains(pair.Key) == true) map.put(pair.Key, pair.Value);
         foreach (var pair in children) if (pair.Value != null && pair.Value.Count > 0) map.put(pair.Key, pair.Value);
-        return Listed(map);
+        return Listed(map).W24BFreeze();
     }
 
     public IEnumerable<KeyValuePair<string, SObject>> GetParents() => parents;

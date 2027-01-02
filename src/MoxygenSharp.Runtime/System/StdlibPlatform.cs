@@ -48,11 +48,13 @@ public static partial class Crypto
         var data = Bytes(input);
         var key = Bytes(privateKey);
         var name = Norm(algorithmName);
-        if (key.Length == 0 && name is "HMACMD5" or "HMACSHA1" or "HMACSHA256" or "HMACSHA384" or "HMACSHA512") throw new SecurityException("Empty key");
+        if (name.StartsWith("HMAC-")) name = "HMAC" + name[5..];
+        if (key.Length == 0 && name is "HMACSHA224" or "HMACMD5" or "HMACSHA1" or "HMACSHA256" or "HMACSHA384" or "HMACSHA512") throw new SecurityException("Empty key");
         return new Blob(name switch
         {
             "HMACMD5" => HMACMD5.HashData(key, data),
             "HMACSHA1" => HMACSHA1.HashData(key, data),
+            "HMACSHA224" => Wide24DSha224.Mac(key, data),
             "HMACSHA256" => HMACSHA256.HashData(key, data),
             "HMACSHA384" => HMACSHA384.HashData(key, data),
             "HMACSHA512" => HMACSHA512.HashData(key, data),
@@ -278,13 +280,16 @@ public static partial class Crypto
     }
 }
 
-internal static class UrlCodec
+internal static partial class UrlCodec
 {
     private static Encoding Charset(string encoding)
     {
         Wide9MCompat.Required(encoding);
         if (encoding.Length == 0) throw new StringException("Encoding is not supported");
         if (encoding.Equals("utf8", StringComparison.OrdinalIgnoreCase)) return Encoding.UTF8;
+        if (encoding.Equals("utf-16", StringComparison.OrdinalIgnoreCase) || encoding.Equals("utf16", StringComparison.OrdinalIgnoreCase)) return Encoding.BigEndianUnicode;
+        if (encoding.Equals("utf-32", StringComparison.OrdinalIgnoreCase) || encoding.Equals("utf-32be", StringComparison.OrdinalIgnoreCase)) return new UTF32Encoding(true, false);
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         try { return Encoding.GetEncoding(encoding); }
         catch (global::System.Exception e) when (e is ArgumentException or NotSupportedException) { throw new StringException("Encoding " + encoding + " is not supported"); }
     }
@@ -293,16 +298,7 @@ internal static class UrlCodec
     public static string Encode(string input, string encoding)
     {
         Wide9MCompat.Required(input);
-        var sb = new StringBuilder();
-        foreach (var b in Charset(encoding).GetBytes(input))
-        {
-            var c = (char)b;
-            if (char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '*' or '_') sb.Append(c);
-            else if (c == ' ') sb.Append('+');
-            else sb.Append('%').Append(b.ToString("X2"));
-        }
-
-        return sb.ToString();
+        return Wide24DEncode(input, Charset(encoding), Wide24DMarked(encoding));
     }
 
     public static string Decode(string input, string encoding)
@@ -325,11 +321,11 @@ internal static class UrlCodec
                 continue;
             }
 
-            if (bytes.Count > 0) { sb.Append(charset.GetString(bytes.ToArray())); bytes.Clear(); }
+            if (bytes.Count > 0) { sb.Append(Wide24DDecode(charset, bytes.ToArray(), Wide24DMarked(encoding))); bytes.Clear(); }
             sb.Append(c == '+' ? ' ' : c);
         }
 
-        if (bytes.Count > 0) sb.Append(charset.GetString(bytes.ToArray()));
+        if (bytes.Count > 0) sb.Append(Wide24DDecode(charset, bytes.ToArray(), Wide24DMarked(encoding)));
         return sb.ToString();
     }
 }

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Soft__c</fullName><label>Soft</label><type>Lookup</type><referenceTo>W24P__c</referenceTo><relationshipName>Softs</relationshipName><deleteConstraint>SetNull</deleteConstraint></CustomField>

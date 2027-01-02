@@ -105,7 +105,7 @@ public partial class UUID
 }
 
 // Keeps the components as written, the way Apex reports them.
-public class Url
+public partial class Url
 {
     private static readonly Regex Scheme = new(@"^([A-Za-z][A-Za-z0-9+.\-]*):");
     private string protocol, authority, userInfo, host = "", path = "", query, fragment;
@@ -116,90 +116,35 @@ public class Url
     public Url(string spec)
     {
         if (spec == null) throw new NullPointerException("Argument cannot be null.");
-        Check(spec);
+        Wide24DCheck(spec);
         var m = Scheme.Match(spec);
         if (!m.Success) throw new StringException("no protocol: " + spec);
         protocol = m.Groups[1].Value;
-        Parse(spec.Substring(m.Length));
+        Wide24DParse(spec.Substring(m.Length));
     }
 
     public Url(Url context, string spec)
     {
         if (spec == null) throw new NullPointerException("Argument cannot be null.");
-        Check(spec);
+        Wide24DCheck(spec);
         var m = Scheme.Match(spec);
         if (m.Success)
         {
             protocol = m.Groups[1].Value;
-            Parse(spec.Substring(m.Length));
+            Wide24DParse(spec.Substring(m.Length));
             return;
         }
 
         if (context == null) throw new StringException("no protocol: " + spec);
-        protocol = context.protocol;
-        if (spec.StartsWith("//", StringComparison.Ordinal))
-        {
-            Parse(spec);
-            return;
-        }
-
-        authority = context.authority; userInfo = context.userInfo; host = context.host; port = context.port;
-        ParseFile(spec);
-        if (path.Length == 0)
-        {
-            path = context.path;
-            query ??= context.query;
-        }
-        else if (!path.StartsWith('/'))
-        {
-            var cut = context.path.LastIndexOf('/');
-            path = Normalize((cut < 0 ? "/" : context.path.Substring(0, cut + 1)) + path);
-        }
-        else path = Normalize(path);
+        if (spec.StartsWith("//", StringComparison.Ordinal)) { protocol = context.protocol; Wide24DParse(spec); return; }
+        Wide24DResolve(context, spec);
     }
 
     public Url(string protocol, string host, string file) : this(protocol, host, -1, file) { }
 
     public Url(string protocol, string host, int port, string file)
     {
-        this.protocol = protocol ?? throw new NullPointerException("Argument cannot be null.");
-        this.host = host ?? "";
-        this.port = port;
-        authority = port == -1 ? this.host : this.host + ":" + port;
-        ParseFile(file ?? "");
-    }
-
-    private static void Check(string spec)
-    {
-        for (var i = 0; i < spec.Length; i++)
-        {
-            if (char.IsWhiteSpace(spec[i]) || char.IsControl(spec[i]) || "\"<>\\^`{|}".IndexOf(spec[i]) >= 0)
-                throw new StringException($"Illegal character in path at index {i}: {spec}");
-        }
-    }
-
-    private void Parse(string rest)
-    {
-        if (rest.StartsWith("//", StringComparison.Ordinal))
-        {
-            var end = rest.IndexOfAny(new[] { '/', '?', '#' }, 2);
-            if (end < 0) end = rest.Length;
-            authority = rest.Substring(2, end - 2);
-            rest = rest.Substring(end);
-            var at = authority.LastIndexOf('@');
-            if (at >= 0) userInfo = authority.Substring(0, at);
-            host = authority.Substring(at + 1);
-            var colon = host.LastIndexOf(':');
-            if (colon > host.LastIndexOf(']'))
-            {
-                var digits = host.Substring(colon + 1);
-                host = host.Substring(0, colon);
-                if (digits.Length > 0 && !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out port))
-                    throw new StringException("For input string: \"" + digits + "\"");
-            }
-        }
-
-        ParseFile(rest);
+        Wide24DBuild(protocol, host, port, file);
     }
 
     private void ParseFile(string file)
@@ -218,7 +163,8 @@ public class Url
         for (var i = 1; i < segments.Length; i++)
         {
             var s = segments[i];
-            if (s == "..") { if (kept.Count > 0) kept.RemoveAt(kept.Count - 1); }
+            if (s == ".." && (kept.Count == 0 || kept[^1] == "..")) { kept.Add(s); continue; }
+            if (s == "..") kept.RemoveAt(kept.Count - 1);
             else if (s != ".") { kept.Add(s); continue; }
             if (i == segments.Length - 1) kept.Add("");
         }
@@ -234,15 +180,15 @@ public class Url
         return string.IsNullOrEmpty(page) ? getOrgDomainUrl() : new(page.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? page : "https://moxygen-sharp.my.salesforce.com" + (page.StartsWith('/') ? "" : "/") + page);
     }
     public string getHost() => host;
-    public string getPath() => path;
+    public string getPath() => wide24DOpaque ? null : path;
     public string getProtocol() => protocol;
     public string getFile() => query == null ? path : path + "?" + query;
     public int getPort() => port;
     public string getQuery() => query;
     public string getRef() => fragment;
     public string getUserInfo() => userInfo;
-    public string getAuthority() => authority;
-    public int getDefaultPort() => protocol.ToLowerInvariant() switch { "http" => 80, "https" => 443, "ftp" => 21, _ => -1 };
+    public string getAuthority() => authority ?? "";
+    public int getDefaultPort() => wide24DRegistry || protocol == null ? -1 : protocol.ToLowerInvariant() switch { "http" => 80, "https" => 443, "ftp" => 21, _ => -1 };
 
     public bool sameFile(Url other)
     {
@@ -253,7 +199,7 @@ public class Url
         return mine == theirs && string.Equals(host, other.host, StringComparison.OrdinalIgnoreCase);
     }
 
-    public string toExternalForm() => protocol + ":" + (authority == null ? "" : "//" + authority) + getFile() + (fragment == null ? "" : "#" + fragment);
+    public string toExternalForm() => (protocol == null ? "" : protocol + ":") + (authority == null ? "" : "//" + authority) + getFile() + (fragment == null ? "" : "#" + fragment);
     public override string ToString() => toExternalForm();
 }
 

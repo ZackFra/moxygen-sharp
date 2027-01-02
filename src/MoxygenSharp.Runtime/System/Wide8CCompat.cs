@@ -259,7 +259,7 @@ namespace Apex.System
             "Contact.IsEmailBounced", "Lead.ConvertedDate", "Lead.ConvertedAccountId", "Lead.ConvertedContactId", "Lead.ConvertedOpportunityId",
         };
 
-        public object UserPut(string name, object value) { CheckEditable(name); CheckMutingPut(name); return put(name, value is Date ? Wide23CCompat.Put(ApiName, name, value) : value); }
+        public object UserPut(string name, object value) { value = W24BPut(name, value); name = W24BCanonical(name); CheckEditable(name); CheckMutingPut(name); return put(name, value is Date ? Wide23CCompat.Put(ApiName, name, value) : value); }
         public object UserPut(SObjectField field, object value) { CheckTokenOwner(field); return UserPut(field.getDescribe().getName(), value); }
 
         // Fields the platform derives cannot be assigned through put.

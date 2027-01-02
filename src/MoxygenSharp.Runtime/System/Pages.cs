@@ -414,7 +414,7 @@ public partial class PageReference
             separator = '&';
         }
 
-        if (!string.IsNullOrEmpty(anchor)) url.Append('#').Append(anchor);
+        if (anchor != null) url.Append('#').Append(anchor);
         return url.ToString();
     }
 

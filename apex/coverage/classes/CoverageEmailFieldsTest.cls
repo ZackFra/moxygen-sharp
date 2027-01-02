@@ -63,6 +63,8 @@ private class CoverageEmailFieldsTest {
         Assert.areEqual('UTF-8', mail.getCharset(), 'charset before send');
         Assert.areEqual('<parent@example.com>', mail.getInReplyTo(), 'in-reply-to before send');
 
+        // An org-wide address cannot be combined with a sender display name.
+        mail.setSenderDisplayName(null);
         Messaging.SendEmailResult[] results = Messaging.sendEmail(new Messaging.SingleEmailMessage[] { mail });
         Assert.isTrue(results[0].isSuccess(), 'send succeeded');
         Assert.areEqual(1, Messaging.sentEmails().size(), 'one email captured');
@@ -77,7 +79,7 @@ private class CoverageEmailFieldsTest {
         Assert.areEqual('cc2@example.com', captured.getCcAddresses()[1], 'captured second cc');
         Assert.areEqual('bcc@example.com', captured.getBccAddresses()[0], 'captured bcc');
         Assert.areEqual('reply@example.com', captured.getReplyTo(), 'captured reply to');
-        Assert.areEqual('Coverage Sender', captured.getSenderDisplayName(), 'captured sender');
+        Assert.isNull(captured.getSenderDisplayName(), 'captured sender');
         Assert.areEqual(orgWideId, captured.getOrgWideEmailAddressId(), 'captured org-wide id');
         Assert.areEqual(contact.Id, captured.getTargetObjectId(), 'captured target');
         Assert.areEqual(account.Id, captured.getWhatId(), 'captured what id');

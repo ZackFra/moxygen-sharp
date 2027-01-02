@@ -42,9 +42,9 @@ private class CoverageWide2LangTest {
         Double d = 2.6;
         Integer r = Math.round(d * 1);
         System.assertEquals(3, r);
-        Account a = new Account(Name = 'n');
-        a.put('CreatedDate', Datetime.newInstance(2020, 1, 2));
-        System.assertEquals('2020', ((Datetime) a.get ('CreatedDate')).format('yyyy'));
+        Task a = new Task(Subject = 'n');
+        a.put('ReminderDateTime', Datetime.newInstance(2020, 1, 2));
+        System.assertEquals('2020', ((Datetime) a.get ('ReminderDateTime')).format('yyyy'));
         System.assertEquals('z', (String) new List<String>{'z'}[0]);
         Boolean failed = false;
         try { Object o = 'x'; o = (System.JSON) o; } catch (TypeException e) { failed = true; }

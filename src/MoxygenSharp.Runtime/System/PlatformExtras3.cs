@@ -15,13 +15,14 @@ public class ResetPasswordResult
 
 public partial class System
 {
-    public static int purgeOldAsyncJobs(Date dt) => 0;
+    public static int purgeOldAsyncJobs(Date dt) { Wide9MCompat.Arg(dt, 1); return 0; }
     public static ApplicationReadWriteMode getApplicationReadWriteMode() => ApplicationReadWriteMode.DEFAULT;
     public static void setPassword(ID userId, string password)
     {
-        if (userId == null || string.IsNullOrEmpty(password)) throw new InvalidParameterValueException("Invalid user or password");
+        Wide9MCompat.Arg(userId, 1);
+        if (string.IsNullOrEmpty(Wide9MCompat.Arg(password, 2))) throw new InvalidParameterValueException("Invalid user or password");
     }
-    public static ResetPasswordResult resetPassword(ID userId, bool sendUserEmail) => new("Local-" + Guid.NewGuid().ToString("N")[..12]);
+    public static ResetPasswordResult resetPassword(ID userId, bool sendUserEmail) { Wide9MCompat.Arg(userId, 1); return new("Local-" + Guid.NewGuid().ToString("N")[..12]); }
     public static ResetPasswordResult resetPasswordWithEmailTemplate(ID userId, bool sendUserEmail, string emailTemplateName) => resetPassword(userId, sendUserEmail);
 }
 

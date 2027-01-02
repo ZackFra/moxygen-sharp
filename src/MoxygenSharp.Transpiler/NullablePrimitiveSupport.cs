@@ -600,7 +600,7 @@ internal static class NullablePrimitiveSupport
             var type = m.Groups["type"].Value;
             var simple = type.Split('<')[0].Split('.')[^1];
             if (type.Contains('.') && !type.Contains('<') || Enums.Contains(simple) || context.Enums.Contains(simple)) continue;
-            if (type is "RoundingMode" or "AccessType" or "Quiddity" or "JSONToken" or "TriggerOperation" or "LoggingLevel" or "XmlTag" or "DisplayType" or "SoapType" or "ParentJobResult" or "DomainType") continue;
+            if (type is "RoundingMode" or "AccessType" or "Quiddity" or "JSONToken" or "TriggerOperation" or "LoggingLevel" or "XmlTag" or "DisplayType" or "SoapType" or "ParentJobResult" or "DomainType" or "ApplicationReadWriteMode") continue;
             edits.Add((m.Index + m.Length - 1, 0, " = default"));
         }
 
