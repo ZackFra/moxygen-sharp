@@ -31,7 +31,7 @@ public static partial class EventBus
     }
 
     public static Database.SaveResult publishWithAccessLevel(SObject eventRecord, System.AccessLevel level) => publish(eventRecord);
-    public static List<Database.SaveResult> publishWithAccessLevel(List<SObject> eventRecords, System.AccessLevel level) => publish(eventRecords);
+    public static List<Database.SaveResult> publishWithAccessLevel(List<SObject> eventRecords, System.AccessLevel level) => EventBusRuntime.PublishAsDml(eventRecords);
 
     internal static bool HasCallbacks => Callbacks.Count > 0;
 

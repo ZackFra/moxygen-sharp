@@ -35,7 +35,7 @@ public class Pattern
 
         return Compiled.GetOrAdd(text, key =>
         {
-            key = Wide5CCompat.JavaRegex(Wide6ECompat.FoldLongS(JavaRegexClasses.Translate(key)));
+            key = Wide5CCompat.JavaRegex(Wide8CCompat.Fold(Wide6ECompat.FoldLongS(JavaRegexClasses.Translate(key))));
             try { return new Regex(key); }
             catch (ArgumentException)
             {
@@ -403,7 +403,7 @@ public enum JSONToken
     VALUE_EMBEDDED_OBJECT
 }
 
-public class JSONParser
+public partial class JSONParser
 {
     private readonly byte[] utf8;
     private readonly List<(JSONToken Token, string Text, string Name, int Start, int End)> tokens = new();
@@ -444,10 +444,11 @@ public class JSONParser
     private void ReadTokens()
     {
         if (utf8.All(b => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')) return;
-        var reader = new Utf8JsonReader(utf8, new JsonReaderOptions { MaxDepth = Wide6ECompat.JsonDepth });
+        var reader = new Utf8JsonReader(utf8, new JsonReaderOptions { MaxDepth = Wide6ECompat.JsonDepth + 1 });
         var contexts = new List<string> { null };
         while (reader.Read())
         {
+            if (PastLimit(ref reader)) return;
             var start = (int)reader.TokenStartIndex;
             var end = (int)reader.BytesConsumed;
             switch (reader.TokenType)
@@ -507,6 +508,7 @@ public class JSONParser
     public JSONToken? nextToken()
     {
         EnsureTokens();
+        if (index + 1 >= tokens.Count) CheckDepth();
         index++;
         currentCleared = false;
         return index < tokens.Count ? tokens[index].Token : null;
@@ -812,6 +814,7 @@ public class JSONParser
             }
         }
 
+        CheckDepth();
         throw new JSONException("Unterminated JSON value");
     }
 
@@ -1229,7 +1232,7 @@ public static partial class JSON
                 continue;
             }
 
-            sobj.put(key, value is string quoted ? QuotedNumber(sobj, key, quoted) : value);
+            sobj.put(key, UserField(sobj, key, value));
         }
     }
 

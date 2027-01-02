@@ -267,7 +267,7 @@ public sealed class TrackedCronTrigger
     public ID OwnerId { get; init; }
 }
 
-public static class AsyncRuntime
+public static partial class AsyncRuntime
 {
     private static readonly Queue<QueuedJob> Jobs = new();
     private static readonly List<TrackedAsyncJob> History = new();

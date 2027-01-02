@@ -29,7 +29,8 @@ internal static class RelationshipDml
     {
         if (name == null) return null;
         var custom = name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
-        if (!custom && !SchemaCatalog.HasStandardCustomFields(name)) return null;
+        var standard = Wide8ACompat.ClearedLookups(name);
+        if (!custom && standard.Length == 0 && !SchemaCatalog.HasStandardCustomFields(name)) return null;
         if (!SchemaCatalog.Contains(name)) return null;
         var describe = SchemaCatalog.GetType(name).getDescribe();
         if (Cache.TryGetValue(name, out var rules) && ReferenceEquals(rules.Describe, describe)) return rules;
@@ -43,7 +44,7 @@ internal static class RelationshipDml
             Masters = fields.Where(f => f.isMasterDetail()).Select(f => f.getName()).ToArray(),
             Cascades = fields.Where(f => f.isCascadeDelete()).Select(f => f.getName()).ToArray(),
             Restricts = lookups.Where(f => f.isRestrictedDelete()).Select(f => f.getName()).ToArray(),
-            Clears = lookups.Where(f => !f.isRestrictedDelete() && f.isNillable()).Select(f => f.getName()).ToArray()
+            Clears = lookups.Where(f => !f.isRestrictedDelete() && f.isNillable()).Select(f => f.getName()).Concat(standard).ToArray()
         };
         Cache[name] = rules;
         return rules;

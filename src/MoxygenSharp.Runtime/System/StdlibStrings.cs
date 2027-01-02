@@ -227,7 +227,7 @@ public static class StdlibEnumExtensions
     public static int compareTo<T>(this T value, T other) where T : struct, Enum => ApexEnumMethods.ordinal(value) - ApexEnumMethods.ordinal(other);
     public static bool equals<T>(this T value, object other) where T : struct, Enum => value.Equals(other);
     public static int hashCode<T>(this T value) where T : struct, Enum => value.GetHashCode();
-    public static int hashCode(this object value) => value is SObject record ? record.ContentHash() : ApexValues.InstanceHash(value ?? throw new NullPointerException());
+    public static int hashCode(this object value) => value is SObject record ? record.ContentHash() : value is IApexCollection collection ? collection.hashCode() : ApexValues.InstanceHash(value ?? throw new NullPointerException());
     public static bool equals(this object value, object other) => ApexValues.Same(value ?? throw new NullPointerException(), other);
 }
 

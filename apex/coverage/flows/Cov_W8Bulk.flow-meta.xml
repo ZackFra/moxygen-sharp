@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>60.0</apiVersion>
+    <label>Cov_W8Bulk</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><connector><targetReference>Act</targetReference></connector><filterLogic>and</filterLogic><filters><field>Kind__c</field><operator>EqualTo</operator><value><stringValue>w8bulk</stringValue></value></filters><object>FlowItem__c</object><recordTriggerType>Create</recordTriggerType><triggerType>RecordAfterSave</triggerType></start>
+    <status>Active</status>
+    <actionCalls><name>Act</name><actionName>CovW8Action</actionName><actionType>apex</actionType><connector><targetReference>Make</targetReference></connector><inputParameters><name>input</name><value><elementReference>$Record.Name</elementReference></value></inputParameters></actionCalls>
+    <recordCreates><name>Make</name><connector><targetReference>Upd</targetReference></connector><inputAssignments><field>Name</field><value><elementReference>Act</elementReference></value></inputAssignments><inputAssignments><field>Message__c</field><value><elementReference>$Record.Name</elementReference></value></inputAssignments><object>FlowLog__c</object></recordCreates>
+    <recordUpdates><name>Upd</name><inputAssignments><field>Trace__c</field><value><elementReference>Act</elementReference></value></inputAssignments><inputReference>$Record</inputReference></recordUpdates>
+</Flow>

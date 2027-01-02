@@ -97,7 +97,7 @@ public static class CustomSettingRuntime
 
     private static SObject Merge(string apiName, string ownerId, SObject lowest, SObject middle, SObject highest)
     {
-        var merged = Empty(apiName);
+        var merged = Empty(apiName, true);
         Overlay(merged, highest);
         Overlay(merged, middle);
         Overlay(merged, lowest);
@@ -121,7 +121,7 @@ public static class CustomSettingRuntime
             var field = token.getDescribe();
             if (field.isCustom() && field.getType() == DisplayType.BOOLEAN)
             {
-                // Inserting an empty org default applies the declared checkbox default.
+                // Inserting an empty setting applies the declared checkbox default.
                 if (keepDefaults && field.getDefaultValue() is true) continue;
                 record.put(field.getName(), false);
             }

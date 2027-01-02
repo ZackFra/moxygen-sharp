@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>60.0</apiVersion>
+    <label>Cov_W8Wait</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><connector><targetReference>W</targetReference></connector></start>
+    <status>Active</status>
+    <variables><name>gate</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>true</isOutput></variables>
+    <variables><name>o</name><dataType>String</dataType><isCollection>false</isCollection><isInput>true</isInput><isOutput>true</isOutput></variables>
+    <waits><name>W</name><defaultConnector><targetReference>Skip</targetReference></defaultConnector><waitEvents><name>WE</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>gate</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>go</stringValue></rightValue></conditions><connector><targetReference>Done</targetReference></connector><eventType>CoverageCommit__e</eventType><outputParameters><assignToReference>o</assignToReference><name>Message__c</name></outputParameters></waitEvents></waits>
+    <assignments><name>Skip</name><assignmentItems><assignToReference>o</assignToReference><operator>Assign</operator><value><stringValue>skipped</stringValue></value></assignmentItems></assignments>
+    <recordCreates><name>Done</name><inputAssignments><field>Name</field><value><stringValue>w8resumed</stringValue></value></inputAssignments><inputAssignments><field>Message__c</field><value><elementReference>o</elementReference></value></inputAssignments><object>FlowLog__c</object></recordCreates>
+</Flow>

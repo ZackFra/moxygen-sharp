@@ -509,6 +509,7 @@ internal static partial class LanguageCompatSupport
             var helper = fn == "name" ? "Name" : "Ordinal";
             edits.Add((start, 0, $"{Rt}ApexEnumSafe.{helper}("));
             edits.Add((c.Index, c.Length, ")"));
+            if (fn == "name" && Wide8ACompat.SafeChain(m, start, c.Index + c.Length) is var dot and >= 0) edits.Add((dot, 0, "?"));
             floor = c.Index + c.Length;
         }
 

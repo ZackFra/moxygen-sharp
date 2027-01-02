@@ -854,7 +854,7 @@ public static class MoxygenBootstrap
             return;
         }
 
-        foreach (var info in RecordTypeCatalog.AllQueryRows())
+        foreach (var info in RecordTypeCatalog.AllQueryRows().Where(RecordTypeCatalog.Queryable))
         {
             UpsertSetupRecord(RecordTypeCatalog.ToRecord(info));
         }
@@ -1008,6 +1008,7 @@ public static class MoxygenBootstrap
             user.TimeZoneSidKey = DefaultTimeZone.Id;
             user.LocaleSidKey = "en_US";
             user.LanguageLocaleKey = "en_US";
+            Wide8BCompat.StampSetup(user);
             UpsertSetupRecord(user);
         }
         else

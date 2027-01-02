@@ -193,6 +193,14 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - `scripts/literal-audit.py` finds string literals that transpilation altered.
 - Remaining gaps: `Datetime.now()` has whole-second precision, and lookup filters with date criteria are skipped.
 
+## Coverage-16
+
+- `cursor/moxygen-coverage-16-3b68`: flows, events, record metadata, and stricter conversions. Local coverage NUnit: 1,048. 3,059 of 3,072 default tests, 6,314 of 6,562 `wide5` tests, and 5,664 of 5,911 `wide6` tests pass. `blind3` moves to 2,433 of 3,118.
+- After-save flows run in bulk. Process Builder processes, event waits, orchestration background steps, and collection filter and sort processors run. `EventBus.publishWithAccessLevel` counts DML.
+- Saved records get Ids clear of the fake Ids tests use. `AggregateResult` acts as an `SObject`, and custom address fields have country and state picklists.
+- `Math.cbrt`, `Double.valueOf`, unicode regex folding, JSON number parsing, and `FormulaEval` division by zero follow the org. Async jobs from `@TestSetup` run at the end of setup.
+- Remaining gaps: `Datetime.now()` has whole-second precision, and flows lack screens and timed waits.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 80% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

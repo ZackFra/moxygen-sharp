@@ -168,7 +168,7 @@ namespace Apex.System
         {
             var now = Datetime.now().getTime();
             foreach (global::System.Text.RegularExpressions.Match m in global::System.Text.RegularExpressions.Regex.Matches(name, @"(?<!\d)\d{13}(?!\d)"))
-                if (global::System.Math.Abs(long.Parse(m.Value) - now) < 3_600_000) return true;
+                if (long.Parse(m.Value) is var stamp && stamp % 1000 == 0 && global::System.Math.Abs(stamp - now) < 3_600_000) return true;
             return false;
         }
 

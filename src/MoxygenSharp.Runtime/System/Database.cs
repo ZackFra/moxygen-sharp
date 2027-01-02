@@ -39,7 +39,7 @@ public class QueryRows : List<SObject>
 
         foreach (var row in rows)
         {
-            var aggregate = new AggregateResult();
+            var aggregate = new AggregateResult { Complete = row?.CompleteAggregate == true };
             if (row != null)
             {
                 foreach (var field in row.getPopulatedFieldsAsMap())

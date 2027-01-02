@@ -16,14 +16,20 @@ internal static class IterableCasts
 
     private static bool Loose(ITypeSymbol t) => t != null && (t.SpecialType == SpecialType.System_Object || Named(t, "Iterable"));
 
+    // Aggregate results are SObjects in Apex, so tests and casts between the two go through the runtime.
+    private static bool Record(SyntaxNode type) => type.ToString() is "SObject" or "AggregateResult" or "Apex.System.SObject" or "Apex.System.AggregateResult";
+
     public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser)
     {
         var trees = compilation.SyntaxTrees.Where(isUser).ToList();
-        if (!trees.Any(t => t.GetText().ToString().Contains("Iterable<"))) return compilation;
+        var iterable = trees.Any(t => t.GetText().ToString().Contains("Iterable<"));
+        var aggregates = trees.Any(t => t.GetText().ToString() is var s && (s.Contains("AggregateResult") || s.Contains("aggregat", StringComparison.OrdinalIgnoreCase) || s.Contains("GROUP BY", StringComparison.OrdinalIgnoreCase)));
+        if (!iterable && !aggregates) return compilation;
         var edits = new ConcurrentBag<(SyntaxTree Old, SyntaxTree New)>();
         Parallel.ForEach(trees, tree =>
         {
             var text = tree.GetText();
+            if (!iterable && text.ToString() is var raw && !raw.Contains("SObject") && !raw.Contains("AggregateResult") && !raw.Contains(".get(")) return;
             SemanticModel model = null;
             var spans = new List<(int At, int Len, int Order, string Text)>();
             void Wrap(SyntaxNode outer, SyntaxNode inner, string fn)
@@ -35,8 +41,16 @@ internal static class IterableCasts
 
             foreach (var node in tree.GetRoot().DescendantNodes())
             {
+                if (aggregates && node is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "get" } access, ArgumentList.Arguments.Count: 1 } call)
+                {
+                    model ??= compilation.GetSemanticModel(tree);
+                    if (model.GetSymbolInfo(call).Symbol is IMethodSymbol { ContainingType.Name: "SObject" or "AggregateResult" } get && get.Parameters[0].Type.SpecialType == SpecialType.System_String)
+                        spans.Add((access.Name.SpanStart, access.Name.Span.Length, 0, "UserGet"));
+                    continue;
+                }
                 if (node is CastExpressionSyntax cast)
                 {
+                    if (!iterable && !Record(cast.Type)) continue;
                     model ??= compilation.GetSemanticModel(tree);
                     var target = model.GetTypeInfo(cast.Type).Type;
                     if (target is not { IsReferenceType: true } || target.SpecialType is SpecialType.System_Object or SpecialType.System_String
@@ -54,10 +68,12 @@ internal static class IterableCasts
                 }
                 else if (node is BinaryExpressionSyntax b && b.IsKind(SyntaxKind.IsExpression))
                 {
+                    if (!iterable && !Record(b.Right)) continue;
                     model ??= compilation.GetSemanticModel(tree);
                     var target = model.GetTypeInfo(b.Right).Type;
                     if (target is not { IsReferenceType: true } || target.SpecialType != SpecialType.None || target.TypeKind is TypeKind.Error or TypeKind.TypeParameter or TypeKind.Array) continue;
-                    if (!Loose(model.GetTypeInfo(b.Left).Type)) continue;
+                    var left = model.GetTypeInfo(b.Left).Type;
+                    if (!Loose(left) && !(Record(b.Right) && left?.Name is "SObject" or "AggregateResult" && left.Name != target.Name)) continue;
                     if (Named(target, "Iterable"))
                     {
                         if (((INamedTypeSymbol)target).TypeArguments[0].SpecialType == SpecialType.System_Object) Wrap(b, b.Left, "ApexIterable.Is");

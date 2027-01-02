@@ -61,7 +61,7 @@ public static partial class Soql
         var rows = new QueryRows();
         foreach (var aggregate in Database.aggregateQueryWithBinds(soql, binds))
         {
-            var row = new SObject("AggregateResult");
+            var row = new SObject("AggregateResult") { CompleteAggregate = aggregate.Complete };
             foreach (var pair in aggregate.getPopulatedFieldsAsMap()) row.put(pair.Key, pair.Value);
             rows.add(row);
         }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Cov_W8Process</label>
+    <decisions><name>myDecision</name><rules><name>myRule_1</name><conditionLogic>and</conditionLogic><conditions><leftValueReference>myVariable_current.Kind__c</leftValueReference><operator>EqualTo</operator><rightValue><stringValue>w8process</stringValue></rightValue></conditions><connector><targetReference>A1</targetReference></connector></rules></decisions>
+    <formulas><name>Twice</name><dataType>Number</dataType><expression>{!myVariable_current.Amount__c} * 2</expression><scale>18</scale></formulas>
+    <processMetadataValues><name>ObjectType</name><value><stringValue>FlowItem__c</stringValue></value></processMetadataValues>
+    <processMetadataValues><name>ObjectVariable</name><value><elementReference>myVariable_current</elementReference></value></processMetadataValues>
+    <processMetadataValues><name>OldObjectVariable</name><value><elementReference>myVariable_old</elementReference></value></processMetadataValues>
+    <processMetadataValues><name>TriggerType</name><value><stringValue>onAllChanges</stringValue></value></processMetadataValues>
+    <processType>Workflow</processType>
+    <recordUpdates><name>A1</name><connector><targetReference>A2</targetReference></connector><filters><field>Id</field><operator>EqualTo</operator><value><elementReference>myVariable_current.Id</elementReference></value></filters><inputAssignments><field>Amount__c</field><value><numberValue>4.0</numberValue></value></inputAssignments><object>FlowItem__c</object></recordUpdates>
+    <recordUpdates><name>A2</name><filters><field>Id</field><operator>EqualTo</operator><value><elementReference>myVariable_current.Id</elementReference></value></filters><inputAssignments><field>Prior__c</field><value><elementReference>Twice</elementReference></value></inputAssignments><object>FlowItem__c</object></recordUpdates>
+    <startElementReference>myDecision</startElementReference>
+    <variables><name>myVariable_current</name><dataType>SObject</dataType><isInput>true</isInput><isOutput>true</isOutput><objectType>FlowItem__c</objectType></variables>
+    <variables><name>myVariable_old</name><dataType>SObject</dataType><isInput>true</isInput><isOutput>false</isOutput><objectType>FlowItem__c</objectType></variables>
+</Flow>

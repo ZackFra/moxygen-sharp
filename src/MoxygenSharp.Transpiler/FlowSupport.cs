@@ -90,6 +90,7 @@ public static class FlowSupport
             var fileName = Path.GetFileName(file);
             var name = fileName.Substring(0, fileName.LastIndexOf(".flow", StringComparison.OrdinalIgnoreCase));
             name = Regex.Replace(name, @"-\d+$", string.Empty);
+            Wide8ACompat.ActivateVersion(file, fileName, name, root);
             calls.AppendLine("        FlowRuntime.Register(" + Quote(name) + ", " + Quote(root.ToString(SaveOptions.DisableFormatting)) + ");");
             if (seen.Add(name) && Regex.IsMatch(name, @"^[A-Za-z_]\w*$") && name != "Interview")
             {

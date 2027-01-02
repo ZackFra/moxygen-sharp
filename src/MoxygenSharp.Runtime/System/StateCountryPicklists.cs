@@ -4,7 +4,7 @@ namespace Apex.System;
 
 // Opt-in State and Country/Territory picklists, enabled by Address settings
 // metadata or MOXYGEN_STATE_COUNTRY_PICKLISTS=1.
-public static class StateCountryPicklists
+public static partial class StateCountryPicklists
 {
     private sealed class Entry
     {
@@ -95,7 +95,7 @@ public static class StateCountryPicklists
     // 1 for a country code field, 2 for a state code field, else 0.
     internal static int Kind(FieldDef f, out string prefix)
     {
-        prefix = null;
+        if (CustomKind(f, out prefix) is > 0 and var custom) return custom;
         if (table == null || f.Type != DisplayType.PICKLIST || f.Name == null || !f.Name.EndsWith("Code", StringComparison.Ordinal)) return 0;
         var kind = f.Name.EndsWith("CountryCode", StringComparison.Ordinal) ? 1 : f.Name.EndsWith("StateCode", StringComparison.Ordinal) ? 2 : 0;
         if (kind == 0) return 0;
@@ -103,12 +103,12 @@ public static class StateCountryPicklists
         return For(f.ObjectName).Contains(prefix) ? kind : 0;
     }
 
-    internal static List<Schema.PicklistEntry> Values(int kind) => new(kind == 1 ? table.CountryEntries : table.StateEntries);
+    internal static List<Schema.PicklistEntry> Values(int kind) => new(kind == 1 ? Lists.CountryEntries : Lists.StateEntries);
     internal static string DefaultCode => table?.Default?.Code;
 
     internal static List<int> ValidFor(string code)
     {
-        var t = table;
+        var t = Lists;
         var result = new List<int>();
         for (var i = 0; i < t.StateEntries.Length; i++)
             if (Same(t.StateEntries[i].getValue(), code)) result.add(t.StateIndexes[i]);

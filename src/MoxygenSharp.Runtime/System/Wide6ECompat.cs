@@ -131,6 +131,7 @@ namespace Apex.System
         internal static bool Allows(string o, OrgACompat.O flag)
         {
             if (OrgACompat.Object(o) is { } known) return known.Has(flag);
+            if (Wide8CCompat.ReadOnlyObject(o, flag)) return false;
             return !(flag is OrgACompat.O.Createable or OrgACompat.O.Updateable or OrgACompat.O.Deletable && o != null && !o.Contains("__") && o.EndsWith("History", StringComparison.Ordinal));
         }
 

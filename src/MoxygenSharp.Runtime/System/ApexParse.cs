@@ -20,8 +20,8 @@ public static class ApexParse
     public static ApexInteger IntegerOrNull(object value) => ApexBoxing.Unbox(value) is null ? null : Integer(value);
     public static ApexDouble DoubleOrNull(object value) => ApexBoxing.Unbox(value) is null ? null : Double(value);
     public static long Long(object value) => global::Apex.System.Long.valueOf(OrgCCompat.Whole(Strict(Need(value), "long")));
-    public static double Double(string value) => global::Apex.System.Double.valueOf(Need(value));
-    public static double Double(object value) => global::Apex.System.Double.valueOf(value);
+    public static double Double(string value) => Wide8CCompat.ParseDouble(Need(value));
+    public static double Double(object value) => Wide8CCompat.ParseDouble(value);
     public static bool Boolean(object value) => ApexBoxing.Unbox(Need(value)) is var raw && (raw is bool b ? b : string.Equals(Convert.ToString(raw), "true", StringComparison.OrdinalIgnoreCase));
     public static Date Date(string value) => global::Apex.System.Date.valueOf(Need(value));
     public static Date Date(object value) => global::Apex.System.Date.valueOf(value);

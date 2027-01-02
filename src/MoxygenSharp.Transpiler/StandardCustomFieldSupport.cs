@@ -53,6 +53,11 @@ public static partial class CustomObjectSupport
             }
         }
 
+        Wide8BCompat.InferAddressFields(roots, sources, (target, name) =>
+        {
+            var owner = Get(found, target);
+            if (owner.Fields.All(f => !string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))) owner.Fields.Add(new CustomField { Name = name, Type = "Address" });
+        });
         CatalogSchemaSupport.MergeCustom(new Dictionary<string, CustomObject>(StringComparer.OrdinalIgnoreCase), found);
         MirrorPersonFields(found, sources);
         StandardObjects = found.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();

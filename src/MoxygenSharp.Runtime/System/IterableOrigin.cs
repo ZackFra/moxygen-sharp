@@ -17,8 +17,8 @@ public static class IterableOrigin
 
     public static object Of(object value) => any && value != null && Copies.TryGetValue(value, out var source) ? source : value;
 
-    public static bool Is<T>(object value) where T : class => value is T || Of(value) is T;
+    public static bool Is<T>(object value) where T : class => value is T || Of(value) is T || Wide8BCompat.IsRecordView<T>(value);
 
     // A copy that already satisfies the cast keeps working as before.
-    public static T Down<T>(object value) where T : class => value is T same ? same : (T)Of(value);
+    public static T Down<T>(object value) where T : class => value is T same ? same : (T)Wide8BCompat.RecordView<T>(Of(value));
 }

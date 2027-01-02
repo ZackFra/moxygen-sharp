@@ -107,7 +107,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 
         return true;
     }
-    public int hashCode()
+    internal int StableHash()
     {
         var hash = 1;
         foreach (var item in this)
@@ -249,7 +249,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
         if (other is not Set<T> set || set.Count != Count) return false;
         return this.All(set.Contains);
     }
-    public int hashCode()
+    internal int StableHash()
     {
         var hash = 0;
         foreach (var item in this) hash = unchecked(hash + ApexHash.Of(item));
@@ -371,7 +371,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
         return true;
     }
-    public int hashCode()
+    internal int StableHash()
     {
         var hash = 0;
         foreach (var pair in Entries())

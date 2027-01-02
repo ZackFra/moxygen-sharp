@@ -146,6 +146,7 @@ public static partial class EventBusRuntime
         Current = null;
         EventBus.Reset();
         ResetCapture();
+        FlowRuntime.ResetWaits();
     }
 
     internal static void Drop(HashSet<string> uuids) => queue.RemoveAll(p => uuids.Contains(p.Event.get("EventUuid") as string));
@@ -154,8 +155,10 @@ public static partial class EventBusRuntime
     {
         var results = new List<Database.SaveResult>();
         if (events.Count == 0) return results;
-        if (events.Any(e => e != null && !AfterCommit(e.ApiName))) Limits.RecordPublishImmediate();
-        var deferred = events.Count(e => e != null && AfterCommit(e.ApiName));
+        var asDml = countAsDml;
+        countAsDml = false;
+        if (!asDml && events.Any(e => e != null && !AfterCommit(e.ApiName))) Limits.RecordPublishImmediate();
+        var deferred = events.Count(e => e != null && (asDml || AfterCommit(e.ApiName)));
         if (deferred > 0) Limits.recordDml(deferred);
 
         var checks = new FieldConstraints.Batch();
@@ -165,6 +168,7 @@ public static partial class EventBusRuntime
             var copy = source.CopyRecord();
             FieldConstraints.ApplyDefaults(new List<SObject> { copy });
             var errors = checks.Check(copy, null);
+            Wide8ACompat.CheckStandardEvent(copy, errors);
             if (errors.Count > 0)
             {
                 results.add(new Database.SaveResult { success = false, errors = errors });
