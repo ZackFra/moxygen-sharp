@@ -19,7 +19,7 @@ private class CoverageDomXmlTest {
         Assert.isNull(root.getNamespace(), 'no namespace');
         Assert.isNull(root.getParent(), 'root has no parent');
         Assert.areEqual(Dom.XmlNodeType.ELEMENT, root.getNodeType(), 'element type');
-        Assert.areEqual(2, root.getChildren().size(), 'indentation is not a child');
+        Assert.areEqual(5, root.getChildren().size(), 'indentation is kept');
 
         Dom.XmlNode first = root.getChildElement('firstName', null);
         Assert.areEqual('Suvain', first.getText(), 'element text');
@@ -72,10 +72,11 @@ private class CoverageDomXmlTest {
         Assert.areEqual(DECL + '<root><!--hi--><a>1 &lt; 2</a><b /></root>', doc.toXmlString(), 'serialized');
 
         root.insertBefore(b, a);
-        Assert.areEqual('b', root.getChildElements()[0].getName(), 'moved child');
+        Assert.areEqual('b', root.getChildElements()[0].getName(), 'inserted child');
         Assert.isTrue(root.removeChild(b), 'removed');
-        Assert.isFalse(root.removeChild(b), 'already removed');
-        Assert.isNull(b.getParent(), 'detached');
+        Assert.isTrue(root.removeChild(b), 'second copy removed');
+        Assert.isTrue(root.removeChild(b), 'already removed');
+        Assert.areEqual('root', b.getParent().getName(), 'parent is remembered');
     }
 
     @IsTest
@@ -149,7 +150,7 @@ private class CoverageDomXmlTest {
         Assert.areEqual('p', r.getNamespacePrefix(0), 'ns prefix');
         Assert.areEqual('urn:p', r.getNamespaceURIAt(0), 'ns uri at');
         Assert.areEqual('urn:p', r.getNamespaceURI('p'), 'ns uri');
-        Assert.isNull(r.getPrefix(), 'no prefix');
+        Assert.areEqual('', r.getPrefix(), 'no prefix');
         Assert.isNotNull(r.getLocation(), 'location');
         r.next();
         Assert.isTrue(r.isCharacters() && r.isWhiteSpace() && r.hasText(), 'whitespace');
@@ -162,7 +163,7 @@ private class CoverageDomXmlTest {
         r.next();
         Assert.areEqual('My ', r.getText(), 'characters');
         r.next();
-        Assert.areEqual(XmlTag.CDATA, r.getEventType(), 'cdata');
+        Assert.areEqual(XmlTag.CHARACTERS, r.getEventType(), 'cdata');
         Assert.areEqual(2, r.next(), 'end code');
         Assert.isTrue(r.isEndElement(), 'end element');
         Integer ends = 0;

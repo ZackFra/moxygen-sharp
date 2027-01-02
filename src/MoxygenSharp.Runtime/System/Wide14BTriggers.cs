@@ -11,7 +11,7 @@ public static partial class TriggerDispatcher
     {
         var writes = operation is "insert" or "update" or "upsert";
         if (writes) DropOverlong(rows, allOrNone, operation, defer);
-        if (operation == "undelete" || allOrNone && defer == null || !HasApexTrigger(rows.Select(r => r.Record), operation))
+        if (allOrNone && defer == null || !HasApexTrigger(rows.Select(r => r.Record), operation))
         {
             RunGroups(rows, allOrNone, operation, handler);
             return;

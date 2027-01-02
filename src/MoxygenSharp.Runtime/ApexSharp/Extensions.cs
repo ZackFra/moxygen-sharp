@@ -357,9 +357,9 @@ public static class PrimitiveExtensions
 {
     public static decimal setScale(this decimal value, int scale) => setScale(value, scale, RoundingMode.HALF_EVEN);
     public static decimal? setScale(this decimal? value, int scale) => value == null ? null : setScale(value.Value, scale);
-    public static decimal setScale(this decimal value, int scale, RoundingMode mode) => DecimalMath.SetScale(value, scale, mode);
+    public static decimal setScale(this decimal value, int scale, RoundingMode mode) => DecimalMath.SetScale(value, Wide15ADecimal.CheckScale(scale), mode);
     public static decimal? setScale(this decimal? value, int scale, RoundingMode mode) => value == null ? null : setScale(value.Value, scale, mode);
-    public static decimal divide(this decimal value, decimal divisor, int scale) => DecimalMath.Divide(value, divisor, scale, RoundingMode.HALF_EVEN);
+    public static decimal divide(this decimal value, decimal divisor, int scale) => DecimalMath.Divide(value, divisor, Wide15ADecimal.CheckScale(scale), RoundingMode.HALF_EVEN);
     public static decimal? divide(this decimal? value, decimal divisor, int scale) => value == null ? null : divide(value.Value, divisor, scale);
     public static decimal round(this decimal value) => decimal.Round(value, 0, MidpointRounding.ToEven);
     public static decimal? round(this decimal? value) => value == null ? null : round(value.Value);

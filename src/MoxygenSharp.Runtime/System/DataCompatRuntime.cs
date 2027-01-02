@@ -338,7 +338,7 @@ public static partial class DataCompatRuntime
 
     internal static ID AsId(object value)
     {
-        if (value is ID id) return id;
+        if (value is ID id) return id.to15().Length == 0 ? null : id;
         return value is string text && text.Length is 15 or 18 ? ID.valueOf(text) : null;
     }
 

@@ -115,8 +115,8 @@ namespace Apex.ApexSharp.Extensions
 {
     public static class PlatformDecimalExtensions
     {
-        public static decimal divide(this decimal value, decimal divisor, int scale, RoundingMode mode) => DecimalMath.Divide(value, divisor, scale, mode);
-        public static decimal? divide(this decimal? value, decimal divisor, int scale, RoundingMode mode) => value == null ? null : DecimalMath.Divide(value.Value, divisor, scale, mode);
+        public static decimal divide(this decimal value, decimal divisor, int scale, RoundingMode mode) => DecimalMath.Divide(value, divisor, Wide15ADecimal.CheckScale(scale), mode);
+        public static decimal? divide(this decimal? value, decimal divisor, int scale, RoundingMode mode) => value == null ? null : DecimalMath.Divide(value.Value, divisor, Wide15ADecimal.CheckScale(scale), mode);
         public static decimal? round(this decimal? value, RoundingMode mode) => value == null ? null : DecimalMath.SetScale(value.Value, 0, mode);
         public static decimal? pow(this decimal? value, int exponent) => value == null ? null : value.Value.pow(exponent);
         public static double? doubleValue(this decimal? value) => value == null ? null : (double)value.Value;

@@ -91,6 +91,7 @@ public static class ApexExceptions
         {
             if (type == typeof(Cache.OrgCacheException)) return "cache.Org.OrgCacheException";
             if (type == typeof(Cache.SessionCacheException)) return "cache.Session.SessionCacheException";
+            if (type.DeclaringType == typeof(EventBus)) return "eventbus." + type.Name;
             if (type.DeclaringType == typeof(Cache)) return "cache." + type.Name;
             if (type.DeclaringType == typeof(Compression)) return "compression." + type.Name;
             var ns = type.Namespace == "Apex.System" || string.IsNullOrEmpty(type.Namespace) ? "System" : type.Namespace;

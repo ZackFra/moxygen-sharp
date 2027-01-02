@@ -229,7 +229,8 @@ public static class ApexTranspiler
                 className = "Future";
             }
 
-            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            AsyncRuntime.CheckFuture(\"" + className + "\", \"" + name + "\", \"" + Regex.Replace(parameters, @"[""\\\r\n]", " ") + "\");\n            Limits.recordFuture();\n            var __futureJob = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(__futureJob, () => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
+            var callout = Regex.IsMatch(code.Substring(attribute, signature.Index), @"callout\s*=\s*true", RegexOptions.IgnoreCase) ? "true" : "false";
+            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            AsyncRuntime.CheckFuture(\"" + className + "\", \"" + name + "\", \"" + Regex.Replace(parameters, @"[""\\\r\n]", " ") + "\");\n            Limits.recordFuture();\n            var __futureJob = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(__futureJob, () => AsyncRuntime.RunFuture(" + callout + ", () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
             var methodStart = attribute + signature.Index;
             code = code.Substring(0, methodStart) + replacement + code.Substring(closeBrace + 1);
             searchFrom = methodStart + replacement.Length;

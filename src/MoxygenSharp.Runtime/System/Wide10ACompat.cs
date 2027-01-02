@@ -84,7 +84,7 @@ public partial class Map<TKey, TValue> : IDeclaredCollection
 
 public static partial class JSON
 {
-    public static object UserDeserializeUntyped(string json) => Wide10ACompat.MarkTree(deserializeUntyped(json));
+    public static object UserDeserializeUntyped(string json) => Wide10ACompat.MarkTree(ReadUntyped(json));
 }
 
 public static partial class ApexCovariance

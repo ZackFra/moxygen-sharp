@@ -2,7 +2,7 @@ namespace Apex.System;
 
 public static partial class Test
 {
-    public static void setContinuationResponse(string requestLabel, HttpResponse mockResponse) => Continuation.Responses[requestLabel] = mockResponse;
+    public static void setContinuationResponse(string requestLabel, HttpResponse mockResponse) => Continuation.Responses[requestLabel ?? throw new NullPointerException("Null label")] = mockResponse ?? throw new NullPointerException("Null response");
 }
 
 public partial class System

@@ -318,7 +318,7 @@ public static class StubFactory
 {
     public static object Create(global::System.Type type, StubProvider provider)
     {
-        if (type == null) return null;
+        Wide15CCompat.CheckStub(type, provider);
         if (type.IsInterface)
         {
             var proxy = DispatchProxy.Create(type, typeof(StubDispatchProxy));
@@ -337,7 +337,7 @@ public class StubDispatchProxy : DispatchProxy
     public override string ToString()
     {
         var declared = Provider == null ? null : StubType?.GetInterfaces().Prepend(StubType).Select(i => i.GetMethod("toString", global::System.Type.EmptyTypes)).FirstOrDefault(x => x?.ReturnType == typeof(string));
-        return declared == null ? base.ToString() : (string)Invoke(declared, global::System.Array.Empty<object>());
+        return declared == null ? (Provider == null ? base.ToString() : StubType.Name + "__sfdc_ApexStub:[stubProvider=" + Wide5AObject.Text(Provider) + "]") : (string)Invoke(declared, global::System.Array.Empty<object>());
     }
 
     public StubProvider Provider { get; set; }
@@ -352,7 +352,7 @@ public class StubDispatchProxy : DispatchProxy
         foreach (var parameter in targetMethod.GetParameters())
         {
             paramTypes.add(ClassStubs.Describe(parameter.ParameterType));
-            paramNames.add(parameter.Name);
+            paramNames.add("unnamed__" + parameter.Position);
         }
 
         if (args != null)
@@ -361,7 +361,7 @@ public class StubDispatchProxy : DispatchProxy
         }
 
         var result = Provider.handleMethodCall(this, targetMethod.Name, ClassStubs.Describe(targetMethod.ReturnType), paramTypes, paramNames, paramValues);
-        return ClassStubs.Convert(result, targetMethod.ReturnType);
+        return Wide15CCompat.StubResult(result, targetMethod.ReturnType);
     }
 }
 
@@ -375,6 +375,7 @@ public class Continuation
     private readonly Map<string, HttpRequest> requests = new();
     public string addHttpRequest(HttpRequest request)
     {
+        if (request == null) throw new NullPointerException("Argument cannot be null.");
         var label = "Continuation-" + (++issued);
         requests.put(label, request);
         return label;
@@ -382,7 +383,7 @@ public class Continuation
     private static int issued;
     internal static void ResetLabels() { issued = 0; Responses.Clear(); }
     public override string ToString() => "Continuation:[ContinuationMethod: " + (continuationMethod ?? "null") + ", Timeout: " + timeout + "]";
-    public Map<string, HttpRequest> getRequests() => requests;
+    public Map<string, HttpRequest> getRequests() => requests.clone();
     public static HttpResponse getResponse(string label) => label != null && Responses.TryGetValue(label, out var r) ? r : null;
 }
 

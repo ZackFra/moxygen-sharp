@@ -141,6 +141,7 @@ public static partial class JSON
         public int Start, End, Key = -1;
         public G.Dictionary<string, Src> Members;
         public G.List<Src> Items;
+        public G.List<Src> Order;
     }
 
     private sealed class Reading
@@ -158,7 +159,7 @@ public static partial class JSON
     {
         var outer = reading;
         reading = new Reading { Text = json };
-        try { return Deserialize(json, apexType, strict); }
+        try { return ReadTyped(json, apexType, strict); }
         finally { reading = outer; }
     }
 
@@ -224,6 +225,7 @@ public static partial class JSON
         if (s[i] == '{')
         {
             n.Members = new();
+            n.Order = new();
             var map = value as Map<string, object>;
             if (map != null) reading.Nodes[map] = n;
             i++; Ws(s, ref i);
@@ -235,6 +237,7 @@ public static partial class JSON
                 var child = Scan(s, ref i, map?.get(key), depth + 1);
                 child.Key = keyAt;
                 n.Members[key] = child;
+                n.Order.Add(child);
                 Ws(s, ref i);
                 if (s[i] == ',') { i++; Ws(s, ref i); }
             }
@@ -310,6 +313,7 @@ public static partial class JSON
         try
         {
             var node = reading.At?.Members != null && reading.At.Members.TryGetValue(key, out var c) ? c : null;
+            if (node != null && reading.At.Order.IndexOf(node) is var k and > 0) reading.At = new Src { Start = reading.At.Order[k - 1].End - 1 };
             return Checked(value, node, target, strict, () => Element(value, target, strict));
         }
         finally { reading.At = outer; }
@@ -318,10 +322,15 @@ public static partial class JSON
     private static object EntryKey(object map, string key, ClrType target, bool strict)
     {
         if (reading == null || reading.Inside == 0) return KeyElement(key, target, strict);
+        if (key.Length == 0 && target == typeof(ID)) return ID.FromJson(key);
         try { return KeyElement(key, target, strict); }
+        catch (JSONException e) when (e.Message.Contains(" does not have an enum value ") && !e.Message.EndsWith("]"))
+        {
+            throw new JSONException(e.Message + " at" + Where(NodeOf(map)?.Members is { } m && m.TryGetValue(key, out var c) ? c.Key : 0), e);
+        }
         catch (JSONException e) when (e.Message.EndsWith(OldPlace, StringComparison.Ordinal))
         {
-            var at = NodeOf(map)?.Members is { } m && m.TryGetValue(key, out var c) ? c.Key : 0;
+            var at = KeyAt(map, key);
             throw new JSONException(e.Message[..^OldPlace.Length] + " at" + Where(at), e);
         }
     }
@@ -400,13 +409,18 @@ public static partial class JSON
         {
             if (t == typeof(decimal) && text.Any(char.IsWhiteSpace))
                 throw new JSONException("Character " + text.First(char.IsWhiteSpace) + " is neither a decimal digit number, decimal point, nor \"e\" notation exponential mark." + Here());
-            try { return value is bool ? Out(Wide10CCompat.JsonScalar(text, t)) : convert(); }
+            if (t == typeof(double) && text.Length == 0) throw new JSONException("empty String" + Here());
+            try
+            {
+                if (t == typeof(decimal) && Wide15ADecimal.ShiftIn(text) > 0) return Out(Wide15ADecimal.Carry(text, ConvertValue(value, t, strict)));
+                return value is bool ? Out(Wide10CCompat.JsonScalar(text, t)) : convert();
+            }
             catch (JSONException e) when (e.Message.EndsWith(OldPlace, StringComparison.Ordinal))
             { throw new JSONException(e.Message[..^OldPlace.Length] + Here(), e); }
         }
         if (t == typeof(ID))
         {
-            try { return ID.valueOf(text); }
+            try { return IdOf(text); }
             catch (StringException e) { throw new JSONException("bad id " + text + After(node), e); }
         }
         if (t == typeof(Blob)) return Decode(text);
@@ -425,6 +439,7 @@ public static partial class JSON
             throw new JSONException($"Cannot parse \"{text}\": Value {dom} for dayOfMonth must be in the range" + Where((reading.At?.Start ?? 0) + 1));
         if (t == typeof(Date)) return year >= 1 && dom >= 1 && dom <= DateTime.DaysInMonth(year is >= 1 and <= 9999 ? year : 2000, month) ? Date.newInstance(year, month, dom) : convert();
         if (rest.Length == 0 && year is >= 1 and <= 9999) return Datetime.newInstanceGmt(year, month, dom, 0, 0, 0);
+        CheckClock(text, rest);
         try { return convert(); }
         catch (JSONException e) { throw new JSONException($"Cannot parse \"{text}\"" + Here(), e); }
     }

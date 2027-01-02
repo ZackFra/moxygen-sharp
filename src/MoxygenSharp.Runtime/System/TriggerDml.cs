@@ -24,6 +24,7 @@ public static partial class TriggerDispatcher
     private static List<T> ExecuteCore<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new()
     {
         if (records == null) return handler(records, allOrNone);
+        FormulaRuntime.ForgetRecalculated(records);
         if (operation != "insert") CheckDuplicateIds(records);
         CheckSelfReference(records, operation);
 
@@ -255,7 +256,7 @@ public static partial class TriggerDispatcher
             throw DmlFailure(operation, rows[0].Index, ErrorId(rows[0]), new Database.Error
             {
                 statusCode = StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY,
-                message = matches[0].Name + ": maximum trigger depth exceeded"
+                message = DepthMessage(matches[0].Name)
             });
         }
 
@@ -315,7 +316,7 @@ public static partial class TriggerDispatcher
             foreach (var match in matches)
             {
                 try { SharingRuntime.InTrigger(match.Body); }
-                catch (global::System.Exception error) when ((error is FinalException || Wide10MCompat.Modified(error) || ApexExceptions.Matches<Exception>(error)) && error is not (LimitException or AssertException))
+                catch (global::System.Exception error) when ((error is FinalException || Wide10MCompat.Modified(error) || ApexExceptions.Matches<Exception>(error)) && error is not (LimitException or AssertException) && !PassesThrough(error))
                 {
                     var apex = ApexExceptions.Map(error);
                     var failure = new Database.Error

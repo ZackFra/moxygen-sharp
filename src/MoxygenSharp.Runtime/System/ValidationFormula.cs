@@ -18,7 +18,7 @@ public static partial class FormulaRuntime
     internal static FormulaDefinition CompileValidation(string objectName, string ruleName, string condition)
     {
         var formula = NormalizeFormula(condition, objectName);
-        var inputTypes = BuildInputTypes(objectName, formula);
+        var inputTypes = ValidationInputTypes(objectName, formula);
         var compiled = !string.IsNullOrWhiteSpace(formula) && SformulaHost.TryCompileValidation(formula, inputTypes, out var fields)
             ? fields
             : null;

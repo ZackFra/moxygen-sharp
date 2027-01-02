@@ -197,16 +197,6 @@ namespace Apex.System
         }
 
         public static T Downcast<T>(SObject record) where T : SObject => (T)record;
-
-        // The org accepts an already prefixed attribute name such as xsi:type.
-        internal static string AttributeName(string prefix, string name)
-        {
-            var cut = name?.IndexOf(':') ?? -1;
-            if (cut <= 0 || !string.IsNullOrEmpty(prefix)) return ApexXml.Name(name, "attribute name");
-            ApexXml.Name(name[..cut], "attribute name");
-            ApexXml.Name(name[(cut + 1)..], "attribute name");
-            return name;
-        }
     }
 
     public partial class Schema

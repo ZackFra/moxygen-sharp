@@ -7,15 +7,12 @@ public static partial class EventBus
     internal static void Reset() => Callbacks.Clear();
 
     public static Database.SaveResult publish(SObject eventRecord, object callback) =>
-        callback == null ? publish(eventRecord) : publish(new List<SObject> { eventRecord ?? throw new NullPointerException("Argument cannot be null.") }, callback).get(0);
+        publish(new List<SObject> { EventBusRuntime.Given(eventRecord) }, callback).get(0);
 
     public static List<Database.SaveResult> publish(List<SObject> eventRecords, object callback)
     {
-        if (callback == null) return publish(eventRecords);
-        if (callback is not (EventPublishSuccessCallback or EventPublishFailureCallback))
-            throw new IllegalArgumentException("Callback must implement EventBus.EventPublishSuccessCallback or EventBus.EventPublishFailureCallback.");
-        eventRecords ??= new List<SObject>();
-        var results = EventBusRuntime.Publish(eventRecords, false);
+        if (callback is not (EventPublishSuccessCallback or EventPublishFailureCallback)) throw CallbackRefused();
+        var results = PublishWithCallback(EventBusRuntime.Given(eventRecords));
         var uuids = new global::System.Collections.Generic.List<string>();
         for (var i = 0; i < results.Count; i++)
         {
@@ -43,8 +40,11 @@ public static partial class EventBus
         foreach (var (ids, callback) in batch)
         {
             var uuids = new List<string>(ids);
-            if (fail) (callback as EventPublishFailureCallback)?.onFailure(new PublishedFailure(uuids));
-            else (callback as EventPublishSuccessCallback)?.onSuccess(new PublishedSuccess(uuids));
+            using (SecurityRuntime.RunAsAutomatedProcess())
+            {
+                if (fail) (callback as EventPublishFailureCallback)?.onFailure(new PublishedFailure(uuids));
+                else (callback as EventPublishSuccessCallback)?.onSuccess(new PublishedSuccess(uuids));
+            }
         }
     }
 
@@ -53,7 +53,7 @@ public static partial class EventBus
     public class TestEventBroker
     {
         public void deliver() => EventBusRuntime.Deliver();
-        public void fail() => RunCallbacks(true);
+        public void fail() => DropAll();
     }
 
     public interface EventPublishSuccessCallback { void onSuccess(SuccessResult result); }

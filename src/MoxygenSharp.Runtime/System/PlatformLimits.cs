@@ -137,8 +137,9 @@ public static partial class Limits
     {
         try
         {
+            AsyncRuntime.OrderForTest();
             AsyncRuntime.Drain();
-            EventBusRuntime.DeliverAll();
+            EventBusRuntime.DeliverForTest();
         }
         finally
         {

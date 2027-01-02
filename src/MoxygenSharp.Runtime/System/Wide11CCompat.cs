@@ -25,8 +25,6 @@ internal static class Wide11CCompat
             object value;
             try { value = FieldDefaults.Evaluate(field, row); }
             catch (global::System.Exception) { continue; }
-            // A literal percent default is read as a fraction.
-            if (value is decimal fraction && field.getType() == DisplayType.PERCENT && field.ComputedDefault() == null) value = fraction * 100;
             if (value != null) row.put(field.getName(), value);
         }
     }

@@ -255,25 +255,23 @@ public static partial class Crypto
         if (ec) throw new SecurityException("Unrecognized crypto algorithm: " + algorithmName);
         if (node == null) throw new NullPointerException("Argument cannot be null.");
         var cert = Certificate(certDevName, false);
-        var element = node.RawElement;
-        var doc = element.OwnerDocument;
         var idValue = string.IsNullOrEmpty(idAttributeName) ? null : node.getAttribute(idAttributeName, null);
         const string dsig = "http://www.w3.org/2000/09/xmldsig#";
         var bits = hash.Name.Substring(3);
         var sigAlg = bits == "1" ? dsig + "rsa-sha1" : "http://www.w3.org/2001/04/xmldsig-more#rsa-sha" + bits;
         var digAlg = bits == "1" ? dsig + "sha1" : bits == "384" ? "http://www.w3.org/2001/04/xmldsig-more#sha384" : "http://www.w3.org/2001/04/xmlenc#sha" + bits;
-        var content = Encoding.UTF8.GetBytes(element.OuterXml);
+        var content = Encoding.UTF8.GetBytes(node.Serialize());
         var digest = Convert.ToBase64String(bits switch { "1" => SHA1.HashData(content), "256" => SHA256.HashData(content), "384" => SHA384.HashData(content), _ => SHA512.HashData(content) });
         var info = "<SignedInfo xmlns=\"" + dsig + "\"><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#\"></CanonicalizationMethod>" +
             "<SignatureMethod Algorithm=\"" + sigAlg + "\"></SignatureMethod><Reference URI=\"" + (idValue == null ? "" : "#" + global::System.Security.SecurityElement.Escape(idValue)) + "\">" +
             "<Transforms><Transform Algorithm=\"" + dsig + "enveloped-signature\"></Transform></Transforms><DigestMethod Algorithm=\"" + digAlg + "\"></DigestMethod>" +
             "<DigestValue>" + digest + "</DigestValue></Reference></SignedInfo>";
         var value = Convert.ToBase64String(cert.Rsa.SignData(Encoding.UTF8.GetBytes(info), hash, RSASignaturePadding.Pkcs1));
-        var holder = new global::System.Xml.XmlDocument();
-        holder.LoadXml("<Signature xmlns=\"" + dsig + "\">" + info + "<SignatureValue>" + value + "</SignatureValue></Signature>");
-        var imported = doc.ImportNode(holder.DocumentElement, true);
-        element.InsertBefore(imported, refChild?.RawElement);
-        return imported.OuterXml;
+        var signature = "<Signature xmlns=\"" + dsig + "\">" + info + "<SignatureValue>" + value + "</SignatureValue></Signature>";
+        var holder = new Dom.Document();
+        holder.load(signature);
+        node.insertBefore(holder.getRootElement(), refChild);
+        return signature;
     }
 }
 

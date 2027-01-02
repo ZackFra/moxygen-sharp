@@ -62,7 +62,7 @@ public static partial class FormulaRuntime
             return record.GetStoredField(fieldName);
         }
 
-        if (record.isSet(fieldName) && MissingReferencedInputs(record, definition))
+        if (KeepsRecalculated(record, fieldName) || record.isSet(fieldName) && MissingReferencedInputs(record, definition))
         {
             return record.GetStoredField(fieldName);
         }
@@ -188,7 +188,7 @@ public static partial class FormulaRuntime
         try
         {
             var request = BuildRequest(record, definition);
-            if (SformulaHost.Strict && !definition.FieldName.StartsWith("formulaEval:", StringComparison.Ordinal)) ((Dictionary<string, object>)request)["strict"] = false;
+            if (SformulaHost.Strict && !(SformulaHost.Recalculating && definition.IsField) && !definition.FieldName.StartsWith("formulaEval:", StringComparison.Ordinal)) ((Dictionary<string, object>)request)["strict"] = false;
             if (!SformulaHost.TryEvaluate(request, out var raw))
             {
                 return FormulaEvaluation.Unsupported;
@@ -251,7 +251,7 @@ public static partial class FormulaRuntime
         }
 
         var formula = NormalizeFormula(describe.getCalculatedFormula(), objectName);
-        var inputTypes = BuildInputTypes(objectName, formula);
+        var inputTypes = FieldInputTypes(objectName, formula, describe.isFormulaTreatNullNumberAsZero());
         var compiled = SformulaHost.TryCompile(formula, inputTypes, describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.InternalScale), out var fields);
         var definition = new FormulaDefinition
         {
@@ -634,6 +634,7 @@ public static partial class FormulaRuntime
 
             if (related == null)
             {
+                if (AddMissingParentFormula(currentContext, currentRecord, relationshipName, parts, index)) return;
                 var missingName = CanonicalTypeName(parts[index]) ?? relationshipName;
                 if (!currentContext.ContainsKey(missingName))
                 {
@@ -805,6 +806,7 @@ public static partial class FormulaRuntime
         }
 
         formula = Wide9BCompat.ActivityFormula(formula, objectName);
+        formula = Wide15BRewrite(formula, objectName);
         var output = new global::System.Text.StringBuilder(formula.Length);
         var index = 0;
         var pathObject = objectName;
@@ -2348,6 +2350,7 @@ public static partial class FormulaRuntime
             number = global::System.Math.Round(number, definition.Scale, global::System.MidpointRounding.AwayFromZero);
             if (definition.IsField) number = Wide9CCompat.FormulaScale(number, definition.Scale);
         }
+        else number = WholeNumber(number, definition);
 
         return number;
     }
@@ -2477,6 +2480,7 @@ internal static partial class SformulaHost
         {
             var payload = EvaluationPayload(request, out var resultKey);
             payload = WithClock(request, payload, ref resultKey);
+            payload = WithZone(request, payload, ref resultKey);
             if (resultKey != null && Results.TryGetValue(resultKey, out var cached))
             {
                 value = cached.Value;
@@ -2598,11 +2602,12 @@ internal static partial class SformulaHost
         bundle = bundle.Replace("var argument = traverseExpression(arg, typeDict, blankAsZero);",
             "var argument = traverseExpression(arg, typeDict, callee.name === 'ISBLANK' || callee.name === 'ISNULL' ? false : blankAsZero);");
         created.Execute("var moxygenSformulaInternals = null;");
-        created.Execute(PatchLazyCalls(bundle));
+        created.Execute(PatchWide15B(PatchLazyCalls(bundle)));
         created.Execute(ValidationAdapter);
         created.Execute(Wide4CAdapter);
         created.Execute(Wide8CAdapter);
         created.Execute(Wide12CAdapter);
+        RegisterWide15B(created);
         created.Execute(@"
 function moxygenOptions(req) {
   var options = {

@@ -34,7 +34,10 @@ public static partial class WebServiceCallout
 {
     public static void invoke(object stub, object request, Map<string, object> response, List<string> infoArray)
     {
-        var mock = Test.SoapMock ?? throw new CalloutException("Methods defined as TestMethod do not support Web service callouts");
+        var mock = Test.SoapMock;
+        Wide15CCompat.CheckCallout(mock);
+        CalloutGuard.Check();
+        Limits.recordCallout();
         string At(int i) => infoArray != null && i < infoArray.size() ? infoArray.get(i) : null;
         mock.doInvoke(stub, request, response, At(0), At(1), At(3), At(4), At(5), At(6));
     }

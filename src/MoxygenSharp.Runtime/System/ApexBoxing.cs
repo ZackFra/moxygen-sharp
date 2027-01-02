@@ -105,7 +105,7 @@ public static partial class ApexBoxing
         {
             if (target == typeof(ApexInteger)) return new ApexInteger(Convert.ToInt32(o));
             if (target == typeof(ApexLong)) return new ApexLong(Convert.ToInt64(o));
-            if (target == typeof(ApexDecimal)) return new ApexDecimal(o is double dbl ? DoubleDecimal.From(dbl) : Convert.ToDecimal(o));
+            if (target == typeof(ApexDecimal)) return Wide15ADecimal.Make(o is double dbl ? DoubleDecimal.From(dbl) : Convert.ToDecimal(o), Wide15ADecimal.ShiftOf(o));
             if (target == typeof(ApexDouble)) return new ApexDouble(Convert.ToDouble(o));
             if (target == typeof(ApexBoolean)) return new ApexBoolean(Convert.ToBoolean(o));
         }
@@ -742,11 +742,11 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static long operator >>>(ApexLong a, int b) => V(a) >>> b;
 }
 
-public sealed class ApexDecimal : ApexValue, IEquatable<ApexDecimal>, IComparable<ApexDecimal>, IComparable
+public sealed partial class ApexDecimal : ApexValue, IEquatable<ApexDecimal>, IComparable<ApexDecimal>, IComparable
 {
     internal readonly decimal v;
     internal ApexDecimal(decimal value) { v = value; }
-    internal override object Raw => v;
+    internal override object Raw => Boxed();
     internal static decimal V(ApexDecimal x) => x is null ? throw ApexBoxing.Npe() : x.v;
     public static implicit operator ApexDecimal(decimal x) => new ApexDecimal(x);
     public static implicit operator ApexDecimal(decimal? x) => x.HasValue ? new ApexDecimal(x.Value) : null;
@@ -754,12 +754,12 @@ public sealed class ApexDecimal : ApexValue, IEquatable<ApexDecimal>, IComparabl
     public static implicit operator decimal?(ApexDecimal x) => x is null ? null : x.v;
     public static bool operator ==(ApexDecimal a, ApexDecimal b) => a is null || b is null ? a is null && b is null : a.v == b.v;
     public static bool operator !=(ApexDecimal a, ApexDecimal b) => !(a == b);
-    public static string operator +(string a, ApexDecimal b) => a + (b is null ? "null" : DoubleDecimal.Text(b.v));
-    public static string operator +(ApexDecimal a, string b) => (a is null ? "null" : DoubleDecimal.Text(a.v)) + b;
+    public static string operator +(string a, ApexDecimal b) => a + (b is null ? "null" : b.ToString());
+    public static string operator +(ApexDecimal a, string b) => (a is null ? "null" : a.ToString()) + b;
     public bool Equals(ApexDecimal o) => this == o;
     public override bool Equals(object o) => o is ApexDecimal x ? this == x : o != null && v.Equals(ApexBoxing.Unbox(o));
     public override int GetHashCode() => v.GetHashCode();
-    public override string ToString() => v.ToString();
+    public override string ToString() => Shift > 0 ? Wide15ADecimal.Text(v, Shift) : DoubleDecimal.Text(v);
     public int CompareTo(ApexDecimal o) => o is null ? 1 : v.CompareTo(o.v);
     public int CompareTo(object o) => o is null ? 1 : v.CompareTo((decimal)ApexBoxing.Unbox(o));
     public static implicit operator ApexDecimal(ApexInteger x) => x is null ? null : new ApexDecimal((decimal)(x.v));
@@ -1314,7 +1314,7 @@ public static partial class ApexValueExtensions
     public static decimal setScale(this ApexDecimal value, int scale) => P.setScale(ApexDecimal.V(value), scale);
     public static decimal setScale(this ApexDecimal value, int scale, RoundingMode mode) => P.setScale(ApexDecimal.V(value), scale, mode);
     public static decimal divide(this ApexDecimal value, decimal divisor, int scale) => P.divide(ApexDecimal.V(value), divisor, scale);
-    public static decimal divide(this ApexDecimal value, decimal divisor, int scale, RoundingMode mode) => DecimalMath.Divide(ApexDecimal.V(value), divisor, scale, mode);
+    public static decimal divide(this ApexDecimal value, decimal divisor, int scale, RoundingMode mode) => DecimalMath.Divide(ApexDecimal.V(value), divisor, Wide15ADecimal.CheckScale(scale), mode);
     public static decimal round(this ApexDecimal value) => P.round(ApexDecimal.V(value));
     public static decimal round(this ApexDecimal value, RoundingMode mode) => P.round(ApexDecimal.V(value), mode);
     public static int intValue(this ApexDecimal value) => P.intValue(ApexDecimal.V(value));
@@ -1335,8 +1335,8 @@ public static partial class ApexValueExtensions
     public static double doubleValue(this ApexLong value) => P.doubleValue(ApexLong.V(value));
     public static decimal abs(this ApexDecimal value) => P.abs(ApexDecimal.V(value));
     public static decimal pow(this ApexDecimal value, int exponent) => P.pow(ApexDecimal.V(value), exponent);
-    public static int scale(this ApexDecimal value) => P.scale(ApexDecimal.V(value));
-    public static int precision(this ApexDecimal value) => P.precision(ApexDecimal.V(value));
+    public static int scale(this ApexDecimal value) => Wide15ADecimal.Scale(value);
+    public static int precision(this ApexDecimal value) => Wide15ADecimal.Precision(value);
     public static decimal stripTrailingZeros(this ApexDecimal value) => P.stripTrailingZeros(ApexDecimal.V(value));
     public static string toString(this ApexInteger value) => ApexInteger.V(value).ToString();
     public static int hashCode(this ApexInteger value) => ApexHash.Of(ApexInteger.V(value));
@@ -1344,7 +1344,7 @@ public static partial class ApexValueExtensions
     public static string toString(this ApexLong value) => ApexLong.V(value).ToString();
     public static int hashCode(this ApexLong value) => ApexHash.Of(ApexLong.V(value));
     public static bool equals(this ApexLong value, object other) => ApexLong.V(value).Equals(ApexBoxing.Unbox(other));
-    public static string toString(this ApexDecimal value) => DoubleDecimal.Text(ApexDecimal.V(value));
+    public static string toString(this ApexDecimal value) { ApexDecimal.V(value); return value.ToString(); }
     public static int hashCode(this ApexDecimal value) => ApexHash.Of(ApexDecimal.V(value));
     public static bool equals(this ApexDecimal value, object other) => ApexDecimal.V(value).Equals(ApexBoxing.Unbox(other));
     public static string toString(this ApexDouble value) => DoubleFormat.Text(ApexDouble.V(value));

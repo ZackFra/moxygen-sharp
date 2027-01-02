@@ -193,6 +193,11 @@ internal static partial class FieldConstraints
                         errors.add(Error(StatusCode.INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST, field.getLabel() + ": bad value for restricted picklist field: " + invalid, name));
                         continue;
                     }
+                    if (UnavailableChoice(record, prior, field, choices) is { } unavailable)
+                    {
+                        errors.add(unavailable);
+                        continue;
+                    }
                 }
 
                 if (meta.Unique)

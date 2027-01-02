@@ -867,6 +867,7 @@ public partial class Database
         Wide12CCompat.CheckBatch(scope);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
         Limits.recordQueueable();
+        AsyncRuntime.HoldOverflow(jobId);
         if (Wide12CCompat.HoldsBatch) return jobId;
         batch = JobCopy.Of(batch);
         AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));

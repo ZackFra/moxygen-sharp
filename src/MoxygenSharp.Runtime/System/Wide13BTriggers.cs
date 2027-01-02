@@ -177,6 +177,7 @@ public static partial class TriggerDispatcher
                 lines.Add($"Trigger.{trigger.Name}: line {m.Groups[1].Value}, column 1");
                 return "\n\n" + string.Join("\n", lines);
             }
+            if (IsOtherTrigger(line)) break;
             lines.Add(line.Substring(0, m.Index) + $": line {m.Groups[1].Value}, column 1");
         }
         lines.Add($"Trigger.{trigger.Name}: line 1, column 1");

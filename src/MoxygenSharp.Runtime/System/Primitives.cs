@@ -300,14 +300,7 @@ public static partial class Test
     public static object createStub(Type type, StubProvider provider) => StubFactory.Create(type?.clr(), provider);
     public static object createStub(global::System.Type type, StubProvider provider) => StubFactory.Create(type, provider);
     public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
-    public static void setMock(global::System.Type interfaceType, object mock)
-    {
-        if (mock is WebServiceMock soap) SoapMock = soap;
-        if (mock is HttpCalloutMock callout)
-        {
-            CalloutMock = callout;
-        }
-    }
+    public static void setMock(global::System.Type interfaceType, object mock) => Wide15CCompat.SetMock(interfaceType, mock);
 
     public static void testInstall(InstallHandler handler, Version version) => testInstall(handler, version, false);
     public static void testInstall(InstallHandler handler, Version version, bool isPush)

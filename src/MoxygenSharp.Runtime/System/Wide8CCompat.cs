@@ -265,6 +265,7 @@ namespace Apex.System
         // Fields the platform derives cannot be assigned through put.
         private void CheckEditable(string name)
         {
+            if (EventBusRuntime.IsEvent(ApiName) && string.Equals(name, "EventUuid", StringComparison.OrdinalIgnoreCase)) throw new SObjectException("Field EventUuid is not editable");
             if (name == null || !StrictObject(ApiName)) return;
             if (!DerivedFields.Contains(name) && !DerivedFields.Contains(ApiName + "." + name)) return;
             if (OrgACompat.Find(ApiName, name) is { } f && !f.Has(OrgACompat.F.Createable) && !f.Has(OrgACompat.F.Updateable))

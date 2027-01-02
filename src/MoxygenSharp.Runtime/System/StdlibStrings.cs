@@ -59,6 +59,7 @@ public static partial class String
         null => "",
         bool b => b ? "true" : "false",
         double d => DoubleFormat.Text(d),
+        decimal m => Wide15ADecimal.TextOf(v) ?? DoubleDecimal.Text(m),
         var o => Convert.ToString(o, CultureInfo.InvariantCulture)
     };
     public static string valueOfGmt(object value) => value is Datetime dt ? dt.GmtText() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
@@ -259,6 +260,7 @@ public static class ApexStdlib
     {
         left = ApexBoxing.Unbox(left);
         right = ApexBoxing.Unbox(right);
+        if (left is ID || right is ID) ID.CheckCompared(left, right);
         if (left is not IApexCollection) left = IterableOrigin.Of(left);
         if (right is not IApexCollection) right = IterableOrigin.Of(right);
         if (left != null && right != null && !ReferenceEquals(left, right) && left is not string && !left.GetType().IsValueType &&

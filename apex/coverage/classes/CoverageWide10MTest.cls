@@ -46,7 +46,7 @@ private class CoverageWide10MTest {
         Assert.areEqual('Unexpected character (\'2\' (code 50)): was expecting comma to separate ARRAY entries at [line:1, column:5]', error(4));
         Assert.areEqual('Malformed JSON: Expected \'{\' at the beginning of object', error(5));
         Assert.isTrue(error(6).startsWith('Invalid regex: Unclosed group near index 1'));
-        Assert.areEqual('The type CoverageWide10MTest.Color does not have an enum value BLUE', error(7));
+        Assert.areEqual('The type CoverageWide10MTest.Color does not have an enum value BLUE at [line:1, column:2]', error(7));
         Assert.areEqual(Color.GREEN, ((List<Color>) JSON.deserialize('["GREEN"]', List<Color>.class))[0]);
         Assert.areEqual('Script-thrown exception', new DmlException(new TypeException('c')).getMessage());
         MyException m = new MyException(new TypeException('c'));

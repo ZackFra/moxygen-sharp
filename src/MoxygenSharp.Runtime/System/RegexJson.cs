@@ -887,12 +887,14 @@ public static partial class JSON
         }
         catch (global::System.Exception ex)
         {
+            if (ex is JsonException && Wide15AJsonEnd.Scan(json) is { CutNumber: true } cutNumber) throw new JSONException(cutNumber.Message, ex);
             if (ex is JsonException && JsonLeadingValue.TryRead(json, out var leading))
             {
                 using var first = JsonDocument.Parse(leading);
                 return FromElement(first.RootElement);
             }
             if (ex is JsonException && json != null && string.IsNullOrWhiteSpace(json)) throw new JSONException("no content to map to Object due to end of input", ex);
+            if (ex is JsonException && Wide15AJsonEnd.Scan(json) is { } cut) throw new JSONException(cut.Message, ex);
             if (ex is JsonException && Wide10MCompat.JsonError(json) is { } malformed) throw new JSONException(malformed, ex);
             if (ex is JsonException && JsonEndOfInput.Describe(json) is { } truncated) throw new JSONException(truncated, ex);
             throw new JSONException(ex.Message, ex);
@@ -926,6 +928,7 @@ public static partial class JSON
         var target = apexType.clr();
         if (TopLevel(untyped, apexType, target)) return null;
         BeginRead(untyped, target);
+        if (ReadRoot(untyped, target, strict, out var root)) return root;
         if (target != null && target.IsGenericType && untyped != null)
         {
             var generic = target.GetGenericTypeDefinition();
@@ -1250,6 +1253,7 @@ public static partial class JSON
                 continue;
             }
 
+            if (Wide15ADecimal.ShiftOf(value) > 0) value = (decimal)value;
             sobj.put(key, UserField(sobj, key, value));
         }
     }
@@ -1312,6 +1316,7 @@ public static partial class JSON
         switch (value)
         {
             case null: return null;
+            case ApexDecimal or decimal when apexOrder: return Wide15ANumber.Of(value);
             case ApexValue wrapped: return wrapped.Raw;
             case SObject sobj:
                 var dict = new Dictionary<string, object>(sobj.FlatFields.Count + 1);
@@ -1515,7 +1520,7 @@ public static partial class JSON
             case JsonValueKind.Number:
                 if (element.TryGetInt32(out var i)) return i;
                 if (element.TryGetInt64(out var l)) return l;
-                return element.GetDecimal();
+                return keepExponents ? Wide15ADecimal.JsonNumber(element) : element.GetDecimal();
             case JsonValueKind.True: return true;
             case JsonValueKind.False: return false;
             default: return null;
@@ -1644,7 +1649,7 @@ public class JSONGenerator
             case long l: writeNumber(l); break;
             case short s: writeNumber(s); break;
             case byte b: writeNumber(b); break;
-            case decimal d: writeNumber(d); break;
+            case decimal d: WriteRaw(Wide15ADecimal.TextOf(value) ?? DoubleDecimal.Text(d)); break;
             case double db: writeNumber(db); break;
             case float f: writeNumber((double)f); break;
             default:
@@ -1763,6 +1768,7 @@ public class JSONGenerator
             case bool b:
                 writeBoolean(b);
                 return;
+            case Wide15ANumber n: WriteRaw(n.ToString()); return;
             case int or long or short or byte or decimal or double or float:
                 writeNumber(value);
                 return;

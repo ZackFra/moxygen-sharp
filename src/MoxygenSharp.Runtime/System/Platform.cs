@@ -19,7 +19,7 @@ public static partial class Limits
     public static int getHeapSize() => 0;
     public static int getLimitHeapSize() => IsAsync ? 12000000 : 10000000;
     public static int getCallouts() => callouts;
-    public static int getLimitCallouts() => 100;
+    public static int getLimitCallouts() => Wide15CCompat.CalloutLimit;
     public static int getFutureCalls() => futureCalls;
     public static int getLimitFutureCalls() => AsyncRuntime.IsBatch ? 0 : CorpusApiRuntime.InFinalizer ? 1 : 50;
     public static int getQueueableJobs() => queueableJobs;

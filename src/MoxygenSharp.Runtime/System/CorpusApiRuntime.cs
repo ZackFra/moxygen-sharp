@@ -178,6 +178,7 @@ public static partial class CorpusApiRuntime
     public static void Reset()
     {
         AsyncCompat.Reset();
+        Test.SoapMock = null;
         pendingOptions = null;
         inQueueable = false;
         attached = null;
@@ -245,7 +246,7 @@ public static partial class CorpusApiRuntime
             Request.Within(Quiddity.QUEUEABLE, () =>
             {
                 global::System.Exception failure = null;
-                try { job.execute(new JobContext(jobId)); }
+                try { Wide15CCompat.RunQueueable(job, () => job.execute(new JobContext(jobId))); }
                 catch (global::System.Exception error) when (attached != null) { failure = error; }
                 inQueueable = false;
                 var finalizer = attached;
@@ -276,7 +277,7 @@ public static partial class CorpusApiRuntime
 
     internal static void RunBatch(object batch, ID jobId, Action body)
     {
-        Request.Within(Quiddity.BATCH_APEX, () =>
+        Wide15CCompat.RunBatch(batch, () => Request.Within(Quiddity.BATCH_APEX, () =>
         {
             if (batch is not Database.RaisesPlatformEvents)
             {
@@ -306,7 +307,7 @@ public static partial class CorpusApiRuntime
             }
 
             return true;
-        });
+        }));
     }
 
     // ---------- Derived fields ----------

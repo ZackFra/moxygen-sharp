@@ -99,7 +99,7 @@ internal static class FieldDefaults
         var formula = field.ComputedDefault();
         if (formula == null)
         {
-            return field.LiteralDefault();
+            return field.StoredDefault();
         }
 
         var objectName = field.getSObjectType()?.ToString() ?? record?.ApiName;

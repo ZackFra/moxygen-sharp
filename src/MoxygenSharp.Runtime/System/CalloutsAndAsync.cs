@@ -125,17 +125,8 @@ public class Http
 {
     public HttpResponse send(HttpRequest request)
     {
-        var mock = Test.CalloutMock;
-        if (mock == null)
-        {
-            throw new TypeException("Methods defined as TestMethod do not support Web service callouts");
-        }
-
-        CalloutGuard.Check();
         // Mocks see the endpoint as given, including the callout: form.
-
-        Limits.recordCallout();
-        return mock.respond(request);
+        return Wide15CCompat.Send(request);
     }
 }
 

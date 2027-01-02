@@ -241,7 +241,7 @@ public partial class Database
                     var literal = Convert.ToString(records[i].Peek(field), CultureInfo.InvariantCulture).Replace("'", "\\'");
                     var found = LocalDatabase.QueryHandler("SELECT Id FROM " + type + " WHERE " + field + " = '" + literal + "'", new Map<string, object>());
                     if (found != null && found.size() > 1)
-                        errors[i] = Wide11BCompat.Error(StatusCode.DUPLICATE_EXTERNAL_ID, field + ": more than one record found for external id field: [" + string.Join(", ", found.Select(f => f.Id.ToString())) + "]", field);
+                        errors[i] = Wide11BCompat.Error(StatusCode.DUPLICATE_EXTERNAL_ID, (SoqlCompat.Field(type, field)?.getLabel() ?? field) + ": more than one record found for external id field: [" + string.Join(", ", found.Select(f => f.Id.ToString())) + "]", field);
                     else if (found != null && found.size() == 1) matches[i] = found.get(0).Id;
                 }
             }

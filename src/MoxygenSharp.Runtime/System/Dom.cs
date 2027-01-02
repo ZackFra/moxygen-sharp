@@ -1,4 +1,3 @@
-using System.IO;
 using X = System.Xml;
 using Seq = System.Collections.Generic;
 
@@ -14,63 +13,23 @@ public class XmlException : Exception
 
 internal static class ApexXml
 {
-    public const string XmlnsUri = "http://www.w3.org/2000/xmlns/";
     public const string XmlUri = "http://www.w3.org/XML/1998/namespace";
     public const int MaxDepth = 50;
 
-    public static X.XmlReaderSettings Settings() => new()
-    {
-        DtdProcessing = X.DtdProcessing.Parse,
-        XmlResolver = null,
-        MaxCharactersFromEntities = 1_000_000,
-        IgnoreWhitespace = false
-    };
-
-    public static string Require(string value, string what) =>
-        value ?? throw new XmlException(what + " cannot be null");
-
-    public static string Name(string value, string what)
-    {
-        Require(value, what);
-        try
-        {
-            return X.XmlConvert.VerifyNCName(value);
-        }
-        catch (global::System.Exception e) when (e is X.XmlException or ArgumentException)
-        {
-            throw new XmlException("Invalid " + what + ": " + value, e);
-        }
-    }
-
-    // Dom keeps a prefixed name given without a namespace as a literal name.
-    public static string Literal(string value, string what)
-    {
-        Require(value, what);
-        var colon = value.IndexOf(':');
-        if (colon <= 0) return Name(value, what);
-        Name(value.Substring(0, colon), what);
-        Name(value.Substring(colon + 1), what);
-        return value;
-    }
+    public static T Arg<T>(T value, int n = 1) where T : class =>
+        value ?? throw new NullPointerException("Argument " + n + " cannot be null");
 
     public static string OrNull(string value) => string.IsNullOrEmpty(value) ? null : value;
-
-    public static bool IsDeclaration(X.XmlAttribute a) => a.NamespaceURI == XmlnsUri;
 
     public static string EscapeText(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
     public static string EscapeAttr(string s) => EscapeText(s).Replace("\"", "&quot;");
 
-    public static string QName(string prefix, string local) => string.IsNullOrEmpty(prefix) ? local : prefix + ":" + local;
+    public static string DomText(string s) => s.Replace("&", "&amp;").Replace("<", "&lt;");
 
-    public static void CheckComment(string text)
-    {
-        Require(text, "Comment");
-        if (text.Contains("--") || text.EndsWith("-"))
-        {
-            throw new XmlException("Invalid XML comment: " + text);
-        }
-    }
+    public static string DomAttr(string s) => DomText(s).Replace("\"", "&quot;").Replace("\n", "&#10;").Replace("\t", "&#9;").Replace("\r", "&#13;");
+
+    public static string QName(string prefix, string local) => string.IsNullOrEmpty(prefix) ? local : prefix + ":" + local;
 }
 
 public static class Dom
@@ -79,453 +38,312 @@ public static class Dom
 
     internal sealed class Tree
     {
-        public readonly X.XmlDocument Doc = new() { XmlResolver = null };
-        private readonly Seq.Dictionary<X.XmlNode, XmlNode> wrappers = new();
         private int generated;
 
-        public XmlNode Wrap(X.XmlNode node)
-        {
-            if (node == null || node is X.XmlDocument)
-            {
-                return null;
-            }
-
-            if (!wrappers.TryGetValue(node, out var wrapper))
-            {
-                wrapper = new XmlNode(this, node);
-                wrappers[node] = wrapper;
-            }
-
-            return wrapper;
-        }
-
-        public string GeneratePrefix(X.XmlNode scope)
+        public string GeneratePrefix(XmlNode scope)
         {
             while (true)
             {
-                var prefix = "ns" + (++generated);
-                if (scope == null || Lookup(scope, prefix) == null)
-                {
-                    return prefix;
-                }
+                var prefix = "ns" + generated++;
+                if (scope == null || Lookup(scope, prefix) == null) return prefix;
             }
         }
 
-        public readonly Seq.Dictionary<X.XmlNode, string> Literals = new();
-
-        public X.XmlElement Create(X.XmlElement parent, string name, string ns, string prefix)
+        public XmlNode Create(XmlNode parent, string name, string ns, string prefix)
         {
-            if (string.IsNullOrEmpty(ns) && name != null && name.Contains(':'))
-            {
-                ApexXml.Literal(name, "element name");
-                var literal = Doc.CreateElement("", name.Substring(name.IndexOf(':') + 1), "");
-                Literals[literal] = name;
-                return literal;
-            }
-            ApexXml.Name(name, "element name");
-            ns ??= "";
+            ApexXml.Arg(name);
+            if (ns == null && prefix != null) throw new XmlException("Prefix cannot be specified if namespace is not specified");
+            var e = new XmlNode(this, XmlNodeType.ELEMENT, parent) { Name = name, Ns = ns };
+            if (ns == null) return e;
             if (ns == "")
             {
-                prefix = "";
+                if (!string.IsNullOrEmpty(prefix)) e.Declare(prefix, "");
+                return e;
             }
-            else if (prefix == null)
-            {
-                prefix = (parent == null ? null : PrefixFor(parent, ns, true)) ?? GeneratePrefix(parent);
-            }
-            else if (prefix != "")
-            {
-                ApexXml.Name(prefix, "prefix");
-            }
-
-            var element = Doc.CreateElement(prefix, name, ns);
-            var inherited = parent == null ? null : Lookup(parent, prefix);
-            if ((inherited ?? "") != ns)
-            {
-                Declare(element, prefix, ns);
-            }
-
-            return element;
+            prefix ??= (parent == null ? null : PrefixFor(parent, ns, true)) ?? GeneratePrefix(parent);
+            e.Prefix = prefix;
+            if (parent == null || Lookup(parent, prefix) != ns) e.Declare(prefix, ns);
+            return e;
         }
 
-        // Copies a parsed subtree, keeping only element, text and comment nodes.
-        public void Import(X.XmlNode source, X.XmlNode target, int depth)
+        public XmlNode Import(Seq.List<XmlScanner.Event> events)
         {
-            X.XmlText pending = null;
-            foreach (X.XmlNode child in source.ChildNodes)
+            XmlNode root = null, cur = null;
+            foreach (var ev in events)
             {
-                switch (child.NodeType)
+                switch (ev.Tag)
                 {
-                    case X.XmlNodeType.Text:
-                    case X.XmlNodeType.CDATA:
-                    case X.XmlNodeType.Whitespace:
-                    case X.XmlNodeType.SignificantWhitespace:
-                        if (target is X.XmlDocument)
+                    case XmlTag.START_ELEMENT:
+                        var e = new XmlNode(this, XmlNodeType.ELEMENT, cur) { Name = ev.Local, Ns = ApexXml.OrNull(ev.Ns), Prefix = ev.Prefix };
+                        foreach (var (p, uri) in ev.Declared) e.Declare(p, uri);
+                        foreach (var a in ev.Attrs)
                         {
-                            break;
+                            var p = a.Prefix == "xml" ? e.BindPrefix(a.Ns) : a.Prefix;
+                            e.AddAttr(new Attr { Prefix = p, Key = a.Local, Ns = a.Ns, Value = a.Value });
                         }
-
-                        if (pending == null)
-                        {
-                            pending = Doc.CreateTextNode(child.Value);
-                            target.AppendChild(pending);
-                        }
-                        else
-                        {
-                            pending.Value += child.Value;
-                        }
-
+                        if (cur == null) root = e; else cur.Kids.Add(e);
+                        cur = e;
                         break;
-                    case X.XmlNodeType.Comment:
-                        Flush(target, ref pending);
-                        target.AppendChild(Doc.CreateComment(child.Value));
+                    case XmlTag.END_ELEMENT:
+                        cur = cur.Parent;
                         break;
-                    case X.XmlNodeType.Element:
-                        Flush(target, ref pending);
-                        if (depth > ApexXml.MaxDepth)
-                        {
-                            throw new XmlException("Maximum XML nesting depth of " + ApexXml.MaxDepth + " exceeded");
-                        }
-
-                        var element = Doc.CreateElement(child.Prefix, child.LocalName, child.NamespaceURI);
-                        foreach (X.XmlAttribute a in child.Attributes)
-                        {
-                            var copy = Doc.CreateAttribute(a.Prefix, a.LocalName, a.NamespaceURI);
-                            copy.Value = a.Value;
-                            element.Attributes.Append(copy);
-                        }
-
-                        target.AppendChild(element);
-                        Import(child, element, depth + 1);
+                    case XmlTag.CHARACTERS:
+                        cur.Kids.Add(new XmlNode(this, XmlNodeType.TEXT, cur) { Text = ev.Text });
+                        break;
+                    case XmlTag.COMMENT when cur != null:
+                        cur.Kids.Add(new XmlNode(this, XmlNodeType.COMMENT, cur) { Text = ev.Text });
                         break;
                 }
             }
-
-            Flush(target, ref pending);
-        }
-
-        private static void Flush(X.XmlNode target, ref X.XmlText pending)
-        {
-            if (pending != null && string.IsNullOrWhiteSpace(pending.Value))
-            {
-                target.RemoveChild(pending);
-            }
-
-            pending = null;
+            return root;
         }
     }
 
-    internal static void Declare(X.XmlElement element, string prefix, string ns)
+    internal sealed class Attr
     {
-        var a = prefix == ""
-            ? element.OwnerDocument.CreateAttribute("xmlns")
-            : element.OwnerDocument.CreateAttribute("xmlns", prefix, ApexXml.XmlnsUri);
-        a.Value = ns;
-        element.Attributes.SetNamedItem(a);
+        public string Prefix, Key, Ns, Value;
     }
 
-    private static string DeclaredPrefix(X.XmlAttribute a) => a.Prefix == "xmlns" ? a.LocalName : "";
-
-    internal static string Lookup(X.XmlNode scope, string prefix)
+    private static string Lookup(XmlNode scope, string prefix)
     {
-        if (prefix == "xml")
+        for (var e = scope; e != null; e = e.Parent)
         {
-            return ApexXml.XmlUri;
+            if (e.Decls == null) continue;
+            foreach (var (p, uri) in e.Decls) if (p == prefix) return uri;
         }
-
-        for (var e = scope as X.XmlElement ?? scope?.ParentNode as X.XmlElement; e != null; e = e.ParentNode as X.XmlElement)
-        {
-            foreach (X.XmlAttribute a in e.Attributes)
-            {
-                if (ApexXml.IsDeclaration(a) && DeclaredPrefix(a) == prefix)
-                {
-                    return a.Value;
-                }
-            }
-        }
-
         return null;
     }
 
-    internal static string PrefixFor(X.XmlNode scope, string ns, bool allowDefault)
+    private static string PrefixFor(XmlNode scope, string ns, bool allowDefault)
     {
-        if (ns == ApexXml.XmlUri)
-        {
-            return "xml";
-        }
-
         var seen = new HashSet<string>();
-        for (var e = scope as X.XmlElement ?? scope?.ParentNode as X.XmlElement; e != null; e = e.ParentNode as X.XmlElement)
+        for (var e = scope; e != null; e = e.Parent)
         {
-            foreach (X.XmlAttribute a in e.Attributes)
+            if (e.Decls == null) continue;
+            foreach (var (p, uri) in e.Decls)
             {
-                if (!ApexXml.IsDeclaration(a))
-                {
-                    continue;
-                }
-
-                var prefix = DeclaredPrefix(a);
-                if (seen.Add(prefix) && a.Value == ns && (allowDefault || prefix != ""))
-                {
-                    return prefix;
-                }
+                if (seen.Add(p) && uri == ns && (allowDefault || p != "")) return p;
             }
         }
-
         return null;
     }
 
-    private static void Write(X.XmlNode node, StringBuilder sb, string defaultNs, Seq.Dictionary<X.XmlNode, string> literals)
+    internal static void Write(XmlNode node, StringBuilder sb, string defaultNs, int depth = 0)
     {
-        switch (node.NodeType)
+        if (node == null) return;
+        if (depth > 1000) throw new LimitException("Maximum stack depth reached: 2");
+        switch (node.Type)
         {
-            case X.XmlNodeType.Text:
-                sb.Append(ApexXml.EscapeText(node.Value));
+            case XmlNodeType.TEXT:
+                sb.Append(ApexXml.DomText(node.Text));
                 return;
-            case X.XmlNodeType.Comment:
-                sb.Append("<!--").Append(node.Value).Append("-->");
+            case XmlNodeType.COMMENT:
+                sb.Append("<!--").Append(node.Text).Append("-->");
                 return;
         }
 
-        var e = (X.XmlElement)node;
-        var name = literals.TryGetValue(e, out var literal) ? literal : e.Name;
+        var name = ApexXml.QName(node.Prefix, node.Name);
         sb.Append('<').Append(name);
-        var attrs = e.Attributes.Cast<X.XmlAttribute>().ToArray();
-        foreach (var a in attrs.Where(ApexXml.IsDeclaration))
+        if (node.Attrs != null)
         {
-            sb.Append(' ').Append(a.Name).Append("=\"").Append(ApexXml.EscapeAttr(a.Value)).Append('"');
-            if (a.Prefix != "xmlns")
+            foreach (var a in node.Attrs)
+                sb.Append(' ').Append(ApexXml.QName(a.Prefix, a.Key)).Append("=\"").Append(ApexXml.DomAttr(a.Value)).Append('"');
+        }
+        if (node.Decls != null)
+        {
+            foreach (var (p, uri) in node.Decls)
             {
-                defaultNs = a.Value;
+                sb.Append(' ').Append(p == "" ? "xmlns" : "xmlns:" + p).Append("=\"").Append(ApexXml.DomAttr(uri)).Append('"');
+                if (p == "") defaultNs = uri;
             }
         }
+        if (node.Ns == "" && defaultNs != "")
+            throw new XmlException($"Illegal State: start tag can not be written in empty default namespace as default namespace is currently bound to '{defaultNs}'");
 
-        if (e.Prefix == "" && e.NamespaceURI != defaultNs)
-        {
-            defaultNs = e.NamespaceURI;
-            sb.Append(" xmlns=\"").Append(ApexXml.EscapeAttr(defaultNs)).Append('"');
-        }
-
-        foreach (var a in attrs.Where(a => !ApexXml.IsDeclaration(a)))
-        {
-            sb.Append(' ').Append(literals.TryGetValue(a, out var key) ? key : a.Name).Append("=\"").Append(ApexXml.EscapeAttr(a.Value)).Append('"');
-        }
-
-        if (!e.HasChildNodes)
+        if (node.Kids == null || node.Kids.Count == 0)
         {
             sb.Append(" />");
             return;
         }
-
         sb.Append('>');
-        foreach (X.XmlNode child in e.ChildNodes)
-        {
-            Write(child, sb, defaultNs, literals);
-        }
-
+        foreach (var child in node.Kids) Write(child, sb, defaultNs, depth + 1);
         sb.Append("</").Append(name).Append('>');
     }
 
     public class Document
     {
-        private Tree tree = new();
+        private readonly Tree tree = new();
+        private XmlNode root;
 
         public void load(string xml)
         {
-            ApexXml.Require(xml, "XML input");
-            var parsed = new X.XmlDocument { XmlResolver = null, PreserveWhitespace = true };
-            try
-            {
-                var text = xml.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
-                // Salesforce's parser tolerates a lone '<' at the end of the input.
-                if (text.EndsWith('<') && text.Length > 1 && text[..^1].TrimEnd().EndsWith('>')) text = text[..^1];
-                using var reader = X.XmlReader.Create(new StringReader(text), ApexXml.Settings());
-                parsed.Load(reader);
-            }
-            catch (X.XmlException e)
-            {
-                throw new XmlException("Failed to parse XML: " + e.Message, e);
-            }
-
-            var loaded = new Tree();
-            loaded.Import(parsed, loaded.Doc, 1);
-            tree = loaded;
+            ApexXml.Arg(xml);
+            if (root != null) throw new XmlException("Root element already created");
+            // Salesforce's parser tolerates a lone '<' at the end of the input.
+            if (xml.EndsWith('<') && xml.Length > 1 && xml[..^1].TrimEnd().EndsWith('>')) xml = xml[..^1];
+            root = tree.Import(XmlScanner.Scan(xml, true, true, out _));
         }
 
         public XmlNode createRootElement(string name, string @namespace, string prefix)
         {
-            if (tree.Doc.DocumentElement != null)
-            {
-                throw new XmlException("Document already has a root element");
-            }
-
-            var root = tree.Create(null, name, @namespace, prefix);
-            tree.Doc.AppendChild(root);
-            return tree.Wrap(root);
+            ApexXml.Arg(name);
+            if (root != null) throw new XmlException("Root element already created");
+            return root = tree.Create(null, name, @namespace, prefix);
         }
 
-        public XmlNode getRootElement() => tree.Wrap(tree.Doc.DocumentElement);
+        public XmlNode getRootElement() => root;
 
         public string toXmlString()
         {
-            if (tree.Doc.DocumentElement == null)
-            {
-                return "";
-            }
-
             var sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
-            foreach (X.XmlNode child in tree.Doc.ChildNodes)
-            {
-                Write(child, sb, "", tree.Literals);
-            }
-
+            Write(root, sb, "");
             return sb.ToString();
         }
+
+        public string toString() => "Document[]";
+        public override string ToString() => toString();
     }
 
     public class XmlNode
     {
         private readonly Tree tree;
-        private readonly X.XmlNode node;
+        internal readonly XmlNodeType Type;
+        internal readonly XmlNode Parent;
+        internal string Name, Ns, Text;
+        internal string Prefix = "";
+        internal Seq.List<Attr> Attrs;
+        internal Seq.List<(string prefix, string uri)> Decls;
+        private Seq.List<XmlNode> kids;
 
-        internal XmlNode(Tree tree, X.XmlNode node)
+        internal XmlNode(Tree tree, XmlNodeType type, XmlNode parent)
         {
             this.tree = tree;
-            this.node = node;
+            Type = type;
+            Parent = parent;
         }
 
-        internal X.XmlElement RawElement => Element;
-        private X.XmlElement Element => node as X.XmlElement ?? throw new XmlException("Operation requires an ELEMENT node");
+        internal Seq.List<XmlNode> Kids => kids ??= new();
+        private IEnumerable<XmlNode> Children => kids ?? Enumerable.Empty<XmlNode>();
+        private IEnumerable<XmlNode> Elements => Children.Where(c => c != null && c.Type == XmlNodeType.ELEMENT);
 
-        public XmlNodeType getNodeType() => node.NodeType switch
+        private void Require(string message)
         {
-            X.XmlNodeType.Element => XmlNodeType.ELEMENT,
-            X.XmlNodeType.Comment => XmlNodeType.COMMENT,
-            _ => XmlNodeType.TEXT
-        };
+            if (Type != XmlNodeType.ELEMENT) throw new XmlException(message);
+        }
 
-        public string getName() => tree.Literals.TryGetValue(node, out var literal) ? literal : (node as X.XmlElement)?.LocalName;
+        internal void AddAttr(Attr a) => (Attrs ??= new()).Add(a);
 
-        public string MxName() => getName();
-
-        public string getNamespace() => ApexXml.OrNull((node as X.XmlElement)?.NamespaceURI);
-
-        public XmlNode getParent() => tree.Wrap(node.ParentNode);
-
-        public string getText()
+        internal void Declare(string prefix, string ns)
         {
-            if (node is not X.XmlElement)
+            Decls ??= new();
+            var k = Decls.FindIndex(d => d.prefix == prefix);
+            if (k >= 0) Decls[k] = (prefix, ns); else Decls.Add((prefix, ns));
+        }
+
+        internal string BindPrefix(string ns)
+        {
+            var prefix = PrefixFor(this, ns, false);
+            if (prefix == null)
             {
-                return node.Value;
+                prefix = tree.GeneratePrefix(this);
+                Declare(prefix, ns);
             }
+            return prefix;
+        }
 
+        internal string Serialize()
+        {
+            Require("Operation requires an ELEMENT node");
             var sb = new StringBuilder();
-            foreach (X.XmlNode child in node.ChildNodes)
-            {
-                if (child is X.XmlText)
-                {
-                    sb.Append(child.Value);
-                }
-            }
-
+            Write(this, sb, "");
             return sb.ToString();
         }
 
-        private XmlNode Append(X.XmlNode child) => tree.Wrap(Element.AppendChild(child));
+        public XmlNodeType getNodeType() => Type;
+        public string getName() => Name;
+        public string MxName() => getName();
+        public string getNamespace() => ApexXml.OrNull(Ns);
+        public XmlNode getParent() => Parent;
 
-        public XmlNode addChildElement(string name, string @namespace, string prefix) =>
-            Append(tree.Create(Element, name, @namespace, prefix));
+        public string getText() => Type != XmlNodeType.ELEMENT ? Text
+            : string.Concat(Children.Where(c => c != null && c.Type == XmlNodeType.TEXT).Select(c => c.Text));
 
-        public XmlNode addTextNode(string text) => Append(tree.Doc.CreateTextNode(ApexXml.Require(text, "Text")));
+        private XmlNode Append(XmlNode child)
+        {
+            Kids.Add(child);
+            return child;
+        }
+
+        public XmlNode addChildElement(string name, string @namespace, string prefix)
+        {
+            ApexXml.Arg(name);
+            Require("Only ELEMENT nodes can add child Element");
+            return Append(tree.Create(this, name, @namespace, prefix));
+        }
+
+        public XmlNode addTextNode(string text)
+        {
+            ApexXml.Arg(text);
+            Require("Only ELEMENT nodes can add child nodes");
+            return Append(new XmlNode(tree, XmlNodeType.TEXT, this) { Text = text });
+        }
 
         public XmlNode addCommentNode(string text)
         {
-            ApexXml.CheckComment(text);
-            return Append(tree.Doc.CreateComment(text));
+            ApexXml.Arg(text);
+            Require("Only ELEMENT nodes can add child nodes");
+            return Append(new XmlNode(tree, XmlNodeType.COMMENT, this) { Text = text });
         }
 
-        public List<XmlNode> getChildren() => new(node.ChildNodes.Cast<X.XmlNode>().Select(tree.Wrap));
+        public List<XmlNode> getChildren() => new(Children);
 
-        public List<XmlNode> getChildElements() => new(node.ChildNodes.OfType<X.XmlElement>().Select(tree.Wrap));
+        public List<XmlNode> getChildElements() => new(Elements);
 
-        public XmlNode getChildElement(string name, string @namespace) =>
-            tree.Wrap(node.ChildNodes.OfType<X.XmlElement>()
-                .FirstOrDefault(c => (tree.Literals.TryGetValue(c, out var literal) ? literal : c.LocalName) == name && c.NamespaceURI == (@namespace ?? "")));
+        public XmlNode getChildElement(string name, string @namespace)
+        {
+            ApexXml.Arg(name);
+            return Elements.FirstOrDefault(c => c.Name == name && c.Ns == @namespace);
+        }
 
         public bool removeChild(XmlNode childNode)
         {
-            if (childNode == null || childNode.node.ParentNode != node)
-            {
-                return false;
-            }
-
-            node.RemoveChild(childNode.node);
+            ApexXml.Arg(childNode);
+            if (childNode.Parent != this) return false;
+            kids?.Remove(childNode);
             return true;
         }
 
         public XmlNode insertBefore(XmlNode newChild, XmlNode refChild)
         {
-            var parent = Element;
-            if (newChild == null)
-            {
-                throw new XmlException("newChild cannot be null");
-            }
-
-            if (refChild != null && refChild.node.ParentNode != node)
-            {
-                throw new XmlException("refChild is not a child of this node");
-            }
-
-            if (newChild == refChild)
-            {
-                return newChild;
-            }
-
-            var child = newChild.tree == tree ? newChild.node : tree.Doc.ImportNode(newChild.node, true);
-            try
-            {
-                return tree.Wrap(parent.InsertBefore(child, refChild?.node));
-            }
-            catch (global::System.Exception e) when (e is ArgumentException or InvalidOperationException)
-            {
-                throw new XmlException(e.Message, e);
-            }
+            Require("Only ELEMENT nodes can add child nodes");
+            var k = refChild == null ? Kids.Count : Kids.IndexOf(refChild);
+            if (k < 0) throw new XmlException($"Index: -1, Size: {Kids.Count}");
+            Kids.Insert(k, newChild);
+            return newChild;
         }
 
         public void setNamespace(string prefix, string @namespace)
         {
-            prefix ??= "";
-            if (prefix != "")
-            {
-                ApexXml.Name(prefix, "prefix");
-                if (string.IsNullOrEmpty(@namespace))
-                {
-                    throw new XmlException("Namespace is required for prefix " + prefix);
-                }
-            }
-
-            Declare(Element, prefix, @namespace ?? "");
+            ApexXml.Arg(prefix);
+            ApexXml.Arg(@namespace, 2);
+            Require("setNamesapce can only be called on an Element");
+            Declare(prefix, @namespace);
         }
 
-        public string getNamespaceFor(string prefix) => ApexXml.OrNull(Lookup(node, prefix ?? ""));
+        public string getNamespaceFor(string prefix) => ApexXml.OrNull(Lookup(this, ApexXml.Arg(prefix)));
 
-        public string getPrefixFor(string @namespace) => PrefixFor(node, ApexXml.Require(@namespace, "Namespace"), true);
+        public string getPrefixFor(string @namespace) => PrefixFor(this, ApexXml.Arg(@namespace), true);
 
-        private X.XmlAttribute[] Attributes() => node is X.XmlElement e
-            ? e.Attributes.Cast<X.XmlAttribute>().Where(a => !ApexXml.IsDeclaration(a)).ToArray()
-            : Array.Empty<X.XmlAttribute>();
-
-        private X.XmlAttribute Find(string key, string ns) =>
-            Attributes().FirstOrDefault(a => Key(a) == key && a.NamespaceURI == (ns ?? ""));
-
-        private X.XmlAttribute At(int index)
+        private Attr Find(string key, string ns)
         {
-            var attrs = Attributes();
-            if (index < 0 || index >= attrs.Length)
-            {
-                throw new XmlException("Attribute index out of range: " + index);
-            }
+            ApexXml.Arg(key);
+            return Attrs?.FirstOrDefault(a => a.Key == key && a.Ns == (ns ?? ""));
+        }
 
-            return attrs[index];
+        private Attr At(int index)
+        {
+            if (index < 0 || index >= getAttributeCount()) throw new XmlException("Illegal Argument: No attribute found at index " + index);
+            return Attrs[index];
         }
 
         private (string value, string ns) Split(string value)
@@ -533,20 +351,15 @@ public static class Dom
             var colon = value.IndexOf(':');
             if (colon > 0 && colon < value.Length - 1)
             {
-                var ns = Lookup(node, value.Substring(0, colon));
-                if (!string.IsNullOrEmpty(ns))
-                {
-                    return (value.Substring(colon + 1), ns);
-                }
+                var ns = Lookup(this, value.Substring(0, colon));
+                if (!string.IsNullOrEmpty(ns)) return (value.Substring(colon + 1), ns);
             }
-
             return (value, null);
         }
 
-        public int getAttributeCount() => Attributes().Length;
-        private string Key(X.XmlAttribute a) => tree.Literals.TryGetValue(a, out var literal) ? literal : a.LocalName;
-        public string getAttributeKeyAt(int index) => Key(At(index));
-        public string getAttributeKeyNsAt(int index) => ApexXml.OrNull(At(index).NamespaceURI);
+        public int getAttributeCount() => Attrs?.Count ?? 0;
+        public string getAttributeKeyAt(int index) => At(index).Key;
+        public string getAttributeKeyNsAt(int index) => ApexXml.OrNull(At(index).Ns);
         public string getAttribute(string key, string keyNamespace) => Find(key, keyNamespace)?.Value;
 
         public string getAttributeValue(string key, string keyNamespace)
@@ -568,52 +381,36 @@ public static class Dom
 
         public void setAttributeNs(string key, string value, string keyNamespace, string valueNamespace)
         {
-            var e = Element;
-            var literal = string.IsNullOrEmpty(keyNamespace) && key != null && key.Contains(':');
-            if (literal) ApexXml.Literal(key, "attribute name");
-            else ApexXml.Name(key, "attribute name");
-            ApexXml.Require(value, "Attribute value");
-            keyNamespace ??= "";
-            if (!string.IsNullOrEmpty(valueNamespace))
-            {
-                value = BindPrefix(e, valueNamespace) + ":" + value;
-            }
-
+            ApexXml.Arg(key);
+            Require("Only ELEMENT nodes can have attributes");
+            if (value == null) throw new XmlException("Illegal Argument: local part cannot be \"null\" when creating a QName");
             var a = Find(key, keyNamespace);
             if (a == null)
             {
-                var prefix = keyNamespace == "" ? "" : BindPrefix(e, keyNamespace);
-                a = tree.Doc.CreateAttribute(prefix, literal ? "a" + tree.Literals.Count : key, keyNamespace);
-                if (literal) tree.Literals[a] = key;
-                e.Attributes.Append(a);
+                var ns = keyNamespace ?? "";
+                a = new Attr { Prefix = ns == "" ? "" : BindPrefix(ns), Key = key, Ns = ns };
+                AddAttr(a);
             }
-
-            a.Value = value;
-        }
-
-        private string BindPrefix(X.XmlElement e, string ns)
-        {
-            var prefix = PrefixFor(e, ns, false);
-            if (prefix == null)
-            {
-                prefix = tree.GeneratePrefix(e);
-                Declare(e, prefix, ns);
-            }
-
-            return prefix;
+            a.Value = valueNamespace == null ? value : BindPrefix(valueNamespace) + ":" + value;
         }
 
         public bool removeAttribute(string key, string keyNamespace)
         {
             var a = Find(key, keyNamespace);
-            if (a == null)
-            {
-                return false;
-            }
-
-            Element.Attributes.Remove(a);
-            return true;
+            return a != null && Attrs.Remove(a);
         }
+
+        private static string Show(IEnumerable<string> items) => items == null ? "null" : "[" + string.Join(", ", items) + "]";
+
+        public string toString() => Describe(0);
+
+        private string Describe(int depth) =>
+            $"XMLNode[{Type},{Name ?? "null"},{Ns ?? "null"}," +
+            Show(Attrs?.Select(a => "common.apex.api.dom.XmlNode$Attribute@" + a.GetHashCode().ToString("x"))) + "," +
+            Show(Decls?.Select(d => "common.apex.api.dom.XmlNode$NamespaceDef@" + d.GetHashCode().ToString("x"))) + "," +
+            Show(kids?.Select(k => k == null ? "null" : depth > 100 ? "..." : k.Describe(depth + 1))) + $",{Text ?? "null"},]";
+
+        public override string ToString() => toString();
     }
 }
 
@@ -661,25 +458,8 @@ public static class XmlHttpExtensions
 
 public class XmlStreamReader
 {
-    private sealed record Attr(string Prefix, string Local, string Ns, string Value);
-
-    private sealed class Event
-    {
-        public XmlTag Tag;
-        public string Prefix = "";
-        public string Local = "";
-        public string Ns = "";
-        public string Text;
-        public string Target;
-        public int Line;
-        public int Column;
-        public Seq.List<Attr> Attrs = new();
-        public Seq.List<(string prefix, string uri)> Declared = new();
-        public Seq.Dictionary<string, string> Scope = new();
-    }
-
     private readonly string input;
-    private Seq.List<Event> events;
+    private Seq.List<XmlScanner.Event> events;
     private int index;
     private string version;
     private bool coalescing;
@@ -687,264 +467,123 @@ public class XmlStreamReader
 
     public XmlStreamReader(string xmlInput)
     {
-        input = ApexXml.Require(xmlInput, "XML input");
+        input = ApexXml.Arg(xmlInput);
     }
 
-    private Event Current => (events ??= Parse())[index];
+    private XmlScanner.Event Current => (events ??= Parse())[index];
 
-    private Seq.List<Event> Parse()
+    private Seq.List<XmlScanner.Event> Parse()
     {
-        var result = new Seq.List<Event> { new() { Tag = XmlTag.START_DOCUMENT, Line = 1, Column = 1 } };
-        var open = new Stack<Event>();
-        try
+        var scanned = XmlScanner.Scan(input, false, namespaceAware, out version);
+        var result = new Seq.List<XmlScanner.Event>(scanned.Count);
+        foreach (var ev in scanned)
         {
-            X.XmlReader reader;
-            if (namespaceAware)
+            var cdata = ev.Tag == XmlTag.CDATA;
+            if (cdata) ev.Tag = XmlTag.CHARACTERS;
+            var prev = result.Count > 0 ? result[^1] : null;
+            if (coalescing && ev.Tag == XmlTag.CHARACTERS && prev.Tag == XmlTag.CHARACTERS)
             {
-                reader = X.XmlReader.Create(new StringReader(input.TrimStart('\uFEFF')), ApexXml.Settings());
+                prev.Text += ev.Text;
+                prev.Line = ev.Line;
+                prev.Column = ev.Column + (cdata ? 2 : 0);
+                continue;
             }
-            else
-            {
-                reader = new X.XmlTextReader(new StringReader(input.TrimStart('\uFEFF')))
-                {
-                    Namespaces = false,
-                    XmlResolver = null,
-                    DtdProcessing = X.DtdProcessing.Parse,
-                    EntityHandling = X.EntityHandling.ExpandEntities
-                };
-            }
-
-            using (reader)
-            {
-                var info = (X.IXmlLineInfo)reader;
-                while (reader.Read())
-                {
-                    var ev = new Event
-                    {
-                        Line = info.LineNumber,
-                        Column = info.LinePosition,
-                        Scope = open.Count > 0 ? open.Peek().Scope : new Seq.Dictionary<string, string>()
-                    };
-                    switch (reader.NodeType)
-                    {
-                        case X.XmlNodeType.XmlDeclaration:
-                            version = reader.GetAttribute("version");
-                            continue;
-                        case X.XmlNodeType.Element:
-                            if (open.Count >= ApexXml.MaxDepth)
-                            {
-                                throw new XmlException("Maximum XML nesting depth of " + ApexXml.MaxDepth + " exceeded");
-                            }
-
-                            var empty = reader.IsEmptyElement;
-                            ev.Tag = XmlTag.START_ELEMENT;
-                            ev.Prefix = reader.Prefix;
-                            ev.Local = reader.LocalName;
-                            ev.Ns = reader.NamespaceURI;
-                            ev.Scope = new Seq.Dictionary<string, string>(ev.Scope);
-                            while (reader.MoveToNextAttribute())
-                            {
-                                if (namespaceAware && reader.NamespaceURI == ApexXml.XmlnsUri)
-                                {
-                                    var p = reader.Prefix == "xmlns" ? reader.LocalName : "";
-                                    ev.Declared.Add((p, reader.Value));
-                                    ev.Scope[p] = reader.Value;
-                                }
-                                else
-                                {
-                                    ev.Attrs.Add(new Attr(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value));
-                                }
-                            }
-
-                            reader.MoveToElement();
-                            result.Add(ev);
-                            if (empty)
-                            {
-                                result.Add(End(ev, ev.Line, ev.Column));
-                            }
-                            else
-                            {
-                                open.Push(ev);
-                            }
-
-                            continue;
-                        case X.XmlNodeType.EndElement:
-                            result.Add(End(open.Pop(), ev.Line, ev.Column));
-                            continue;
-                        case X.XmlNodeType.Text:
-                        case X.XmlNodeType.Whitespace:
-                        case X.XmlNodeType.SignificantWhitespace:
-                            if (open.Count == 0)
-                            {
-                                continue;
-                            }
-
-                            ev.Tag = XmlTag.CHARACTERS;
-                            ev.Text = reader.Value;
-                            break;
-                        case X.XmlNodeType.CDATA:
-                            ev.Tag = coalescing ? XmlTag.CHARACTERS : XmlTag.CDATA;
-                            ev.Text = reader.Value;
-                            break;
-                        case X.XmlNodeType.Comment:
-                            ev.Tag = XmlTag.COMMENT;
-                            ev.Text = reader.Value;
-                            break;
-                        case X.XmlNodeType.ProcessingInstruction:
-                            ev.Tag = XmlTag.PROCESSING_INSTRUCTION;
-                            ev.Target = reader.Name;
-                            ev.Text = reader.Value;
-                            break;
-                        case X.XmlNodeType.DocumentType:
-                            ev.Tag = XmlTag.DTD;
-                            ev.Text = reader.Value;
-                            break;
-                        default:
-                            continue;
-                    }
-
-                    var last = result[^1];
-                    if (coalescing && ev.Tag == XmlTag.CHARACTERS && last.Tag == XmlTag.CHARACTERS)
-                    {
-                        last.Text += ev.Text;
-                        continue;
-                    }
-
-                    result.Add(ev);
-                }
-
-                result.Add(new Event { Tag = XmlTag.END_DOCUMENT, Line = info.LineNumber, Column = info.LinePosition });
-            }
+            result.Add(ev);
         }
-        catch (X.XmlException e)
-        {
-            throw new XmlException("Failed to parse XML: " + e.Message, e);
-        }
-
         return result;
     }
 
-    private static Event End(Event start, int line, int column) => new()
+    private void RequireStart(string method)
     {
-        Tag = XmlTag.END_ELEMENT,
-        Prefix = start.Prefix,
-        Local = start.Local,
-        Ns = start.Ns,
-        Declared = start.Declared,
-        Scope = start.Scope,
-        Line = line,
-        Column = column
-    };
-
-    private void Require(params XmlTag[] tags)
-    {
-        if (!tags.Contains(Current.Tag))
-        {
-            throw new XmlException("Method is not valid for event " + Current.Tag);
-        }
+        if (Current.Tag != XmlTag.START_ELEMENT)
+            throw new XmlException(method == null ? "Illegal State: null" : $"Illegal State: Current state is not among the states START_ELEMENT , ATTRIBUTEvalid for {method}()");
     }
 
-    private Attr AttrAt(int i)
+    private XmlScanner.Attr AttrAt(int i, string method)
     {
-        Require(XmlTag.START_ELEMENT);
-        if (i < 0 || i >= Current.Attrs.Count)
-        {
-            throw new XmlException("Attribute index out of range: " + i);
-        }
-
-        return Current.Attrs[i];
+        RequireStart(method);
+        return i < 0 || i >= Current.Attrs.Count ? null : Current.Attrs[i];
     }
 
-    private (string prefix, string uri) NsAt(int i)
+    private void RequireTag(string what, string method)
     {
-        Require(XmlTag.START_ELEMENT, XmlTag.END_ELEMENT);
-        if (i < 0 || i >= Current.Declared.Count)
-        {
-            throw new XmlException("Namespace index out of range: " + i);
-        }
-
-        return Current.Declared[i];
+        if (!hasName())
+            throw new XmlException($"Illegal State: Current {what} {Current.Tag} is not among the states START_ELEMENT, END_ELEMENT, UNKNOWN_EVENT_TYPE, 13 valid for {method}().");
     }
 
     public int getAttributeCount()
     {
-        Require(XmlTag.START_ELEMENT);
+        RequireStart("getAttributeCount");
         return Current.Attrs.Count;
     }
 
-    public string getAttributeLocalName(int index) => AttrAt(index).Local;
-    public string getAttributeNamespace(int index) => ApexXml.OrNull(AttrAt(index).Ns);
-    public string getAttributePrefix(int index) => ApexXml.OrNull(AttrAt(index).Prefix);
-
-    public string getAttributeType(int index)
-    {
-        AttrAt(index);
-        return "CDATA";
-    }
-
-    public string getAttributeValueAt(int index) => AttrAt(index).Value;
+    public string getAttributeLocalName(int index) => AttrAt(index, null)?.Local;
+    public string getAttributeNamespace(int index) => ApexXml.OrNull(AttrAt(index, "getAttributeNamespace")?.Ns);
+    public string getAttributePrefix(int index) => AttrAt(index, "getAttributePrefix")?.Prefix;
+    public string getAttributeType(int index) => AttrAt(index, "getAttributeType") == null ? null : "CDATA";
+    public string getAttributeValueAt(int index) => AttrAt(index, "getAttributeValue")?.Value;
 
     public string getAttributeValue(string namespaceUri, string localName)
     {
-        Require(XmlTag.START_ELEMENT);
-        ApexXml.Require(localName, "localName");
+        ApexXml.Arg(localName, 2);
+        RequireStart("getAttributeValue");
         return Current.Attrs.FirstOrDefault(a => a.Local == localName && (namespaceUri == null || a.Ns == namespaceUri))?.Value;
     }
 
     public XmlTag getEventType() => Current.Tag;
-
-    public string getLocalName()
-    {
-        return hasName() ? Current.Local : null;
-    }
-
-    public string getLocation() => "[row,col]:[" + Current.Line + "," + Current.Column + "]";
-
-    public string getNamespace()
-    {
-        return hasName() ? ApexXml.OrNull(Current.Ns) : null;
-    }
-
-    public string getPrefix()
-    {
-        return hasName() ? ApexXml.OrNull(Current.Prefix) : null;
-    }
+    public string getLocalName() => hasName() ? Current.Local : null;
+    public string getLocation() => "Line: " + Current.Line + " Column: " + Current.Column;
+    public string getNamespace() => hasName() ? ApexXml.OrNull(Current.Ns) : null;
+    public string getPrefix() => hasName() ? Current.Prefix : null;
 
     public int getNamespaceCount()
     {
-        Require(XmlTag.START_ELEMENT, XmlTag.END_ELEMENT);
+        RequireTag("event state is", "getNamespaceCount");
         return Current.Declared.Count;
     }
 
-    public string getNamespacePrefix(int index) => ApexXml.OrNull(NsAt(index).prefix);
-    public string getNamespaceURIAt(int index) => NsAt(index).uri;
+    public string getNamespacePrefix(int index)
+    {
+        RequireTag("state", "getNamespacePrefix");
+        if (index < 0 || index >= Current.Declared.Count) throw new NullPointerException("Cannot invoke \"String.equals(Object)\" because \"prefix\" is null");
+        return ApexXml.OrNull(Current.Declared[index].prefix);
+    }
+
+    public string getNamespaceURIAt(int index)
+    {
+        RequireTag("state", "getNamespaceURI");
+        return index < 0 || index >= Current.Declared.Count ? null : Current.Declared[index].uri;
+    }
 
     public string getNamespaceURI(string prefix)
     {
-        prefix ??= "";
-        if (prefix == "xml")
-        {
-            return ApexXml.XmlUri;
-        }
-
+        ApexXml.Arg(prefix);
+        if (prefix == "xml") return ApexXml.XmlUri;
         return Current.Scope.TryGetValue(prefix, out var uri) ? ApexXml.OrNull(uri) : null;
+    }
+
+    private void RequirePi()
+    {
+        if (Current.Tag != XmlTag.PROCESSING_INSTRUCTION)
+            throw new XmlException($"Illegal State: Current state of the parser is {Current.Tag} But Expected state is 3");
     }
 
     public string getPIData()
     {
-        Require(XmlTag.PROCESSING_INSTRUCTION);
+        RequirePi();
         return Current.Text;
     }
 
     public string getPITarget()
     {
-        Require(XmlTag.PROCESSING_INSTRUCTION);
+        RequirePi();
         return Current.Target;
     }
 
     public string getText()
     {
-        Require(XmlTag.CHARACTERS, XmlTag.CDATA, XmlTag.COMMENT, XmlTag.DTD, XmlTag.SPACE);
+        if (!hasText())
+            throw new XmlException($"Illegal State: Current state {Current.Tag} is not among the statesCHARACTERS, COMMENT, CDATA, SPACE, ENTITY_REFERENCE, DTD valid for getText() ");
         return Current.Text;
     }
 
@@ -962,15 +601,12 @@ public class XmlStreamReader
     public bool isWhiteSpace() => isCharacters() && Current.Text.All(c => c is ' ' or '\t' or '\n' or '\r');
     public bool isWhitespace() => isWhiteSpace();
 
-    public int next()
-    {
-        if (!hasNext())
-        {
-            throw new XmlException("No more XML events");
-        }
+    public int? next() => hasNext() ? Advance() : null;
 
+    // StAX XMLStreamConstants event codes.
+    private int Advance()
+    {
         index++;
-        // StAX XMLStreamConstants event codes.
         return Current.Tag switch
         {
             XmlTag.START_ELEMENT => 1,
@@ -978,29 +614,21 @@ public class XmlStreamReader
             XmlTag.PROCESSING_INSTRUCTION => 3,
             XmlTag.CHARACTERS => 4,
             XmlTag.COMMENT => 5,
-            XmlTag.SPACE => 6,
-            XmlTag.START_DOCUMENT => 7,
             XmlTag.END_DOCUMENT => 8,
             XmlTag.DTD => 11,
-            XmlTag.CDATA => 12,
             _ => 0
         };
     }
 
     public int nextTag()
     {
+        if (!hasNext()) throw new XmlException("No Such Element: END_DOCUMENT reached: no more elements on the stream.");
         while (true)
         {
-            var code = next();
-            if (hasName())
-            {
-                return code;
-            }
-
+            var code = Advance();
+            if (hasName()) return code;
             if (!isWhiteSpace() && Current.Tag is not (XmlTag.COMMENT or XmlTag.PROCESSING_INSTRUCTION))
-            {
-                throw new XmlException("Expected start or end tag but found " + Current.Tag);
-            }
+                throw new XmlException($"ParseError at [row,col]:[{Current.Line},{Current.Column}] Message: found: {Current.Tag}, expected START_ELEMENT or END_ELEMENT");
         }
     }
 
@@ -1018,13 +646,10 @@ public class XmlStreamReader
 
     private void Reparse()
     {
-        if (index == 0)
-        {
-            events = null;
-        }
+        if (index == 0) events = null;
     }
 
-    public string toString() => "XmlStreamReader:[length=" + input.Length + ",input=" + input.Substring(0, global::System.Math.Min(50, input.Length)) + "]";
+    public string toString() => "System.XmlStreamReader[Size=" + input.Length + ", XML='" + (input.Length > 50 ? input.Substring(0, 47) + "..." : input) + "']";
     public override string ToString() => toString();
 }
 
@@ -1039,16 +664,13 @@ public class XmlStreamWriter
 
     private readonly StringBuilder sb = new();
     private readonly Stack<Frame> open = new();
-    private Seq.Dictionary<string, string> rootScope = new();
+    private readonly Seq.Dictionary<string, string> rootScope = new();
     private Frame pending;
     private bool closed;
 
     private void Check()
     {
-        if (closed)
-        {
-            throw new XmlException("XmlStreamWriter is closed");
-        }
+        if (closed) throw new XmlException("Stream already closed");
     }
 
     private void Flush()
@@ -1061,10 +683,10 @@ public class XmlStreamWriter
         }
     }
 
-    private Frame Pending()
+    private Frame Pending(string message)
     {
         Check();
-        return pending ?? throw new XmlException("Attributes and namespaces can only be written on a start tag");
+        return pending ?? throw new XmlException(message);
     }
 
     private Seq.Dictionary<string, string> Scope() => open.Count > 0 ? open.Peek().Scope : rootScope;
@@ -1078,51 +700,35 @@ public class XmlStreamWriter
         }
     }
 
-    public string getXmlString() => pending == null ? sb.ToString() : sb + (pending.Empty ? "/>" : ">");
+    public string getXmlString()
+    {
+        Check();
+        return sb.ToString();
+    }
 
     public void writeStartDocument(string encoding, string version)
     {
         Check();
-        if (sb.Length > 0)
-        {
-            throw new XmlException("XML declaration must be at the start of the document");
-        }
-
-        sb.Append("<?xml version=\"").Append(version ?? "1.0").Append('"');
-        if (!string.IsNullOrEmpty(encoding))
-        {
-            sb.Append(" encoding=\"").Append(encoding).Append('"');
-        }
-
-        sb.Append("?>");
+        var bare = string.IsNullOrEmpty(encoding) && string.IsNullOrEmpty(version);
+        sb.Append("<?xml version=\"").Append(string.IsNullOrEmpty(version) ? "1.0" : version).Append('"');
+        if (!string.IsNullOrEmpty(encoding)) sb.Append(" encoding=\"").Append(encoding).Append('"');
+        sb.Append(bare ? " ?>" : "?>");
     }
 
     private void Start(string prefix, string localName, string namespaceUri, bool empty)
     {
-        ApexXml.Name(localName, "element name");
-        Flush();
+        ApexXml.Arg(localName, 2);
+        Check();
         var scope = new Seq.Dictionary<string, string>(Scope());
-        if (string.IsNullOrEmpty(prefix) && !string.IsNullOrEmpty(namespaceUri))
-        {
-            prefix = scope.FirstOrDefault(kv => kv.Value == namespaceUri).Key;
-        }
-
-        if (!string.IsNullOrEmpty(prefix))
-        {
-            ApexXml.Name(prefix, "prefix");
-            if (!string.IsNullOrEmpty(namespaceUri))
-            {
-                scope[prefix] = namespaceUri;
-            }
-        }
-
+        if (prefix == null && namespaceUri != null)
+            prefix = scope.FirstOrDefault(kv => kv.Value == namespaceUri).Key ?? throw new XmlException("Prefix cannot be null");
+        if (prefix != null && namespaceUri == null) throw new XmlException("Illegal Argument: namesapceURI not specified");
+        if (!string.IsNullOrEmpty(prefix)) scope[prefix] = namespaceUri;
+        Flush();
         var frame = new Frame { Name = ApexXml.QName(prefix, localName), Empty = empty, Scope = scope };
         sb.Append('<').Append(frame.Name);
         pending = frame;
-        if (!empty)
-        {
-            open.Push(frame);
-        }
+        if (!empty) open.Push(frame);
     }
 
     public void writeStartElement(string prefix, string localName, string namespaceUri) => Start(prefix, localName, namespaceUri, false);
@@ -1131,53 +737,53 @@ public class XmlStreamWriter
     public void writeEndElement()
     {
         Flush();
-        if (open.Count == 0)
-        {
-            throw new XmlException("No open element to end");
-        }
-
+        if (open.Count == 0) throw new XmlException("No element was found to write: ");
         sb.Append("</").Append(open.Pop().Name).Append('>');
     }
 
     public void writeEndDocument()
     {
         Flush();
-        while (open.Count > 0)
-        {
-            writeEndElement();
-        }
+        while (open.Count > 0) writeEndElement();
     }
 
     public void setDefaultNamespace(string uri)
     {
+        ApexXml.Arg(uri);
         Check();
-        Scope()[""] = uri ?? "";
+        Scope()[""] = uri;
     }
 
-    public void writeDefaultNamespace(string namespaceUri) => writeNamespace("", namespaceUri);
-    public void writedefaultNamespace(string namespaceUri) => writeNamespace("", namespaceUri);
+    public void writeDefaultNamespace(string namespaceUri)
+    {
+        ApexXml.Arg(namespaceUri);
+        Namespace(Pending("Illegal State: Namespace Attribute not associated with any element"), "", namespaceUri);
+    }
+
+    public void writedefaultNamespace(string namespaceUri) => writeDefaultNamespace(namespaceUri);
 
     public void writeNamespace(string prefix, string namespaceUri)
     {
-        var frame = Pending();
-        prefix ??= "";
-        namespaceUri ??= "";
-        var name = prefix == "" ? "xmlns" : "xmlns:" + ApexXml.Name(prefix, "prefix");
-        frame.Scope[prefix] = namespaceUri;
-        WriteAttr(name, namespaceUri);
+        ApexXml.Arg(prefix);
+        ApexXml.Arg(namespaceUri, 2);
+        Namespace(Pending($"Illegal State: Invalid state: start tag is not opened at writeNamespace({prefix}, {namespaceUri})"), prefix, namespaceUri);
+    }
+
+    private void Namespace(Frame frame, string prefix, string uri)
+    {
+        frame.Scope[prefix] = uri;
+        WriteAttr(prefix == "" ? "xmlns" : "xmlns:" + prefix, uri);
     }
 
     public void writeAttribute(string prefix, string namespaceUri, string localName, string value)
     {
-        var frame = Pending();
-        Wide6CCompat.AttributeName(prefix, localName);
-        ApexXml.Require(value, "Attribute value");
-        if (string.IsNullOrEmpty(prefix) && !string.IsNullOrEmpty(namespaceUri))
-        {
-            prefix = frame.Scope.FirstOrDefault(kv => kv.Key != "" && kv.Value == namespaceUri).Key
-                ?? throw new XmlException("No prefix bound for namespace " + namespaceUri);
-        }
-
+        ApexXml.Arg(localName, 3);
+        ApexXml.Arg(value, 4);
+        var frame = Pending("Attribute not associated with any element");
+        if (prefix != null && namespaceUri == null) throw new XmlException("Illegal Argument: namespaceURI not specified");
+        if (prefix == null && namespaceUri != null)
+            prefix = frame.Scope.FirstOrDefault(kv => kv.Key != "" && kv.Value == namespaceUri).Key ?? throw new XmlException("Prefix cannot be null");
+        else if (prefix == "" && namespaceUri != "") throw new XmlException("prefix cannot be null or empty");
         WriteAttr(ApexXml.QName(prefix, localName), value);
     }
 
@@ -1186,40 +792,34 @@ public class XmlStreamWriter
 
     public void writeCharacters(string text)
     {
-        ApexXml.Require(text, "Text");
+        ApexXml.Arg(text);
         Flush();
         sb.Append(ApexXml.EscapeText(text));
     }
 
     public void writeCData(string data)
     {
-        ApexXml.Require(data, "CDATA");
+        ApexXml.Arg(data);
         Flush();
-        sb.Append("<![CDATA[").Append(data.Replace("]]>", "]]]]><![CDATA[>")).Append("]]>");
+        sb.Append("<![CDATA[").Append(data).Append("]]>");
     }
 
     public void writeComment(string comment)
     {
-        ApexXml.CheckComment(comment);
+        ApexXml.Arg(comment);
         Flush();
         sb.Append("<!--").Append(comment).Append("-->");
     }
 
     public void writeProcessingInstruction(string target, string data)
     {
-        ApexXml.Name(target, "processing instruction target");
-        if (data != null && data.Contains("?>"))
-        {
-            throw new XmlException("Invalid processing instruction data");
-        }
-
+        ApexXml.Arg(target);
         Flush();
         sb.Append("<?").Append(target);
-        if (!string.IsNullOrEmpty(data))
-        {
-            sb.Append(' ').Append(data);
-        }
-
+        if (!string.IsNullOrEmpty(data)) sb.Append(' ').Append(data);
         sb.Append("?>");
     }
+
+    public string toString() => "System.XmlStreamWriter[]";
+    public override string ToString() => toString();
 }

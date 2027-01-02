@@ -76,7 +76,7 @@ namespace Apex.System
         {
             if (name != null && Bodies.TryGetValue(name, out var body)) return new Blob(body);
             if (name != null && name.Contains("__") && Bodies.TryGetValue(name.Substring(name.IndexOf("__", StringComparison.Ordinal) + 2), out body)) return new Blob(body);
-            throw new NullPointerException("Static Resource not found: " + name);
+            throw new NullPointerException("Static Resource not found: " + (name ?? "<null>"));
         }
     }
 
@@ -116,6 +116,6 @@ namespace Apex.System
         public void setStaticResource(string endpoint, string resourceName) => resources[NamedCredentials.Resolve(endpoint) ?? ""] = resourceName;
         internal override string ResourceFor(HttpRequest request) =>
             resources.TryGetValue(NamedCredentials.Resolve(request?.getEndpoint()) ?? "", out var name) ? name
-                : throw new CalloutException("Static Resource not found for endpoint: " + request?.getEndpoint());
+                : null;
     }
 }

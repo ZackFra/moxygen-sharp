@@ -404,7 +404,7 @@ internal static class MessageFormat
     {
         null => "null",
         Date day => day.format() + " 00:00:00",
-        decimal d => d.ToString("0.############################", CultureInfo.InvariantCulture),
+        decimal d => Wide15ADecimal.TextOf(value) ?? d.ToString("0.############################", CultureInfo.InvariantCulture),
         bool b => b ? "true" : "false",
         SObject record => ApexText.Format(record),
         System.AccessLevel level => Wide11ACompat.LevelText(level),

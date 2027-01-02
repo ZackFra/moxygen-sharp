@@ -196,9 +196,10 @@ public static partial class FormulaRuntime
             if (describe.IsRollup()) { record.put(describe.getName(), RollupRuntime.Read(record, describe.getName())); continue; }
             var definition = Definition(record.ApiName, describe.getName());
             if (definition == null) continue;
-            var evaluation = Evaluate(source, definition);
-            if (evaluation.Supported) record.put(describe.getName(), evaluation.Value);
+            var evaluation = EvaluateForRecalc(source, definition, describe.getName(), errors);
+            if (evaluation.Supported) record.put(describe.getName(), Recalculated(evaluation.Value));
             else errors.add(new FormulaRecalcFieldError(describe.getName(), "Unable to evaluate formula"));
         }
+        MarkRecalculated(record);
     }
 }

@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Blank__c</fullName><label>Blank</label><precision>18</precision><scale>2</scale><type>Number</type><formula>IF(ISBLANK(N__c),-1,N__c)</formula><formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs></CustomField>

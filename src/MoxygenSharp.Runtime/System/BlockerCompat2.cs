@@ -9,8 +9,8 @@ public static partial class ApexValueExtensions
 
 public static class NullableEnumExtensions
 {
-    public static decimal setScale(this decimal value, int scale, RoundingMode? mode) => DecimalMath.SetScale(value, scale, ApexEnumMethods.Required(mode));
-    public static decimal divide(this decimal value, decimal divisor, int scale, RoundingMode? mode) => DecimalMath.Divide(value, divisor, scale, ApexEnumMethods.Required(mode));
+    public static decimal setScale(this decimal value, int scale, RoundingMode? mode) => DecimalMath.SetScale(value, Wide15ADecimal.CheckScale(scale), ApexEnumMethods.Required(mode));
+    public static decimal divide(this decimal value, decimal divisor, int scale, RoundingMode? mode) => DecimalMath.Divide(value, divisor, Wide15ADecimal.CheckScale(scale), ApexEnumMethods.Required(mode));
     public static decimal round(this decimal value, RoundingMode? mode) => DecimalMath.SetScale(value, 0, ApexEnumMethods.Required(mode));
 }
 

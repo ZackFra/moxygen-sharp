@@ -2,7 +2,7 @@
 # Reruns only the corpus projects whose Apex source matches REGEX and diffs them against BASE.
 # Usage: scripts/corpus-pick.sh OUT BASE REGEX [set...]
 # BASE/<set> is an earlier round from scripts/corpus-round.sh. Sources come from MOXYGEN_CORPUS_SRC.
-# MOXYGEN_PICK_MAX caps the projects per set (default: all). Blind sets are refused.
+# MOXYGEN_PICK_MAX caps the projects per set, keeping those with the most matches (default: all). Blind sets are refused.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 usage="usage: corpus-pick.sh OUT BASE REGEX [set...]"
@@ -15,16 +15,22 @@ status=0
 for set in "$@"; do
   sub="$set"; [ "$set" = default ] && sub="."
   picked=()
+  ranked=""
   for r in "$base/$set/$sub"/run-reports/*.json; do
     [ -e "$r" ] || continue
     name="$(basename "$r" .json)"
     for d in "$src/$name"-????????????; do
       [ -d "$d" ] || continue
-      if rg -uu -qi -g '*.cls' -g '*.trigger' -e "$rx" "$d/"; then picked+=("$name"); fi
+      if [ -n "${MOXYGEN_PICK_MAX:-}" ]; then
+        hits="$(rg -uu -ci -g '*.cls' -g '*.trigger' -e "$rx" "$d/" 2>/dev/null | awk -F: '{n+=$NF} END {print n+0}')"
+        [ "$hits" -gt 0 ] && ranked+="$hits $name"$'\n'
+      elif rg -uu -qi -g '*.cls' -g '*.trigger' -e "$rx" "$d/"; then picked+=("$name"); fi
       break
     done
-    [ "${#picked[@]}" -ge "${MOXYGEN_PICK_MAX:-100000}" ] && break
   done
+  if [ -n "$ranked" ]; then
+    mapfile -t picked < <(printf '%s' "$ranked" | sort -k1,1nr -k2 | head -n "$MOXYGEN_PICK_MAX" | cut -d' ' -f2)
+  fi
   echo "$set: ${#picked[@]} projects"
   [ "${#picked[@]}" -gt 0 ] || continue
   MOXYGEN_CORPUS_CACHE="$out" "$root/scripts/corpus.sh" --set "$set" --run --timeout "${MOXYGEN_ROUND_TIMEOUT:-30}" "${picked[@]}" > "$out/$set.out" 2>&1
