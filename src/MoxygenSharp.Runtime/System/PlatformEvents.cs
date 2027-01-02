@@ -102,7 +102,7 @@ public static partial class TriggerDispatcher
     }
 }
 
-public static class EventBusRuntime
+public static partial class EventBusRuntime
 {
     private const int BatchSize = 2000;
     private const int MaxRetries = 9;
@@ -112,6 +112,7 @@ public static class EventBusRuntime
         public SObject Event;
         public long Sequence;
         public bool AfterCommit;
+        public bool Change;
         public string Trigger;
         public int Retries;
         public string LastError;
@@ -143,6 +144,7 @@ public static class EventBusRuntime
         Published = 0;
         Current = null;
         EventBus.Reset();
+        ResetCapture();
     }
 
     internal static void Drop(HashSet<string> uuids) => queue.RemoveAll(p => uuids.Contains(p.Event.get("EventUuid") as string));
@@ -225,6 +227,8 @@ public static class EventBusRuntime
         if (queue.Count == 0) return;
         var due = queue;
         queue = new();
+        transactionKey = null;
+        changeSequence = 0;
         var requeued = new global::System.Collections.Generic.List<Pending>();
         foreach (var group in due.GroupBy(p => (p.Event.ApiName.ToLowerInvariant(), p.Trigger, p.Retries, p.LastError)))
         {

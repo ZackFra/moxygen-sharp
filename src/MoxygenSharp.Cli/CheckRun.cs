@@ -305,6 +305,9 @@ internal static class CheckRun
                     // The transpiler renames methods that collide with a field.
                     if (test == null && m.Identifier.ValueText.EndsWith("_m", StringComparison.Ordinal))
                         test = report.Tests.FirstOrDefault(t => t.File == file && t.Status == null && t.Method.Equals(m.Identifier.ValueText[..^2], StringComparison.OrdinalIgnoreCase));
+                    // Methods named after an Apex keyword get a suffix.
+                    if (test == null && m.Identifier.ValueText.EndsWith("_kw", StringComparison.Ordinal))
+                        test = report.Tests.FirstOrDefault(t => t.File == file && t.Status == null && t.Method.Equals(m.Identifier.ValueText[..^3], StringComparison.OrdinalIgnoreCase));
                     if (test == null) report.Tests.Add(test = new TestResult { File = file });
                     test.Class = cls;
                     test.Method = m.Identifier.ValueText;

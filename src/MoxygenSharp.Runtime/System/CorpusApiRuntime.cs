@@ -484,6 +484,7 @@ public static partial class CorpusApiRuntime
         SetupMetadata.Prepare(soql);
         SharingRuntime.Prepare(soql);
         StatusRows.Prepare(soql);
+        AssignmentRuleRuntime.Prepare(soql);
         if (soql.IndexOf("Definition", StringComparison.OrdinalIgnoreCase) < 0 && soql.IndexOf("UserRecordAccess", StringComparison.OrdinalIgnoreCase) < 0) return;
         switch (DataCompatRuntime.FromObject(soql)?.ToLowerInvariant())
         {

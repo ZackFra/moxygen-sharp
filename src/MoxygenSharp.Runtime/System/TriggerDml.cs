@@ -18,7 +18,10 @@ public static partial class TriggerDispatcher
         public Database.SaveResult Result;
     }
 
-    private static List<T> Execute<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new()
+    private static List<T> Execute<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new() =>
+        EventBusRuntime.Capture(records, operation, () => ExecuteCore(records, allOrNone, operation, handler));
+
+    private static List<T> ExecuteCore<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new()
     {
         if (records == null) return handler(records, allOrNone);
         if (operation != "insert") CheckDuplicateIds(records);
@@ -26,6 +29,7 @@ public static partial class TriggerDispatcher
         var relevant = operation == "upsert" ? HasRelevant(records, "insert") || HasRelevant(records, "update") : HasRelevant(records, operation);
         relevant = relevant || HasRollupTriggers(records);
         relevant = relevant || (operation is "insert" or "update" or "upsert" && DuplicateRuleRuntime.HasRules(records));
+        relevant = relevant | (operation is "insert" or "update" or "upsert" && AssignmentRuleRuntime.Requested(records));
         if (!relevant) return Save(records, allOrNone, operation, handler);
 
         var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
@@ -108,6 +112,7 @@ public static partial class TriggerDispatcher
             var rejected = CollectErrors(succeeded, allOrNone, operation);
             if (!rejected)
             {
+                if (operation is "insert" or "update" or "upsert") RunAssignmentRules(succeeded, allOrNone);
                 FireRollupUpdates(rollups, allOrNone);
                 rejected = CollectErrors(succeeded, allOrNone, operation);
             }

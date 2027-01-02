@@ -51,6 +51,7 @@ public static partial class TriggerDispatcher
     {
         RecordTypeRuntime.AssignInsertDefaults(records);
         FieldConstraints.ApplyDefaults(records);
+        StateCountryPicklists.PrepareInsert(records);
         return SharingRuntime.Dml(records, allOrNone, "insert", (r, a) => Execute(r, a, "insert", handler));
     }
 
@@ -63,6 +64,7 @@ public static partial class TriggerDispatcher
     {
         RecordTypeRuntime.AssignInsertDefaultsForUpsert(records);
         FieldConstraints.ApplyDefaults(records);
+        StateCountryPicklists.PrepareInsert(records);
         return SharingRuntime.Dml(records, allOrNone, "upsert", (r, a) => Execute(r, a, "upsert", handler));
     }
 

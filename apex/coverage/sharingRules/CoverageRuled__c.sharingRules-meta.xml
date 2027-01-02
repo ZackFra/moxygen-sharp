@@ -1,0 +1,18 @@
+<SharingRules xmlns="http://soap.sforce.com/2006/04/metadata">
+    <sharingCriteriaRules><fullName>West</fullName><accessLevel>Read</accessLevel><label>West</label>
+        <sharedTo><group>Rule_Readers</group></sharedTo>
+        <criteriaItems><field>Region__c</field><operation>equals</operation><value>West,North</value></criteriaItems>
+        <includeRecordsOwnedByAll>true</includeRecordsOwnedByAll></sharingCriteriaRules>
+    <sharingCriteriaRules><fullName>Big</fullName><accessLevel>Edit</accessLevel><label>Big</label>
+        <sharedTo><allInternalUsers></allInternalUsers></sharedTo>
+        <booleanFilter>1 OR 2</booleanFilter>
+        <criteriaItems><field>Size__c</field><operation>greaterOrEqual</operation><value>100</value></criteriaItems>
+        <criteriaItems><field>Name</field><operation>startsWith</operation><value>Open</value></criteriaItems>
+        <includeRecordsOwnedByAll>true</includeRecordsOwnedByAll></sharingCriteriaRules>
+    <sharingOwnerRules><fullName>Reps</fullName><accessLevel>Edit</accessLevel><label>Reps</label>
+        <sharedTo><group>Rule_Readers</group></sharedTo>
+        <sharedFrom><role>Rule_Rep</role></sharedFrom></sharingOwnerRules>
+    <sharingOwnerRules><fullName>Team</fullName><accessLevel>Read</accessLevel><label>Team</label>
+        <sharedTo><roleAndSubordinates>Rule_Boss</roleAndSubordinates></sharedTo>
+        <sharedFrom><group>Rule_Owners</group></sharedFrom></sharingOwnerRules>
+</SharingRules>

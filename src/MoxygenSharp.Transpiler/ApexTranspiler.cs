@@ -65,7 +65,7 @@ public static class ApexTranspiler
         var apexSources = classFiles.Concat(triggerFiles).Select(f => LanguageFormsSupport.RenameSharingMethods(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(f)), ns), ns)).ToList();
         CatalogSchemaSupport.Begin(roots, apexSources, ns);
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
-        if (ns != "Moxygen") { CustomObjectSupport.AddShares(customObjects, roots, apexSources); DataWeaveSupport.Begin(roots, apexSources); NameResolutionSupport.ExtendRuntime(); }
+        if (ns != "Moxygen") { CustomObjectSupport.AddShares(customObjects, roots, apexSources); CustomObjectSupport.AddChangeEvents(customObjects, apexSources); DataWeaveSupport.Begin(roots, apexSources); NameResolutionSupport.ExtendRuntime(); }
         ClassStructureSupport.Begin(apexSources, ns);
         RegisterCanonicalTypes(StandardTypeNames);
         RegisterCanonicalTypes(classFiles.Select(Path.GetFileNameWithoutExtension));

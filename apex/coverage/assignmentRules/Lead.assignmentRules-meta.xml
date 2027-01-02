@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AssignmentRules xmlns="http://soap.sforce.com/2006/04/metadata">
+    <assignmentRule>
+        <fullName>Lead Routing</fullName>
+        <active>true</active>
+        <ruleEntry>
+            <assignedTo>Route_B</assignedTo>
+            <assignedToType>Queue</assignedToType>
+            <criteriaItems><field>Lead.Company</field><operation>equals</operation><value>Routed Co</value></criteriaItems>
+        </ruleEntry>
+    </assignmentRule>
+</AssignmentRules>

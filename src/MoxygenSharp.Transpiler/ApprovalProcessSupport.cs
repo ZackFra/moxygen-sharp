@@ -15,6 +15,8 @@ public static class ApprovalProcessSupport
         Collect(calls, directories, "workflows", "workflow", "RegisterWorkflow");
         Collect(calls, directories, "matchingRules", "matchingRule", "DuplicateRuleRuntime.RegisterMatchingRules");
         Collect(calls, directories, "duplicateRules", "duplicateRule", "DuplicateRuleRuntime.RegisterDuplicateRule");
+        Collect(calls, directories, "assignmentRules", "assignmentRules", "AssignmentRuleRuntime.Register");
+        Collect(calls, directories, "settings", "settings", "AssignmentRuleRuntime.RegisterSettings");
         if (calls.Length == 0)
         {
             return null;
@@ -39,6 +41,7 @@ public static class ApprovalProcessSupport
                 continue;
             }
 
+            if (folder == "settings" && Path.GetFileName(file).Split('.')[0] is not ("Case" or "LeadConfig")) continue;
             XElement root;
             try { root = MetadataXml.Load(file).Root; }
             catch (System.Xml.XmlException) when (method.Contains('.')) { continue; }

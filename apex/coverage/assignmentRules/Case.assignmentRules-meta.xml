@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AssignmentRules xmlns="http://soap.sforce.com/2006/04/metadata">
+    <assignmentRule>
+        <fullName>Case Routing</fullName>
+        <active>true</active>
+        <ruleEntry>
+            <assignedTo>Route_A</assignedTo>
+            <assignedToType>Queue</assignedToType>
+            <criteriaItems><field>Case.Subject</field><operation>startsWith</operation><value>route</value></criteriaItems>
+            <criteriaItems><field>Case.Priority</field><operation>equals</operation><value>High</value></criteriaItems>
+        </ruleEntry>
+        <ruleEntry>
+            <assignedTo>router.assign@example.com</assignedTo>
+            <assignedToType>User</assignedToType>
+            <formula>CONTAINS(Subject, "person")</formula>
+        </ruleEntry>
+        <ruleEntry>
+            <assignedTo>Route_B</assignedTo>
+            <assignedToType>Queue</assignedToType>
+            <booleanFilter>1 OR 2</booleanFilter>
+            <criteriaItems><field>Case.Subject</field><operation>contains</operation><value>route</value></criteriaItems>
+            <criteriaItems><field>Case.Subject</field><operation>equals</operation><value>other</value></criteriaItems>
+        </ruleEntry>
+    </assignmentRule>
+    <assignmentRule>
+        <fullName>Dormant Routing</fullName>
+        <active>false</active>
+        <ruleEntry>
+            <assignedTo>Route_A</assignedTo>
+            <assignedToType>Queue</assignedToType>
+            <formula>TRUE</formula>
+        </ruleEntry>
+    </assignmentRule>
+</AssignmentRules>

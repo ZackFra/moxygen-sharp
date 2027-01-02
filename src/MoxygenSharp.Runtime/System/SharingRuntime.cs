@@ -17,7 +17,7 @@ public static partial class SecurityRuntime
 
 // Record-level sharing: org-wide defaults, ownership, the role hierarchy and
 // manual shares. Only users entered through System.runAs are restricted.
-public static class SharingRuntime
+public static partial class SharingRuntime
 {
     private enum Mode { Inherit, With, Without }
     private enum Kind { Open, Owned, Activity, Child, Share }
@@ -160,7 +160,7 @@ public static class SharingRuntime
 
     // ---------- Evaluation ----------
 
-    internal sealed class Viewer
+    internal sealed partial class Viewer
     {
         public readonly ID User;
         public readonly SecurityRuntime.Grant Grant;
@@ -229,6 +229,7 @@ public static class SharingRuntime
             foreach (var row in CorpusApiRuntime.All(model.Share))
             {
                 if (SecurityRuntime.Same(Convert.ToString(row.Peek("RowCause")), "Owner")) continue;
+                if (Rules.Count > 0 && IsRuleRow(row)) continue;
                 var target = Id(row, "UserOrGroupId");
                 var parent = Id(row, model.ShareParent);
                 if (target == null || parent == null) continue;
@@ -240,10 +241,11 @@ public static class SharingRuntime
                 if (!map.TryGetValue(parent, out var old) || level > old) map[parent] = level;
             }
 
+            AddRuleShares(model, map);
             return map;
         }
 
-        private ID Role => role ??= Id(SecurityRuntime.Stored(User), "UserRoleId");
+        private ID Role => role ??= User == SecurityRuntime.DefaultUserId ? SecurityRuntime.DefaultRoleId : Id(SecurityRuntime.Stored(User), "UserRoleId");
 
         // Records owned by users lower in the role hierarchy are shared upward.
         private bool Below(ID owner)
@@ -269,7 +271,7 @@ public static class SharingRuntime
             foreach (var group in CorpusApiRuntime.All("Group"))
             {
                 var type = Convert.ToString(group.Peek("Type"));
-                if (SecurityRuntime.Same(type, "Organization")) groups.Add(group.Id);
+                if (type is "Organization" or "PRMOrganization" or "AllCustomerPortal") { if (BuiltInMember(type, User)) groups.Add(group.Id); }
                 else if (Role != null && Id(group, "RelatedId") is { } related)
                 {
                     if (related == Role && type != null && type.StartsWith("Role", StringComparison.OrdinalIgnoreCase)) groups.Add(group.Id);
@@ -504,6 +506,7 @@ public static class SharingRuntime
 
     public static void Prepare(string soql)
     {
+        if (Rules.Count > 0 && !recalculating && soql != null && (soql.Contains("Group", StringComparison.OrdinalIgnoreCase) || soql.Contains("UserRole", StringComparison.OrdinalIgnoreCase))) SeedParties();
         if (soql == null || soql.IndexOf("share", StringComparison.OrdinalIgnoreCase) < 0 || LocalDatabase.StoreHandler == null) return;
         foreach (Match m in Regex.Matches(DataCompatRuntime.Mask(soql), @"\bFROM\s+(\w+)", RegexOptions.IgnoreCase))
         {
@@ -521,6 +524,7 @@ public static class SharingRuntime
 
     private static void SeedOwners(Model model)
     {
+        Recalculate(model);
         if (model.Default >= ShareLevel.Edit) return;
         var existing = new Dictionary<ID, SObject>();
         foreach (var row in CorpusApiRuntime.All(model.Share))

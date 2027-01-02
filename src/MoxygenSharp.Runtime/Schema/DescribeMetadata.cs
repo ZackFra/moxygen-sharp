@@ -259,7 +259,7 @@ public partial class DescribeFieldResult
     public bool isCaseSensitive() => IsId || Metadata?.CaseSensitive == true;
     public bool isExternalID() => Metadata?.ExternalId == true;
     public bool isIdLookup() => IsId || isExternalID() || isAutoNumber() || (isNameField() && Metadata != null) || IsStandardIdLookup();
-    public bool isRestrictedPicklist() => Metadata?.Restricted == true;
+    public bool isRestrictedPicklist() => Metadata?.Restricted == true || AddressKind > 0;
     public string getInlineHelpText() => Metadata?.InlineHelpText;
 
     public object getDefaultValue()
@@ -269,6 +269,7 @@ public partial class DescribeFieldResult
             return null;
         }
 
+        if (AddressKind == 1) return StateCountryPicklists.DefaultCode;
         if (StandardValueSets.TryDeclaredDefault(field, out var declared)) return declared;
         if (!string.IsNullOrWhiteSpace(field.PicklistDefault))
         {

@@ -46,7 +46,12 @@ def result(side):
         return m.group(1)
     if MARK in err:  # Long assertion messages are truncated.
         return err.split(MARK, 1)[1].strip()
-    return f"[{(side or {}).get('status')}] {err.strip()}"
+    status = (side or {}).get("status")
+    if status in ("test-failure", "runtime-error"):  # Fatal errors escape the catch block.
+        m = re.match(r"check: (?:System\.)?(\w+Exception): (.*)", err.strip(), re.S)
+        if m:
+            return f"fatal {m.group(1)}: {m.group(2)}"
+    return f"[{status}] {err.strip()}"
 
 
 def main():

@@ -174,6 +174,8 @@ internal static class PlatformCompatSupport
         }
 
         Wide4ECompat.EmitStandardValueSets(dirs, calls);
+        StateCountryPicklists.Emit(dirs, calls);
+        SharingRulesSupport.Emit(dirs, calls);
         if (calls.Length == 0) return null;
         return "using Apex.System;\n\nnamespace Apex.SObjects;\n\ninternal static class MoxygenPlatformRegistration\n{\n" +
             "    [global::System.Runtime.CompilerServices.ModuleInitializer]\n    internal static void Register()\n    {\n" + calls + "    }\n}\n";

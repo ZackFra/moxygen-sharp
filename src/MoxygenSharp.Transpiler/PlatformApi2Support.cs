@@ -63,6 +63,8 @@ public static partial class CustomObjectSupport
             }
         }
 
+        foreach (var shared in SharingRulesSupport.SharedCustomObjects(roots)) Add(shared[..^3], null, null);
+
         foreach (var src in sources)
         {
             if (src == null || !src.Contains("__share", StringComparison.OrdinalIgnoreCase)) continue;

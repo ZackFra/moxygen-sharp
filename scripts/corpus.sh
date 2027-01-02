@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|blind2|blind3|wide|wide2|wide3|wide4] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
+# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|blind2|blind3|wide|wide2|wide3|wide4|wide5] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
 # Fetches pinned, permissively licensed Apex projects into a cache outside the repository,
 # runs `moxygen-sharp check` on each, and prints a table plus the top error clusters.
 # --run executes each project's tests with `moxygen-sharp check-run`, after dropping files
@@ -16,6 +16,7 @@
 # only totals plus the mean per-project pass rate (clean-file rate without --run). A project
 # that produces no report counts as 0 in that mean. Its reports go under <cache>/blind2.
 # --set blind3 and --set wide4 work like blind2 and wide3, using scripts/corpus-<set>.txt.
+# --set wide5 works the same way with scripts/corpus-wide5.txt.
 # Not part of CI.
 #
 # Environment:
@@ -71,7 +72,7 @@ blind_projects=(
   "open-force/jsonparse|69da320c172da34d4112835509184a31ce500f80|MIT|."
 )
 
-usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|blind2|blind3|wide|wide2|wide3|wide4] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
+usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|blind2|blind3|wide|wide2|wide3|wide4|wide5] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
 
 top=25
 list=0
@@ -99,7 +100,7 @@ case "$corpus_set" in
   default) ;;
   validation) projects=("${validation_projects[@]}"); out_dir=/validation ;;
   blind) projects=("${blind_projects[@]}"); out_dir=/blind; top=0 ;;
-  blind2|blind3|wide|wide2|wide3|wide4)
+  blind2|blind3|wide|wide2|wide3|wide4|wide5)
     projects=()
     while IFS= read -r entry; do
       case "$entry" in ''|'#'*) ;; *) projects+=("$entry") ;; esac

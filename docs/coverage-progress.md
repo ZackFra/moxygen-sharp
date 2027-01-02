@@ -125,7 +125,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Coverage-10
 
-- `cursor/moxygen-dotnet10-3b68`: a second round of `wide4` fixes. Local coverage NUnit: 875. 4,853 of 5,214 `wide4` tests pass (up from 4,173) and 3,043 default tests pass. Before the standard defaults below, 2,038 of 3,118 `blind3` tests passed (up from 2,020).
+- `cursor/moxygen-dotnet10-3b68`: a second round of `wide4` fixes. Local coverage NUnit: 893. Before the session change below, 4,853 of 5,214 `wide4` tests passed (up from 4,173), and 3,043 default tests pass. Before the standard defaults below, 2,038 of 3,118 `blind3` tests passed (up from 2,020).
 - Activity lookups expose one child relationship, resolved to `Task`. Metadata files with percent-encoded names load, and `unpackagedMetadata` and `seedMetadata` directories are included.
 - `standardValueSets` metadata and default standard picklists load. Standard fields report lengths and read-only and required flags.
 - `DMLOptions.optAllOrNone` is null until set. Passed to `Database.insert` or `Database.update`, an unset value allows partial success, as checked in an org.
@@ -136,6 +136,12 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - `ConcatenationText` uses compiler types so concatenated values print as Apex does: `null`, `true`, `false`, and dates with a time.
 - Invalid Contact and Lead emails, whitespace in parsed numbers, null ids in `Map` constructors, and `OFFSET` above 2000 are rejected.
 - `scripts/org-eval.py` evaluates Apex snippets in an org and locally and compares the values.
+- Case and Lead assignment rules run from `assignmentRules` metadata when `DMLOptions.assignmentRuleHeader` asks for them.
+- Criteria-based and owner-based sharing rules load from `sharingRules` metadata and produce `Rule` share rows.
+- Change Data Capture triggers receive events after `Test.enableChangeDataCapture()`.
+- State and country picklists turn on with `Address` settings metadata or `MOXYGEN_STATE_COUNTRY_PICKLISTS=1`.
+- `Auth.SessionManagement.getCurrentSession()` throws an uncatchable `UnexpectedException` in tests, as in an org. This fails 35 tests in one `wide4` project that expects to catch it.
+- `wide5` adds 100 projects. Its baseline passed 3,461 of 6,562 tests.
 
 ## Next slice
 

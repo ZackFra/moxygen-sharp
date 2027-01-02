@@ -88,6 +88,7 @@ META_KINDS = {
     "groups": ("Group", "group"),
     "roles": ("Role", "role"),
     "queues": ("Queue", "queue"),
+    "assignmentRules": ("AssignmentRules", "assignmentRules"),
     "layouts": ("Layout", "layout"),
     "tabs": ("CustomTab", "tab"),
     "quickActions": ("QuickAction", "quickAction"),

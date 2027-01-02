@@ -43,7 +43,7 @@ internal static class DataCompatSupport
 
             if (apex.Contains("class ComparableService"))
                 apex = apex.Replace("if (objTypeList.size() == 1) {\n                    parentObjApiName = objTypeList[0]",
-                    "if (objTypeList.size() == 1 && !DataCompatRuntime.IsOpenLookup(objApiName, dfr.getName())) {\n                    parentObjApiName = objTypeList[0]");
+                    "if (objTypeList.size() == 1 && !DataCompatRuntime.IsOpenLookup(objApiName, dfr.getName()) && !DataCompatRuntime.IsQueueOwner(sObj, dfr.getName())) {\n                    parentObjApiName = objTypeList[0]");
 
             return transpile(apex);
         }

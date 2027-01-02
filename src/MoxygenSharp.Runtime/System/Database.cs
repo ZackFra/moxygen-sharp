@@ -625,7 +625,7 @@ public partial class Database
     {
         // Apex declares this header field as a String and does not validate it.
         public string assignmentRuleId { get; set; }
-        public bool useDefaultRule { get; set; }
+        public ApexBoolean useDefaultRule { get; set; }
     }
 
     public class DuplicateRuleHeader
