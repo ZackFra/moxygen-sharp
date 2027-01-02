@@ -172,6 +172,7 @@ public static class ApexTranspiler
         KeywordMemberSupport.Apply(results, ns);
         CovarianceSupport.MakeEnumsNullable(results, ns);
         ApexSemanticsSupport.Apply(results, ns);
+        Wide4ACompat.Apply(results, ns);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
@@ -1729,7 +1730,9 @@ public static class ApexTranspiler
             {
                 var op = code.Substring(index, 2);
                 var leftEnd = output.Length;
-                var leftStart = FindExpressionStart(output.ToString(), leftEnd);
+                var scanned = output.ToString();
+                var leftStart = FindExpressionStart(scanned, leftEnd);
+                if (leftStart < leftEnd) leftStart += Wide4ACompat.OperandPrefix(scanned, leftStart, leftEnd);
                 var rightEnd = FindExpressionEnd(code, index + 2);
                 if (leftStart < leftEnd && rightEnd > index + 2)
                 {
@@ -2083,7 +2086,7 @@ public static class ApexTranspiler
 
     private static string RewriteObjectStringCasts(string code)
     {
-        code = Regex.Replace(code, @"\(string\)(fieldValue|obj1|obj2|queriedRecord\.Id)", "ApexUnbox.ToApexString($1)");
+        code = Regex.Replace(code, @"\(string\)(fieldValue|obj1|obj2|queriedRecord\.Id)(?![\w.])", "ApexUnbox.ToApexString($1)");
         code = Regex.Replace(code, @"\(string\)\s*(?!new\b)(\w+(?:\.\w+)*)(?![\w\.\(]|\s+\()", "ApexCast.To<string>($1)");
         return code;
     }

@@ -17,6 +17,8 @@ internal sealed class DoubleFormat : JsonConverter<double>
         else writer.WriteRawValue(Format(value), true);
     }
 
+    internal static string Text(double value) => double.IsNaN(value) ? "NaN" : double.IsInfinity(value) ? (value < 0 ? "-Infinity" : "Infinity") : Format(value);
+
     internal static string Format(double value)
     {
         var abs = global::System.Math.Abs(value);

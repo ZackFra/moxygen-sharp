@@ -47,7 +47,7 @@ public static partial class SecurityRuntime
             var profile = d.IsProfile ? Stored(DataCompatRuntime.AsId(set.get("ProfileId"))) : null;
             foreach (var flag in flags)
             {
-                var on = admin || d.UserPermissions.Contains(flag) || (d.Standard && CommonFlags.Contains(flag));
+                var on = (admin && !RestrictiveFlags.Contains(flag)) || d.UserPermissions.Contains(flag) || (d.Standard && CommonFlags.Contains(flag));
                 set.put("Permissions" + flag, on);
                 profile?.put("Permissions" + flag, on);
             }

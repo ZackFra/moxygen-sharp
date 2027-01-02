@@ -201,6 +201,8 @@ public partial class DescribeFieldResult
             if (IsLongText) return 32768;
         }
 
+        if (field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event") return 32000;
+
         return field.Type switch
         {
             DisplayType.STRING or DisplayType.TEXTAREA or DisplayType.PICKLIST or DisplayType.COMBOBOX or DisplayType.URL => 255,

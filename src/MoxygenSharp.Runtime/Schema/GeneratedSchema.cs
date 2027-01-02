@@ -1236,7 +1236,7 @@ public static partial class SchemaCatalog
             Field("ContentVersion", "SharingPrivacy", DisplayType.PICKLIST),
             Field("ContentVersion", "TagCsv", DisplayType.STRING),
             Field("ContentVersion", "TextPreview", DisplayType.STRING),
-            Field("ContentVersion", "VersionNumber", DisplayType.INTEGER),
+            Field("ContentVersion", "VersionNumber", DisplayType.STRING),
             Field("ContentVersion", "IsEncrypted", DisplayType.BOOLEAN));
         ExtendGenerated("ContentDocument",
             Field("ContentDocument", "ArchivedById", DisplayType.REFERENCE, "ArchivedBy", "User"),

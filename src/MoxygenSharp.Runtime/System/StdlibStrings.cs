@@ -329,7 +329,7 @@ public static partial class ApexAssert
     public static void areEqual(object expected, object actual) => areEqual(expected, actual, null);
     public static void areEqual(object expected, object actual, string message)
     {
-        if (!ApexStdlib.Eq(expected, actual)) throw new AssertException(message ?? $"Expected {expected} but was {actual}");
+        if (!ApexStdlib.Eq(expected, actual)) throw AssertException.Mismatch(message, expected, actual);
     }
 
     public static void areNotEqual(object expected, object actual) => areNotEqual(expected, actual, null);

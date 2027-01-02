@@ -884,6 +884,7 @@ internal sealed partial class FlowExecution
     {
         var kind = node.Str("actionType");
         var name = node.Str("actionName");
+        if (string.Equals(kind, "emailSimple", StringComparison.OrdinalIgnoreCase)) { EmailSimple(node); return; }
         if (!string.Equals(kind, "apex", StringComparison.OrdinalIgnoreCase))
         {
             throw new FlowException("The action type " + kind + " isn't supported.");

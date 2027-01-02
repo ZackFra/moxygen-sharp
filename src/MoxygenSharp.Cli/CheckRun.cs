@@ -41,6 +41,8 @@ internal static class CheckRun
         public string Error { get; set; }
         public string Cluster { get; set; }
         public string Location { get; set; }
+        public string Detail { get; set; }
+        public string Source { get; set; }
         public string BlockedBy { get; set; }
         public long? DurationMs { get; set; }
     }
@@ -52,6 +54,7 @@ internal static class CheckRun
         public string RootCause { get; set; }
         public string Error { get; set; }
         public string Cluster { get; set; }
+        public string Generated { get; set; }
     }
 
     internal sealed class Cluster
@@ -92,7 +95,7 @@ internal static class CheckRun
         public List<TestResult> Tests { get; set; } = new();
     }
 
-    private sealed record Message(int Index, string Status, string Error = null, string Location = null, long Ms = 0);
+    private sealed record Message(int Index, string Status, string Error = null, string Location = null, long Ms = 0, string Detail = null, string Source = null);
 
     public static int Run(string[] args)
     {
@@ -224,6 +227,11 @@ internal static class CheckRun
             else cluster = Check.Contextual(first) ?? normalizer.Normalize(first.Id, message);
             Drop(sources[tree.FilePath], Path.GetFileNameWithoutExtension(tree.FilePath), cause != null ? "dependency" : "compile",
                 $"{first.Id}: {message}", $"[{first.Id}] {cluster}", cause);
+            if (cause == null)
+            {
+                var at = tree.GetText().Lines.GetLineFromPosition(first.Location.SourceSpan.Start).ToString().Trim();
+                dropped[sources[tree.FilePath]].Generated = Flatten(at, 500);
+            }
         }
 
         foreach (var tree in trees.ToList())
@@ -243,6 +251,7 @@ internal static class CheckRun
         {
             report.CompileRounds++;
             var errors = Errors(compilation.GetDiagnostics());
+            if (errors.Any(NumericConversionRepair.Handles)) compilation = NumericConversionRepair.Repair(compilation, ref errors, t => sources.ContainsKey(t.FilePath));
             if (errors.Count == 0)
             {
                 if (CheckRunLazyStatics.Apply(compilation, t => sources.ContainsKey(t.FilePath), ParseOptions) is { } lazy) compilation = lazy;
@@ -291,6 +300,9 @@ internal static class CheckRun
                     if (m.Parent is not ClassDeclarationSyntax owner) continue;
                     var cls = string.Join('+', owner.AncestorsAndSelf().OfType<TypeDeclarationSyntax>().Reverse().Select(t => t.Identifier.ValueText));
                     var test = report.Tests.FirstOrDefault(t => t.File == file && t.Status == null && t.Method.Equals(m.Identifier.ValueText, StringComparison.OrdinalIgnoreCase));
+                    // The transpiler renames methods that collide with a field.
+                    if (test == null && m.Identifier.ValueText.EndsWith("_m", StringComparison.Ordinal))
+                        test = report.Tests.FirstOrDefault(t => t.File == file && t.Status == null && t.Method.Equals(m.Identifier.ValueText[..^2], StringComparison.OrdinalIgnoreCase));
                     if (test == null) report.Tests.Add(test = new TestResult { File = file });
                     test.Class = cls;
                     test.Method = m.Identifier.ValueText;
@@ -495,6 +507,8 @@ internal static class CheckRun
                 test.Status = m.Status;
                 test.Error = m.Error;
                 test.Location = m.Location;
+                test.Detail = m.Detail;
+                test.Source = m.Source;
                 test.DurationMs = m.Ms;
                 next = m.Index + 1;
             }
@@ -543,7 +557,8 @@ internal static class CheckRun
                 while (ex is TargetInvocationException or TypeInitializationException && ex.InnerException != null) ex = ex.InnerException;
                 var text = string.IsNullOrWhiteSpace(ex.Message) ? "(empty message)" : ex.Message;
                 if (ex.InnerException != null) text += $" ({ex.InnerException.GetType().Name}: {ex.InnerException.Message})";
-                Send(new Message(i, Fail, phase + $"{ex.GetType().Name}: {Flatten(text, 400)}", Locate(ex), clock.ElapsedMilliseconds));
+                Send(new Message(i, Fail, phase + $"{ex.GetType().Name}: {Flatten(text, 400)}", Locate(ex), clock.ElapsedMilliseconds,
+                    ex.Data["detail"] is string detail ? Flatten(detail, 700) : null, CheckRunLines.Describe(ex) is { } source ? Flatten(source, 400) : null));
             }
         }
         return 0;

@@ -303,7 +303,7 @@ public static partial class Auth
         public static string getSamlSsoUrl(string communityUrl, string startUrl, string samlId) => (communityUrl ?? "") + "/saml/authn-request.jsp?saml_request_id=" + samlId;
     }
 
-    public static class SessionManagement
+    public static partial class SessionManagement
     {
         public static Map<string, string> getCurrentSession()
         {

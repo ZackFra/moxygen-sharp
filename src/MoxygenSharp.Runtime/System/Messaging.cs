@@ -5,7 +5,7 @@ namespace Apex.System;
 
 public partial class Messaging
 {
-    public class CustomNotification
+    public partial class CustomNotification
     {
         private string title;
         private string body;

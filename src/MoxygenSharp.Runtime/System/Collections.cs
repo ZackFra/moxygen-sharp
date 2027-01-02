@@ -273,6 +273,16 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
         foreach (var item in records)
         {
+            // A grouped query can alias any field as Id.
+            if (item is AggregateResult or Apex.SObjects.AggregateResultSObject)
+            {
+                SObject row = item as SObject ?? (SObject)(AggregateResult)item;
+                var key = ApexBoxing.Unbox(item is AggregateResult agg ? agg.Find("Id") : row.get("Id"));
+                if (key == null) continue;
+                object k = typeof(TKey) == typeof(string) ? key.ToString() : typeof(TKey) == typeof(ID) ? key as ID ?? ID.valueOf(key.ToString()) : key;
+                this[(TKey)k] = (TValue)(item is TValue ? item : row);
+                continue;
+            }
             if (item is SObject record && record.Id != null)
             {
                 this[typeof(TKey) == typeof(string) ? (TKey)(object)record.Id?.ToString() : (TKey)(object)record.Id] = (TValue)(object)record;

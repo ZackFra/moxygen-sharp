@@ -103,7 +103,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Coverage-9
 
-- `cursor/moxygen-coverage-9-3b68`: fixes driven by real-world Apex test suites. Local coverage NUnit: 823.
+- `cursor/moxygen-coverage-9-3b68`: fixes driven by real-world Apex test suites. Local coverage NUnit: 847.
 - `third_party/salesforce-schema/catalog.txt` describes 3,766 standard objects. The transpiler generates the ones a project uses and the runtime registers others lazily. `moxygen-schema.json`, written by `scripts/export-schema.py`, adds org-specific schema. See `docs/standard-schema.md`.
 - Every `packageDirectories` entry in `sfdx-project.json` loads. Namespaced metadata and legacy `.object` files are supported.
 - Reading an unqueried field throws `SObjectException`. `MOXYGEN_LENIENT_FIELDS=1` disables the check.
@@ -114,10 +114,14 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Record sharing applies under `System.runAs` in `with sharing` and `inherited sharing` classes and in `USER_MODE`. It covers org-wide defaults, ownership, the role hierarchy, groups and queues, manual shares, and View All and Modify All, for SOQL, SOSL, DML, and `UserRecordAccess`.
 - `format()` on numbers follows the user's locale, groups digits, and rounds to three fraction digits. Arithmetic mixes `Decimal` values with `Math` results.
 - `Date` and `Datetime` accept years outside 1 to 9999. `Set<SObject>` compares by value, `replaceAll` follows Java escaping, and `sendEmail` rejects a message without recipients.
+- `NumericConversionRepair` uses compiler diagnostics to insert the conversions Apex allows between `Double` and `Decimal`, resolve ambiguous `Math` calls, and unwrap nullable booleans. `Math.mod` on `Long` values returns a `Long`.
+- `isSet` is true for a queried field that holds null. `Map<Id, SObject>` accepts `AggregateResult` rows. Doubles print with a fraction digit, and a null string returned from a call concatenates as `null`.
+- Profiles carry `UserType`, administrators have `ObjectPermissions` rows, and restrictive user permissions stay off. Queues load from metadata. `DomainCreator`, `Messaging.CustomNotification` setters, HTML entity decoding, and the flow email action are supported.
+- `check-run` reports include assertion values, source lines, and failing generated code. `scripts/corpus-show.py` prints them.
 
 ## Next slice
 
-Unseen projects pass between about 40% and 75% of their tests, depending on the set,, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
+Unseen projects pass between about 40% and 75% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
 
 ## Compatibility probes
 
@@ -136,4 +140,4 @@ On `cursor/moxygen-coverage-8-3b68`, 300 of 436 corpus files compile cleanly.
 
 `scripts/corpus.sh --set` selects other project sets. `validation` (8 projects), `wide` (38), `wide2` (73), `wide3` (80), and `wide4` (80) guide fixes. `blind` (12), `blind2` (40), and `blind3` (40) report only totals and are not used to guide fixes.
 
-On `cursor/moxygen-coverage-9-3b68`, 3,042 of 3,072 default tests and 1,873 of 1,948 `wide` tests pass. Earlier on that branch, 821 of 908 `validation` tests passed (up from 129), 2,018 of 2,283 `wide2` tests passed, about 93% of `wide3` tests passed, 2,437 of 5,214 `wide4` tests passed, 351 of 853 `blind` tests passed (up from 89), 773 of 1,040 `blind2` tests passed, and 1,604 of 3,119 `blind3` tests passed.
+On `cursor/moxygen-coverage-9-3b68`, 3,042 of 3,072 default tests and 1,873 of 1,948 `wide` tests pass. Earlier on that branch, 821 of 908 `validation` tests passed (up from 129), 2,018 of 2,283 `wide2` tests passed, about 93% of `wide3` tests passed, 351 of 853 `blind` tests passed (up from 89), and 773 of 1,040 `blind2` tests passed. After the numeric repairs and `wide4` fixes, 4,167 of 5,213 `wide4` tests passed (up from 2,437) and 2,020 of 3,118 `blind3` tests passed (up from 1,604).

@@ -13,6 +13,10 @@ internal static class ApexSemanticsSupport
     private static readonly Regex ValueTest = new(@"(?<![\w.@)\]?:])(?<!new\s)(?<v>" + Path + @")\s+is\s+(?<t>ID|Datetime)\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
     private static readonly Regex Concat = new("(?<=\\u0001)\\s*\\+\\s*(?<v>" + Path + @")(?=\s*[;)+,])", RegexOptions.Compiled);
     private static readonly Regex Decl = new(@"(?<![\w.<>?])(?<t>[A-Za-z_][\w.]*(?:<[\w.<>,?\s]*>)?\??)\s+(?<n>@?[A-Za-z_]\w*)\s*(?:[=;,)]|(?=\{\s*(?:(?:private|protected|internal|public)\s+)*(?:get|set)\b))", RegexOptions.Compiled);
+    private static readonly Regex MethodDecl = new(@"(?m)^[ \t]*(?:\[[^\]\n]*\][ \t]*)*(?:(?:public|private|protected|internal|static|virtual|override|abstract|new|sealed)[ \t]+)+(?<t>[\w.<>?,\[\] ]+?)[ \t]+(?<n>@?[A-Za-z_]\w*)[ \t]*\(", RegexOptions.Compiled);
+    private static readonly Regex ConcatCall = new("(?<=(?:\\u0001|\\w|\\)|\\]))\\s*\\+\\s*(?<v>(?:(?:this\\.)?@?[A-Za-z_]\\w*\\.)*(?<n>@?[A-Za-z_]\\w*))\\s*\\(", RegexOptions.Compiled);
+    private static readonly Regex RawDouble = new(@"(?<![\w.])(?:(?:(?:global::)?Apex\.System\.)?(?:Apex)?Math\.(?:cos|cosh|sin|sinh|tan|tanh|acos|asin|atan|atan2|exp|log|log10|sqrt|cbrt|pow|ceil|floor|rint|random)|(?:" + Path + @")\.(?:getLatitude|getLongitude|getDistance))\s*\(", RegexOptions.Compiled);
+    private static readonly Regex ConcatChoice = new("(?<=\\u0001)\\s*\\+\\s*\\(", RegexOptions.Compiled);
     private static readonly Regex EnumDecl = new(@"\benum\s+@?(\w+)", RegexOptions.Compiled);
 
     public static void Apply(IEnumerable<TranspileResult> results, string ns)
@@ -20,6 +24,12 @@ internal static class ApexSemanticsSupport
         if (ns == "Moxygen") return;
         var files = results.Where(r => r.Success && File.Exists(r.OutputPath)).Select(r => (r.OutputPath, Code: File.ReadAllText(r.OutputPath))).ToList();
         var enums = new HashSet<string>(files.Where(f => f.Code.Contains("enum")).SelectMany(f => EnumDecl.Matches(f.Code).Select(m => m.Groups[1].Value)));
+        var textMethods = new HashSet<string>();
+        var otherMethods = new HashSet<string>();
+        foreach (var (_, text) in files)
+            foreach (Match d in MethodDecl.Matches(text))
+                (d.Groups["t"].Value == "string" ? textMethods : otherMethods).Add(d.Groups["n"].Value);
+        textMethods.ExceptWith(otherMethods);
         foreach (var (file, original) in files)
         {
             var code = ForwardConstantSupport.Apply(original);
@@ -64,6 +74,10 @@ internal static class ApexSemanticsSupport
             foreach (var (v, t) in tested)
                 foreach (Match m in Regex.Matches(masked, @"\(" + t + @"\)\s*" + Regex.Escape(v) + @"(?=\s*[;,)])"))
                     edits.Add((m.Index, m.Length, Rt + (t == "ID" ? "ToId(" : "ToDatetime(") + v + ")"));
+
+            if (code.Contains(".isSet(") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+isSet\s*\(")))
+                foreach (Match m in Regex.Matches(masked, @"(?<=\.)isSet(?=\s*\()"))
+                    edits.Add((m.Index, m.Length, "UserIsSet"));
 
             if (code.Contains("getPopulatedFieldsAsMap") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+getPopulatedFieldsAsMap\s*\(")))
                 foreach (Match m in Regex.Matches(masked, @"(?<=\.)getPopulatedFieldsAsMap(?=\s*\(\s*\))"))
@@ -167,6 +181,67 @@ internal static class ApexSemanticsSupport
                     edits.Add((start, 0, Rt + "Text("));
                     edits.Add((close + 1, 0, ")"));
                 }
+
+            // Unqualified calls resolve against this file first, so unrelated overloads elsewhere don't matter.
+            var localText = new HashSet<string>();
+            var localOther = new HashSet<string>();
+            if (code.Contains('+'))
+                foreach (Match d in MethodDecl.Matches(code))
+                    (d.Groups["t"].Value == "string" ? localText : localOther).Add(d.Groups["n"].Value);
+            localText.ExceptWith(localOther);
+            if (textMethods.Count > 0 || localText.Count > 0)
+                foreach (Match m in ConcatCall.Matches(masked))
+                {
+                    var v = m.Groups["v"];
+                    var n = m.Groups["n"].Value;
+                    var local = (v.Value == n || v.Value == "this." + n) && (localText.Contains(n) || localOther.Contains(n));
+                    if (!(local ? localText : textMethods).Contains(n)) continue;
+                    var close = SourceScanner.FindClose(masked, m.Index + m.Length - 1);
+                    if (close < 0) continue;
+                    var next = SourceScanner.NextNonSpace(masked, close + 1);
+                    if (next >= masked.Length || masked[next] is not (';' or ')' or '+' or ',')) continue;
+                    if (edits.Any(e => e.Item1 <= close + 1 && e.Item1 + e.Item2 >= v.Index)) continue;
+                    edits.Add((v.Index, 0, Rt + "Text("));
+                    edits.Add((close + 1, 0, ")"));
+                }
+
+            // Raw doubles print with a fraction digit in Apex text.
+            if (code.Contains("Math.") || code.Contains("itude(") || code.Contains("getDistance("))
+                foreach (Match m in RawDouble.Matches(masked))
+                {
+                    var close = SourceScanner.FindClose(masked, m.Index + m.Length - 1);
+                    if (close < 0) continue;
+                    var next = SourceScanner.NextNonSpace(masked, close + 1);
+                    if (next >= masked.Length || masked[next] is not (';' or ')' or '+' or ',')) continue;
+                    if (edits.Any(e => e.Item1 <= close + 1 && e.Item1 + e.Item2 >= m.Index)) continue;
+                    var before = SourceScanner.PrevNonSpace(masked, m.Index - 1);
+                    var afterLiteral = false;
+                    if (before > 0 && masked[before] == '+' && masked[before - 1] != '+')
+                    {
+                        var lit = SourceScanner.PrevNonSpace(masked, before - 1);
+                        afterLiteral = lit >= 0 && code[lit] == '"';
+                    }
+                    var beforeLiteral = masked[next] == '+' && next + 1 < masked.Length && masked[next + 1] is not ('+' or '=')
+                        && code[Math.Min(code.Length - 1, SourceScanner.NextNonSpace(masked, next + 1))] == '"'
+                        && before >= 0 && masked[before] is '=' or '(' or ',' or '+' or 'n';
+                    if (!afterLiteral && !beforeLiteral) continue;
+                    edits.Add((m.Index, 0, Rt + "Text("));
+                    edits.Add((close + 1, 0, ")"));
+                }
+
+            foreach (Match m in ConcatChoice.Matches(masked))
+            {
+                if (code[m.Index - 1] != '"') continue;
+                var open = m.Index + m.Length - 1;
+                var close = SourceScanner.FindClose(masked, open);
+                if (close < 0) continue;
+                var next = SourceScanner.NextNonSpace(masked, close + 1);
+                if (next >= masked.Length || masked[next] is not (';' or ')' or '+' or ',')) continue;
+                var inner = masked.Substring(open + 1, close - open - 1);
+                if (!Regex.IsMatch(inner, @"^[\w.\s!]+\s\?\s*[\w.\s]+:\s*[\w.\s]+$")) continue;
+                if (edits.Any(e => e.Item1 <= close + 1 && e.Item1 + e.Item2 >= open)) continue;
+                edits.Add((open, 0, Rt + "Text"));
+            }
 
             Dictionary<string, List<(int At, string Type)>> decls = null;
             foreach (Match m in Concat.Matches(masked))

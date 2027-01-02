@@ -63,8 +63,8 @@ namespace ApexSharp.ApexParser.Toolbox
                     continue;
                 }
 
-                var before = i == 0 || !char.IsLetterOrDigit(text[i - 1]);
-                var after = i + 4 == text.Length || !char.IsLetterOrDigit(text[i + 4]);
+                var before = i == 0 || (!char.IsLetterOrDigit(text[i - 1]) && text[i - 1] != '_');
+                var after = i + 4 == text.Length || (!char.IsLetterOrDigit(text[i + 4]) && text[i + 4] != '_');
                 if (!before || !after)
                 {
                     continue;

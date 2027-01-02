@@ -276,6 +276,16 @@ internal static class Probe
             builds++;
             var (ok, log) = compiler.Build(files.Keys.ToList(), dll);
             if (ok) return remaining;
+            if (Regex.IsMatch(log, @"CS(0029|0266|1503|0019|0034|0121|0172|0173|0023)\b"))
+            {
+                foreach (var c in remaining)
+                {
+                    var gen = Path.Combine(CaseDir(work, c.Index), "gen");
+                    NumericConversionRepair.ApplyToDirectory(gen, Directory.GetFiles(gen, "*.cs").Where(f => !Path.GetFileName(f).StartsWith("Moxygen", StringComparison.Ordinal)), Check.References());
+                }
+                (ok, log) = compiler.Build(files.Keys.ToList(), dll);
+                if (ok) return remaining;
+            }
 
             var dropped = new HashSet<Case>();
             foreach (var line in log.Split('\n'))

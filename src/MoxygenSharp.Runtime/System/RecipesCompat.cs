@@ -88,10 +88,11 @@ public partial class SObject
         if (shape == null) return;
         var names = SoqlCompat.Split(shape.Select).Where(n => Regex.IsMatch(n, @"^[A-Za-z_]\w*$")).ToArray();
         foreach (var row in rows) if (row != null) row.QueriedFields = names;
+        DefaultQueriedFlags(names, rows);
     }
 }
 
-public static class RecipesCompat
+public static partial class RecipesCompat
 {
     // Blob.toString() on an absent REST body yields null in Apex.
     public static string BodyText(Blob body) => body?.toString();
@@ -153,6 +154,7 @@ public static class RecipesCompat
 
     internal static void Prepare(string soql)
     {
+        SeedQueues(soql);
         if (Apps.Count == 0 || soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;
         foreach (var (name, label) in Apps.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
@@ -191,6 +193,7 @@ public static class RecipesCompat
                 var ext = dot < 0 ? null : path.Substring(dot + 1).ToLowerInvariant();
                 var type = FileType(ext);
                 v.put("IsLatest", true);
+                v.put("VersionNumber", "1");
                 v.put("FileType", type);
                 if (ext != null) v.put("FileExtension", ext);
                 int? size = (v.GetStoredField("VersionData") as Blob)?.size();
@@ -206,8 +209,10 @@ public static class RecipesCompat
                         Insert("ContentDocumentLink", ("ContentDocumentId", docId), ("LinkedEntityId", target), ("ShareType", "V"), ("Visibility", "AllUsers"));
                     return;
                 }
+                var number = 1;
                 foreach (var other in CorpusApiRuntime.All("ContentVersion"))
-                    if (other.Id != id && DataCompatRuntime.AsId(other.GetStoredField("ContentDocumentId")) == docId) other.put("IsLatest", false);
+                    if (other.Id != id && DataCompatRuntime.AsId(other.GetStoredField("ContentDocumentId")) == docId) { other.put("IsLatest", false); number++; }
+                v.put("VersionNumber", number.ToString());
                 var doc = CorpusApiRuntime.Stored(docId);
                 doc?.put("LatestPublishedVersionId", id);
                 doc?.put("FileType", type);

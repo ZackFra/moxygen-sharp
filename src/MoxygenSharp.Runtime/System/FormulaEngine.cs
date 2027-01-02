@@ -2590,6 +2590,9 @@ internal static class SformulaHost
         // ISNEW, ISCHANGED, PRIORVALUE and REGEX, which sformula lacks.
         const string anchor = "function traverseAndCreateFormula(";
         var bundle = ReadBundle().Replace(anchor, "moxygenSformulaInternals = { parse: _formula.parseFormula, types: _builtin.types, context: _builtin.context };\n" + anchor);
+        // ISBLANK and ISNULL see the stored value even when blanks count as zero.
+        bundle = bundle.Replace("var argument = traverseExpression(arg, typeDict, blankAsZero);",
+            "var argument = traverseExpression(arg, typeDict, callee.name === 'ISBLANK' || callee.name === 'ISNULL' ? false : blankAsZero);");
         created.Execute("var moxygenSformulaInternals = null;");
         created.Execute(bundle);
         created.Execute(ValidationAdapter);

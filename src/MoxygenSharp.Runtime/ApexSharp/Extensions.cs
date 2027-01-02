@@ -2,7 +2,7 @@ using Apex.System;
 
 namespace Apex.ApexSharp.Extensions;
 
-public static class StringExtensions
+public static partial class StringExtensions
 {
     public static string trim(this string value) => value?.Trim();
     public static string toLowerCase(this string value) => value?.ToLowerInvariant();
@@ -171,8 +171,8 @@ public static class StringExtensions
     }
     public static string escapeHtml4(this string value) => EscapeHtml(value);
     public static string escapeHtml3(this string value) => EscapeHtml(value);
-    public static string unescapeHtml4(this string value) => UnescapeHtml(value);
-    public static string unescapeHtml3(this string value) => UnescapeHtml(value);
+    public static string unescapeHtml4(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, true);
+    public static string unescapeHtml3(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, false);
     public static string escapeXml(this string value) => EscapeHtml(value);
     public static string unescapeXml(this string value) => UnescapeHtml(value);
     public static string escapeCsv(this string value)

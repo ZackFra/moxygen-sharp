@@ -1112,7 +1112,7 @@ internal static partial class NameResolutionSupport
             while (i < to)
             {
                 var s = T(i);
-                if (s == "[" && t[i].Match > i && (Is(i + 1, "select") || Is(i + 1, "find"))) { Query(i + 1, t[i].Match); i = t[i].Match + 1; continue; }
+                if (s == "[" && t[i].Match > i && (Is(i + 1, "select") || Is(i + 1, "find"))) { Query(i + 1, t[i].Match); RecaseQueryField(i + 1, t[i].Match); i = t[i].Match + 1; continue; }
                 if (s == ")" && t[i].Match >= 0 && vals.TryGetValue(t[i].Match, out var pv)) vals[i] = pv;
                 if (s == "]" && t[i].Match > 0 && vals.TryGetValue(t[i].Match - 1, out var av)) vals[i] = Element(av);
                 if (!t[i].Id) { i++; continue; }

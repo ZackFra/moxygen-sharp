@@ -272,7 +272,7 @@ public static class MoxygenBootstrap
 
     private static void PrepareQuery(string query)
     {
-        if (SecurityRuntime.PrepareQuery(query)) { LoadProfile(); SecurityRuntime.FillUserPermissions(query); }
+        if (SecurityRuntime.PrepareQuery(query)) { LoadProfile(); SecurityRuntime.FillUserPermissions(query); SecurityRuntime.PrepareProfileAssignments(query); }
         if (query != null && query.Contains("Process", StringComparison.OrdinalIgnoreCase))
         {
             ApprovalRuntime.Seed();
@@ -781,7 +781,7 @@ public static class MoxygenBootstrap
             return;
         }
 
-        UpsertSetupRecord(new UserLicense
+        var license = new UserLicense
         {
             Id = ID.valueOf("100000000000001"),
             Name = "Salesforce",
@@ -789,7 +789,9 @@ public static class MoxygenBootstrap
             Status = "Active",
             TotalLicenses = 10,
             UsedLicenses = 1
-        });
+        };
+        license.put("MasterLabel", "Salesforce");
+        UpsertSetupRecord(license);
         userLicenseLoaded = true;
     }
 
@@ -900,6 +902,7 @@ public static class MoxygenBootstrap
         profile.Id = ID.valueOf("00e000000000001");
         profile.Name = "System Administrator";
         profile.DeveloperName = "System_Administrator";
+        profile.put("UserType", "Standard");
         UpsertSetupRecord(profile);
         profileLoaded = true;
     }

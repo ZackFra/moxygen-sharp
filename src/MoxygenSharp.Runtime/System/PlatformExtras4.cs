@@ -23,31 +23,32 @@ public static class ApexJsonCast
 
 public partial class Schema
 {
-    public static List<DescribeTabSetResult> describeTabs() => new();
+    public static List<DescribeTabSetResult> describeTabs() => new() { new DescribeTabSetResult() };
 }
 
 public class DescribeTabSetResult
 {
-    public string getLabel() => null;
-    public string getLogoUrl() => null;
-    public string getNamespace() => null;
-    public string getTabSetId() => null;
-    public List<DescribeTabResult> getTabs() => new();
-    public bool isSelected() => false;
+    public string getLabel() => "Sales";
+    public string getLogoUrl() => "/img/seasonLogos/2027_winter_aloha.png";
+    public string getNamespace() => "";
+    public string getTabSetId() => "02u000000000001AAA";
+    public List<DescribeTabResult> getTabs() => new(Wide4ADefaults.Tabs.Where(SchemaCatalog.Contains).Select(t => new DescribeTabResult { Name = t }));
+    public bool isSelected() => true;
 }
 
 public class DescribeTabResult
 {
+    internal string Name;
     public List<DescribeColorResult> getColors() => new();
     public string getIconUrl() => null;
     public List<DescribeIconResult> getIcons() => new();
-    public string getLabel() => null;
+    public string getLabel() => Name == null ? null : SchemaCatalog.GetType(Name).getDescribe().getLabelPlural();
     public string getMiniIconUrl() => null;
-    public string getSobjectName() => null;
-    public string getTabEnumOrId() => null;
-    public string getUrl() => null;
+    public string getSobjectName() => Name;
+    public string getTabEnumOrId() => Name;
+    public string getUrl() => Name == null ? null : "/" + SchemaCatalog.GetType(Name).getKeyPrefix() + "/o";
     public bool isCustom() => false;
-    public bool isMobileReady() => false;
+    public bool isMobileReady() => Name != null;
 }
 
 public class DescribeIconResult

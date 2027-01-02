@@ -26,6 +26,7 @@ public static class ApexInstanceOf
     {
         bool b => b ? "true" : "false",
         string s => s,
+        double d => DoubleFormat.Text(d),
         SObject or Exception or AggregateResult => ApexText.Format(value),
         _ => value.ToString()
     };

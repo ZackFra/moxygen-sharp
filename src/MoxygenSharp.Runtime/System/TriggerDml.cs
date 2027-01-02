@@ -268,6 +268,13 @@ public static partial class TriggerDispatcher
                 row.View = Merge(row.Record, row.Old);
                 row.Baseline = row.View.CopyRecord();
             }
+            else if (operation == "insert" && row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null)
+            {
+                // Salesforce assigns the default owner before triggers run.
+                row.View = row.Record.CopyRecord();
+                row.View.PutInternal("OwnerId", UserInfo.getUserId());
+                row.Baseline = row.View.CopyRecord();
+            }
             else row.View = row.Record;
 
             if (after || operation == "delete") row.View.FreezeForTrigger();

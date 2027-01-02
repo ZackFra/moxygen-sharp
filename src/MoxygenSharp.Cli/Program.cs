@@ -46,6 +46,7 @@ if (args[0] == "transpile")
     }
 
     var results = ApexTranspiler.ConvertDirectory(args[1], args[2], "UserApex", includeTests: true);
+    NumericConversionRepair.ApplyToDirectory(args[2], results.Where(r => r.Success).Select(r => r.OutputPath), MoxygenSharp.Cli.Check.References());
     var failed = results.Where(result => !result.Success).ToList();
     Console.WriteLine($"Transpiled {results.Count - failed.Count}/{results.Count} files");
     foreach (var failure in failed)
@@ -128,6 +129,7 @@ static int Run(string apexDir, string entry, string[] args)
     var generated = Path.Combine(work, "generated");
     Directory.CreateDirectory(generated);
     var results = ApexTranspiler.ConvertDirectory(apexDir, generated, ns, includeTests: true);
+    if (ns != "Moxygen") NumericConversionRepair.ApplyToDirectory(generated, results.Where(r => r.Success).Select(r => r.OutputPath), MoxygenSharp.Cli.Check.References());
     var failed = results.Where(result => !result.Success).ToList();
     if (failed.Count > 0)
     {
@@ -255,6 +257,7 @@ static int RunTests(string apexDir, string[] args)
         var generated = Path.Combine(work, "generated");
         Directory.CreateDirectory(generated);
         var results = ApexTranspiler.ConvertDirectory(apexDir, generated, ns, includeTests: true);
+        if (ns != "Moxygen") NumericConversionRepair.ApplyToDirectory(generated, results.Where(r => r.Success).Select(r => r.OutputPath), MoxygenSharp.Cli.Check.References());
         var failed = results.Where(result => !result.Success).ToList();
         if (failed.Count > 0)
         {

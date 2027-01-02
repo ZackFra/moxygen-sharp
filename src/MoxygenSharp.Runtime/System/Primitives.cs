@@ -498,7 +498,7 @@ public partial class System
     public static void assertEquals(object expected, object actual) => assertEquals(expected, actual, null);
     public static void assertEquals(object expected, object actual, object message)
     {
-        if (!Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException(Convert.ToString(message) ?? $"Expected {expected} but was {actual}");
+        if (!Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw AssertException.Mismatch(Convert.ToString(message), expected, actual);
     }
     public static void assertNotEquals(object expected, object actual) { if (Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException("Expected values to differ"); }
     public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);

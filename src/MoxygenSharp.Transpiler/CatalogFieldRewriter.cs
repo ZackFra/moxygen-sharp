@@ -12,10 +12,10 @@ internal sealed partial class StandardFieldRewriter
     {
         var members = new Dictionary<string, Dictionary<string, StandardMember>>(StringComparer.Ordinal);
         var shared = new Dictionary<string, StandardMember>(StringComparer.OrdinalIgnoreCase);
-        foreach (var o in CatalogSchemaSupport.All.Where(o => o.Builtin && o.Members.Count > 0))
+        foreach (var o in CatalogSchemaSupport.All.Where(o => o.Builtin ? o.Members.Count > 0 : o.SelfNamed != null))
         {
             var map = members[o.Clr] = new Dictionary<string, StandardMember>(StringComparer.OrdinalIgnoreCase);
-            foreach (var m in o.Members.Values)
+            foreach (var m in o.Builtin ? o.Members.Values.AsEnumerable() : new[] { o.SelfNamed })
             {
                 var sm = map[m.Name] = new StandardMember(m.Name, m.Kind, m.Clr) { Target = m.Target };
                 shared.TryAdd(m.Name, sm);

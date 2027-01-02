@@ -303,6 +303,7 @@ public class Location
 
     public double latitude => lat ?? 0;
     public double longitude => lon ?? 0;
+
     public double getLatitude() => latitude;
     public double getLongitude() => longitude;
 
@@ -327,7 +328,7 @@ public class Location
 
     public override bool Equals(object obj) => obj is Location other && other.GetType() == GetType() && other.lat == lat && other.lon == lon;
     public override int GetHashCode() => HashCode.Combine(lat, lon);
-    public override string ToString() => FormattableString.Invariant($"({lat},{lon})");
+    public override string ToString() => $"System.Location[getLatitude={DoubleFormat.Format(latitude)};getLongitude={DoubleFormat.Format(longitude)};]";
 }
 
 public class Address : Location

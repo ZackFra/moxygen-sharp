@@ -18,6 +18,9 @@ stamp="$out/.transpile-stamp"
 hash="$({
   printf '%s\n' "$ns" "$@"
   sha256sum "$transpiler" "$0"
+  # Numeric repairs depend on the runtime built beside the transpiler.
+  runtime="$(dirname "$transpiler" | sed 's#MoxygenSharp.Transpiler/#MoxygenSharp.Runtime/#')/MoxygenSharp.Runtime.dll"
+  if [[ "$ns" != "Moxygen" && -f "$runtime" ]]; then sha256sum "$runtime"; fi
   find "$apex" -type f -print0 | sort -z | xargs -0 sha256sum
 } | sha256sum | awk '{print $1}')"
 

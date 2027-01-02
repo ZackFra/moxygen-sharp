@@ -22,6 +22,8 @@ internal static partial class CatalogSchemaSupport
         public string Name, Clr;
         public bool Builtin, Defined;
         public readonly Dictionary<string, Member> Members = new(IC);
+        // A field named like its object cannot be a C# member of that class.
+        public Member SelfNamed;
         public readonly List<string> ExtraFields = new();
         public readonly List<StandardCatalog.Child> ExtraChildren = new();
     }
@@ -435,7 +437,7 @@ internal static partial class CatalogSchemaSupport
         }
         if (!added) return;
         Expand();
-        foreach (var o in project.Objects.Values) { o.Members.Clear(); o.ExtraFields.Clear(); o.ExtraChildren.Clear(); BuildMembers(o); }
+        foreach (var o in project.Objects.Values) { o.Members.Clear(); o.SelfNamed = null; o.ExtraFields.Clear(); o.ExtraChildren.Clear(); BuildMembers(o); }
         var aliases = project.Objects.Values.Where(o => !o.Builtin && o.Clr != o.Name).Select(o => Regex.Escape(o.Name)).ToList();
         project.AliasRx = aliases.Count > 0 ? new Regex(@"(?<![\w])(" + string.Join("|", aliases) + @")\b", I) : null;
     }
@@ -465,7 +467,12 @@ internal static partial class CatalogSchemaSupport
         var v = View.Value;
         void Add(Member m)
         {
-            if (!ValidIdent.IsMatch(m.Name) || IC.Equals(m.Name, o.Clr) || HasMember(o, m.Name)) return;
+            if (!ValidIdent.IsMatch(m.Name) || HasMember(o, m.Name)) return;
+            if (IC.Equals(m.Name, o.Clr))
+            {
+                if (!o.Builtin && m.Kind == StandardMemberKind.Field && project.CodeAccessed.Contains(m.Name)) o.SelfNamed ??= m;
+                return;
+            }
             o.Members.TryAdd(m.Name, m);
         }
         var schema = o.Builtin ? v.Schema.GetValueOrDefault(o.Name) : null;
@@ -614,6 +621,14 @@ internal static partial class CatalogSchemaSupport
                 body.AppendLine("    public static Apex.System.SObjectType getSObjectType() => SObjectType;");
                 foreach (var m in o.Members.Values) body.AppendLine(Accessor(m, null));
                 body.AppendLine("}").AppendLine();
+                if (o.SelfNamed != null)
+                {
+                    var own = "MoxygenCatalog" + o.Clr;
+                    ext.AppendLine($"    internal static {own} MoxygenCatalog(this {Full(o.Clr)} record) => new {own}(record);");
+                    body.AppendLine($"internal sealed class {own}").AppendLine("{");
+                    body.AppendLine($"    private readonly SObject record;\n    internal {own}(SObject record) {{ this.record = record; }}");
+                    body.AppendLine(Accessor(o.SelfNamed, "record")).AppendLine("}").AppendLine();
+                }
                 continue;
             }
             if (o.Defined)

@@ -236,6 +236,7 @@ public static partial class SecurityRuntime
     public static bool PrepareQuery(string query)
     {
         PrepareAutomatedProcess(query);
+        PrepareOrgGroup(query);
         if (query == null || query.IndexOf('p') < 0 && query.IndexOf('P') < 0 || !SetupQuery.IsMatch(query)) return false;
         Seed();
         return true;
@@ -304,7 +305,14 @@ public static partial class SecurityRuntime
             sentinel ??= set.Id;
             BySet[set.Id] = d;
 
-            foreach (var (target, crud) in d.Objects)
+            // The admin's access is implicit, but queries over ObjectPermissions expect its rows.
+            var objects = d.Objects;
+            if (d.IsProfile && Same(d.Name, AdminProfile))
+            {
+                objects = new Dictionary<string, Crud>(d.Objects, StringComparer.OrdinalIgnoreCase);
+                foreach (var name in StandardDefinition().Objects.Keys) objects[name] = Crud.All | Crud.ViewAll | Crud.ModifyAll;
+            }
+            foreach (var (target, crud) in objects)
             {
                 if (crud == Crud.None) continue;
                 LocalDatabase.StoreHandler(new ObjectPermissions
@@ -345,7 +353,9 @@ public static partial class SecurityRuntime
             var id = ID.valueOf("00e" + (i + 1).ToString("000000000000"));
             if (i > 0)
             {
-                LocalDatabase.StoreHandler(new Profile { Id = id, Name = profiles[i].Name, DeveloperName = Regex.Replace(profiles[i].Name, @"\W+", "_").Trim('_') });
+                var added = new Profile { Id = id, Name = profiles[i].Name, DeveloperName = Regex.Replace(profiles[i].Name, @"\W+", "_").Trim('_') };
+                added.put("UserType", ProfileUserType(profiles[i].Name));
+                LocalDatabase.StoreHandler(added);
             }
 
             Emit(profiles[i], id);

@@ -119,7 +119,8 @@ internal static class InlineSoqlSupport
             i = end;
         }
 
-        if (binds.Count == 0 || (binds.All(b => SimpleBind.IsMatch(b.Expr)) && LegacyBind.Matches(query).Count == binds.Count))
+        if (binds.Count == 0) return "[" + Wide4ACompat.HideColons(query, masked) + "]";
+        if (binds.All(b => SimpleBind.IsMatch(b.Expr)) && LegacyBind.Matches(query).Count == binds.Count)
         {
             return "[" + query + "]";
         }
@@ -154,12 +155,26 @@ internal static class InlineSoqlSupport
         return end;
     }
 
+    private static readonly Regex CastType = new(@"^\s*[A-Za-z_][\w.]*(?:\s*<[\w.<>,\s]*>)?(?:\s*\[\s*\])?\s*$", RegexOptions.Compiled);
+    private static readonly Regex SoqlClause = new(@"^(?:and|or|order|group|having|limit|offset|with|for|using|all)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static int OperandEnd(string masked, int i)
     {
         if (masked[i] == '(')
         {
+            var cast = Wide4ACompat.CastOperand(masked, i, SourceScanner.FindClose(masked, i));
+            if (cast > 0) return OperandEnd(masked, cast);
+            var open = i;
             i = SourceScanner.FindClose(masked, i) + 1;
             if (i <= 0) return -1;
+            // `:(Id) row.get('Id')` casts the operand that follows.
+            if (CastType.IsMatch(masked.Substring(open + 1, i - open - 2)))
+            {
+                var operand = SourceScanner.NextNonSpace(masked, i);
+                if (operand < masked.Length && (masked[operand] is '(' or '\u0001' ||
+                    (SourceScanner.IsIdent(masked[operand]) && !SoqlClause.IsMatch(masked.Substring(operand)))))
+                    return OperandEnd(masked, operand);
+            }
         }
         else if (masked[i] == '\u0001')
         {
@@ -195,6 +210,7 @@ internal static class InlineSoqlSupport
 
     public static string Postprocess(string code, bool user = false)
     {
+        if (code.Contains(Wide4ACompat.Colon, StringComparison.Ordinal)) code = code.Replace(Wide4ACompat.Colon, ":");
         if (user && code.Contains("Database.queryWithBinds(", StringComparison.Ordinal))
             code = Rewrite(code, new Regex(@"(?<![\w.])(?:System\.)?Database\.queryWithBinds\("), (text, masked, m) => (m.Index + m.Length, "Soql.dynamicQueryWithBinds("));
         if (code.Contains("Database.query", StringComparison.Ordinal) || code.Contains("Soql.dynamicQueryWithBinds", StringComparison.Ordinal))

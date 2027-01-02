@@ -1167,10 +1167,17 @@ internal static class ClassStructureSupport
         }
 
         var start = Next(m, i + 1);
+        if (start < op) start = Next(m, start + Wide4ACompat.OperandPrefix(m, start, op));
         while (start < op)
         {
             var w = WordAt(m, start);
             if (w is "return" or "else" or "do" or "case" or "throw" or "when" or "in" or "yield") { start = Next(m, start + w.Length); continue; }
+            // A braceless body follows the header of its statement.
+            if (w is "if" or "while" or "for" or "foreach" && At(m, Next(m, start + w.Length)) == '(')
+            {
+                var close = SourceScanner.FindClose(m, Next(m, start + w.Length));
+                if (close > 0 && close < op) { start = Next(m, close + 1); continue; }
+            }
             break;
         }
 

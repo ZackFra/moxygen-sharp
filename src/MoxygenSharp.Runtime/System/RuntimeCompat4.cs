@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Apex.System;
 
 // Java predefined character classes, which the .NET engine does not know.
-internal static class JavaRegexClasses
+internal static partial class JavaRegexClasses
 {
     private static readonly Dictionary<string, string> Classes = new(StringComparer.Ordinal)
     {
@@ -36,6 +36,7 @@ internal static class JavaRegexClasses
 
     public static string Translate(string pattern)
     {
+        pattern = TranslateCodePoints(pattern);
         if (pattern == null || (!pattern.Contains(@"\p{") && !pattern.Contains(@"\P{"))) return pattern;
         var sb = new StringBuilder(pattern.Length + 16);
         var depth = 0;
@@ -88,6 +89,8 @@ internal static class JsonLeadingValue
         {
             var m = Number.Match(json, start);
             end = m.Success ? m.Index + m.Length : -1;
+            // A leading zero is invalid JSON.
+            if (end > 0 && end < json.Length && char.IsAsciiDigit(json[end])) end = -1;
         }
         else
         {
@@ -141,6 +144,7 @@ public static partial class DataCompatRuntime
     // Line items keep TotalPrice and UnitPrice consistent with Quantity.
     private static void DeriveLinePrices(SObject record, SObject stored, bool updating)
     {
+        DeriveListPrice(stored);
         var quantity = Amount(stored.GetStoredField("Quantity"));
         if (quantity == null) return;
         var unit = Amount(stored.GetStoredField("UnitPrice"));

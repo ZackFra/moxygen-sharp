@@ -40,6 +40,10 @@ public partial class SObject
                 row.selected = names;
     }
 
+    // A selected field counts as set even when its value is null.
+    public bool UserIsSet(string field) => isSet(field) || selected != null && field != null && selected.Contains(field) && stripped?.Contains(field) != true;
+    public bool UserIsSet(SObjectField field) => UserIsSet(field.getDescribe().getName());
+
     // Reads made by the engine itself are exempt.
     internal object Peek(string field)
     {

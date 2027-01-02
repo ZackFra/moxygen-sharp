@@ -1782,7 +1782,7 @@ public partial class ContentVersion
     public string SharingPrivacy { get => GeneratedFieldAccess.Text(get("SharingPrivacy")); set => put("SharingPrivacy", value); }
     public string TagCsv { get => GeneratedFieldAccess.Text(get("TagCsv")); set => put("TagCsv", value); }
     public string TextPreview { get => GeneratedFieldAccess.Text(get("TextPreview")); set => put("TextPreview", value); }
-    public int? VersionNumber { get => GeneratedFieldAccess.Int(get("VersionNumber")); set => put("VersionNumber", value); }
+    public string VersionNumber { get => GeneratedFieldAccess.Text(get("VersionNumber")); set => put("VersionNumber", value); }
     public bool? IsEncrypted { get => GeneratedFieldAccess.Flag(get("IsEncrypted")); set => put("IsEncrypted", value); }
     public Apex.SObjects.ContentDocument ContentDocument { get => GeneratedFieldAccess.Parent<Apex.SObjects.ContentDocument>(this, "ContentDocument"); set => AssignParent("ContentDocument", value); }
     public Apex.SObjects.User ContentModifiedBy { get => GeneratedFieldAccess.Parent<Apex.SObjects.User>(this, "ContentModifiedBy"); set => AssignParent("ContentModifiedBy", value); }

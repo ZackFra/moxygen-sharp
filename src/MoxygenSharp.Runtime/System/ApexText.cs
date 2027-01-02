@@ -35,7 +35,7 @@ public static class ApexText
     public static bool Missing(object source, object key) => source is IDictionary map && (key == null ? source is not INullKeyMap { HasNullKey: true } : !map.Contains(key));
 
     // String.valueOf(null) is null in Apex.
-    public static string ValueOf(object value) => value is SObject or Exception or AggregateResult ? Format(value) : value == null ? null : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : ApexBoxing.Unbox(value) is decimal m ? DoubleDecimal.Text(m) : String.valueOf(value);
+    public static string ValueOf(object value) => value is SObject or Exception or AggregateResult ? Format(value) : value == null ? null : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : ApexBoxing.Unbox(value) is decimal m ? DoubleDecimal.Text(m) : ApexBoxing.Unbox(value) is double d ? DoubleFormat.Text(d) : String.valueOf(value);
     public static string ValueOf(Date value) => String.valueOf(value);
 
     // Aggregates and currency fields hold decimals that Apex lets callers cast to Double.
@@ -106,6 +106,7 @@ public static class ApexText
             case null: return "null";
             case string s: return s;
             case bool b: return b ? "true" : "false";
+            case double d: return DoubleFormat.Text(d);
             case Exception error:
                 var user = error.GetType().Assembly != typeof(ApexText).Assembly;
                 var message = error.getMessage();

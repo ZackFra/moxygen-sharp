@@ -387,6 +387,7 @@ internal static partial class CovarianceSupport
         public Dictionary<string, TypeDecl> Types = new(StringComparer.Ordinal);
         public List<TypeDecl> All = new();
         public HashSet<string> CallNames = new(StringComparer.Ordinal);
+        public HashSet<string> RecordCallNames = new(StringComparer.Ordinal);
         public Dictionary<string, List<Member>> ByName = new(StringComparer.Ordinal);
 
         public World(IEnumerable<Src> files)
@@ -406,6 +407,7 @@ internal static partial class CovarianceSupport
                     if (!ByName.TryGetValue(key, out var list)) ByName[key] = list = new();
                     list.Add(m);
                     if (m.Params.Any(p => IsTarget(Canon(p.Type, t)))) CallNames.Add(key);
+                    if (m.Params.Any(p => Canon(p.Type, t) is { } pt && pt.Contains("__") && IsRecord(pt))) RecordCallNames.Add(key);
                 }
         }
 
@@ -793,10 +795,12 @@ internal static partial class CovarianceSupport
                 if (NotCalls.Contains(name)) continue;
                 var coll = name is "add" or "set" or "put" or "addAll";
                 var chain = name is "base" or "this" && from + x.Index < mem.Body;
-                if (!coll && !chain && !w.CallNames.Contains(name)) continue;
+                var narrowOnly = !coll && !chain && !w.CallNames.Contains(name);
+                if (narrowOnly && !w.RecordCallNames.Contains(name)) continue;
                 var s = from + x.Index;
                 var open = s + x.Length - 1;
                 var close = SourceScanner.FindClose(m, open);
+                if (narrowOnly && (close < 0 || m.IndexOf("__r", open, close - open, StringComparison.Ordinal) < 0)) continue;
                 if (close < 0 || string.IsNullOrWhiteSpace(m.Substring(open + 1, close - open - 1))) continue;
                 var args = Split(m, open + 1, close);
                 var b = Prev(m, s - 1);
@@ -826,7 +830,7 @@ internal static partial class CovarianceSupport
                     }
                 }
 
-                if (!chain && !w.CallNames.Contains(name)) continue;
+                if (!chain && !narrowOnly && !w.CallNames.Contains(name)) continue;
                 List<Member> cands;
                 if (chain) cands = (name == "base" ? w.Base(t) : t)?.Members.Where(c => c.IsCtor).ToList() ?? new();
                 else if (WordBefore(m, s) == "new" || (qualified && IsNewQualified(s)))
@@ -846,7 +850,11 @@ internal static partial class CovarianceSupport
                 for (var i = 0; i < args.Count; i++)
                 {
                     var targets = cands.Select(c => w.Canon(c.Params[i].Type, c.Owner)).ToList();
-                    if (!targets.Any(IsTarget)) continue;
+                    if (!targets.Any(IsTarget))
+                    {
+                        if (targets.Distinct().Count() == 1) Narrow(args[i].Start, args[i].End, targets[0]);
+                        continue;
+                    }
                     var src = Infer(args[i].Start, args[i].End);
                     if (src != null && AsyncCompatSupport.IteratorInterfaces is { Count: > 0 } ifs && w.Types.TryGetValue(src, out var sd) && sd.Kind == "interface" && ifs.ContainsKey(sd.Name) && !targets.Contains(src) && !targets.Contains("object") && targets.FirstOrDefault(x => IsSeq(x, "Iterator")) is { } it)
                     {

@@ -130,6 +130,8 @@ public static partial class DataCompatRuntime
             var stored = Stored(record.Id ?? results[i].getId());
             if (stored == null) continue;
             stored.NullBlankFields();
+            if (!updating) Wide4ADefaults.Apply(stored);
+            Wide4ADefaults.Derive(stored);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;

@@ -191,7 +191,7 @@ internal static partial class LanguageCompatSupport
     public static string Preprocess(string apex, string ns)
     {
         if (!Enabled(ns) || string.IsNullOrEmpty(apex)) return apex;
-        apex = LowerLateChains(DropPlusStatements(apex));
+        apex = QualifyShadowEnums(LowerLateChains(DropPlusStatements(apex)));
         var m = SourceScanner.Mask(apex, false);
         var edits = new List<(int, int, string)>();
         foreach (var type in Scan(m, true).Where(t => t.Kind == "class"))
@@ -203,6 +203,7 @@ internal static partial class LanguageCompatSupport
             if (moved != null) calls.Append(moved);
 
             if (blocks.Count == 0 && moved == null) continue;
+            LoosenBlockFinals(type, blocks, m, edits);
             for (var k = 0; k < blocks.Count; k++)
             {
                 edits.Add((blocks[k].Body, 0, $"private void {InitName}{k}() "));
