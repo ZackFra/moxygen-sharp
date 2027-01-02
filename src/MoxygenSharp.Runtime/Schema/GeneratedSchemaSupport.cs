@@ -121,7 +121,7 @@ public static partial class SchemaCatalog
 
 public partial class DescribeFieldResult
 {
-    internal FieldDef Definition => field;
+    internal FieldDef Definition => @field;
 }
 
 public partial class SObject

@@ -99,7 +99,7 @@ public static class ProfileRecordTypeSupport
     private static List<ProfileRecordTypeMetadata> Read(string path, string profileName)
     {
         var rows = new List<ProfileRecordTypeMetadata>();
-        var document = XDocument.Load(path);
+        var document = MetadataXml.Load(path);
         var ns = document.Root?.Name.Namespace ?? XNamespace.None;
         foreach (var element in document.Root?.Elements(ns + "recordTypeVisibilities") ?? Enumerable.Empty<XElement>())
         {

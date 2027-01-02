@@ -49,7 +49,7 @@ public static class OrderBySort
                     if (ApexEquals.Eq(x, y)) continue;
                     if (x == null) return -nullFirst[i];
                     if (y == null) return nullFirst[i];
-                    result = objects.compare(x, y);
+                    if (!MixedSortKeys.TryCompare(x, y, out result)) result = objects.compare(x, y);
                 }
                 if (result != 0) return descending[i] ? result * -1 : result;
             }

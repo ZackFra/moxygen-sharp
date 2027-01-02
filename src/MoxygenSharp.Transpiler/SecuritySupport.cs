@@ -86,11 +86,12 @@ public static class SecuritySupport
             {
                 var fileName = Path.GetFileName(file);
                 var name = fileName.Substring(0, fileName.Length - suffix.Length);
+                name = Uri.UnescapeDataString(name);
                 if (name.Length == 0 || !seen.Add(suffix + name)) continue;
-                var root = XDocument.Load(file).Root;
+                var root = MetadataXml.Load(file).Root;
                 if (root == null || root.Name.LocalName != element) continue;
                 // Keep only the elements the security runtime reads.
-                root.Elements().Where(e => e.Name.LocalName is not ("label" or "description" or "objectPermissions" or "fieldPermissions" or "userPermissions" or "customPermissions")).Remove();
+                root.Elements().Where(e => e.Name.LocalName is not ("label" or "description" or "objectPermissions" or "fieldPermissions" or "userPermissions" or "customPermissions" or "externalCredentialPrincipalAccesses")).Remove();
                 calls.AppendLine($"        SecurityRuntime.Register({Quote(name)}, {(isProfile ? "true" : "false")}, {Quote(root.ToString(SaveOptions.DisableFormatting))});");
             }
         }
@@ -99,7 +100,7 @@ public static class SecuritySupport
         {
             var name = Path.GetFileName(file)[..^".customPermission-meta.xml".Length];
             if (name.Length == 0 || !seen.Add("custom:" + name)) continue;
-            var root = XDocument.Load(file).Root;
+            var root = MetadataXml.Load(file).Root;
             string Read(string element) => root?.Elements().FirstOrDefault(e => e.Name.LocalName == element)?.Value;
             calls.AppendLine($"        CustomPermissionRuntime.Declare({Quote(name)}, {Quote(Read("label") ?? name)}, {(Read("description") is { } text ? Quote(text) : "null")});");
         }

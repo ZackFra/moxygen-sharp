@@ -127,7 +127,7 @@ internal static class StatusRows
                         row.put("IsActive", true);
                         row.put("IsClosed", closed);
                         row.put("IsWon", won);
-                        row.put("DefaultProbability", won ? 100m : closed ? 0m : 10m);
+                        row.put("DefaultProbability", won ? 100m : closed ? 0m : StandardRecordDefaults.StageProbability.GetValueOrDefault(value, 10m));
                         row.put("ForecastCategory", won ? "Closed" : closed ? "Omitted" : "Pipeline");
                         row.put("ForecastCategoryName", category);
                         break;
@@ -144,6 +144,7 @@ internal static class StatusRows
                         row.put("IsClosed", Has("closed") || Has("completed"));
                         break;
                 }
+                StandardValueSets.ApplyStatus(row, kind.Owner, kind.Field, value);
                 LocalDatabase.StoreHandler(row);
             }
             return;

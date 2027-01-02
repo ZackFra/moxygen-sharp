@@ -113,7 +113,13 @@ public sealed partial class Time
         Hour = hour; Minute = minute; Second = second; Millisecond = millisecond;
     }
 
-    public static Time newInstance(int hour, int minute, int second, int millisecond) => new(hour, minute, second, millisecond);
+    public static Time newInstance(int hour, int minute, int second, int millisecond)
+    {
+        if (hour is >= 0 and < 24 && minute is >= 0 and < 60 && second is >= 0 and < 60 && millisecond is >= 0 and < 1000) return new(hour, minute, second, millisecond);
+        // Out-of-range parts carry over and wrap around midnight.
+        var total = (((hour * 60L) + minute) * 60 + second) * 1000 + millisecond;
+        return new Time(0, 0, 0, 0).addMilliseconds((int)(total % 86400000));
+    }
     public int hour() => Hour;
     public int minute() => Minute;
     public int second() => Second;
@@ -164,7 +170,7 @@ public sealed partial class Datetime : IComparable<Datetime>
         new(new global::System.DateTime(date.toDateTime().Year, date.month(), date.day(), time.hour(), time.minute(), time.second(), time.millisecond(), global::System.DateTimeKind.Utc), date.shift);
     public static Datetime newInstanceGmt(int year, int month, int day) => newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(0, 0, 0, 0));
     public static Datetime newInstanceGmt(int year, int month, int day, int hour, int minute, int second) =>
-        newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(hour, minute, second, 0));
+        QueueableState.Rolled(newInstanceGmt(year, month, day), hour, minute, second);
     public static Datetime newInstance(int year, int month, int day, int hour, int minute, int second) =>
         UserClock.FromLocal(newInstanceGmt(year, month, day, hour, minute, second));
     public static Datetime valueOf(string value) => valueOfGmt(value);

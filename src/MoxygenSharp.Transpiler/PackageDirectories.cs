@@ -64,6 +64,13 @@ public static class PackageDirectories
                     var path = Normalize(Path.Combine(root, p.GetString().Replace('\\', '/')));
                     if (Inside(path, root) && Directory.Exists(path) && !dirs.Contains(path)) dirs.Add(path);
                 }
+                if (dirs.Count > 0)
+                    foreach (var entry in list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object))
+                        foreach (var extra in Wide4ECompat.UnpackagedPaths(entry))
+                        {
+                            var path = Normalize(Path.Combine(root, extra.Replace('\\', '/')));
+                            if (path != root && Inside(path, root) && Directory.Exists(path) && !dirs.Contains(path)) dirs.Add(path);
+                        }
                 return dirs.Count == 0 ? null : new Project(root, dirs);
             }
             catch (JsonException) { return null; }

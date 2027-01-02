@@ -30,7 +30,7 @@ public interface WebServiceMock
     void doInvoke(object stub, object request, Map<string, object> response, string endpoint, string soapAction, string requestName, string responseNS, string responseName, string responseType);
 }
 
-public static class WebServiceCallout
+public static partial class WebServiceCallout
 {
     public static void invoke(object stub, object request, Map<string, object> response, List<string> infoArray)
     {
@@ -43,7 +43,7 @@ public static class WebServiceCallout
 public static partial class Test
 {
     internal static WebServiceMock SoapMock;
-    public static void enableChangeDataCapture() { }
+    public static void enableChangeDataCapture() => EventBusRuntime.EnableCapture();
 }
 
 public class Collator : Comparator<string>
@@ -307,6 +307,8 @@ public static partial class Auth
     {
         public static Map<string, string> getCurrentSession()
         {
+            // Apex tests run without a session.
+            if (Test.isRunningTest()) throw new UnexpectedException("Current session unavailable");
             var m = new Map<string, string>();
             m.put("UsersId", UserInfo.getUserId());
             m.put("Username", UserInfo.getUserName());

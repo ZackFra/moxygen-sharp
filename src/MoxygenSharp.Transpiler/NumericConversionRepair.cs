@@ -34,7 +34,8 @@ public static class NumericConversionRepair
         if (user.Count == 0) return;
         references ??= SiblingReferences();
         if (references == null) return;
-        var options = new CSharpParseOptions(LanguageVersion.CSharp12);
+        // C# 14 rebinds a member named "field" inside property accessors, a common Apex name.
+        var options = new CSharpParseOptions(LanguageVersion.CSharp13);
         var trees = Directory.GetFiles(dir, "*.cs").Select(Path.GetFullPath)
             .Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), options, f))
             .Where(t => !t.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error)).ToList();
@@ -42,6 +43,7 @@ public static class NumericConversionRepair
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, warningLevel: 0, concurrentBuild: true));
         var errors = Errors(compilation);
         var fixedUp = Repair(compilation, ref errors, t => user.Contains(t.FilePath));
+        fixedUp = ConcatenationText.Apply(fixedUp, t => user.Contains(t.FilePath));
         if (fixedUp == compilation) return;
         var before = new HashSet<SyntaxTree>(trees);
         foreach (var tree in fixedUp.SyntaxTrees)
@@ -69,11 +71,11 @@ public static class NumericConversionRepair
         var runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location);
         var packs = Path.GetFullPath(Path.Combine(runtimeDir, "..", "..", "..", "packs", "Microsoft.NETCore.App.Ref"));
         var pack = Directory.Exists(packs)
-            ? Directory.GetDirectories(packs).Where(d => Directory.Exists(Path.Combine(d, "ref", "net8.0")))
+            ? Directory.GetDirectories(packs).Where(d => Directory.Exists(Path.Combine(d, "ref", "net10.0")))
                 .OrderByDescending(d => Version.TryParse(Path.GetFileName(d).Split('-')[0], out var v) ? v : new Version()).FirstOrDefault()
             : null;
         var framework = pack != null
-            ? Directory.GetFiles(Path.Combine(pack, "ref", "net8.0"), "*.dll")
+            ? Directory.GetFiles(Path.Combine(pack, "ref", "net10.0"), "*.dll")
             : ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")).Split(Path.PathSeparator).Where(f => Path.GetDirectoryName(f) == runtimeDir).ToArray();
         return framework.Concat(libs).Select(f => (MetadataReference)MetadataReference.CreateFromFile(f)).ToList();
     }

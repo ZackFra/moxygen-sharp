@@ -880,6 +880,12 @@ public static partial class JSON
 
     private static object Deserialize(string json, Type apexType, bool strict)
     {
+        try { return DeserializeCore(json, apexType, strict); }
+        catch (StringException e) { throw new JSONException(e.Message, e); }
+    }
+
+    private static object DeserializeCore(string json, Type apexType, bool strict)
+    {
         if (json == null) throw new NullPointerException("Argument cannot be null.");
         object untyped;
         try { untyped = deserializeUntyped(json); }

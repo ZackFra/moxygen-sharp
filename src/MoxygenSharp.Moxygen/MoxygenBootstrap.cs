@@ -272,7 +272,7 @@ public static class MoxygenBootstrap
 
     private static void PrepareQuery(string query)
     {
-        if (SecurityRuntime.PrepareQuery(query)) { LoadProfile(); SecurityRuntime.FillUserPermissions(query); SecurityRuntime.PrepareProfileAssignments(query); }
+        if (SecurityRuntime.PrepareQuery(query)) { LoadProfile(); SecurityRuntime.FillUserPermissions(query); SecurityRuntime.PrepareProfileAssignments(query); SecurityRuntime.FillAssignmentState(query); SecurityRuntime.FillPrincipalAccess(query); }
         if (query != null && query.Contains("Process", StringComparison.OrdinalIgnoreCase))
         {
             ApprovalRuntime.Seed();
@@ -1092,6 +1092,7 @@ public static class MoxygenBootstrap
         {
             if (!loaded.Add(pair.Key)) continue;
             var resource = new StaticResource { Name = pair.Key, Body = new Blob(pair.Value), Id = ID.valueOf("081" + index.ToString("000000000000")) };
+            resource.SystemModstamp = Datetime.newInstanceGmt(2020, 1, 1);
             if (RecipesCompat.ResourceMeta.TryGetValue(pair.Key, out var meta))
             {
                 if (!string.IsNullOrEmpty(meta.ContentType)) resource.ContentType = meta.ContentType;

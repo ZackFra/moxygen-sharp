@@ -150,7 +150,7 @@ public partial class DescribeSObjectResult
     private readonly List<ChildRelationship> children;
 
     public string getName() => objectName;
-    public string getLabel() => ObjectMetadata.For(name)?.Label ?? name;
+    public string getLabel() => ObjectMetadata.For(name)?.Label ?? StandardDescribe.Label(name);
     public bool isCustomSetting() => !string.IsNullOrWhiteSpace(SchemaCatalog.GetCustomSettingsType(name));
     public string getPluralLabel() => getLabelPlural();
     public string getKeyPrefix() => keyPrefix;
@@ -182,7 +182,7 @@ public partial class DescribeSObjectResult
             }
         }
 
-        children.Add(new ChildRelationship(child, token));
+        InsertChildRelationship(new ChildRelationship(child, token));
     }
 
     public List<RecordTypeInfo> getRecordTypeInfos()
@@ -293,7 +293,7 @@ public partial class DescribeFieldResult
     public string getSummaryFilters() => field.SummaryFilters;
     public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
     public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);
-    public bool isDependentPicklist() => !string.IsNullOrWhiteSpace(field.ControllingField);
+    public bool isDependentPicklist() => !string.IsNullOrWhiteSpace(field.ControllingField) || AddressKind == 2;
     public SObjectField getController()
     {
         if (!isDependentPicklist() || objectType == null)
@@ -301,12 +301,15 @@ public partial class DescribeFieldResult
             return null;
         }
 
+        if (StateCountryPicklists.Kind(field, out var prefix) == 2) return objectType.getDescribe().fields.getMap().get(prefix + "CountryCode");
         return objectType.getDescribe().fields.getMap().get(field.ControllingField);
     }
 
     public List<Schema.PicklistEntry> getPicklistValues()
     {
+        if (AddressKind is > 0 and var kind) return StateCountryPicklists.Values(kind);
         var values = new List<Schema.PicklistEntry>();
+        var field = StandardValueSets.Apply(this.field);
         var picklistValues = field.PicklistValues ?? Array.Empty<string>();
         var dependent = isDependentPicklist();
         for (var i = 0; i < picklistValues.Length; i++)
@@ -373,6 +376,7 @@ public partial class DescribeFieldResult
 
     internal List<int> ValidForIndexes(string dependentValue)
     {
+        if (AddressKind == 2) return StateCountryPicklists.ValidFor(dependentValue);
         var picklistValues = field.PicklistValues ?? Array.Empty<string>();
         for (var i = 0; i < picklistValues.Length; i++)
         {

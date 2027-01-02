@@ -92,7 +92,7 @@ internal sealed partial class StandardFieldRewriter
             return standard != null && (Declared.ContainsKey(standard) || CatalogSchemaSupport.IsGenerated(standard)) ? standard : null;
         }
 
-        foreach (var owner in customObjects.Concat(extended))
+        foreach (var owner in CustomObjectSupport.ChildOrder(customObjects.Concat(extended)))
         {
             var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             rewriter.customFields[owner.Name] = fields;

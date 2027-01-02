@@ -65,7 +65,7 @@ public static class ApexTranspiler
         var apexSources = classFiles.Concat(triggerFiles).Select(f => LanguageFormsSupport.RenameSharingMethods(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(f)), ns), ns)).ToList();
         CatalogSchemaSupport.Begin(roots, apexSources, ns);
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
-        if (ns != "Moxygen") { CustomObjectSupport.AddShares(customObjects, roots, apexSources); DataWeaveSupport.Begin(roots, apexSources); NameResolutionSupport.ExtendRuntime(); }
+        if (ns != "Moxygen") { CustomObjectSupport.AddShares(customObjects, roots, apexSources); CustomObjectSupport.AddChangeEvents(customObjects, apexSources); DataWeaveSupport.Begin(roots, apexSources); NameResolutionSupport.ExtendRuntime(); }
         ClassStructureSupport.Begin(apexSources, ns);
         RegisterCanonicalTypes(StandardTypeNames);
         RegisterCanonicalTypes(classFiles.Select(Path.GetFileNameWithoutExtension));
@@ -173,6 +173,7 @@ public static class ApexTranspiler
         CovarianceSupport.MakeEnumsNullable(results, ns);
         ApexSemanticsSupport.Apply(results, ns);
         Wide4ACompat.Apply(results, ns);
+        Wide4ECompat.Apply(results, ns);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
@@ -718,7 +719,8 @@ public static class ApexTranspiler
                 var type = match.Groups[1].Value;
                 var name = match.Groups[2].Value;
                 var source = match.Groups[3].Value;
-                return $"foreach ({type} {name}Item in {source})\n            {{\n                {type} {name} = {name}Item;";
+                var item = Wide4DCompat.LoopItem(code, name);
+                return $"foreach ({type} {item} in {source})\n            {{\n                {type} {name} = {item};";
             });
     }
 

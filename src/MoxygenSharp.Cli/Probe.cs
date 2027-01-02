@@ -266,6 +266,7 @@ internal static class Probe
     private static List<Case> CompileGroup(string work, Compiler compiler, List<Case> group, string dll, ref int builds)
     {
         var remaining = group.ToList();
+        var formatted = new HashSet<string>();
         while (remaining.Count > 0)
         {
             var files = new Dictionary<string, Case>();
@@ -273,6 +274,11 @@ internal static class Probe
                 foreach (var f in Directory.GetFiles(Path.Combine(CaseDir(work, c.Index), "gen"), "*.cs"))
                     files[Path.GetFullPath(f)] = c;
 
+            if (builds == 0 || !formatted.IsSupersetOf(files.Keys))
+            {
+                ConcatenationText.ApplyToFiles(files.Keys, Check.References(), files.Keys.Where(f => !Path.GetFileName(f).StartsWith("Moxygen", StringComparison.Ordinal)));
+                formatted.UnionWith(files.Keys);
+            }
             builds++;
             var (ok, log) = compiler.Build(files.Keys.ToList(), dll);
             if (ok) return remaining;
@@ -338,11 +344,11 @@ internal static class Probe
             // <dotnet>/shared/Microsoft.NETCore.App/<version>/
             var dotnetRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(object).Assembly.Location), "..", "..", ".."));
             compiler.csc = Newest(Path.Combine(dotnetRoot, "sdk"), d => File.Exists(Path.Combine(d, "Roslyn", "bincore", "csc.dll")));
-            var pack = Newest(Path.Combine(dotnetRoot, "packs", "Microsoft.NETCore.App.Ref"), d => Directory.Exists(Path.Combine(d, "ref", "net8.0")));
+            var pack = Newest(Path.Combine(dotnetRoot, "packs", "Microsoft.NETCore.App.Ref"), d => Directory.Exists(Path.Combine(d, "ref", "net10.0")));
             if (compiler.csc != null && pack != null)
             {
                 compiler.csc = Path.Combine(compiler.csc, "Roslyn", "bincore", "csc.dll");
-                compiler.references = Directory.GetFiles(Path.Combine(pack, "ref", "net8.0"), "*.dll").Concat(Libraries).ToList();
+                compiler.references = Directory.GetFiles(Path.Combine(pack, "ref", "net10.0"), "*.dll").Concat(Libraries).ToList();
             }
             else
             {
@@ -366,7 +372,7 @@ internal static class Probe
             if (csc != null)
             {
                 var rsp = Path.Combine(work, "csc.rsp");
-                var lines = new List<string> { "-nologo", "-noconfig", "-nostdlib+", "-target:library", "-langversion:12", "-debug-", "-warn:0", "-preferreduilang:en-US", $"-out:\"{dll}\"" };
+                var lines = new List<string> { "-nologo", "-noconfig", "-nostdlib+", "-target:library", "-langversion:13", "-debug-", "-warn:0", "-preferreduilang:en-US", $"-out:\"{dll}\"" };
                 lines.AddRange(references.Select(r => $"-r:\"{r}\""));
                 lines.AddRange(files.Select(f => $"\"{f}\""));
                 File.WriteAllLines(rsp, lines);
@@ -379,7 +385,7 @@ internal static class Probe
                 var items = string.Concat(files.Select(f => $"<Compile Include=\"{f}\" />")) +
                             string.Concat(Libraries.Select(l => $"<Reference Include=\"{Path.GetFileNameWithoutExtension(l)}\"><HintPath>{l}</HintPath></Reference>"));
                 var csproj = Path.Combine(project, "Probe.csproj");
-                File.WriteAllText(csproj, $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net8.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AssemblyName>{Path.GetFileNameWithoutExtension(dll)}</AssemblyName><OutputPath>{work}/</OutputPath><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath></PropertyGroup><ItemGroup>{items}</ItemGroup></Project>");
+                File.WriteAllText(csproj, $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework><LangVersion>13</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><AssemblyName>{Path.GetFileNameWithoutExtension(dll)}</AssemblyName><OutputPath>{work}/</OutputPath><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath></PropertyGroup><ItemGroup>{items}</ItemGroup></Project>");
                 start = Dotnet("build", csproj, "--nologo", "-nodeReuse:false");
             }
 

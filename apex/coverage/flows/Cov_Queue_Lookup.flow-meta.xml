@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>60.0</apiVersion>
+    <label>Cov_Queue_Lookup</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><connector><targetReference>Get</targetReference></connector></start>
+    <status>Active</status>
+    <variables><name>found</name><dataType>String</dataType><isCollection>false</isCollection><isInput>false</isInput><isOutput>true</isOutput></variables>
+    <recordLookups><name>Get</name><label>Get</label><filterLogic>and</filterLogic><filters><field>DeveloperName</field><operator>EqualTo</operator><value><stringValue>Cov_Queue</stringValue></value></filters><getFirstRecordOnly>true</getFirstRecordOnly><object>Group</object><outputAssignments><assignToReference>found</assignToReference><field>Name</field></outputAssignments></recordLookups>
+</Flow>

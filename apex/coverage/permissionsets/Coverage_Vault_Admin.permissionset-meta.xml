@@ -9,5 +9,6 @@
     <fieldPermissions><editable>true</editable><field>CoverageVault__c.Code__c</field><readable>true</readable></fieldPermissions>
     <fieldPermissions><editable>true</editable><field>Account.BillingAddress</field><readable>true</readable></fieldPermissions>
     <objectPermissions><allowCreate>true</allowCreate><allowDelete>false</allowDelete><allowEdit>true</allowEdit><allowRead>true</allowRead><modifyAllRecords>false</modifyAllRecords><object>Account</object><viewAllRecords>false</viewAllRecords></objectPermissions>
+    <externalCredentialPrincipalAccesses><enabled>true</enabled><externalCredentialPrincipal>Cov_Api-Main</externalCredentialPrincipal></externalCredentialPrincipalAccesses>
     <customPermissions><enabled>true</enabled><name>CoverageAccess</name></customPermissions>
 </PermissionSet>

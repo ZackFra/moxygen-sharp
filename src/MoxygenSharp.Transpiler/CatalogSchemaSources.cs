@@ -250,7 +250,7 @@ internal static partial class CatalogSchemaSupport
 
     private static XElement Xml(string file)
     {
-        try { return XDocument.Load(file).Root; }
+        try { return MetadataXml.Load(file).Root; }
         catch (System.Xml.XmlException) { return null; }
     }
     private static string X(XElement e, string n) => e?.Elements().FirstOrDefault(c => c.Name.LocalName == n)?.Value.Trim();

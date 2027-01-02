@@ -17,14 +17,15 @@ public static partial class StringExtensions
     public static string substring(this string value, int start)
     {
         if (value == null) throw new NullPointerException();
-        if (start < 0 || start > value.Length) throw new StringException("Starting index out of bounds: " + start);
+        if (start < 0 || start > value.Length) throw new StringException("Starting position out of bounds: " + start);
         return value.Substring(start);
     }
 
     public static string substring(this string value, int start, int end)
     {
         if (value == null) throw new NullPointerException();
-        if (start < 0 || end < start || end > value.Length) throw new StringException("Substring indexes out of bounds");
+        if (start < 0 || start > value.Length) throw new StringException("Starting position out of bounds: " + start);
+        if (end < start || end > value.Length) throw new StringException("Ending position out of bounds: " + end);
         return value.Substring(start, end - start);
     }
     public static string subString(this string value, int start) => substring(value, start);
@@ -632,6 +633,7 @@ public static class ApexEquals
             return global::System.Convert.ToDecimal(left) == global::System.Convert.ToDecimal(right);
         }
 
+        if (Wide4ECompat.SameInstant(left, right, out var instant)) return instant;
         if (left is SObject record && right is SObject other) return record.SameRecord(other);
         if (left is string idText && right is ID rightId) return idText.Trim().Length is 15 or 18 && rightId.Equals(idText);
 

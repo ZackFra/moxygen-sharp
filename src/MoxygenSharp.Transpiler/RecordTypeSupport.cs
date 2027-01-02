@@ -101,7 +101,7 @@ public static class RecordTypeSupport
 
         var fileName = Path.GetFileName(path);
         var developerName = fileName.Substring(0, fileName.Length - ".recordType-meta.xml".Length);
-        var document = XDocument.Load(path);
+        var document = MetadataXml.Load(path);
         var ns = document.Root?.Name.Namespace ?? XNamespace.None;
         var fullName = document.Root?.Element(ns + "fullName")?.Value;
         if (!string.IsNullOrWhiteSpace(fullName))

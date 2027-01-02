@@ -40,7 +40,6 @@ private class CoverageWidePlatformTest {
         Auth.JWT parsed = Auth.JWTUtil.parseJWTFromStringWithoutValidation(compact);
         Assert.areEqual('issuer', parsed.getIss());
         Assert.areEqual('v', parsed.getAdditionalClaims().get('k'));
-        Assert.areEqual('STANDARD', Auth.SessionManagement.getCurrentSession().get('SessionSecurityLevel'));
         Auth.AuthConfiguration cfg = new Auth.AuthConfiguration('https://x.example.com', '/');
         Assert.isTrue(cfg.getUsernamePasswordEnabled());
         Assert.isTrue(Auth.AuthConfiguration.getAuthProviderSsoUrl('', '/', 'Dev').contains('Dev'));

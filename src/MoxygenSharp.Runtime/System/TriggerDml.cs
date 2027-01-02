@@ -18,7 +18,10 @@ public static partial class TriggerDispatcher
         public Database.SaveResult Result;
     }
 
-    private static List<T> Execute<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new()
+    private static List<T> Execute<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new() =>
+        EventBusRuntime.Capture(records, operation, () => ExecuteCore(records, allOrNone, operation, handler));
+
+    private static List<T> ExecuteCore<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new()
     {
         if (records == null) return handler(records, allOrNone);
         if (operation != "insert") CheckDuplicateIds(records);
@@ -26,6 +29,7 @@ public static partial class TriggerDispatcher
         var relevant = operation == "upsert" ? HasRelevant(records, "insert") || HasRelevant(records, "update") : HasRelevant(records, operation);
         relevant = relevant || HasRollupTriggers(records);
         relevant = relevant || (operation is "insert" or "update" or "upsert" && DuplicateRuleRuntime.HasRules(records));
+        relevant = relevant | (operation is "insert" or "update" or "upsert" && AssignmentRuleRuntime.Requested(records));
         if (!relevant) return Save(records, allOrNone, operation, handler);
 
         var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
@@ -108,6 +112,7 @@ public static partial class TriggerDispatcher
             var rejected = CollectErrors(succeeded, allOrNone, operation);
             if (!rejected)
             {
+                if (operation is "insert" or "update" or "upsert") RunAssignmentRules(succeeded, allOrNone);
                 FireRollupUpdates(rollups, allOrNone);
                 rejected = CollectErrors(succeeded, allOrNone, operation);
             }
@@ -165,6 +170,8 @@ public static partial class TriggerDispatcher
             foreach (var row in failed)
             {
                 foreach (var error in row.Record.getErrors()) exception.AddDmlError(row.Index, ErrorId(row), error);
+                // The errors now live on the exception, so a retry of the same record starts clean.
+                row.Record.clearErrors();
             }
 
             throw exception;
@@ -266,13 +273,18 @@ public static partial class TriggerDispatcher
             else if (operation == "update" && Find(row.Record.Id) != null)
             {
                 row.View = Merge(row.Record, row.Old);
+                Wide4DValues.TaskClosed(row.View);
+                if (StandardRecordDefaults.Handles(row.View)) StandardRecordDefaults.Derive(row.View, row.Record, false);
                 row.Baseline = row.View.CopyRecord();
             }
-            else if (operation == "insert" && row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null)
+            else if (operation == "insert" && (StandardRecordDefaults.Handles(row.Record) || row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null))
             {
-                // Salesforce assigns the default owner before triggers run.
+                // Salesforce assigns the default owner and standard defaults before triggers run.
                 row.View = row.Record.CopyRecord();
-                row.View.PutInternal("OwnerId", UserInfo.getUserId());
+                if (row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null) row.View.PutInternal("OwnerId", UserInfo.getUserId());
+                StandardRecordDefaults.Defaults(row.View);
+                if (StandardRecordDefaults.Handles(row.View)) StandardRecordDefaults.Derive(row.View, row.Record, true);
+                Wide4DValues.TaskClosed(row.View);
                 row.Baseline = row.View.CopyRecord();
             }
             else row.View = row.Record;

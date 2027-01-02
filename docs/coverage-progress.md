@@ -119,6 +119,30 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Profiles carry `UserType`, administrators have `ObjectPermissions` rows, and restrictive user permissions stay off. Queues load from metadata. `DomainCreator`, `Messaging.CustomNotification` setters, HTML entity decoding, and the flow email action are supported.
 - `check-run` reports include assertion values, source lines, and failing generated code. `scripts/corpus-show.py` prints them.
 
+## .NET 10
+
+- `cursor/moxygen-dotnet10-3b68`: the build moves from .NET 8, whose support ended in November 2026, to .NET 10 LTS with Roslyn 5.12. Generated code compiles as C# 13 because C# 14 rebinds a member named `field` inside property accessors. ApexSharp stays at upstream `4eb5983`, its last commit.
+
+## Coverage-10
+
+- `cursor/moxygen-dotnet10-3b68`: a second round of `wide4` fixes. Local coverage NUnit: 893. Before the session change below, 4,853 of 5,214 `wide4` tests passed (up from 4,173), and 3,043 default tests pass. Before the standard defaults below, 2,038 of 3,118 `blind3` tests passed (up from 2,020).
+- Activity lookups expose one child relationship, resolved to `Task`. Metadata files with percent-encoded names load, and `unpackagedMetadata` and `seedMetadata` directories are included.
+- `standardValueSets` metadata and default standard picklists load. Standard fields report lengths and read-only and required flags.
+- `DMLOptions.optAllOrNone` is null until set. Passed to `Database.insert` or `Database.update`, an unset value allows partial success, as checked in an org.
+- Derived fields include `Order.StatusCode`, `Order.TotalAmount`, `Task.IsClosed`, `Contract.EndDate`, and `Quote.IsSyncing`. `addError` errors clear after a failed all-or-none DML call.
+- `UserRecordAccess` honors the running user's permissions, and `PermissionSetAssignment` rows carry `IsActive` and `IsRevoked`.
+- `WebServiceCallout.invoke` accepts typed response maps, `@WebService` is recognized, and the `aiplatform` Models API compiles and throws `ModelsAPIException` when called.
+- Saved standard records get Salesforce's defaults, such as `Lead.Status` and `Task.Priority`. Opportunity stage drives `IsWon`, `IsClosed`, `Probability`, `ForecastCategory`, and `ExpectedRevenue`.
+- `ConcatenationText` uses compiler types so concatenated values print as Apex does: `null`, `true`, `false`, and dates with a time.
+- Invalid Contact and Lead emails, whitespace in parsed numbers, null ids in `Map` constructors, and `OFFSET` above 2000 are rejected.
+- `scripts/org-eval.py` evaluates Apex snippets in an org and locally and compares the values.
+- Case and Lead assignment rules run from `assignmentRules` metadata when `DMLOptions.assignmentRuleHeader` asks for them.
+- Criteria-based and owner-based sharing rules load from `sharingRules` metadata and produce `Rule` share rows.
+- Change Data Capture triggers receive events after `Test.enableChangeDataCapture()`.
+- State and country picklists turn on with `Address` settings metadata or `MOXYGEN_STATE_COUNTRY_PICKLISTS=1`.
+- `Auth.SessionManagement.getCurrentSession()` throws an uncatchable `UnexpectedException` in tests, as in an org. This fails 35 tests in one `wide4` project that expects to catch it.
+- `wide5` adds 100 projects. Its baseline passed 3,461 of 6,562 tests.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 75% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

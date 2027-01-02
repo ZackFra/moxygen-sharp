@@ -105,6 +105,7 @@ public static partial class SecurityRuntime
             }
         }
 
+        ReadPrincipalAccess(definition.Name, isProfile, root);
         Definitions[(isProfile ? "P:" : "S:") + definition.Name] = definition;
         sentinel = null;
     }
@@ -398,9 +399,12 @@ public static partial class SecurityRuntime
     internal static Grant ForUser(ID user)
     {
         var previous = current;
+        var depth = suspended;
+        // The engine suspends enforcement, but UserRecordAccess still reports the named user's access.
+        suspended = 0;
         current = user == DefaultUserId ? null : Stored(user);
         try { return Current(); }
-        finally { current = previous; }
+        finally { current = previous; suspended = depth; }
     }
 
     private static Grant Compute()
@@ -538,13 +542,13 @@ public static partial class SecurityRuntime
     private static readonly HashSet<string> SystemFields = new(StringComparer.OrdinalIgnoreCase)
     {
         "Id", "OwnerId", "RecordTypeId", "CreatedDate", "CreatedById", "LastModifiedDate", "LastModifiedById", "SystemModstamp",
-        "IsDeleted", "LastViewedDate", "LastReferencedDate", "MasterRecordId", "Name", "FirstName", "LastName", "MiddleName",
+        "IsDeleted", "LastViewedDate", "LastReferencedDate", "LastActivityDate", "MasterRecordId", "Name", "FirstName", "LastName", "MiddleName",
         "Salutation", "Suffix", "CaseNumber", "ContractNumber", "OrderNumber", "WorkOrderNumber", "QuoteNumber", "OrderItemNumber"
     };
 
     private static readonly HashSet<string> AlwaysGranted = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Case.Status", "Lead.Status", "Contract.Status", "Task.Subject", "Task.Status", "Task.Priority", "Task.WhatId", "Task.WhoId",
+        "Case.Status", "Case.IsClosed", "Opportunity.IsClosed", "Opportunity.IsWon", "Lead.Status", "Contract.Status", "Task.Subject", "Task.Status", "Task.Priority", "Task.WhatId", "Task.WhoId",
         "Task.AccountId", "Task.CompletedDateTime", "Event.Subject", "Event.WhatId", "Event.WhoId", "Event.AccountId", "Event.Status",
         "Event.CompletedDateTime", "Event.ActivityDate", "OpportunityLineItem.PricebookEntryId", "OpportunityLineItem.Product2Id",
         "OpportunityLineItem.UnitPrice", "OpportunityLineItem.TotalPrice", "OrderItem.PricebookEntryId", "OrderItem.UnitPrice",

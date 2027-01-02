@@ -21,7 +21,7 @@ public static class StrictStringExtensions
     public static string subString(this string value, int start, int end) => global::Apex.ApexSharp.Extensions.StringExtensions.subString(Check(value), start, end);
     public static bool isAlpha(this string value) => global::Apex.ApexSharp.Extensions.StringExtensions.isAlpha(Check(value));
     public static bool isAlphanumeric(this string value) => global::Apex.ApexSharp.Extensions.StringExtensions.isAlphanumeric(Check(value));
-    public static bool isNumeric(this string value) => global::Apex.ApexSharp.Extensions.StringExtensions.isNumeric(Check(value));
+    public static bool isNumeric(this string value) => global::Apex.System.Wide4DValues.Digits(Check(value));
     public static bool isWhitespace(this string value) => global::Apex.ApexSharp.Extensions.StringExtensions.isWhitespace(Check(value));
     public static int indexOf(this string value, string other) => global::Apex.ApexSharp.Extensions.StringExtensions.indexOf(Check(value), other);
     public static int indexOf(this string value, string other, int start) => global::Apex.ApexSharp.Extensions.StringExtensions.indexOf(Check(value), other, start);

@@ -62,7 +62,7 @@ internal static class StdlibCompatSupport
         foreach (var file in files)
         {
             XElement root;
-            try { root = XDocument.Load(file).Root; }
+            try { root = MetadataXml.Load(file).Root; }
             catch (System.Xml.XmlException) { continue; }
             var name = Path.GetFileName(file).Split('.')[0];
             if (!Regex.IsMatch(name, @"^\w+$")) continue;

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Moxygen</RootNamespace>
     <AssemblyName>MoxygenSharp.Moxygen</AssemblyName>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -14,7 +14,7 @@
     <None Include="..\..\apex\moxygen\staticresources\*.json" CopyToOutputDirectory="PreserveNewest" Link="staticresources\%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="TranspileMoxygenApex" BeforeTargets="CoreCompile">
-    <Exec Command="bash &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../scripts/transpile-if-changed.sh'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../MoxygenSharp.Transpiler/bin/$(Configuration)/net8.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/moxygen/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; Moxygen" />
+    <Exec Command="bash &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../scripts/transpile-if-changed.sh'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../MoxygenSharp.Transpiler/bin/$(Configuration)/net10.0/MoxygenSharp.Transpiler.dll'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../apex/moxygen/classes'))&quot; &quot;$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)generated'))&quot; Moxygen" />
     <ItemGroup>
       <Compile Include="generated\**\*.cs" />
     </ItemGroup>

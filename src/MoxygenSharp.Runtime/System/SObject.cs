@@ -105,6 +105,7 @@ public partial class SObject
 
         if (stripped != null) CheckStripped(fieldName);
         if (selected != null) CheckSelected(fieldName);
+        if (formattedFields != null && formattedFields.TryGetValue(fieldName, out var formatted)) return formatted;
 
         if (FormulaRuntime.IsCalculated(ApiName, fieldName))
         {
@@ -303,7 +304,7 @@ public partial class SObject
                 schema ??= SchemaCatalog.GetType(ApiName).getDescribe().fields.getMap();
                 key = schema.get(key)?.getDescribe().getName() ?? key;
             }
-            map.put(key, pair.Value);
+            map.put(key, formattedFields != null && formattedFields.TryGetValue(key, out var formatted) ? formatted : pair.Value);
         }
 
         return map;

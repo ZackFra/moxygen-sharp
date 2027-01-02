@@ -30,7 +30,7 @@ public static class MetadataSupport
                 var developerName = stem.Substring(dot + 1);
                 row.Fields["DeveloperName"] = developerName;
                 row.Fields["QualifiedApiName"] = developerName;
-                var document = XDocument.Load(file);
+                var document = MetadataXml.Load(file);
                 var ns = document.Root?.Name.Namespace ?? XNamespace.None;
                 var label = document.Root?.Element(ns + "label")?.Value ?? developerName;
                 row.Fields["MasterLabel"] = label;
@@ -64,7 +64,7 @@ public static class MetadataSupport
         {
             foreach (var file in Directory.GetFiles(root, "*.labels-meta.xml", SearchOption.AllDirectories))
             {
-                var document = XDocument.Load(file);
+                var document = MetadataXml.Load(file);
                 var ns = document.Root?.Name.Namespace ?? XNamespace.None;
                 foreach (var label in document.Root?.Elements(ns + "labels") ?? Enumerable.Empty<XElement>())
                 {

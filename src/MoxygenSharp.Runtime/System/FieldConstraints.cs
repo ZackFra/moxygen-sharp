@@ -5,17 +5,17 @@ namespace Apex.System;
 
 // Applies defaults, auto-numbers and the constraints declared in custom
 // field metadata during DML.
-internal static class FieldConstraints
+internal static partial class FieldConstraints
 {
     private static readonly Dictionary<string, (DescribeSObjectResult Describe, DescribeFieldResult[] Fields)> Cache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, long> Counters = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Regex FormatToken = new(@"\{(0+|YYYY|YY|MM|DD)\}", RegexOptions.Compiled);
 
-    internal static void ResetAutoNumbers() { Counters.Clear(); Wide4ADefaults.Reset(); }
+    internal static void ResetAutoNumbers() { Counters.Clear(); Wide4ADefaults.Reset(); StandardRecordDefaults.Reset(); }
 
     internal static void Invalidate(string name) => Cache.Remove(name);
 
-    internal static bool Applies(SObject record) => For(record) != null || NameTooLong(record) || SchemaCatalog.IsListCustomSetting(record?.ApiName);
+    internal static bool Applies(SObject record) => For(record) != null || StateCountryPicklists.Applies(record) || NameTooLong(record) || SchemaCatalog.IsListCustomSetting(record?.ApiName);
 
     // Account names hold at most 255 characters.
     private static bool NameTooLong(SObject record) => record?.ApiName == "Account" && record.GetStoredField("Name") is string { Length: > 255 };
@@ -55,7 +55,7 @@ internal static class FieldConstraints
         }
 
         return !meta.IsNameField && (meta.Required || meta.Unique || meta.Restricted || meta.Length is > 0
-            || meta.DefaultValue != null || field.getDefaultValue() != null);
+            || meta.DefaultValue != null || field.getDefaultValue() != null || field.getType() == DisplayType.EMAIL);
     }
 
     internal static void ApplyDefaults(List<SObject> records)
@@ -133,6 +133,7 @@ internal static class FieldConstraints
                 if (record.getOptions()?.AllowFieldTruncation == true) record.put("Name", longName.Substring(0, 255));
                 else errors.add(Error(StatusCode.STRING_TOO_LONG, "Account Name: data value too large: " + longName + " (max length=255)", "Name"));
             }
+            StateCountryPicklists.Check(record, prior, errors);
             var fields = For(record);
             if (fields == null)
             {
@@ -172,6 +173,12 @@ internal static class FieldConstraints
                         errors.add(Error(StatusCode.STRING_TOO_LONG, field.getLabel() + ": data value too large: " + text + " (max length=" + meta.Length.Value + ")", name));
                         continue;
                     }
+                }
+
+                if (InvalidEmail(field, value, prior) is { } badEmail)
+                {
+                    errors.add(badEmail);
+                    continue;
                 }
 
                 if (meta.Restricted && value is string choice && (prior == null || !Equals(prior.GetStoredField(name), choice)))

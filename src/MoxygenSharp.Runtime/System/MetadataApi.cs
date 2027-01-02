@@ -97,7 +97,7 @@ public static partial class Metadata
         public List<CustomMetadataValue> values { get; set; } = new();
     }
 
-    public class CustomMetadataValue { public string Field { get => field; set => field = value; } public object Value { get => value; set => this.value = value; } public string field { get; set; } public object value { get; set; } }
+    public class CustomMetadataValue { public string Field { get => @field; set => @field = value; } public object Value { get => value; set => this.value = value; } public string field { get; set; } public object value { get; set; } }
 
     public class Layout : MetadataComponent
     {

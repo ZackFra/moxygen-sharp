@@ -5,10 +5,18 @@ public static class ApexParse
 {
     private static T Need<T>(T value) where T : class => value ?? throw new NullPointerException("Argument cannot be null.");
 
-    public static decimal Decimal(object value) => global::Apex.System.Decimal.valueOf(Need(value));
-    public static int Integer(string value) => global::Apex.System.Integer.valueOf(Need(value));
-    public static int Integer(object value) => global::Apex.System.Integer.valueOf(value);
-    public static long Long(object value) => global::Apex.System.Long.valueOf(Need(value));
+    // Unlike .NET, Apex rejects surrounding whitespace and digit grouping.
+    private static T Strict<T>(T value, string kind)
+    {
+        if (value is string text && (text.Length > 0 && (char.IsWhiteSpace(text[0]) || char.IsWhiteSpace(text[^1])) || text.Contains(',')))
+            throw new TypeException("Invalid " + kind + ": " + text);
+        return value;
+    }
+
+    public static decimal Decimal(object value) => global::Apex.System.Decimal.valueOf(Strict(Need(value), "decimal"));
+    public static int Integer(string value) => global::Apex.System.Integer.valueOf(Strict(Need(value), "integer"));
+    public static int Integer(object value) => global::Apex.System.Integer.valueOf(Strict(value, "integer"));
+    public static long Long(object value) => global::Apex.System.Long.valueOf(Strict(Need(value), "long"));
     public static double Double(string value) => global::Apex.System.Double.valueOf(Need(value));
     public static double Double(object value) => global::Apex.System.Double.valueOf(value);
     public static bool Boolean(object value) => ApexBoxing.Unbox(Need(value)) is var raw && (raw is bool b ? b : string.Equals(Convert.ToString(raw), "true", StringComparison.OrdinalIgnoreCase));

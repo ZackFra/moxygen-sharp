@@ -530,6 +530,14 @@ public static class SoqlCompat
         return found;
     }
 
+    public static void ValidateOffset(string soql)
+    {
+        if (soql == null || soql.IndexOf("offset", StringComparison.OrdinalIgnoreCase) < 0) return;
+        var shape = Parse(soql);
+        if (shape != null && long.TryParse(shape.Get("OFFSET")?.Trim(), out var offset) && offset > 2000)
+            throw new QueryException($"Maximum SOQL offset allowed for apiName {shape.From} is 2000");
+    }
+
     // Rejects custom fields that a described object does not have.
     public static void ValidateCustomFields(string soql)
     {

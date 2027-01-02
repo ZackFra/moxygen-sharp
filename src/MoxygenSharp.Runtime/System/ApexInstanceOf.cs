@@ -27,6 +27,8 @@ public static class ApexInstanceOf
         bool b => b ? "true" : "false",
         string s => s,
         double d => DoubleFormat.Text(d),
+        decimal m => DoubleDecimal.Text(m),
+        Date day => day + " 00:00:00",
         SObject or Exception or AggregateResult => ApexText.Format(value),
         _ => value.ToString()
     };

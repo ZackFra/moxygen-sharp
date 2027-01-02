@@ -94,7 +94,7 @@ internal static class PlatformCompatSupport
         var calls = new StringBuilder();
         foreach (var meta in dirs.SelectMany(d => Directory.GetFiles(d, "*__e.object-meta.xml", SearchOption.AllDirectories)).Distinct())
         {
-            var root = XDocument.Load(meta).Root;
+            var root = MetadataXml.Load(meta).Root;
             var behavior = root?.Element(root.Name.Namespace + "publishBehavior")?.Value?.Trim();
             if (string.IsNullOrEmpty(behavior)) continue;
             var name = Path.GetFileName(meta);
@@ -150,7 +150,14 @@ internal static class PlatformCompatSupport
 
         if (sources.Any(s => Regex.IsMatch(s, @"\bFROM\s+StaticResource\b", RegexOptions.IgnoreCase)))
         {
-            var folders = dirs.SelectMany(d => Directory.GetDirectories(d, "staticresources", SearchOption.AllDirectories)).Distinct();
+            var folders = dirs.SelectMany(d => Directory.GetDirectories(d, "staticresources", SearchOption.AllDirectories)).Distinct().ToArray();
+            foreach (var (folderName, folderMeta, body) in FolderResources.In(folders, MaxEmbeddedResource))
+            {
+                var literal = DescribeMetadataSupport.Literal(folderName);
+                string MetaTag(string tag) => DescribeMetadataSupport.Literal(Regex.Match(folderMeta, $"<{tag}>\\s*([^<]*?)\\s*</{tag}>").Groups[1].Value);
+                calls.AppendLine($"        RecipesCompat.RegisterResource({literal}, \"{Convert.ToBase64String(body)}\");");
+                calls.AppendLine($"        RecipesCompat.RegisterResourceMeta({literal}, {MetaTag("contentType")}, {MetaTag("cacheControl")});");
+            }
             foreach (var file in folders.SelectMany(Directory.GetFiles).OrderBy(f => f, StringComparer.Ordinal))
             {
                 if (file.EndsWith("-meta.xml", StringComparison.OrdinalIgnoreCase) || new FileInfo(file).Length > MaxEmbeddedResource) continue;
@@ -166,6 +173,9 @@ internal static class PlatformCompatSupport
             }
         }
 
+        Wide4ECompat.EmitStandardValueSets(dirs, calls);
+        StateCountryPicklists.Emit(dirs, calls);
+        SharingRulesSupport.Emit(dirs, calls);
         if (calls.Length == 0) return null;
         return "using Apex.System;\n\nnamespace Apex.SObjects;\n\ninternal static class MoxygenPlatformRegistration\n{\n" +
             "    [global::System.Runtime.CompilerServices.ModuleInitializer]\n    internal static void Register()\n    {\n" + calls + "    }\n}\n";
