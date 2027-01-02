@@ -88,22 +88,33 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Validation rules load from `objects/<Object>/validationRules/*.validationRule-meta.xml` on `cursor/moxygen-coverage-6-3b68`. Active rules run on insert, update, and upsert after before-triggers and before after-triggers. `ISNEW`, `ISCHANGED`, `PRIORVALUE`, and `REGEX` are supported. Failures use `FIELD_CUSTOM_VALIDATION_EXCEPTION` with the rule message and `errorDisplayField`, and `DmlException` exposes the per-row getters. A rule that sformula cannot compile or evaluate is skipped. Blank numbers count as zero.
 - `Dom.Document`, `Dom.XmlNode`, `XmlStreamReader`, and `XmlStreamWriter` run on `System.Xml` on `cursor/moxygen-coverage-6-3b68`. Loading drops whitespace-only text and processing instructions.
 - Visualforce `PageReference`, `Cookie`, `ApexPages` messages, `StandardController`, `StandardSetController`, and `Test.setCurrentPage` are on `cursor/moxygen-coverage-6-3b68`. `getContentAsPDF` returns a placeholder PDF. Visualforce markup is not rendered.
-- Autolaunched and record-triggered flows run from `*.flow-meta.xml` on `cursor/moxygen-coverage-6-3b68`. Screens, waits, transforms, scheduled paths, and non-Apex actions are unsupported, and triggered flows run one record at a time.
+- Autolaunched and record-triggered flows run from `*.flow-meta.xml` on `cursor/moxygen-coverage-6-3b68`. Screens, waits, scheduled paths, and non-Apex actions are unsupported, and triggered flows run one record at a time.
 - DML and SOQL on `cursor/moxygen-coverage-6-3b68` support `ALL ROWS`, cascade delete and undelete, compound `Name`, audit fields, the `merge` statement, required fields on common standard objects, `COUNT_DISTINCT`, and binds in dynamic SOQL. `GROUP BY ROLLUP` and `CUBE` work on `cursor/moxygen-coverage-8-3b68`.
-- Collections support `Comparable` and `Comparator` sorting, `deepClone`, value equality, and custom `equals`/`hashCode` keys. `TimeZone`, `Location`, `Address`, and more `Crypto` and `String` methods exist. Local `Datetime` accessors and one-argument `format` still use GMT.
+- Collections support `Comparable` and `Comparator` sorting, `deepClone`, value equality, and custom `equals`/`hashCode` keys. `TimeZone`, `Location`, `Address`, and more `Crypto` and `String` methods exist. Local `Datetime` accessors and one-argument `format` follow the user's time zone.
 - The repo has no `.page` files, so `ApexPage` stays empty until a page is registered or inserted.
 
 ## Coverage-8
 
-- `cursor/moxygen-coverage-8-3b68`: generated standard schema, missing platform APIs, advanced SOQL and SOSL, platform events, callouts, limits, decimals, and class structure fixes. Local coverage NUnit and CLI: 637.Local coverage NUnit: 528.
+- `cursor/moxygen-coverage-8-3b68`: generated standard schema, missing platform APIs, advanced SOQL and SOSL, platform events, callouts, limits, decimals, and class structure fixes. Local coverage NUnit and CLI: 637.
 - `scripts/gen-standard-schema.py` generates standard objects and fields from the MIT-licensed data in `third_party/salesforce-schema`. Generated fields are writable and nillable. History and change events are not produced automatically.
 - `Finalizer`, `Request`, cache partitions, `OrgLimits`, field sets, `Invocable.Action`, cursors, and `Database.emptyRecycleBin` are available.
 - SOQL supports `FIELDS(STANDARD)`, `ROLLUP`, `CUBE`, `GROUPING`, aliases, and multi-level traversal. `FIELDS(ALL)` and `FIELDS(CUSTOM)` are rejected, as in Apex. SOSL supports `RETURNING` clauses. Assigning a `__r` parent resolves external ids on DML.
 - Platform events are delivered by `Test.getEventBus().deliver()` or `Test.stopTest`. `Math.round` uses half-even rounding. `FinalException` cannot be caught.
 
+## Coverage-9
+
+- `cursor/moxygen-coverage-9-3b68`: fixes driven by real-world Apex test suites. Local coverage NUnit: 804.
+- `third_party/salesforce-schema/catalog.txt` describes 3,766 standard objects. The transpiler generates the ones a project uses and the runtime registers others lazily. `moxygen-schema.json`, written by `scripts/export-schema.py`, adds org-specific schema. See `docs/standard-schema.md`.
+- Every `packageDirectories` entry in `sfdx-project.json` loads. Namespaced metadata and legacy `.object` files are supported.
+- Reading an unqueried field throws `SObjectException`. `MOXYGEN_LENIENT_FIELDS=1` disables the check.
+- The default user runs in GMT. `MOXYGEN_TIMEZONE` changes the zone for `Date.today()`, local `Datetime` methods, SOQL date literals, formula `TODAY()`, and `UserInfo.getTimeZone()`.
+- Duplicate rules and matching rules load from metadata. They apply on DML, honor `DuplicateRuleHeader.allowSave`, record `DuplicateRecordSet` and `DuplicateRecordItem`, and back `Datacloud.FindDuplicates`.
+- SOQL supports `DISTANCE` with `GEOLOCATION`, `toLabel`, `FORMAT`, and multi-hop filters. Flows support transform elements, platform event triggers, and `Process.Plugin`.
+- Query projection, `ORDER BY`, and record round trips are faster.
+
 ## Next slice
 
-Nullable primitives and covariant collections block most real-world tests. Record sharing remains unenforced. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
+Unseen projects pass about 72% of their tests, so more varied corpora are the main source of fixes. Record sharing remains unenforced. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
 
 ## Compatibility probes
 
@@ -120,4 +131,6 @@ On `cursor/moxygen-coverage-8-3b68`, 300 of 436 corpus files compile cleanly.
 
 `scripts/corpus.sh --run` drops files that fail to compile, along with their dependents, and runs the remaining tests. On `cursor/moxygen-coverage-8-3b68`, 222 of 3,072 tests were runnable and 105 passed.
 
-`scripts/corpus.sh --set` selects other project sets. `validation` (8 projects) and `wide` (38 projects), and `wide2` (73 projects) guide fixes. `blind` (12 projects) reports only totals and is not used to guide fixes. On `cursor/moxygen-coverage-9-3b68`, 821 of 908 `validation` tests pass, up from 129, 1,867 of 1,948 `wide` tests pass, and 319 of 853 `blind` tests pass, up from 89.
+`scripts/corpus.sh --set` selects other project sets. `validation` (8 projects), `wide` (38), `wide2` (73), and `wide3` (80) guide fixes. `blind` (12) and `blind2` (40) report only totals and are not used to guide fixes.
+
+On `cursor/moxygen-coverage-9-3b68`, 3,042 of 3,072 default tests and 1,873 of 1,948 `wide` tests pass. Earlier on that branch, 821 of 908 `validation` tests passed (up from 129), 2,018 of 2,283 `wide2` tests passed, about 93% of `wide3` tests passed, 319 of 853 `blind` tests passed (up from 89), and 744 of 1,040 `blind2` tests passed.
