@@ -8,8 +8,10 @@ FILE separates snippets with a line containing only `---`.
 --diff prints only the mismatches.
 --record FILE appends matching results to FILE as JSON lines. --replay FILE... reruns recorded
 snippets locally, without an org, and prints the ones that no longer match.
+--jobs (or MOXYGEN_GOLDEN_JOBS) sets how many replay batches run at once.
 Uses the same credentials as scripts/org-check.sh.
 """
+from concurrent.futures import ThreadPoolExecutor
 import argparse, hashlib, json, os, re, subprocess, sys, tempfile
 
 MARK = "@@EVAL@@"
@@ -58,7 +60,7 @@ def result(side):
     return f"[{status}] {err.strip()}"
 
 
-def evaluate(root, snippets, version, cached):
+def evaluate(root, snippets, version, cached, built=False):
     """Return {index: (org, local)} for the given {index: snippet} mapping."""
     if not snippets:
         return {}
@@ -70,6 +72,9 @@ def evaluate(root, snippets, version, cached):
             open(os.path.join(area, n + ".cls"), "w").write(source(n, snippets[i]))
         report = os.path.join(tmp, "report.json")
         cmd = [os.path.join(root, "probe.sh" if cached is not None else "org-check.sh"), os.path.join(tmp, "cases"), "--report", report]
+        if built:  # Parallel callers share one build.
+            dll = os.path.join(root, "..", "src", "MoxygenSharp.Cli", "bin", "Debug", "net10.0", "moxygen-sharp.dll")
+            cmd[0:1] = ["dotnet", dll, "probe"]
         cmd += ["--timeout", "60"]
         if version and cached is None:
             cmd += ["--api-version", version]
@@ -94,6 +99,7 @@ def main():
     ap.add_argument("--diff", action="store_true")
     ap.add_argument("--record")
     ap.add_argument("--replay", nargs="+")
+    ap.add_argument("--jobs", type=int, default=int(os.environ.get("MOXYGEN_GOLDEN_JOBS", "3")))
     a = ap.parse_args()
     if a.replay:
         cases = {}
@@ -104,10 +110,17 @@ def main():
                     cases[c["snippet"]] = c["org"]
         snippets = list(cases)
         root = os.path.dirname(os.path.abspath(__file__))
+        os.environ["PATH"] = os.path.expanduser("~/.dotnet") + os.pathsep + os.environ.get("PATH", "")
+        os.environ["MSBUILDDISABLENODEREUSE"] = "1"
+        build = subprocess.run(["dotnet", "build", os.path.join(root, "..", "src", "MoxygenSharp.Cli"), "--nologo", "-v", "quiet", "-clp:ErrorsOnly"], capture_output=True, text=True)
+        if build.returncode:
+            sys.stderr.write(build.stdout + build.stderr)
+            return 2
+        parts = [{i: snippets[i] for i in range(start, min(start + 300, len(snippets)))} for start in range(0, len(snippets), 300)]
         results = {}
-        for start in range(0, len(snippets), 300):
-            part = {i: snippets[i] for i in range(start, min(start + 300, len(snippets)))}
-            results.update(evaluate(root, part, a.api_version, {i: cases[s] for i, s in part.items()}))
+        with ThreadPoolExecutor(max(1, a.jobs)) as pool:
+            for done in pool.map(lambda part: evaluate(root, part, a.api_version, {i: cases[s] for i, s in part.items()}, True), parts):
+                results.update(done)
         bad = [i for i in results if results[i][0] != results[i][1]]
         for i in bad:
             print("DIFF  " + " ".join(snippets[i].split()))

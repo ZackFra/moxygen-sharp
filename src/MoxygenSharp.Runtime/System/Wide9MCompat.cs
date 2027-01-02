@@ -55,6 +55,7 @@ internal static class Wide9MCompat
         double d => LongHash(BitConverter.DoubleToInt64Bits(d)),
         decimal m => LongHash(BitConverter.DoubleToInt64Bits(double.Parse(m.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture))),
         Date day => LongHash((day.toDateTime().Date.Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMillisecond),
+        ID id => Apex.ApexSharp.Extensions.StringExtensions.hashCode(((string)id).ToUpperInvariant()),
         string text => Apex.ApexSharp.Extensions.StringExtensions.hashCode(text),
         IApexCollection collection => collection.hashCode(),
         _ => ApexValues.SystemHash(value)

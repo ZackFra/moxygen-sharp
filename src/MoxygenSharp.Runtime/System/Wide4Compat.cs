@@ -16,11 +16,15 @@ internal static class JavaReplacement
 {
     public static string Replace(string value, string pattern, string replacement, int count)
     {
-        var regex = new global::System.Text.RegularExpressions.Regex(JavaRegexClasses.Translate(pattern));
-        return regex.Replace(value, Convert(replacement ?? string.Empty, regex), count);
+        return Replace(value, new global::System.Text.RegularExpressions.Regex(JavaRegexClasses.Translate(pattern)), replacement, count, null);
     }
 
-    private static string Convert(string text, global::System.Text.RegularExpressions.Regex regex)
+    public static string Replace(string value, global::System.Text.RegularExpressions.Regex regex, string replacement, int count, int[] order)
+    {
+        return regex.Replace(value, Convert(replacement ?? string.Empty, regex, order), count);
+    }
+
+    private static string Convert(string text, global::System.Text.RegularExpressions.Regex regex, int[] order)
     {
         if (text.IndexOfAny(new[] { '\\', '$' }) < 0) return text;
         var groups = regex.GetGroupNumbers().Length - 1;
@@ -39,7 +43,7 @@ internal static class JavaReplacement
                 var index = text[++i] - '0';
                 while (i + 1 < text.Length && char.IsAsciiDigit(text[i + 1]) && index * 10 + (text[i + 1] - '0') <= groups)
                     index = index * 10 + (text[++i] - '0');
-                sb.Append("${").Append(index).Append('}');
+                sb.Append("${").Append(order != null && index < order.Length ? order[index] : index).Append('}');
             }
             else if (c == '$' && !(i + 1 < text.Length && text[i + 1] == '{')) sb.Append("$$");
             else sb.Append(c);

@@ -12,11 +12,22 @@ public interface Callable
 
 public partial class SelectOption
 {
-    private readonly string value;
-    private readonly string label;
+    private string value;
+    private string label;
     private bool disabled;
-    public SelectOption(string value, string label) { this.value = value; this.label = label; }
-    public SelectOption(string value, string label, bool disabled) { this.value = value; this.label = label; this.disabled = disabled; }
+    private bool escapeItem = true;
+    public SelectOption(string value, string label) : this(value, label, false) { }
+    public SelectOption(string value, string label, bool disabled)
+    {
+        this.value = value ?? throw new NullPointerException("Argument 1 cannot be null");
+        this.label = label ?? throw new NullPointerException("Argument 2 cannot be null");
+        this.disabled = disabled;
+    }
+    public void setValue(string value) => this.value = value ?? throw new NullPointerException("Argument 1 cannot be null");
+    public void setLabel(string label) => this.label = label ?? throw new NullPointerException("Argument 1 cannot be null");
+    public bool getEscapeItem() => escapeItem;
+    public void setEscapeItem(bool escape) => escapeItem = escape;
+    public override string ToString() => $"System.SelectOption[value=\"{value}\", label=\"{label}\", disabled=\"{(disabled ? "true" : "false")}\"]";
     public string getValue() => value;
     public string getLabel() => label;
     public bool getDisabled() => disabled;

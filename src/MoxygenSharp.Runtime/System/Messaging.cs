@@ -960,11 +960,16 @@ public partial class Messaging
             return MassEmailFailure("LIMIT_EXCEEDED", "Too many recipients.");
         }
 
-        foreach (var (_, list) in new[] { ("toAddresses", message?.getToAddresses()), ("ccAddresses", message?.getCcAddresses()), ("bccAddresses", message?.getBccAddresses()) })
+        foreach (var (field, list) in new[] { ("toAddresses", message?.getToAddresses()), ("ccAddresses", message?.getCcAddresses()), ("bccAddresses", message?.getBccAddresses()) })
             if (list != null)
                 foreach (var address in list)
                     if (!string.IsNullOrWhiteSpace(address) && !address.Contains('@') && !global::System.Text.RegularExpressions.Regex.IsMatch(address, "^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$"))
-                        return MassEmailFailure("INVALID_EMAIL_ADDRESS", "Email address is invalid: " + address);
+                    {
+                        var invalid = MassEmailFailure("INVALID_EMAIL_ADDRESS", "Email address is invalid: " + address);
+                        invalid.errors.get(0).AddField(field);
+                        invalid.errors.get(0).AddField(address);
+                        return invalid;
+                    }
 
         var byteFailure = EvaluateSingleEmailAddressBytes(message);
         if (byteFailure != null)

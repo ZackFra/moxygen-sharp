@@ -1684,3 +1684,144 @@
 {"snippet": "return 'a\\\\400\\\\77\\\\8'.unescapeJava().getChars();", "org": "(97, 32, 48, 63, 56)"}
 {"snippet": "return 'a\\\\'.unescapeJava();", "org": "a"}
 {"snippet": "return 'a\\\\uu0041'.unescapeJava();", "org": "aA"}
+{"snippet": "return Pattern.matches('\\\\h',' ');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\h','\u00a0');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\H','a');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\v','\\n');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\v','\\u000b');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\V','a');", "org": "true"}
+{"snippet": "return Pattern.matches('[\\\\h]',' ');", "org": "true"}
+{"snippet": "return Pattern.matches('[\\\\v]','\\n');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\R','\\r\\n');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\R','\\n');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\w','\u00e9');", "org": "false"}
+{"snippet": "return Pattern.matches('\\\\W','\u00e9');", "org": "true"}
+{"snippet": "return Pattern.matches('[\\\\w]','\u00e9');", "org": "false"}
+{"snippet": "return Pattern.matches('[\\\\W]','\u00e9');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\d','\u0663');", "org": "false"}
+{"snippet": "return Pattern.matches('[\\\\d]','\u0663');", "org": "false"}
+{"snippet": "return Pattern.matches('\\\\D','\u0663');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\s','\u00a0');", "org": "false"}
+{"snippet": "return Pattern.matches('\\\\s','\u2003');", "org": "false"}
+{"snippet": "return Pattern.matches('[\\\\s]','\u00a0');", "org": "false"}
+{"snippet": "return Pattern.matches('\\\\S','\u00a0');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\b\u00e9','\u00e9');", "org": "false"}
+{"snippet": "return Pattern.matches('a\\\\b\u00e9','a\u00e9');", "org": "true"}
+{"snippet": "return Pattern.matches('(?U)\\\\w','\u00e9');", "org": "true"}
+{"snippet": "return Pattern.matches('(?U)\\\\d','\u0663');", "org": "true"}
+{"snippet": "return Pattern.matches('(?U)\\\\s','\u00a0');", "org": "true"}
+{"snippet": "return Pattern.matches('(?i)\u00e9','\u00c9');", "org": "false"}
+{"snippet": "return Pattern.matches('(?i)[\u00e9]','\u00c9');", "org": "false"}
+{"snippet": "return Pattern.matches('(?i)[\u00e0-\u00ff]','\u00c9');", "org": "false"}
+{"snippet": "return Pattern.matches('(?i)k','\u212a');", "org": "false"}
+{"snippet": "return Pattern.matches('(?i)s','\u017f');", "org": "false"}
+{"snippet": "return Pattern.matches('(?i)[a-z]','\u212a');", "org": "false"}
+{"snippet": "return Pattern.matches('(?i)i','\u0130');", "org": "false"}
+{"snippet": "return Pattern.matches('(?i)a','A');", "org": "true"}
+{"snippet": "return Pattern.matches('(?i)[a-z]','Q');", "org": "true"}
+{"snippet": "return Pattern.matches('(?i)(a)\\\\1','aA');", "org": "true"}
+{"snippet": "return Pattern.matches('(?i)\\\\u00e9','\u00c9');", "org": "false"}
+{"snippet": "return Pattern.matches('(?i)[^\u00e9]','\u00c9');", "org": "true"}
+{"snippet": "return Pattern.matches('(?i)\\\\p{Lu}','a');", "org": "true"}
+{"snippet": "return Pattern.matches('(?i)\\\\p{Lower}','A');", "org": "true"}
+{"snippet": "return Pattern.matches('(?i)\\\\w','\u212a');", "org": "false"}
+{"snippet": "return Pattern.matches('{','{');", "org": "throws System.StringException: Invalid regex: Illegal repetition near index 1 {"}
+{"snippet": "return Pattern.matches('a{','a{');", "org": "throws System.StringException: Invalid regex: Illegal repetition near index 2 a{"}
+{"snippet": "return Pattern.matches('a{x}','a{x}');", "org": "throws System.StringException: Invalid regex: Illegal repetition near index 2 a{x} ^"}
+{"snippet": "return Pattern.matches('a{,2}','a');", "org": "throws System.StringException: Invalid regex: Illegal repetition near index 2 a{,2} ^"}
+{"snippet": "return Pattern.matches('a{1','a');", "org": "throws System.StringException: Invalid regex: Unclosed counted closure near index 3 a{1"}
+{"snippet": "return Pattern.matches('}','}');", "org": "true"}
+{"snippet": "return Pattern.matches(']',']');", "org": "true"}
+{"snippet": "return Pattern.matches('a{2','a');", "org": "throws System.StringException: Invalid regex: Unclosed counted closure near index 3 a{2"}
+{"snippet": "return Pattern.matches('[{}]','{');", "org": "true"}
+{"snippet": "return Pattern.matches('x{1,}','xx');", "org": "true"}
+{"snippet": "return Pattern.matches('[a-z&&[^b]]+','ac');", "org": "true"}
+{"snippet": "return Pattern.matches('[a-z&&[^b]]+','abc');", "org": "false"}
+{"snippet": "return Pattern.matches('[a-z&&[def]]','e');", "org": "true"}
+{"snippet": "return Pattern.matches('[a-d[m-p]]','n');", "org": "true"}
+{"snippet": "return Pattern.matches('[^a[b]]','b');", "org": "false"}
+{"snippet": "return Pattern.matches('[a-z&&b-d]','c');", "org": "true"}
+{"snippet": "return Pattern.matches('[]a]',']');", "org": "true"}
+{"snippet": "return Pattern.matches('[^]a]','b');", "org": "true"}
+{"snippet": "return Pattern.matches('[a&&b]','a');", "org": "false"}
+{"snippet": "return Pattern.matches('[\\\\w&&[^\\\\d]]','5');", "org": "false"}
+{"snippet": "return Pattern.matches('[a-z&&[^aeiou]]+','xyz');", "org": "true"}
+{"snippet": "return Pattern.matches('.','\\r');", "org": "false"}
+{"snippet": "return Pattern.matches('.','\\u0085');", "org": "false"}
+{"snippet": "return Pattern.matches('.','\\u2028');", "org": "false"}
+{"snippet": "return Pattern.matches('(?d).','\\r');", "org": "true"}
+{"snippet": "return Pattern.matches('a$','a\\n');", "org": "false"}
+{"snippet": "return Pattern.matches('\\\\p{IsLatin}+','abc');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{InGreek}','\u03b1');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsGreek}','\u03b1');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{sc=Greek}','\u03b1');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsCyrillic}','\u0436');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsHan}','\u4e2d');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsHiragana}','\u3042');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsArabic}','\u0639');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{InBasic_Latin}','a');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{InBasicLatin}','a');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{gc=Lu}','A');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsLu}','A');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{javaLetter}','a');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{javaDigit}','1');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{javaLetterOrDigit}','1');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsWhiteSpace}',' ');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsPunctuation}','!');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{all}','a');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{LD}','1');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{LC}','a');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\pL','a');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsAssigned}','a');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsHex_Digit}','f');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsControl}','\\t');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsTitleCase}','\u01c5');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{InLatin-1Supplement}','\u00e9');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{IsEmoji}','1');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\p{Nope}','a');", "org": "throws System.StringException: Invalid regex: Unknown character property name {Nope} near index 7 \\p{Nope} ^"}
+{"snippet": "return Pattern.matches('\\\\y','y');", "org": "throws System.StringException: Invalid regex: Illegal/unsupported escape sequence near index 1 \\y ^"}
+{"snippet": "return Pattern.matches('\\\\0101','A');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\cA','\\u0001');", "org": "true"}
+{"snippet": "return Pattern.matches('(?<n>a)\\\\k<n>','aa');", "org": "true"}
+{"snippet": "return Pattern.matches('(?<n>a)(b)\\\\2','abb');", "org": "true"}
+{"snippet": "return Pattern.matches('(?<n>a)(b)','ab');", "org": "true"}
+{"snippet": "return Pattern.matches('a\\\\Z','a\\n');", "org": "false"}
+{"snippet": "return Pattern.matches('(?x) a b # c','ab');", "org": "true"}
+{"snippet": "return Pattern.matches('\\\\X','a');", "org": "true"}
+{"snippet": "return Pattern.matches('(?i)','');", "org": "true"}
+{"snippet": "return 'ab'.replaceAll('(?<n>a)(b)','$1-$2');", "org": "a-b"}
+{"snippet": "Matcher m=Pattern.compile('(?<n>a)(b)').matcher('ab'); m.find(); return m.group(1)+m.group(2);", "org": "ab"}
+{"snippet": "return 'a\u00e9b'.replaceAll('\\\\w','x');", "org": "x\u00e9x"}
+{"snippet": "return 'a\u00e9b'.split('\\\\W');", "org": "(a, b)"}
+{"snippet": "return 'aab'.replaceAll('a++b','x');", "org": "x"}
+{"snippet": "return 'abc'.replaceAll('(?iu)B','x');", "org": "axc"}
+{"snippet": "return 'a{'.replaceAll('{','x');", "org": "throws System.StringException: Invalid regex: Illegal repetition near index 1 {"}
+{"snippet": "return 'abc'.replaceAll('(','x');", "org": "throws System.StringException: Invalid regex: Unclosed group near index 1 ("}
+{"snippet": "return 'abc'.replaceAll('[','x');", "org": "throws System.StringException: Invalid regex: Unclosed character class near index 0 [ ^"}
+{"snippet": "return 'abc'.split('[');", "org": "throws System.StringException: Invalid regex: Unclosed character class near index 0 [ ^"}
+{"snippet": "Matcher m=Pattern.compile('a').matcher('a'); m.find(); return m.start(3);", "org": "throws System.StringException: Group index out of bounds (parameter 1): No group 3"}
+{"snippet": "Matcher m=Pattern.compile('a').matcher('a'); m.find(); return m.end(3);", "org": "throws System.StringException: Group index out of bounds (parameter 1): No group 3"}
+{"snippet": "Matcher m=Pattern.compile('a').matcher('a'); m.find(); return m.group(-1);", "org": "throws System.StringException: Group index out of bounds (parameter 1): No group -1"}
+{"snippet": "return Pattern.compile('a').matcher('a').find(5);", "org": "throws System.StringException: Starting index out of bounds (parameter 1): Illegal start index"}
+{"snippet": "return Pattern.compile('a').matcher('a').region(0,5);", "org": "throws System.StringException: Start/end index out of bounds: end"}
+{"snippet": "return Pattern.compile('a').matcher('a').region(-1,1);", "org": "throws System.StringException: Start/end index out of bounds: start"}
+{"snippet": "return Pattern.compile('a').matcher('a').region(1,0);", "org": "throws System.StringException: Start/end index out of bounds: start > end"}
+{"snippet": "return Pattern.compile('a').matcher('a').replaceAll('$5');", "org": "throws System.StringException: No group 5"}
+{"snippet": "return Pattern.compile('a').matcher('a').replaceAll('$');", "org": "throws System.StringException: Illegal group reference: group index is missing (Invalid replacement string: '$'. '$' should be escaped if you do not intend to use a backreference. Try using Matcher.quoteReplacement() for your argument)"}
+{"snippet": "return Pattern.compile(null);", "org": "throws System.NullPointerException: Null regex"}
+{"snippet": "return Pattern.compile('a').matcher(null);", "org": "throws System.NullPointerException: Script-thrown exception"}
+{"snippet": "return Pattern.matches('a',null);", "org": "throws System.NullPointerException: Script-thrown exception"}
+{"snippet": "return 'a b'.replaceAll('\\\\h','-');", "org": "a-b"}
+{"snippet": "return 'abc'.replaceAll('[a-z&&[^b]]','-');", "org": "-b-"}
+{"snippet": "return new SelectOption('v',null);", "org": "throws System.NullPointerException: Argument 2 cannot be null"}
+{"snippet": "return new SelectOption('v','l').toString();", "org": "System.SelectOption[value=\"v\", label=\"l\", disabled=\"false\"]"}
+{"snippet": "return String.valueOf(new SelectOption('v','l'));", "org": "System.SelectOption[value=\"v\", label=\"l\", disabled=\"false\"]"}
+{"snippet": "SelectOption o=new SelectOption('v','l',true); o.setEscapeItem(false); return o.getEscapeItem()+'|'+o.getDisabled()+'|'+o;", "org": "false|true|System.SelectOption[value=\"v\", label=\"l\", disabled=\"true\"]"}
+{"snippet": "new SelectOption('v','l').setValue(null); return 1;", "org": "throws System.NullPointerException: Argument 1 cannot be null"}
+{"snippet": "new SelectOption('v','l').setLabel(null); return 1;", "org": "throws System.NullPointerException: Argument 1 cannot be null"}
+{"snippet": "return System.hashCode(Id.valueOf('001000000000001AAA'));", "org": "-1002649041"}
+{"snippet": "return System.hashCode(Id.valueOf('003000000000001'));", "org": "-2023717395"}
+{"snippet": "return System.hashCode(Id.valueOf('001A0000006Vm9rIAC'));", "org": "927804725"}
+{"snippet": "return Blob.valueOf('ab').toString();", "org": "ab"}
+{"snippet": "Messaging.SingleEmailMessage e=new Messaging.SingleEmailMessage(); e.setToAddresses(new List<String>{'a@example.com'}); e.setCcAddresses(new List<String>{'bad'}); e.setPlainTextBody('b'); Messaging.SendEmailResult[] r=Messaging.sendEmail(new List<Messaging.Email>{e},false); return r[0].getErrors()[0].getFields();", "org": "(ccAddresses, bad)"}
+{"snippet": "Messaging.SingleEmailMessage e=new Messaging.SingleEmailMessage(); e.setToAddresses(new List<String>{'a@example.com'}); e.setBccAddresses(new List<String>{'bad'}); e.setPlainTextBody('b'); Messaging.SendEmailResult[] r=Messaging.sendEmail(new List<Messaging.Email>{e},false); return r[0].getErrors()[0].getFields();", "org": "(bccAddresses, bad)"}

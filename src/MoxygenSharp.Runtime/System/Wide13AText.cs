@@ -54,13 +54,18 @@ internal static class Wide13AText
     internal static string Replace(string value, string pattern, string replacement, int count)
     {
         Arg(pattern); Arg(replacement);
-        Regex regex;
-        try { regex = new Regex(JavaRegexClasses.Translate(pattern)); }
-        catch (ArgumentException e) when (Wide10MCompat.RegexError(pattern, e) is { } bad) { throw bad; }
+        var regex = Pattern.compile(pattern).Regex;
         if (replacement.IndexOfAny(new[] { '\\', '$' }) >= 0 && Problem(regex, replacement) is { } why && regex.IsMatch(value))
             throw new StringException(why.StartsWith("Index out", StringComparison.Ordinal) ? why
                 : why + " (Invalid replacement string: '" + replacement + "'. '$' should be escaped if you do not intend to use a backreference. Try using Matcher.quoteReplacement() for your argument)");
-        return JavaReplacement.Replace(value, pattern, replacement, count);
+        return JavaReplacement.Replace(value, regex, replacement, count, Wide15MRegex.GroupOrder(JavaRegexClasses.CodePoints(pattern)));
+    }
+
+    internal static void CheckReplacement(Regex regex, string replacement)
+    {
+        if (Problem(regex, replacement) is not { } why) return;
+        throw new StringException(why.StartsWith("Index out", StringComparison.Ordinal) ? why.Substring(why.IndexOf(':') + 2)
+            : why + " (Invalid replacement string: '" + replacement + "'. '$' should be escaped if you do not intend to use a backreference. Try using Matcher.quoteReplacement() for your argument)");
     }
 
     private static string Problem(Regex regex, string text)

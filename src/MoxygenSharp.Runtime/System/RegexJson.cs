@@ -12,15 +12,20 @@ public class Pattern
     private readonly Regex regex;
     private Regex whole;
     private Regex prefix;
+    private readonly int[] order;
+
+    internal int Slot(int index) => order != null && index >= 0 && index < order.Length ? order[index] : index;
 
     private Pattern(string source)
     {
         this.source = source ?? string.Empty;
+        order = Wide15MRegex.GroupOrder(JavaRegexClasses.CodePoints(this.source));
         try { regex = Build(this.source); }
         catch (ArgumentException e) when (Wide5AObject.RegexError(this.source, e) != null) { throw Wide5AObject.RegexError(this.source, e); }
     }
 
     internal Regex Regex => regex;
+    internal static Pattern From(string text) => new(text);
 
     // Wrapping lets the engine backtrack into later alternatives, so a|ab matches "ab".
     internal Regex Whole => whole ??= Wrap(@"\G(?:" + OrgCCompat.Unquote(source) + @")\z");
@@ -35,6 +40,7 @@ public class Pattern
 
         return Compiled.GetOrAdd(text, key =>
         {
+            key = Wide15MRegex.Renumber(Wide15MRegex.Translate(JavaRegexClasses.CodePoints(key)), Wide15MRegex.GroupOrder(JavaRegexClasses.CodePoints(key)));
             key = Wide5CCompat.JavaRegex(Wide8CCompat.Fold(Wide6ECompat.FoldLongS(JavaRegexClasses.Translate(key))));
             try { return new Regex(key); }
             catch (ArgumentException)
@@ -42,7 +48,7 @@ public class Pattern
                 // Java accepts a backslash before any punctuation mark.
                 var relaxed = Regex.Replace(key, @"\\([^A-Za-z0-9\s])", m => "_@%!=,;:/~'<>&`\"".Contains(m.Groups[1].Value) ? m.Groups[1].Value : m.Value);
                 try { return new Regex(relaxed); }
-                catch (ArgumentException e) { throw Wide5AObject.RegexError(text, e) ?? Wide10MCompat.RegexError(text, e) ?? new StringException("Invalid regex: " + e.Message); }
+                catch (ArgumentException e0) { var e = Wide15MRegex.Original(text, e0); throw Wide5AObject.RegexError(text, e) ?? Wide10MCompat.RegexError(text, e) ?? new StringException("Invalid regex: " + e.Message); }
             }
         });
     }
@@ -58,8 +64,8 @@ public class Pattern
             return regex;
         }
     }
-    public static Pattern compile(string pattern) => new(pattern);
-    public Matcher matcher(string input) => new(this, input);
+    public static Pattern compile(string pattern) => new(pattern ?? throw new NullPointerException("Null regex"));
+    public Matcher matcher(string input) => new(this, input ?? throw new NullPointerException("Script-thrown exception"));
     public static bool matches(string pattern, string input) => compile(pattern).matcher(input).matches();
     public string pattern() => source;
     public static string quote(string value) => OrgCCompat.Quote(value);
@@ -121,7 +127,7 @@ public class Matcher
     private bool anchoringBounds = true;
     private bool transparentBounds;
 
-    public Matcher(Regex regex, string input) : this(Pattern.compile(regex?.ToString()), input) { }
+    public Matcher(Regex regex, string input) : this(Pattern.From(regex?.ToString()), input) { }
 
     public Matcher(Pattern pattern, string input)
     {
@@ -192,7 +198,7 @@ public class Matcher
         reset();
         if (start < 0 || start > input.Length)
         {
-            throw new StringException("Illegal start index: " + start);
+            throw new StringException("Starting index out of bounds (parameter 1): Illegal start index");
         }
 
         nextSearch = start;
@@ -205,14 +211,15 @@ public class Matcher
 
     public string group(int index)
     {
-        RequireMatch();
-        if (index < 0 || index >= match.Groups.Count)
-        {
-            throw new StringException("No group " + index);
-        }
-
-        var captured = match.Groups[index];
+        var captured = Captured(index);
         return captured.Success ? captured.Value : null;
+    }
+
+    private Group Captured(int index)
+    {
+        RequireMatch();
+        if (index < 0 || index >= match.Groups.Count) throw new StringException("Group index out of bounds (parameter 1): No group " + index);
+        return match.Groups[compiledPattern.Slot(index)];
     }
 
     public int groupCount() => compiledPattern.Regex.GetGroupNumbers().Length - 1;
@@ -221,8 +228,7 @@ public class Matcher
 
     public int start(int index)
     {
-        RequireMatch();
-        var captured = match.Groups[index];
+        var captured = Captured(index);
         return captured.Success ? captured.Index + offset : -1;
     }
 
@@ -230,8 +236,7 @@ public class Matcher
 
     public int end(int index)
     {
-        RequireMatch();
-        var captured = match.Groups[index];
+        var captured = Captured(index);
         return captured.Success ? captured.Index + offset + captured.Length : -1;
     }
 
@@ -251,10 +256,9 @@ public class Matcher
 
     public Matcher region(int start, int end)
     {
-        if (start < 0 || end > input.Length || start > end)
-        {
-            throw new StringException("Illegal region");
-        }
+        if (start < 0 || start > input.Length) throw new StringException("Start/end index out of bounds: start");
+        if (end < 0 || end > input.Length) throw new StringException("Start/end index out of bounds: end");
+        if (start > end) throw new StringException("Start/end index out of bounds: start > end");
 
         reset();
         regionFrom = start;
@@ -335,6 +339,7 @@ public class Matcher
     {
         reset();
         var text = replacement ?? string.Empty;
+        if (text.IndexOfAny(new[] { '\\', '$' }) >= 0 && compiledPattern.Regex.IsMatch(input)) Wide13AText.CheckReplacement(compiledPattern.Regex, text);
         var builder = new global::System.Text.StringBuilder();
         var cursor = 0;
         while (find())
@@ -362,6 +367,13 @@ public class Matcher
             if (ch == '\\' && i + 1 < replacement.Length)
             {
                 builder.Append(replacement[++i]);
+                continue;
+            }
+
+            if (ch == '$' && i + 1 < replacement.Length && replacement[i + 1] == '{' && replacement.IndexOf('}', i) is > 0 and var close)
+            {
+                builder.Append(match.Groups[replacement.Substring(i + 2, close - i - 2)].Value);
+                i = close;
                 continue;
             }
 
