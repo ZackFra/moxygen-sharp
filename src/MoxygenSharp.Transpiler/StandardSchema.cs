@@ -34,7 +34,7 @@ internal static class StandardSchema
         }
     }
 
-    public static string Canonical(string name) => name != null && Names.TryGetValue(name, out var canonical) ? canonical : null;
+    public static string Canonical(string name) => name != null && Names.TryGetValue(name, out var canonical) ? canonical : CatalogSchemaSupport.Canonical(name);
 
     public static bool IsStandard(string name) =>
         Canonical(name) != null || string.Equals(name, "Activity", StringComparison.OrdinalIgnoreCase);
@@ -45,7 +45,7 @@ internal static class StandardSchema
             : Canonical(folder) is { } name ? new[] { name } : Array.Empty<string>();
 
     public static string Parent(string owner, string relationship) =>
-        Parents.TryGetValue(owner + "." + relationship, out var target) || Parents.TryGetValue("*." + relationship, out target) ? target : null;
+        Parents.TryGetValue(owner + "." + relationship, out var target) || Parents.TryGetValue("*." + relationship, out target) ? target : CatalogSchemaSupport.ParentOf(owner, relationship);
 
     public static string SummaryType(string owner, string field)
     {
@@ -56,7 +56,7 @@ internal static class StandardSchema
 
         if (!Fields.TryGetValue(owner + "." + field, out var info) && !Fields.TryGetValue("*." + field, out info))
         {
-            return null;
+            info.Type = CatalogSchemaSupport.TypeOfField(CatalogSchemaSupport.ApiFor(owner), field);
         }
 
         return info.Type switch

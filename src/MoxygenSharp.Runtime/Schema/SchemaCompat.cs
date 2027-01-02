@@ -23,8 +23,8 @@ public partial class Schema
     // Salesforce returns lowercase keys and looks them up case-insensitively.
     public static Map<string, SObjectType> UserGlobalDescribe()
     {
-        var map = new Map<string, SObjectType>(StringComparer.OrdinalIgnoreCase);
-        foreach (var pair in SchemaCatalog.GlobalDescribe()) map.put(pair.Key.ToLowerInvariant(), pair.Value);
+        var map = new Map<string, SObjectType>(ProjectNamespace.Comparer);
+        foreach (var pair in SchemaCatalog.GlobalDescribe()) map.put(ProjectNamespace.Qualified(pair.Key).ToLowerInvariant(), pair.Value);
         return map;
     }
 }

@@ -34,7 +34,7 @@ public with sharing class Common {
     static final String DATE_TIME_PATTERN1 = '^([0-9]{4})\\-([0-9]{2})\\-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})\\+([0-9]{2}):([0-9]{2})$';
     static final String DATE_TIME_PATTERN2 = '^([0-9]{4})\\-([0-9]{2})\\-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})\\-([0-9]{2}):([0-9]{2})$';
     static final String DATE_TIME_PATTERN3 = '^([0-9]{4})\\-([0-9]{2})\\-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})Z$';
-    static final String TIME_PATTERN = '^([0-9]{2}):([0-9]{2}):([0-9]{2})\\.([0-9]{3})Z$';
+    static final String TIME_PATTERN = '^([0-9]{2}):([0-9]{2}):([0-9]{2})\\.([0-9]{3})[Zz]$';
 
     /**
      * @description Method to check if a field is null

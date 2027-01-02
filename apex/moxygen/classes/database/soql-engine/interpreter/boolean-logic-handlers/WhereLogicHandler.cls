@@ -83,7 +83,16 @@ public with sharing class WhereLogicHandler extends BooleanLogicHandler {
 
         OperatorHandlerFactory handlerFactory = new OperatorHandlerFactory();
 
-        IOperatorHandler handler = handlerFactory.getHandler(operatorNode.id);
+        String operatorId = operatorNode.id;
+        // A bound collection turns = and != into IN and NOT IN.
+        if (valueNode.nodeType == NodeType.XBIND_VARIABLE && fieldValue instanceof List<Object>) {
+            if (operatorId == Token.XEQUALS) {
+                operatorId = Token.XIN;
+            } else if (operatorId == Token.XNOT_EQUALS || operatorId == Token.XALT_NOT_EQUALS) {
+                operatorId = Token.XNOT_IN;
+            }
+        }
+        IOperatorHandler handler = handlerFactory.getHandler(operatorId);
         if (comparisonResults.getIsPolymorphicTypeField()) {
             return handler.handle(sObjectFieldValue, fieldValue);
         }
@@ -102,7 +111,7 @@ public with sharing class WhereLogicHandler extends BooleanLogicHandler {
             fieldValue = new DateLiteral.Builder()
                 .setFieldValue((String) fieldValue)
                 .build();
-        } else if (valueNode.nodeType != NodeType.VALUE_LIST) {
+        } else if (valueNode.nodeType != NodeType.VALUE_LIST && !(fieldValue instanceof List<Object>)) {
             fieldValue = adjustForSoqlDateString(fieldValue, fieldType);
         }
         return handler.handle(sObjectFieldValue, fieldValue);

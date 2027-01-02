@@ -34,6 +34,7 @@ public static partial class SecurityRuntime
         public readonly Dictionary<string, Crud> Objects = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, Crud> Fields = new(StringComparer.OrdinalIgnoreCase);
         public readonly List<string> CustomPermissions = new();
+        public readonly HashSet<string> UserPermissions = new(StringComparer.OrdinalIgnoreCase);
     }
 
     internal sealed class Grant
@@ -94,6 +95,7 @@ public static partial class SecurityRuntime
                 case "userPermissions":
                     if (!Flag(node, "enabled")) break;
                     var permission = Text(node, "name");
+                    if (permission != null) definition.UserPermissions.Add(permission);
                     if (string.Equals(permission, "ModifyAllData", StringComparison.OrdinalIgnoreCase)) definition.ModifyAllData = true;
                     if (string.Equals(permission, "ViewAllData", StringComparison.OrdinalIgnoreCase)) definition.ViewAllData = true;
                     break;
@@ -154,6 +156,13 @@ public static partial class SecurityRuntime
     {
         var previous = current;
         if (user == null) throw new NullPointerException("Argument 1 cannot be null");
+        // The platform saves a user that runAs receives without an Id.
+        if (user.Id == null && user.ApiName == "User" && (user.Peek("ProfileId") != null || user.HasAssignedParents) && LocalDatabase.InsertHandler != null)
+        {
+            try { current = null; Database.insert(user); }
+            catch (global::System.Exception) { }
+            finally { current = previous; }
+        }
         if (user.Id != null)
         {
             if (user.Id == DefaultUserId) current = null;
@@ -171,6 +180,7 @@ public static partial class SecurityRuntime
     public static void Reset()
     {
         current = null;
+        SharingRuntime.Reset();
         UserClock.Use(null);
         sentinel = null;
         suspended = 0;
@@ -187,11 +197,11 @@ public static partial class SecurityRuntime
     private static SObject User => current == null ? null : Stored(current.Id) ?? current;
 
     internal static ID UserId => current?.Id ?? DefaultUserId;
-    internal static ID ProfileId => current == null ? AdminProfileId : DataCompatRuntime.AsId(User.get("ProfileId"));
-    internal static ID RoleId => current == null ? DefaultRoleId : DataCompatRuntime.AsId(User.get("UserRoleId"));
+    internal static ID ProfileId => current == null ? AdminProfileId : DataCompatRuntime.AsId(User.Peek("ProfileId"));
+    internal static ID RoleId => current == null ? DefaultRoleId : DataCompatRuntime.AsId(User.Peek("UserRoleId"));
 
     internal static string UserText(string field, string fallback, string missing = null) =>
-        current == null ? fallback : Convert.ToString(User.get(field)) is { Length: > 0 } text ? text : missing;
+        current == null ? fallback : Convert.ToString(User.Peek(field)) is { Length: > 0 } text ? text : missing;
 
     internal static string UserName()
     {
@@ -202,12 +212,21 @@ public static partial class SecurityRuntime
     }
 
     // The in-memory engine reads describe flags and must see system-mode values.
+    // Its reads of fields a query left out are exempt from the unqueried-field check.
+    internal static bool InEngine => engineDepth > 0;
+    private static int engineDepth;
+
     public static Func<A, B, R> Engine<A, B, R>(Func<A, B, R> handler) => (a, b) =>
     {
-        if (current == null) return handler(a, b);
-        suspended++;
-        try { return handler(a, b); }
-        finally { suspended--; }
+        engineDepth++;
+        try
+        {
+            if (current == null) return handler(a, b);
+            suspended++;
+            try { return handler(a, b); }
+            finally { suspended--; }
+        }
+        finally { engineDepth--; }
     };
 
     // ---------- Seeding ----------
@@ -217,6 +236,7 @@ public static partial class SecurityRuntime
     public static bool PrepareQuery(string query)
     {
         PrepareAutomatedProcess(query);
+        PrepareOrgGroup(query);
         if (query == null || query.IndexOf('p') < 0 && query.IndexOf('P') < 0 || !SetupQuery.IsMatch(query)) return false;
         Seed();
         return true;
@@ -246,6 +266,7 @@ public static partial class SecurityRuntime
         };
         profiles.Add(Find("P:" + MarketingProfile) ?? StandardDefinition(MarketingProfile));
         profiles.AddRange(Definitions.Values.Where(d => d.IsProfile && !profiles.Any(p => Same(p.Name, d.Name))).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase));
+        if (Find("P:Read Only") == null) profiles.Add(new Definition { Name = "Read Only", Label = "Read Only", IsProfile = true });
         var sets = Definitions.Values.Where(d => !d.IsProfile).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
         var ids = new Dictionary<string, int>();
@@ -284,7 +305,14 @@ public static partial class SecurityRuntime
             sentinel ??= set.Id;
             BySet[set.Id] = d;
 
-            foreach (var (target, crud) in d.Objects)
+            // The admin's access is implicit, but queries over ObjectPermissions expect its rows.
+            var objects = d.Objects;
+            if (d.IsProfile && Same(d.Name, AdminProfile))
+            {
+                objects = new Dictionary<string, Crud>(d.Objects, StringComparer.OrdinalIgnoreCase);
+                foreach (var name in StandardDefinition().Objects.Keys) objects[name] = Crud.All | Crud.ViewAll | Crud.ModifyAll;
+            }
+            foreach (var (target, crud) in objects)
             {
                 if (crud == Crud.None) continue;
                 LocalDatabase.StoreHandler(new ObjectPermissions
@@ -325,7 +353,9 @@ public static partial class SecurityRuntime
             var id = ID.valueOf("00e" + (i + 1).ToString("000000000000"));
             if (i > 0)
             {
-                LocalDatabase.StoreHandler(new Profile { Id = id, Name = profiles[i].Name, DeveloperName = Regex.Replace(profiles[i].Name, @"\W+", "_").Trim('_') });
+                var added = new Profile { Id = id, Name = profiles[i].Name, DeveloperName = Regex.Replace(profiles[i].Name, @"\W+", "_").Trim('_') };
+                added.put("UserType", ProfileUserType(profiles[i].Name));
+                LocalDatabase.StoreHandler(added);
             }
 
             Emit(profiles[i], id);

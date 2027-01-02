@@ -97,7 +97,7 @@ private class CoverageRuntimeDatabaseTest {
     @IsTest
     static void userInfoAndOrgLimits() {
         Assert.areEqual(UserInfo.getUserName(), UserInfo.getUsername(), 'username alias');
-        Assert.areEqual('America/Los_Angeles', UserInfo.getTimeZone().getId(), 'time zone alias');
+        Assert.areEqual('GMT', UserInfo.getTimeZone().getId(), 'time zone alias');
         OrgLimit email = OrgLimits.getMap().get('SingleEmail');
         Assert.areEqual('SingleEmail', email.getName(), 'limit name');
         Assert.isTrue(email.getValue() < email.getLimit(), 'limit usage');

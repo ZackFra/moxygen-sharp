@@ -70,6 +70,15 @@ internal static class InlineSoqlSupport
 
             // The upstream splitter treats a '[' right after a query as another query.
             var next = SourceScanner.NextNonSpace(masked, i);
+            var safeAccess = MemberAccess.Match(masked, i);
+            // A query result list is never null, so list access needs no null check.
+            if (safeAccess.Success && safeAccess.Groups["safe"].Success && safeAccess.Groups["call"].Success)
+            {
+                var member = safeAccess.Groups["member"].Value;
+                var argAt = SourceScanner.NextNonSpace(masked, safeAccess.Index + safeAccess.Length);
+                if (ListMethods.Contains(member) || member.Equals("get", StringComparison.OrdinalIgnoreCase) && argAt < masked.Length && char.IsDigit(masked[argAt]))
+                    i = safeAccess.Groups["safe"].Index + 1;
+            }
             if (next < masked.Length && masked[next] == '[')
             {
                 var end = SourceScanner.FindClose(masked, next);
@@ -110,7 +119,8 @@ internal static class InlineSoqlSupport
             i = end;
         }
 
-        if (binds.Count == 0 || (binds.All(b => SimpleBind.IsMatch(b.Expr)) && LegacyBind.Matches(query).Count == binds.Count))
+        if (binds.Count == 0) return "[" + Wide4ACompat.HideColons(query, masked) + "]";
+        if (binds.All(b => SimpleBind.IsMatch(b.Expr)) && LegacyBind.Matches(query).Count == binds.Count)
         {
             return "[" + query + "]";
         }
@@ -127,12 +137,44 @@ internal static class InlineSoqlSupport
         return $"{Carrier}([{rewritten}], {string.Join(", ", binds.Select(b => "(" + b.Expr + ")"))})";
     }
 
+    // A bind expression may continue with arithmetic or concatenation.
     private static int BindEnd(string masked, int i)
+    {
+        var end = OperandEnd(masked, i);
+        while (end > i && end < masked.Length)
+        {
+            var op = SourceScanner.NextNonSpace(masked, end);
+            if (op >= masked.Length || masked[op] is not ('+' or '-' or '*' or '/')) break;
+            var next = SourceScanner.NextNonSpace(masked, op + 1);
+            if (next >= masked.Length || !(SourceScanner.IsIdent(masked[next]) || masked[next] is '(' or '\u0001')) break;
+            var after = OperandEnd(masked, next);
+            if (after <= next) break;
+            end = after;
+        }
+
+        return end;
+    }
+
+    private static readonly Regex CastType = new(@"^\s*[A-Za-z_][\w.]*(?:\s*<[\w.<>,\s]*>)?(?:\s*\[\s*\])?\s*$", RegexOptions.Compiled);
+    private static readonly Regex SoqlClause = new(@"^(?:and|or|order|group|having|limit|offset|with|for|using|all)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static int OperandEnd(string masked, int i)
     {
         if (masked[i] == '(')
         {
+            var cast = Wide4ACompat.CastOperand(masked, i, SourceScanner.FindClose(masked, i));
+            if (cast > 0) return OperandEnd(masked, cast);
+            var open = i;
             i = SourceScanner.FindClose(masked, i) + 1;
             if (i <= 0) return -1;
+            // `:(Id) row.get('Id')` casts the operand that follows.
+            if (CastType.IsMatch(masked.Substring(open + 1, i - open - 2)))
+            {
+                var operand = SourceScanner.NextNonSpace(masked, i);
+                if (operand < masked.Length && (masked[operand] is '(' or '\u0001' ||
+                    (SourceScanner.IsIdent(masked[operand]) && !SoqlClause.IsMatch(masked.Substring(operand)))))
+                    return OperandEnd(masked, operand);
+            }
         }
         else if (masked[i] == '\u0001')
         {
@@ -166,9 +208,12 @@ internal static class InlineSoqlSupport
         return i;
     }
 
-    public static string Postprocess(string code)
+    public static string Postprocess(string code, bool user = false)
     {
-        if (code.Contains("Database.query", StringComparison.Ordinal))
+        if (code.Contains(Wide4ACompat.Colon, StringComparison.Ordinal)) code = code.Replace(Wide4ACompat.Colon, ":");
+        if (user && code.Contains("Database.queryWithBinds(", StringComparison.Ordinal))
+            code = Rewrite(code, new Regex(@"(?<![\w.])(?:System\.)?Database\.queryWithBinds\("), (text, masked, m) => (m.Index + m.Length, "Soql.dynamicQueryWithBinds("));
+        if (code.Contains("Database.query", StringComparison.Ordinal) || code.Contains("Soql.dynamicQueryWithBinds", StringComparison.Ordinal))
         {
             code = RewriteDynamicSingle(code);
             code = RewriteDynamicBatchLoops(code);
@@ -245,7 +290,7 @@ internal static class InlineSoqlSupport
         });
     }
 
-    private const string DynamicQuery = @"Database\.query(?:WithBinds)?\(";
+    private const string DynamicQuery = @"(?:Database\.query(?:WithBinds)?|Soql\.dynamicQueryWithBinds)\(";
 
     private static string RewriteDynamicSingle(string code)
     {

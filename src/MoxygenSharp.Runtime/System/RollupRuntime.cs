@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Apex.System;
 
-internal static class RollupRuntime
+internal static partial class RollupRuntime
 {
     [ThreadStatic]
     private static HashSet<string> evaluating;
@@ -19,6 +19,8 @@ internal static class RollupRuntime
         {
             return record?.GetStoredField(fieldName);
         }
+
+        if (Pinned.TryGetValue(record, out var pinned) && pinned.TryGetValue(describe.getName(), out var prior)) return prior;
 
         evaluating ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var key = (record.Id?.ToString() ?? record.GetHashCode().ToString(CultureInfo.InvariantCulture)) + ":" + record.ApiName + "." + describe.getName();
@@ -138,10 +140,18 @@ internal static class RollupRuntime
             AddSelect(selected, filter.FieldName);
         }
         var rows = Query("SELECT " + string.Join(", ", selected) + " FROM " + childObject) ?? new List<SObject>();
+        if (rewind.Replaced != null)
+        {
+            var restored = new List<SObject>();
+            foreach (var row in rows) if (row.Id == null || !rewind.Replaced.Contains(row.Id)) restored.add(row);
+            restored.AddRange(rewind.Prior);
+            rows = restored;
+        }
+
         var matching = new List<SObject>();
         foreach (var row in rows)
         {
-            if (SameId(row.GetStoredField(foreignKey) ?? row.get(foreignKey), parentId))
+            if (SameId(row.GetStoredField(foreignKey) ?? row.Peek(foreignKey), parentId))
             {
                 matching.Add(row);
             }
@@ -322,7 +332,7 @@ internal static class RollupRuntime
             return FormulaRuntime.Read(child, describe.getName());
         }
 
-        return child.GetStoredField(fieldName) ?? child.get(fieldName);
+        return child.GetStoredField(fieldName) ?? child.Peek(fieldName);
     }
 
     private static object EmptyValue(DescribeFieldResult describe)

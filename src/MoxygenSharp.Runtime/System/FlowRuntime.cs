@@ -171,7 +171,7 @@ public static class FlowRuntime
         Flows[name] = flow;
         Triggered.Clear();
         foreach (var item in Flows.Values.Where(f => f.Active && f.TriggerObject != null &&
-                     f.TriggerType is "RecordBeforeSave" or "RecordAfterSave" or "RecordBeforeDelete")
+                     f.TriggerType is "RecordBeforeSave" or "RecordAfterSave" or "RecordBeforeDelete" or "PlatformEvent")
                      .OrderBy(f => f.Order).ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
         {
             if (!Triggered.TryGetValue(item.TriggerObject, out var list))
@@ -269,6 +269,28 @@ public static class FlowRuntime
                 foreach (var record in records)
                 {
                     if (record != null) Prior.Remove(record);
+                }
+            }
+        }
+    }
+
+    internal static void DeliverEvents(SObject[] events)
+    {
+        if (Triggered.Count == 0 || events.Length == 0 || !Triggered.TryGetValue(events[0].ApiName, out var list)) return;
+        foreach (var flow in list.Where(f => f.TriggerType == "PlatformEvent").ToArray())
+        {
+            foreach (var item in events)
+            {
+                var execution = new FlowExecution(flow, 0);
+                execution.SetTrigger(Clone(item), null, true, false);
+                try
+                {
+                    if (execution.MeetsEntryCriteria()) execution.Run();
+                }
+                catch (global::System.Exception error) when (error is not (LimitException or AssertException))
+                {
+                    throw Failure("insert", 0, null, "CANNOT_EXECUTE_FLOW_TRIGGER",
+                        "The \"" + flow.Label + "\" process failed. Give your Salesforce admin these details. " + error.Message);
                 }
             }
         }

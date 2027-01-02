@@ -26,6 +26,9 @@ internal static class CorpusApiSupport
 
     private static readonly (Regex Pattern, string Replacement)[] Rewrites =
     {
+        (new Regex(@"(?<![\w\.])Component\s*\.\s*Apex\s*\.\s*(?=\w)", RegexOptions.IgnoreCase), "VisualforceComponents."),
+        (new Regex(@"(?<![\w\.])DataSource\s*\.\s*(DeleteResult|UpsertResult)\s*\.\s*success(?=\s*\()", RegexOptions.IgnoreCase), "DataSource.$1.success_"),
+        (new Regex(@"(?<![\w\.])Metadata\s*\.\s*Metadata\b", RegexOptions.IgnoreCase), "Metadata.MetadataComponent"),
         (new Regex(@"(?<![\w\.])schema\s*\.\s*fieldset\b", RegexOptions.IgnoreCase), "Schema.FieldSet"),
         (new Regex(@"(?<![\w\.])schema\s*\.\s*fieldsetmember\b", RegexOptions.IgnoreCase), "Schema.FieldSetMember"),
         (new Regex(@"(?<![\w\.])schema\s*\.\s*sobjectdescribeoptions\b", RegexOptions.IgnoreCase), "SObjectDescribeOptions"),

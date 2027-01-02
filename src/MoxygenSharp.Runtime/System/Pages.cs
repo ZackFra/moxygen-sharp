@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public static class ApexPages
+public static partial class ApexPages
 {
     private static readonly List<Message> Messages = new();
 
@@ -458,6 +458,8 @@ public class Cookie
     }
 
     public string getName() => name;
+
+    public string MxName() => getName();
     public string getValue() => value;
     public string getPath() => path;
     public int getMaxAge() => maxAge;

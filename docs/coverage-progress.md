@@ -2,7 +2,7 @@
 
 This log tracks local Apex coverage work on moxygen-sharp. Update it when a slice lands.
 
-Master is `6439f3b` (squash of PR #52). Coverage on master after that merge is 477 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-8-3b68`.
+Master is `19ab0b0` (squash of PR #53). Coverage on master after that merge is 637 Apex tests in `apex/coverage`. The next coverage branch is `cursor/moxygen-coverage-9-3b68`.
 
 ## Landed on master
 
@@ -69,6 +69,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 | #49 | `746047c` | JSONParser structural `getText` and `getCurrentName`, formula `TIMENOW()` and `$Setup`, and documented mass-email limits. Coverage on that branch: 194. |
 | #51 | `88d9f01` | Validation rules, approval processes, flows, XML, Visualforce controllers, describe metadata, class stubs, and broad DML, SOQL, language, and standard library fixes. Coverage: 440. |
 | #52 | `6439f3b` | Corpus and org-check tooling, trigger and DML semantics, object and field-level security, name resolution, and `apex/probes2`. Coverage: 477. |
+| #53 | `19ab0b0` | Generated standard schema, nullable primitives and enums, covariant collections, advanced SOQL, platform events, async Apex, and the corpus test runner. Coverage: 637. |
 
 ## Still missing or partial
 
@@ -87,22 +88,40 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Validation rules load from `objects/<Object>/validationRules/*.validationRule-meta.xml` on `cursor/moxygen-coverage-6-3b68`. Active rules run on insert, update, and upsert after before-triggers and before after-triggers. `ISNEW`, `ISCHANGED`, `PRIORVALUE`, and `REGEX` are supported. Failures use `FIELD_CUSTOM_VALIDATION_EXCEPTION` with the rule message and `errorDisplayField`, and `DmlException` exposes the per-row getters. A rule that sformula cannot compile or evaluate is skipped. Blank numbers count as zero.
 - `Dom.Document`, `Dom.XmlNode`, `XmlStreamReader`, and `XmlStreamWriter` run on `System.Xml` on `cursor/moxygen-coverage-6-3b68`. Loading drops whitespace-only text and processing instructions.
 - Visualforce `PageReference`, `Cookie`, `ApexPages` messages, `StandardController`, `StandardSetController`, and `Test.setCurrentPage` are on `cursor/moxygen-coverage-6-3b68`. `getContentAsPDF` returns a placeholder PDF. Visualforce markup is not rendered.
-- Autolaunched and record-triggered flows run from `*.flow-meta.xml` on `cursor/moxygen-coverage-6-3b68`. Screens, waits, transforms, scheduled paths, and non-Apex actions are unsupported, and triggered flows run one record at a time.
+- Autolaunched and record-triggered flows run from `*.flow-meta.xml` on `cursor/moxygen-coverage-6-3b68`. Screens, waits, scheduled paths, and non-Apex actions are unsupported, and triggered flows run one record at a time.
 - DML and SOQL on `cursor/moxygen-coverage-6-3b68` support `ALL ROWS`, cascade delete and undelete, compound `Name`, audit fields, the `merge` statement, required fields on common standard objects, `COUNT_DISTINCT`, and binds in dynamic SOQL. `GROUP BY ROLLUP` and `CUBE` work on `cursor/moxygen-coverage-8-3b68`.
-- Collections support `Comparable` and `Comparator` sorting, `deepClone`, value equality, and custom `equals`/`hashCode` keys. `TimeZone`, `Location`, `Address`, and more `Crypto` and `String` methods exist. Local `Datetime` accessors and one-argument `format` still use GMT.
+- Collections support `Comparable` and `Comparator` sorting, `deepClone`, value equality, and custom `equals`/`hashCode` keys. `TimeZone`, `Location`, `Address`, and more `Crypto` and `String` methods exist. Local `Datetime` accessors and one-argument `format` follow the user's time zone.
 - The repo has no `.page` files, so `ApexPage` stays empty until a page is registered or inserted.
 
-## In progress
+## Coverage-8
 
-- `cursor/moxygen-coverage-8-3b68`: generated standard schema, missing platform APIs, advanced SOQL and SOSL, platform events, callouts, limits, decimals, and class structure fixes. Local coverage NUnit and CLI: 637.Local coverage NUnit: 528.
+- `cursor/moxygen-coverage-8-3b68`: generated standard schema, missing platform APIs, advanced SOQL and SOSL, platform events, callouts, limits, decimals, and class structure fixes. Local coverage NUnit and CLI: 637.
 - `scripts/gen-standard-schema.py` generates standard objects and fields from the MIT-licensed data in `third_party/salesforce-schema`. Generated fields are writable and nillable. History and change events are not produced automatically.
 - `Finalizer`, `Request`, cache partitions, `OrgLimits`, field sets, `Invocable.Action`, cursors, and `Database.emptyRecycleBin` are available.
 - SOQL supports `FIELDS(STANDARD)`, `ROLLUP`, `CUBE`, `GROUPING`, aliases, and multi-level traversal. `FIELDS(ALL)` and `FIELDS(CUSTOM)` are rejected, as in Apex. SOSL supports `RETURNING` clauses. Assigning a `__r` parent resolves external ids on DML.
 - Platform events are delivered by `Test.getEventBus().deliver()` or `Test.stopTest`. `Math.round` uses half-even rounding. `FinalException` cannot be caught.
 
+## Coverage-9
+
+- `cursor/moxygen-coverage-9-3b68`: fixes driven by real-world Apex test suites. Local coverage NUnit: 847.
+- `third_party/salesforce-schema/catalog.txt` describes 3,766 standard objects. The transpiler generates the ones a project uses and the runtime registers others lazily. `moxygen-schema.json`, written by `scripts/export-schema.py`, adds org-specific schema. See `docs/standard-schema.md`.
+- Every `packageDirectories` entry in `sfdx-project.json` loads. Namespaced metadata and legacy `.object` files are supported.
+- Reading an unqueried field throws `SObjectException`. `MOXYGEN_LENIENT_FIELDS=1` disables the check.
+- The default user runs in GMT. `MOXYGEN_TIMEZONE` changes the zone for `Date.today()`, local `Datetime` methods, SOQL date literals, formula `TODAY()`, and `UserInfo.getTimeZone()`.
+- Duplicate rules and matching rules load from metadata. They apply on DML, honor `DuplicateRuleHeader.allowSave`, record `DuplicateRecordSet` and `DuplicateRecordItem`, and back `Datacloud.FindDuplicates`.
+- SOQL supports `DISTANCE` with `GEOLOCATION`, `toLabel`, `FORMAT`, and multi-hop filters. Flows support transform elements, platform event triggers, and `Process.Plugin`.
+- Query projection, `ORDER BY`, and record round trips are faster.
+- Record sharing applies under `System.runAs` in `with sharing` and `inherited sharing` classes and in `USER_MODE`. It covers org-wide defaults, ownership, the role hierarchy, groups and queues, manual shares, and View All and Modify All, for SOQL, SOSL, DML, and `UserRecordAccess`.
+- `format()` on numbers follows the user's locale, groups digits, and rounds to three fraction digits. Arithmetic mixes `Decimal` values with `Math` results.
+- `Date` and `Datetime` accept years outside 1 to 9999. `Set<SObject>` compares by value, `replaceAll` follows Java escaping, and `sendEmail` rejects a message without recipients.
+- `NumericConversionRepair` uses compiler diagnostics to insert the conversions Apex allows between `Double` and `Decimal`, resolve ambiguous `Math` calls, and unwrap nullable booleans. `Math.mod` on `Long` values returns a `Long`.
+- `isSet` is true for a queried field that holds null. `Map<Id, SObject>` accepts `AggregateResult` rows. Doubles print with a fraction digit, and a null string returned from a call concatenates as `null`.
+- Profiles carry `UserType`, administrators have `ObjectPermissions` rows, and restrictive user permissions stay off. Queues load from metadata. `DomainCreator`, `Messaging.CustomNotification` setters, HTML entity decoding, and the flow email action are supported.
+- `check-run` reports include assertion values, source lines, and failing generated code. `scripts/corpus-show.py` prints them.
+
 ## Next slice
 
-Nullable primitives and covariant collections block most real-world tests. Record sharing remains unenforced. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
+Unseen projects pass between about 40% and 75% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
 
 ## Compatibility probes
 
@@ -118,3 +137,7 @@ After the fixes on that branch, 279 of 281 pass. The two remaining cases need nu
 On `cursor/moxygen-coverage-8-3b68`, 300 of 436 corpus files compile cleanly.
 
 `scripts/corpus.sh --run` drops files that fail to compile, along with their dependents, and runs the remaining tests. On `cursor/moxygen-coverage-8-3b68`, 222 of 3,072 tests were runnable and 105 passed.
+
+`scripts/corpus.sh --set` selects other project sets. `validation` (8 projects), `wide` (38), `wide2` (73), `wide3` (80), and `wide4` (80) guide fixes. `blind` (12), `blind2` (40), and `blind3` (40) report only totals and are not used to guide fixes.
+
+On `cursor/moxygen-coverage-9-3b68`, 3,042 of 3,072 default tests and 1,873 of 1,948 `wide` tests pass. Earlier on that branch, 821 of 908 `validation` tests passed (up from 129), 2,018 of 2,283 `wide2` tests passed, about 93% of `wide3` tests passed, 351 of 853 `blind` tests passed (up from 89), and 773 of 1,040 `blind2` tests passed. After the numeric repairs and `wide4` fixes, 4,167 of 5,213 `wide4` tests passed (up from 2,437) and 2,020 of 3,118 `blind3` tests passed (up from 1,604).

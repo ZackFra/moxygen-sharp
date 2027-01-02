@@ -240,7 +240,11 @@ public class Url
 
     public static Url getOrgDomainUrl() => new("https://moxygen-sharp.local");
     public static Url getSalesforceBaseUrl() => getOrgDomainUrl();
-    public static Url getCurrentRequestUrl() => getOrgDomainUrl();
+    public static Url getCurrentRequestUrl()
+    {
+        var page = ApexPages.CurrentPage?.getUrl();
+        return string.IsNullOrEmpty(page) ? getOrgDomainUrl() : new(page.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? page : "https://moxygen-sharp.local" + (page.StartsWith('/') ? "" : "/") + page);
+    }
     public string getHost() => host;
     public string getPath() => path;
     public string getProtocol() => protocol;
@@ -394,9 +398,11 @@ internal static class MessageFormat
         return false;
     }
 
-    private static string Text(object value) => value switch
+    // MessageFormat renders numbers without trailing fractional zeros.
+    private static string Text(object value) => ApexBoxing.Unbox(value) switch
     {
         null => "null",
+        decimal d => d.ToString("0.############################", CultureInfo.InvariantCulture),
         bool b => b ? "true" : "false",
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)
     };

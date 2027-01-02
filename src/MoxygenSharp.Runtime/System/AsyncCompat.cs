@@ -67,14 +67,25 @@ internal static class AsyncCompat
         return id;
     }
 
+    private static global::System.Type runningSchedule;
+
     internal static ID Schedule(string jobName, string cron, Schedulable job)
     {
         var next = CronSchedule.Next(cron, Datetime.now());
-        var triggerId = AsyncRuntime.BeginScheduled(job?.GetType().Name, jobName, cron);
+        var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(job), jobName, cron);
         if (next != null) AsyncRuntime.TrackedCronTriggers.Last().NextFireTime = next;
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Scheduled, () => job.execute(new JobContext(jobId, triggerId))));
+        // A job that reschedules itself during a test leaves the next run waiting.
+        var type = job?.GetType();
+        if (type != null && type == runningSchedule && Test.Running) return triggerId;
+        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Scheduled, () =>
+        {
+            var outer = runningSchedule;
+            runningSchedule = type;
+            try { job.execute(new JobContext(jobId, triggerId)); }
+            finally { runningSchedule = outer; }
+        }));
         return triggerId;
     }
 
@@ -85,9 +96,11 @@ internal static class AsyncCompat
         var fire = Datetime.now().addMinutes(minutesFromNow);
         var t = UserClock.ToLocal(fire.toDateTime());
         var cron = $"{t.Second} {t.Minute} {t.Hour} {t.Day} {t.Month} ? {t.Year}";
-        var triggerId = AsyncRuntime.BeginScheduled(batch.GetType().Name, jobName, cron);
+        var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(batch), jobName, cron);
         AsyncRuntime.TrackedCronTriggers.Last().NextFireTime = fire;
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
+        // A batch scheduled from a job that Test.stopTest() is running stays queued.
+        if (Test.Running && AsyncRuntime.Draining) return triggerId;
         AsyncRuntime.Enqueue(jobId, () => Database.executeBatch(batch, scope));
         return triggerId;
     }
@@ -122,6 +135,22 @@ internal static class AsyncCompat
         }
 
         return rows;
+    }
+
+    // Overloaded batch methods resolve to the one implementing Database.Batchable.
+    internal static MethodInfo BatchMethod(object batch, string name)
+    {
+        var type = batch.GetType();
+        var candidates = type.GetMethods().Where(m => m.Name == name).ToArray();
+        if (candidates.Length <= 1) return candidates.FirstOrDefault();
+        var contract = type.GetInterfaces().FirstOrDefault(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(Database.Batchable<>));
+        if (contract != null)
+        {
+            var map = type.GetInterfaceMap(contract);
+            for (var i = 0; i < map.InterfaceMethods.Length; i++)
+                if (map.InterfaceMethods[i].Name == name) return map.TargetMethods[i];
+        }
+        return candidates.FirstOrDefault(m => m.GetParameters().FirstOrDefault()?.ParameterType == typeof(Database.BatchableContext)) ?? candidates[0];
     }
 
     internal static void RunChunks(object batch, object context, MethodInfo execute, global::System.Collections.Generic.List<object> rows, int size)

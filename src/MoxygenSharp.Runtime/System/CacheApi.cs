@@ -209,6 +209,7 @@ public static class Cache
         public Set<string> getKeys() { var t = Default(); return new(t.values.Keys.ToArray().Where(t.Live)); }
         public long getNumKeys() => getKeys().Count;
         public string getName() => name;
+        public string MxName() => getName();
         public bool isAvailable() => true;
         public decimal getCapacity() => 0m;
         public long getMaxSizeInKB() => 5120;

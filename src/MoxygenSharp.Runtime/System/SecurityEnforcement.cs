@@ -45,6 +45,7 @@ internal static class SecurityEnforcement
     public static string Prepare(string soql, AccessLevel level)
     {
         if (string.IsNullOrEmpty(soql)) return soql;
+        soql = ProjectNamespace.LocalQuery(soql);
         var user = level == AccessLevel.USER_MODE;
         var enforced = false;
         if (soql.IndexOf("with", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -119,9 +120,25 @@ internal static class SecurityEnforcement
 
             if (target == null || !SchemaCatalog.Contains(target)) return;
             target = SecurityRuntime.Canonical(target);
-            if (!Object(target)) return;
-
             var list = top.Substring(select.Length, global::System.Math.Max(0, from.Index - select.Length));
+            if (!Object(target))
+            {
+                // Every selected field of an unreadable object is inaccessible.
+                if (user)
+                {
+                    foreach (Match m in Path.Matches(list))
+                    {
+                        var field = SecurityRuntime.FieldOf(target, m.Value);
+                        if (field == null) continue;
+                        var set = denied.get(target);
+                        if (set == null) denied.put(target, set = new Set<string>());
+                        set.add(field.getName());
+                    }
+                }
+
+                return;
+            }
+
             var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             list = TypeOf.Replace(list, m =>
             {
@@ -263,8 +280,8 @@ internal static class SecurityEnforcement
 
         if (record.Id != null) return AccessOp.Edit;
         var key = KeyName(externalId);
-        if (key == null || SecurityRuntime.Same(key, "Id") || record.get(key) == null) return AccessOp.Create;
-        var value = Convert.ToString(record.get(key), global::System.Globalization.CultureInfo.InvariantCulture).Replace("'", "\\'");
+        if (key == null || SecurityRuntime.Same(key, "Id") || record.Peek(key) == null) return AccessOp.Create;
+        var value = Convert.ToString(record.Peek(key), global::System.Globalization.CultureInfo.InvariantCulture).Replace("'", "\\'");
         var found = LocalDatabase.QueryHandler?.Invoke($"SELECT Id FROM {record.ApiName} WHERE {key} = '{value}' LIMIT 1", new Map<string, object>());
         return found != null && found.Count > 0 ? AccessOp.Edit : AccessOp.Create;
     }
@@ -281,11 +298,15 @@ internal static class SecurityEnforcement
         if (!SecurityRuntime.Can(grant, target, op) || (dml == Dml.Merge && !SecurityRuntime.Can(grant, target, AccessOp.Delete)))
         {
             objectDenied = true;
-            var verb = op switch { AccessOp.Create => "create", AccessOp.Edit => "update", _ => dml == Dml.Undelete ? "undelete" : "delete" };
             return new Database.Error
             {
-                statusCode = StatusCode.INSUFFICIENT_ACCESS_OR_READONLY,
-                message = $"Access to entity '{target}' denied. The current user cannot {verb} {target} records."
+                statusCode = dml switch
+                {
+                    Dml.Delete => StatusCode.DELETE_FAILED,
+                    Dml.Undelete => StatusCode.UNDELETE_FAILED,
+                    _ => StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY
+                },
+                message = $"Access to entity '{target}' denied"
             };
         }
 
@@ -341,6 +362,7 @@ internal static class SecurityEnforcement
         where R : Database.SaveResult, new()
     {
         if (level != AccessLevel.USER_MODE || records == null || SecurityRuntime.Current() is not { } grant) return run(records);
+        using var sharing = SharingRuntime.EnterUser();
         var errors = new Database.Error[records.Count];
         var allowed = new List<SObject>();
         for (var i = 0; i < records.Count; i++)
@@ -367,10 +389,14 @@ internal static class SecurityEnforcement
         return results;
     }
 
-    public static void Merge(SObject master, AccessLevel level)
+    // Returns the error to report for a partial merge.
+    public static Database.Error Merge(SObject master, AccessLevel level, bool allOrNone = true)
     {
-        if (level != AccessLevel.USER_MODE || SecurityRuntime.Current() is not { } grant) return;
-        var error = Check(grant, Dml.Merge, master, null, out _);
+        if (level != AccessLevel.USER_MODE || SecurityRuntime.Current() is not { } grant) return null;
+        var error = Check(grant, Dml.Merge, master, null, out var objectDenied);
+        if (objectDenied && !allOrNone) return error;
+        if (objectDenied) throw new SecurityException($"Access to entity '{SecurityRuntime.Canonical(master.ApiName)}' denied");
         if (error != null) throw Failure(Dml.Merge, 0, master, error);
+        return null;
     }
 }

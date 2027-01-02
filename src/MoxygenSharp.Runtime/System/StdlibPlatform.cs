@@ -276,10 +276,34 @@ public class Location
 
     public static Location newInstance(double latitude, double longitude) => new(latitude, longitude);
     public static Location newInstance(int latitude, int longitude) => new(latitude, longitude);
+    public static Location newInstance(decimal? latitude, decimal? longitude) => new((double)ApexBoxing.V(latitude), (double)ApexBoxing.V(longitude));
+    public static Location newInstance(decimal? latitude, decimal longitude) => new((double)ApexBoxing.V(latitude), (double)longitude);
+    public static Location newInstance(decimal latitude, decimal? longitude) => new((double)latitude, (double)ApexBoxing.V(longitude));
+    public static Location newInstance(decimal? latitude, double longitude) => new((double)ApexBoxing.V(latitude), longitude);
+    public static Location newInstance(double latitude, decimal? longitude) => new(latitude, (double)ApexBoxing.V(longitude));
     public static Location newInstance(decimal latitude, decimal longitude) => new((double)latitude, (double)longitude);
+
+    internal static Location FromJson(Map<string, object> json)
+    {
+        var parts = JsonParts(json);
+        return new Location(Coordinate(parts, "latitude"), Coordinate(parts, "longitude"));
+    }
+
+    private protected static Dictionary<string, object> JsonParts(Map<string, object> json)
+    {
+        var parts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in json) parts[pair.Key] = pair.Value;
+        return parts;
+    }
+
+    private protected static double? Coordinate(Dictionary<string, object> parts, string key) =>
+        parts.TryGetValue(key, out var v) && v != null ? Convert.ToDouble(ApexBoxing.Unbox(v), global::System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    internal virtual Dictionary<string, object> ToJson() => new() { ["latitude"] = lat, ["longitude"] = lon };
 
     public double latitude => lat ?? 0;
     public double longitude => lon ?? 0;
+
     public double getLatitude() => latitude;
     public double getLongitude() => longitude;
 
@@ -304,7 +328,7 @@ public class Location
 
     public override bool Equals(object obj) => obj is Location other && other.GetType() == GetType() && other.lat == lat && other.lon == lon;
     public override int GetHashCode() => HashCode.Combine(lat, lon);
-    public override string ToString() => FormattableString.Invariant($"({lat},{lon})");
+    public override string ToString() => $"System.Location[getLatitude={DoubleFormat.Format(latitude)};getLongitude={DoubleFormat.Format(longitude)};]";
 }
 
 public class Address : Location
@@ -323,6 +347,29 @@ public class Address : Location
         accuracyValue = read("GeocodeAccuracy")?.ToString();
     }
 
+    internal Address() : this(_ => null) { }
+
+    internal static new Address FromJson(Map<string, object> json)
+    {
+        var parts = JsonParts(json);
+        return new Address(p => parts.TryGetValue(p, out var v) ? v : null);
+    }
+
+    internal override Dictionary<string, object> ToJson()
+    {
+        var at = base.ToJson();
+        var json = new Dictionary<string, object> { ["city"] = cityValue, ["country"] = countryValue };
+        if (countryCodeValue != null) json["countryCode"] = countryCodeValue;
+        json["geocodeAccuracy"] = accuracyValue;
+        json["latitude"] = at["latitude"];
+        json["longitude"] = at["longitude"];
+        json["postalCode"] = postalValue;
+        json["state"] = stateValue;
+        if (stateCodeValue != null) json["stateCode"] = stateCodeValue;
+        json["street"] = streetValue;
+        return json;
+    }
+
     private static double? Number(object value) => value == null ? null : Convert.ToDouble(ApexBoxing.Unbox(value), global::System.Globalization.CultureInfo.InvariantCulture);
 
     private static readonly string[] Parts = { "Street", "City", "State", "PostalCode", "Country", "StateCode", "CountryCode", "Latitude", "Longitude", "GeocodeAccuracy" };
@@ -330,6 +377,12 @@ public class Address : Location
     public static Address FromRecord(SObject record, string prefix)
     {
         if (record == null) return null;
+        if (record.GetStoredField(prefix + "Address") is Map<string, object> json)
+        {
+            var parts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pair in json) parts[pair.Key] = pair.Value;
+            return new Address(p => parts.TryGetValue(p, out var v) ? v : null);
+        }
         if (!Parts.Any(p => record.GetStoredField(prefix + p) != null)) return null;
         return new Address(p => record.GetStoredField(prefix + p));
     }

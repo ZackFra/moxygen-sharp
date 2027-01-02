@@ -70,25 +70,28 @@ public partial class HttpRequest
     public string getMethod() => method;
     public void setEndpoint(string value) => endpointValue = value;
     public string getEndpoint() => endpointValue;
-    public void setBody(string value) => body = value;
-    public string getBody() => body;
-    public void setBodyAsBlob(Blob value) => body = value?.toString();
-    public Blob getBodyAsBlob() => Blob.valueOf(body);
+    private Blob binary;
+
+    public void setBody(string value) { body = value; binary = null; }
+    public string getBody() => body ?? "";
+    public void setBodyAsBlob(Blob value)
+    {
+        binary = null;
+        try { body = value?.toString(); }
+        catch (StringException)
+        {
+            // Binary payloads travel as bytes.
+            binary = value;
+            body = global::System.Text.Encoding.UTF8.GetString(value.bytes());
+        }
+    }
+    public Blob getBodyAsBlob() => binary ?? Blob.valueOf(body);
     public void setTimeout(int value) => timeout = value;
     public int getTimeout() => timeout;
     public void setCompressed(bool value) => compressed = value;
     public void setHeader(string key, string value) => headers.put(key, value);
     public string getHeader(string key) => headers.get(key);
-    public List<string> getHeaderKeys()
-    {
-        var keys = new List<string>();
-        foreach (var key in headers.keySet())
-        {
-            keys.add(key);
-        }
-
-        return keys;
-    }
+    public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
 
 public partial class HttpResponse
@@ -103,21 +106,14 @@ public partial class HttpResponse
     public void setStatus(string value) => status = value;
     public string getStatus() => status;
     public void setBody(string value) => body = value;
-    public string getBody() => body;
+    public string getBody() => body ?? "";
     public Blob getBodyAsBlob() => Blob.valueOf(body);
     public void setHeader(string key, string value) => headers.put(key, value);
     public string getHeader(string key) => headers.get(key);
-    public List<string> getHeaderKeys()
-    {
-        var keys = new List<string>();
-        foreach (var key in headers.keySet())
-        {
-            keys.add(key);
-        }
-
-        return keys;
-    }
+    public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
+
+public interface HTTPCalloutMock : HttpCalloutMock { }
 
 public interface HttpCalloutMock
 {
@@ -135,10 +131,7 @@ public class Http
         }
 
         CalloutGuard.Check();
-        if (request != null)
-        {
-            request.setEndpoint(NamedCredentials.Resolve(request.getEndpoint()));
-        }
+        // Mocks see the endpoint as given, including the callout: form.
 
         Limits.recordCallout();
         return mock.respond(request);
@@ -269,6 +262,7 @@ public sealed class TrackedCronTrigger
     public Datetime PreviousFireTime { get; set; }
     public Datetime StartTime { get; init; }
     public int TimesTriggered { get; set; }
+    public bool Aborted { get; set; }
 }
 
 public static class AsyncRuntime
@@ -329,6 +323,8 @@ public static class AsyncRuntime
         }
     }
 
+    internal static bool Draining => draining;
+
     public static void Drain()
     {
         if (draining)
@@ -376,6 +372,14 @@ public static class AsyncRuntime
     {
         jobCount++;
         return ID.valueOf("707" + jobCount.ToString("000000000000"));
+    }
+
+    // AsyncApexJob rows point at the top-level class.
+    internal static string JobClassName(object job)
+    {
+        var type = job?.GetType();
+        while (type?.DeclaringType != null) type = type.DeclaringType;
+        return type?.Name;
     }
 
     public static ID BeginJob(AsyncJobKind kind, string className, string methodName, ID cronTriggerId = null)
@@ -435,7 +439,8 @@ public static class AsyncRuntime
 
         if (matchedTrigger != null)
         {
-            matchedTrigger.State = "ABORTED";
+            if (matchedTrigger.Aborted) throw new StringException("Job does not exist or is already aborted.");
+            matchedTrigger.Aborted = true;
             matchedTrigger.NextFireTime = null;
             AbortJob(matchedTrigger.AsyncJobId);
             return;
@@ -504,6 +509,12 @@ public static class AsyncRuntime
         return null;
     }
 
+    // finish() already sees the job's CompletedDate.
+    internal static void StampCompletion(ID jobId)
+    {
+        foreach (var job in History) if (job.Id == jobId) job.CompletedDate = Datetime.now();
+    }
+
     private static void Mark(ID jobId, string status, string error = null)
     {
         if (jobId == null)
@@ -518,10 +529,12 @@ public static class AsyncRuntime
                 continue;
             }
 
+            // A scheduled job that aborts itself stays aborted.
+            if (job.CronTriggerId != null && job.Status == "Aborted") return;
             job.Status = status;
             if (status == "Completed" || status == "Failed")
             {
-                job.CompletedDate = Datetime.now();
+                job.CompletedDate ??= Datetime.now();
                 job.JobItemsProcessed = status == "Completed" ? (job.TotalJobItems > 0 ? job.TotalJobItems : 1) : job.JobItemsProcessed;
                 job.NumberOfErrors = status == "Failed" ? 1 : 0;
                 job.ExtendedStatus = error;

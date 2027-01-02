@@ -53,6 +53,7 @@ public static partial class CustomObjectSupport
             }
         }
 
+        CatalogSchemaSupport.MergeCustom(new Dictionary<string, CustomObject>(StringComparer.OrdinalIgnoreCase), found);
         StandardObjects = found.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
         return StandardObjects;
     }
@@ -62,7 +63,7 @@ public static partial class CustomObjectSupport
         foreach (var owner in StandardObjects)
         {
             var fields = string.Join(", ", owner.Fields.Select(field => FieldDefLiteral(owner, field)));
-            builder.AppendLine("        SchemaCatalog.RegisterStandardCustomFields(\"" + owner.Name + "\", new FieldDef[] { " + fields + " });");
+            builder.AppendLine("        SchemaCatalog.RegisterStandardCustomFields(\"" + CatalogSchemaSupport.ApiFor(owner.Name) + "\", new FieldDef[] { " + fields + " });");
         }
     }
 

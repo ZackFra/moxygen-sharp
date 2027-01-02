@@ -24,6 +24,8 @@ public static partial class TriggerDispatcher
         if (operation != "insert") CheckDuplicateIds(records);
 
         var relevant = operation == "upsert" ? HasRelevant(records, "insert") || HasRelevant(records, "update") : HasRelevant(records, operation);
+        relevant = relevant || HasRollupTriggers(records);
+        relevant = relevant || (operation is "insert" or "update" or "upsert" && DuplicateRuleRuntime.HasRules(records));
         if (!relevant) return Save(records, allOrNone, operation, handler);
 
         var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
@@ -79,6 +81,7 @@ public static partial class TriggerDispatcher
             foreach (var row in active)
             {
                 row.Old = row.Operation is "update" or "delete" ? SnapshotOld(row.Record) : null;
+                ApplyRollupPrior(row);
             }
 
             FirePhase(active, "before");
@@ -91,8 +94,25 @@ public static partial class TriggerDispatcher
             for (var i = 0; i < ready.Length; i++) ready[i].Result = saved[i];
 
             var succeeded = ready.Where(r => r.Record != null && r.Result != null && r.Result.isSuccess()).ToArray();
+            if (operation is "insert" or "update" or "upsert" && CheckDuplicates(succeeded, allOrNone, operation))
+            {
+                Rollback(savepoint);
+                for (var i = 0; i < rows.Length; i++)
+                {
+                    if (rows[i].Record != null) rows[i].Record.RestoreFields(originals[i]);
+                }
+                continue;
+            }
+            var rollups = RecalculateRollups(succeeded);
             FirePhase(succeeded, "after");
-            if (!CollectErrors(succeeded, allOrNone, operation)) return;
+            var rejected = CollectErrors(succeeded, allOrNone, operation);
+            if (!rejected)
+            {
+                FireRollupUpdates(rollups, allOrNone);
+                rejected = CollectErrors(succeeded, allOrNone, operation);
+            }
+
+            if (!rejected) return;
 
             // Salesforce rolls back the chunk and retries the rows that passed.
             Rollback(savepoint);
@@ -101,6 +121,38 @@ public static partial class TriggerDispatcher
                 if (rows[i].Record != null) rows[i].Record.RestoreFields(originals[i]);
             }
         }
+    }
+
+    // Duplicate rules run after validation and before after-save triggers.
+    private static bool CheckDuplicates(Row[] rows, bool allOrNone, string operation)
+    {
+        if (!DuplicateRuleRuntime.HasRules(rows.Select(r => r.Record))) return false;
+        var pending = rows.Select(r => new DuplicateRuleRuntime.Pending
+        {
+            Record = r.Record, Old = r.Old, Id = r.Record.Id ?? r.Result.getId(), Update = r.Operation == "update"
+        }).ToArray();
+        if (!DuplicateRuleRuntime.Enforce(pending))
+        {
+            DuplicateRuleRuntime.Report(pending);
+            return false;
+        }
+
+        DmlException exception = null;
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var error = pending[i].Error;
+            if (error == null) continue;
+            var row = rows[i];
+            if (allOrNone)
+            {
+                exception ??= new DmlException(DmlMessage(operation, row.Index, ErrorId(row), error));
+                exception.AddDmlError(row.Index, ErrorId(row), error);
+                continue;
+            }
+            row.Errors = new List<Database.Error> { error };
+        }
+        if (exception != null) throw exception;
+        return true;
     }
 
     private static bool CollectErrors(Row[] rows, bool allOrNone, string operation)
@@ -216,6 +268,13 @@ public static partial class TriggerDispatcher
                 row.View = Merge(row.Record, row.Old);
                 row.Baseline = row.View.CopyRecord();
             }
+            else if (operation == "insert" && row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null)
+            {
+                // Salesforce assigns the default owner before triggers run.
+                row.View = row.Record.CopyRecord();
+                row.View.PutInternal("OwnerId", UserInfo.getUserId());
+                row.Baseline = row.View.CopyRecord();
+            }
             else row.View = row.Record;
 
             if (after || operation == "delete") row.View.FreezeForTrigger();
@@ -242,7 +301,7 @@ public static partial class TriggerDispatcher
         {
             foreach (var match in matches)
             {
-                try { match.Body(); }
+                try { SharingRuntime.InTrigger(match.Body); }
                 catch (global::System.Exception error) when ((error is FinalException || ApexExceptions.Matches<Exception>(error)) && error is not (LimitException or AssertException))
                 {
                     var apex = ApexExceptions.Map(error);
@@ -289,7 +348,7 @@ public static partial class TriggerDispatcher
         {
             if (string.Equals(pair.Key, "Id", StringComparison.OrdinalIgnoreCase)) continue;
             var describe = fields?.get(pair.Key)?.getDescribe();
-            if (describe != null && !describe.isUpdateable() && merged.isSet(pair.Key)) continue;
+            if (describe != null && !describe.InternalUpdateable && merged.isSet(pair.Key)) continue;
             merged.put(pair.Key, pair.Value);
         }
 
@@ -299,7 +358,7 @@ public static partial class TriggerDispatcher
     private static Map<ID, SObject> BuildMap(List<SObject> records)
     {
         if (records == null) return null;
-        var map = new Map<ID, SObject>();
+        var map = new Map<ID, SObject> { TypedValues = true };
         foreach (var record in records)
         {
             if (record?.Id != null) map.put(record.Id, record);

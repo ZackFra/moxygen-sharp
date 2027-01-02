@@ -2,7 +2,7 @@ using Apex.System;
 
 namespace Apex.ApexSharp.Extensions;
 
-public static class StringExtensions
+public static partial class StringExtensions
 {
     public static string trim(this string value) => value?.Trim();
     public static string toLowerCase(this string value) => value?.ToLowerInvariant();
@@ -77,13 +77,18 @@ public static class StringExtensions
         return value.LastIndexOf(other, start, StringComparison.OrdinalIgnoreCase);
     }
     public static string replace(this string value, string oldValue, string newValue) => value.Replace(oldValue, newValue);
-    public static string replaceAll(this string value, string pattern, string replacement) => global::System.Text.RegularExpressions.Regex.Replace(value, pattern, replacement);
+    public static string replaceAll(this string value, string pattern, string replacement) => global::System.Text.RegularExpressions.Regex.Replace(value, Apex.System.JavaRegexClasses.Translate(pattern), replacement);
     public static string replaceFirst(this string value, string pattern, string replacement)
     {
         if (value == null) throw new NullPointerException();
-        return new global::System.Text.RegularExpressions.Regex(pattern).Replace(value, replacement ?? string.Empty, 1);
+        return new global::System.Text.RegularExpressions.Regex(Apex.System.JavaRegexClasses.Translate(pattern)).Replace(value, replacement ?? string.Empty, 1);
     }
-    public static Apex.System.List<string> split(this string value, string pattern) => new(global::System.Text.RegularExpressions.Regex.Split(value, pattern));
+    public static Apex.System.List<string> split(this string value, string pattern)
+    {
+        if (value != null && pattern is { Length: 1 } && (pattern[0] is ':' or ',' or ';' or ' ' or '_' or '/' or '-' or '=' or '@' || char.IsAsciiLetterOrDigit(pattern[0])))
+            return new(value.Split(pattern[0]));
+        return new(global::System.Text.RegularExpressions.Regex.Split(value, Apex.System.JavaRegexClasses.Translate(pattern)));
+    }
     public static Apex.System.List<string> split(this string value, string pattern, int limit)
     {
         if (value == null) throw new NullPointerException();
@@ -92,7 +97,7 @@ public static class StringExtensions
             return split(value, pattern);
         }
 
-        var regex = new global::System.Text.RegularExpressions.Regex(pattern);
+        var regex = new global::System.Text.RegularExpressions.Regex(Apex.System.JavaRegexClasses.Translate(pattern));
         var parts = new Apex.System.List<string>();
         var start = 0;
         var matches = regex.Matches(value);
@@ -166,8 +171,8 @@ public static class StringExtensions
     }
     public static string escapeHtml4(this string value) => EscapeHtml(value);
     public static string escapeHtml3(this string value) => EscapeHtml(value);
-    public static string unescapeHtml4(this string value) => UnescapeHtml(value);
-    public static string unescapeHtml3(this string value) => UnescapeHtml(value);
+    public static string unescapeHtml4(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, true);
+    public static string unescapeHtml3(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, false);
     public static string escapeXml(this string value) => EscapeHtml(value);
     public static string unescapeXml(this string value) => UnescapeHtml(value);
     public static string escapeCsv(this string value)
@@ -406,16 +411,22 @@ public static class PrimitiveExtensions
     public static decimal round(this decimal value) => decimal.Round(value, 0, MidpointRounding.ToEven);
     public static decimal? round(this decimal? value) => value == null ? null : round(value.Value);
     public static decimal round(this decimal value, RoundingMode mode) => setScale(value, 0, mode);
-    public static int intValue(this decimal value) => (int)value;
-    public static int? intValue(this decimal? value) => value == null ? null : (int)value.Value;
+    // Out-of-range values keep their low 32 bits, as java.math.BigDecimal.intValue does.
+    public static int intValue(this decimal value)
+    {
+        var whole = decimal.Truncate(value);
+        if (whole >= int.MinValue && whole <= int.MaxValue) return (int)whole;
+        return unchecked((int)(uint)((whole % 4294967296m + 4294967296m) % 4294967296m));
+    }
+    public static int? intValue(this decimal? value) => value == null ? null : intValue(value.Value);
     public static long longValue(this decimal value) => (long)value;
     public static long? longValue(this decimal? value) => value == null ? null : (long)value.Value;
     public static double doubleValue(this decimal value) => (double)value;
     public static string toPlainString(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-    public static string format(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-    public static string format(this int value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-    public static string format(this long value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-    public static string format(this double value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+    public static string format(this decimal value) => global::Apex.System.NumberFormat.Format(value);
+    public static string format(this int value) => global::Apex.System.NumberFormat.Format(value);
+    public static string format(this long value) => global::Apex.System.NumberFormat.Format(value);
+    public static string format(this double value) => global::Apex.System.NumberFormat.Format(value);
     public static int intValue(this double value) => (int)value;
     public static long longValue(this double value) => (long)value;
     public static long round(this double value) => (long)global::System.Math.Round(value, MidpointRounding.AwayFromZero);
@@ -515,6 +526,9 @@ public static class ApexLists
 
 public static class ApexCast
 {
+    // An Id held in an Object can be cast to String.
+    public static string ToString(object value) => value is ID id ? id.ToString() : (string)value;
+
     public static T To<T>(object value)
     {
         value = ApexBoxing.Unbox(value);
@@ -529,9 +543,11 @@ public static class ApexCast
             return typed;
         }
 
+        if (typeof(T) == typeof(Apex.System.Datetime) && value is Apex.System.Date date) return (T)(object)date.toDatetime();
         if (typeof(T) == typeof(string) && value is ID id) return (T)(object)id.ToString();
+        if (typeof(T) == typeof(ID) && value is string idText) return (T)(object)ID.valueOf(idText);
 
-        throw new Apex.System.TypeException("Invalid conversion from runtime type " + RuntimeTypeName(value) + " to " + ApexTypeName(typeof(T)));
+        throw new Apex.System.TypeException("Invalid conversion from runtime type " + CastSource(value) + " to " + ApexTypeName(typeof(T)));
     }
 
     public static string RuntimeTypeName(object value)
@@ -556,14 +572,34 @@ public static class ApexCast
         return value.GetType().Name;
     }
 
-    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : type.Name;
+    private static string CollectionName(global::System.Type type)
+    {
+        if (type.IsGenericType && type.Name.Contains('`')) return type.Name[..type.Name.IndexOf('`')] + "<" + string.Join(",", type.GetGenericArguments().Select(CollectionName)) + ">";
+        var name = Apex.System.ApexCovariance.Name(type);
+        return type.Assembly == typeof(Apex.System.ID).Assembly && Apex.System.ApexReflection.IsSchemaType(name) ? "Schema." + name : name;
+    }
+
+    private static string CastSource(object value) => value is Apex.System.IApexCollection && value.GetType().IsGenericType ? CollectionName(value.GetType()) : value is Apex.System.SObject ? RuntimeTypeName(value) : value.GetType().IsNested ? UserName(value.GetType()) : RuntimeTypeName(value);
+
+    private static string UserName(global::System.Type type) =>
+        type.IsNested && type.Assembly != typeof(Apex.System.ID).Assembly ? Apex.System.ApexExceptions.QualifiedName(type) : type.Name;
+
+    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : UserName(type);
 }
 
 public static class ApexUnbox
 {
     public static int? ToInt(object value) => value == null ? null : global::System.Convert.ToInt32(ApexBoxing.Unbox(value));
     public static long? ToLong(object value) => value == null ? null : global::System.Convert.ToInt64(ApexBoxing.Unbox(value));
-    public static decimal? ToDecimal(object value) => value == null ? null : global::System.Convert.ToDecimal(ApexBoxing.Unbox(value));
+    public static decimal? ToDecimal(object value)
+    {
+        if (value == null) return null;
+        try { return global::System.Convert.ToDecimal(ApexBoxing.Unbox(value)); }
+        catch (global::System.Exception e) when (e is FormatException or InvalidCastException)
+        {
+            throw new TypeException("Invalid conversion from runtime type " + ApexCast.RuntimeTypeName(ApexBoxing.Unbox(value)) + " to Decimal");
+        }
+    }
     public static double? ToDouble(object value) => value == null ? null : global::System.Convert.ToDouble(ApexBoxing.Unbox(value));
     public static bool? ToBool(object value) => value == null ? null : global::System.Convert.ToBoolean(ApexBoxing.Unbox(value));
     public static string ToApexString(object value) => value == null ? null : value as string ?? value.ToString();
@@ -580,15 +616,30 @@ public static class ApexEquals
             return string.Equals(leftText, rightText, StringComparison.OrdinalIgnoreCase);
         }
 
+        // Equals(string, ID) is asymmetric; compare through the Id either way.
+        if ((left is string && right is ID) || (left is ID && right is string))
+        {
+            var (id, text) = left is ID l ? (l, (string)right) : ((ID)right, (string)left);
+            return text.Trim().Length is 15 or 18 && id.Equals(text);
+        }
+
         if (IsNumber(left) && IsNumber(right))
         {
+            if ((left is double || right is double) && global::System.Math.Max(global::System.Math.Abs(global::System.Convert.ToDouble(left)), global::System.Math.Abs(global::System.Convert.ToDouble(right))) > 7.9e28)
+                return global::System.Convert.ToDouble(left) == global::System.Convert.ToDouble(right);
+            if (left is double l && right is decimal r) return Same(l, r);
+            if (left is decimal l2 && right is double r2) return Same(r2, l2);
             return global::System.Convert.ToDecimal(left) == global::System.Convert.ToDecimal(right);
         }
 
         if (left is SObject record && right is SObject other) return record.SameRecord(other);
+        if (left is string idText && right is ID rightId) return idText.Trim().Length is 15 or 18 && rightId.Equals(idText);
 
         return Equals(left, right);
     }
+
+    // Casting a double to decimal keeps 15 digits, so compare at full double precision.
+    public static bool Same(double value, decimal other) => value == double.Parse(other.ToString(global::System.Globalization.CultureInfo.InvariantCulture), global::System.Globalization.CultureInfo.InvariantCulture) || (decimal)value == other;
 
     public static bool Neq(object left, object right) => !Eq(left, right);
 

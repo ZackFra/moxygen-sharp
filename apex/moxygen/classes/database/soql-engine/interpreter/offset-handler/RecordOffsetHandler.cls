@@ -48,7 +48,7 @@ public with sharing class RecordOffsetHandler implements IOffsetHandler {
         Object obj = options.obj;
 
         List<SObject> sObjResults = new List<SObject>((List<SObject>) obj);
-        while (offset > 0) {
+        while (offset > 0 && !sObjResults.isEmpty()) {
             sObjResults.remove(0);
             offset--;
         }

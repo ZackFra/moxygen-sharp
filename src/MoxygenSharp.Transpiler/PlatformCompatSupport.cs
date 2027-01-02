@@ -113,13 +113,26 @@ internal static class PlatformCompatSupport
             }
         }
 
-        foreach (var (suffix, method) in new[] { (".permissionsetgroup-meta.xml", "RegisterGroup"), (".app-meta.xml", "RegisterApp") })
+        foreach (var (suffix, method) in new[] { (".permissionsetgroup-meta.xml", "RegisterGroup"), (".app-meta.xml", "RegisterApp"), (".queue-meta.xml", "RegisterQueue") })
         {
             foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*" + suffix, SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.Ordinal))
             {
                 var name = Path.GetFileName(file);
                 name = name.Substring(0, name.Length - suffix.Length);
                 calls.AppendLine($"        RecipesCompat.{method}({DescribeMetadataSupport.Literal(name)}, {DescribeMetadataSupport.Literal(File.ReadAllText(file))});");
+            }
+        }
+
+        foreach (var (suffix, kind, gate) in new[] { (".listView-meta.xml", "ListView", @"\bListView\b"), (".report-meta.xml", "Report", @"\bReport\b"), (".namedCredential-meta.xml", "NamedCredential", @"\bNamedCredential\b"), (".reportFolder-meta.xml", "Folder", @"\b(Folder|Report)\b"), (".layout-meta.xml", "Layout", @"\bMetadata\s*\.\s*Operations\b") })
+        {
+            if (!sources.Any(s => Regex.IsMatch(s, gate, RegexOptions.IgnoreCase))) continue;
+            foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*" + suffix, SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.Ordinal))
+            {
+                var name = Path.GetFileName(file);
+                name = name.Substring(0, name.Length - suffix.Length);
+                var folder = Path.GetDirectoryName(file);
+                var owner = kind == "ListView" ? Path.GetFileName(Path.GetDirectoryName(folder)) : kind == "Report" ? Path.GetFileName(folder) : "";
+                calls.AppendLine($"        SetupMetadata.Register(\"{kind}\", {DescribeMetadataSupport.Literal(owner)}, {DescribeMetadataSupport.Literal(name)}, {DescribeMetadataSupport.Literal(File.ReadAllText(file))});");
             }
         }
 
@@ -141,7 +154,15 @@ internal static class PlatformCompatSupport
             foreach (var file in folders.SelectMany(Directory.GetFiles).OrderBy(f => f, StringComparer.Ordinal))
             {
                 if (file.EndsWith("-meta.xml", StringComparison.OrdinalIgnoreCase) || new FileInfo(file).Length > MaxEmbeddedResource) continue;
-                calls.AppendLine($"        RecipesCompat.RegisterResource({DescribeMetadataSupport.Literal(Path.GetFileNameWithoutExtension(file))}, \"{Convert.ToBase64String(File.ReadAllBytes(file))}\");");
+                var resource = DescribeMetadataSupport.Literal(Path.GetFileNameWithoutExtension(file));
+                calls.AppendLine($"        RecipesCompat.RegisterResource({resource}, \"{Convert.ToBase64String(File.ReadAllBytes(file))}\");");
+                var metaFile = Path.Combine(Path.GetDirectoryName(file), Path.GetFileNameWithoutExtension(file) + ".resource-meta.xml");
+                if (File.Exists(metaFile))
+                {
+                    var meta = File.ReadAllText(metaFile);
+                    string Tag(string tag) => DescribeMetadataSupport.Literal(Regex.Match(meta, $"<{tag}>\\s*([^<]*?)\\s*</{tag}>").Groups[1].Value);
+                    calls.AppendLine($"        RecipesCompat.RegisterResourceMeta({resource}, {Tag("contentType")}, {Tag("cacheControl")});");
+                }
             }
         }
 

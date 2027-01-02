@@ -9,7 +9,7 @@ public static partial class SecurityRuntime
     internal static readonly ID AutomatedProcessId = ID.valueOf("005AUT000000001");
     // In an org this profile id is set, but the Profile row is not queryable.
     private static readonly ID AutomatedProcessProfileId = ID.valueOf("00eAUT000000001");
-    private static readonly Regex AutomatedProcessQuery = new(@"'(Automated Process|AutomatedProcess|autoproc)'", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex AutomatedProcessQuery = new(@"'(Automated Process|AutomatedProcess|autoproc(@\w+)?)'", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     internal static bool IsAutomatedProcess => current != null && current.Id == AutomatedProcessId;
 
@@ -19,6 +19,12 @@ public static partial class SecurityRuntime
         {
             SeedAutomatedProcess();
         }
+    }
+
+    public static void PrepareAutomatedProcessBind(object value)
+    {
+        if (value is string text && (text.StartsWith("autoproc", StringComparison.OrdinalIgnoreCase) || text.Equals("Automated Process", StringComparison.OrdinalIgnoreCase) || text.Equals("AutomatedProcess", StringComparison.OrdinalIgnoreCase)))
+            SeedAutomatedProcess();
     }
 
     private static SObject SeedAutomatedProcess()
@@ -39,7 +45,7 @@ public static partial class SecurityRuntime
             UserType = "AutomatedProcess",
             IsActive = true,
             ProfileId = AutomatedProcessProfileId,
-            TimeZoneSidKey = "America/Los_Angeles",
+            TimeZoneSidKey = DefaultTimeZone.Id,
             LocaleSidKey = "en_US",
             LanguageLocaleKey = "en_US",
             EmailEncodingKey = "UTF-8"

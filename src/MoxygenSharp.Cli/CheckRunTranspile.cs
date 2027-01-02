@@ -23,7 +23,13 @@ internal static class CheckRunTranspile
     public static IReadOnlyList<TranspileResult> Run(string root, string work, string generated, TimeSpan limit)
     {
         Directory.CreateDirectory(work);
-        var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories);
+        var files = PackageDirectories.Files(root).ToArray();
+        var packageRoots = PackageDirectories.Resolve(root).Select(Path.GetFullPath).ToList();
+        var top = packageRoots.Append(root).Aggregate((a, b) =>
+        {
+            while (Path.GetRelativePath(a, b).StartsWith("..")) a = Path.GetDirectoryName(a);
+            return a;
+        });
         var ordered = files.Where(f => Is(f, ".cls")).OrderBy(f => f).Concat(files.Where(f => Is(f, ".trigger")).OrderBy(f => f)).ToList();
         var skipped = new HashSet<string>();
         var source = root;
@@ -32,7 +38,7 @@ internal static class CheckRunTranspile
             if (Directory.Exists(generated)) Directory.Delete(generated, true);
             var output = Path.Combine(work, "transpiled.json");
             File.Delete(output);
-            using (var process = Start(source, generated, output))
+            using (var process = Start(source, generated, output, source == root ? null : packageRoots.Select(r => Path.Combine(Path.Combine(work, "mirror"), Path.GetRelativePath(top, r))).ToList()))
             {
                 var clock = Stopwatch.StartNew();
                 var seen = -1;
@@ -50,7 +56,7 @@ internal static class CheckRunTranspile
                 {
                     if (!File.Exists(output)) throw new InvalidOperationException($"Transpiler exited with code {process.ExitCode}: {process.StandardError.ReadToEnd()}");
                     var results = JsonSerializer.Deserialize<List<TranspileResult>>(File.ReadAllText(output))
-                        .Select(r => new TranspileResult { SourcePath = Path.Combine(root, Path.GetRelativePath(source, r.SourcePath)), OutputPath = r.OutputPath, Success = r.Success, Error = r.Error })
+                        .Select(r => new TranspileResult { SourcePath = source == root ? r.SourcePath : Path.GetFullPath(Path.Combine(top, Path.GetRelativePath(Path.Combine(work, "mirror"), r.SourcePath))), OutputPath = r.OutputPath, Success = r.Success, Error = r.Error })
                         .ToList();
                     results.AddRange(skipped.Select(f => new TranspileResult
                     {
@@ -69,11 +75,14 @@ internal static class CheckRunTranspile
             if (culprit == null) throw new TimeoutException($"Transpilation made no progress for {limit.TotalSeconds}s");
             skipped.Add(culprit);
 
-            source = Path.Combine(work, "mirror", Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar)));
-            if (Directory.Exists(source)) Directory.Delete(source, true);
+            var mirror = Path.Combine(work, "mirror");
+            source = Path.GetFullPath(Path.Combine(mirror, Path.GetRelativePath(top, root)));
+            if (Directory.Exists(mirror)) Directory.Delete(mirror, true);
+            Directory.CreateDirectory(source);
+            foreach (var r in packageRoots) Directory.CreateDirectory(Path.Combine(mirror, Path.GetRelativePath(top, r)));
             foreach (var f in files.Where(f => !skipped.Contains(f)))
             {
-                var target = Path.Combine(source, Path.GetRelativePath(root, f));
+                var target = Path.Combine(mirror, Path.GetRelativePath(top, f));
                 Directory.CreateDirectory(Path.GetDirectoryName(target));
                 File.Copy(f, target);
             }
@@ -90,18 +99,23 @@ internal static class CheckRunTranspile
         var input = Path.Combine(dir, "in");
         Directory.CreateDirectory(input);
         File.Copy(file, Path.Combine(input, Path.GetFileName(file)));
-        using var process = Start(input, Path.Combine(dir, "out"), Path.Combine(dir, "result.json"));
+        using var process = Start(input, Path.Combine(dir, "out"), Path.Combine(dir, "result.json"), new());
         if (process.WaitForExit(limit)) return false;
         process.Kill(true);
         process.WaitForExit();
         return true;
     }
 
-    private static Process Start(string source, string generated, string output)
+    private static Process Start(string source, string generated, string output, List<string> isolated)
     {
         var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (var a in new[] { "exec", typeof(CheckRunTranspile).Assembly.Location, "check-run", "--transpile-worker", source, generated, output })
             start.ArgumentList.Add(a);
+        if (isolated != null)
+        {
+            start.Environment[PackageDirectories.OnlyVariable] = "1";
+            start.Environment[PackageDirectories.ExtraVariable] = string.Join(Path.PathSeparator, isolated);
+        }
         var process = Process.Start(start);
         process.StandardOutput.ReadToEndAsync();
         return process;

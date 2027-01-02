@@ -73,6 +73,8 @@ public static class Invocable
         public static Action createStandardAction(string type) => Create(type, type, null, true);
 
         public string getName() => name;
+
+        public string MxName() => getName();
         public string getType() => type;
         public string getVersion() => version;
         public bool isStandardAction() => isStandard;

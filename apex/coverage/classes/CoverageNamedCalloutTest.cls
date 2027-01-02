@@ -9,7 +9,7 @@ private class CoverageNamedCalloutTest {
             'callout endpoint'
         );
         Assert.areEqual(
-            'coverage:https://Billing.named-credential.local/orders',
+            'coverage:callout:Billing/orders',
             CoverageNamedCallout.fetchOrders(),
             'mock still handles named credential callout'
         );

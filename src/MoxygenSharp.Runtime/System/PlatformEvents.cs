@@ -81,7 +81,7 @@ public partial class SObjectType
             var fieldName = field.getName();
             if (field.isCalculated() || record.isSet(fieldName)) continue;
             var value = FieldDefaults.Evaluate(field, record);
-            if (value == null && field.getType() == DisplayType.BOOLEAN && field.isCreateable()) value = false;
+            if (value == null && field.getType() == DisplayType.BOOLEAN && field.InternalCreateable) value = false;
             if (value != null) record.put(fieldName, value);
         }
 
@@ -235,6 +235,7 @@ public static class EventBusRuntime
             {
                 foreach (var chunk in group.Chunk(BatchSize)) Run(trigger, chunk, requeued);
             }
+            if (group.Key.Trigger == null) FlowRuntime.DeliverEvents(group.Select(p => p.Event).ToArray());
         }
 
         queue.InsertRange(0, requeued);
@@ -281,6 +282,6 @@ public static class EventBusRuntime
 // Platform event system fields; Trigger.new is dynamically bound.
 public partial class SObject
 {
-    public string ReplayId { get => get("ReplayId") as string; set => put("ReplayId", value); }
-    public string EventUuid { get => get("EventUuid") as string; set => put("EventUuid", value); }
+    public string ReplayId { get => TextField("ReplayId"); set => put("ReplayId", value); }
+    public string EventUuid { get => TextField("EventUuid"); set => put("EventUuid", value); }
 }

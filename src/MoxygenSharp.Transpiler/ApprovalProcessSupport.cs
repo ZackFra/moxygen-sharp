@@ -13,6 +13,8 @@ public static class ApprovalProcessSupport
         var directories = roots.Where(Directory.Exists).ToList();
         Collect(calls, directories, "approvalProcesses", "approvalProcess", "RegisterProcess");
         Collect(calls, directories, "workflows", "workflow", "RegisterWorkflow");
+        Collect(calls, directories, "matchingRules", "matchingRule", "DuplicateRuleRuntime.RegisterMatchingRules");
+        Collect(calls, directories, "duplicateRules", "duplicateRule", "DuplicateRuleRuntime.RegisterDuplicateRule");
         if (calls.Length == 0)
         {
             return null;
@@ -37,7 +39,9 @@ public static class ApprovalProcessSupport
                 continue;
             }
 
-            var root = XDocument.Load(file).Root;
+            XElement root;
+            try { root = XDocument.Load(file).Root; }
+            catch (System.Xml.XmlException) when (method.Contains('.')) { continue; }
             if (root == null)
             {
                 continue;
@@ -45,7 +49,7 @@ public static class ApprovalProcessSupport
 
             var fileName = Path.GetFileName(file);
             var name = fileName.Substring(0, fileName.LastIndexOf("." + suffix, StringComparison.OrdinalIgnoreCase));
-            calls.AppendLine("        ApprovalRuntime." + method + "(" + Quote(name) + ", " + Quote(root.ToString(SaveOptions.DisableFormatting)) + ");");
+            calls.AppendLine("        " + (method.Contains('.') ? "" : "ApprovalRuntime.") + method + "(" + Quote(name) + ", " + Quote(root.ToString(SaveOptions.DisableFormatting)) + ");");
         }
     }
 

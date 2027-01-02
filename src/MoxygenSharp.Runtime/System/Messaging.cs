@@ -5,10 +5,12 @@ namespace Apex.System;
 
 public partial class Messaging
 {
-    public class CustomNotification
+    public partial class CustomNotification
     {
         private string title;
         private string body;
+        public CustomNotification() { }
+        public CustomNotification(string typeId, string title, string body, string targetId) { this.title = title; this.body = body; }
         public void setTitle(string value) => title = value;
         public void setBody(string value) => body = value;
         public string getTitle() => title;
@@ -40,6 +42,9 @@ public partial class Messaging
     private static int massEmailRecipientsUsed;
     private static global::System.DateTime? massEmailDayUtc;
     private static int singleEmailRecipientsUsed;
+    private static int singleEmailReserved;
+    internal const int SingleEmailLimit = DailySingleEmailLimit;
+    internal static int SingleEmailUsed => singleEmailRecipientsUsed;
     private static global::System.DateTime? singleEmailDayUtc;
 
     public static List<SingleEmailMessage> sentEmails() => new(Sent);
@@ -53,6 +58,7 @@ public partial class Messaging
         massEmailRecipientsUsed = 0;
         massEmailDayUtc = null;
         singleEmailRecipientsUsed = 0;
+        singleEmailReserved = 0;
         singleEmailDayUtc = null;
         Limits.resetEmailInvocations();
     }
@@ -65,10 +71,13 @@ public partial class Messaging
             throw new IllegalArgumentException("amountReserved must be zero or greater.");
         }
 
-        if (singleEmailRecipientsUsed + amountReserved > DailySingleEmailLimit)
+        // Reservations accumulate within a transaction.
+        if (singleEmailRecipientsUsed + (long)singleEmailReserved + amountReserved > DailySingleEmailLimit)
         {
             throw new HandledException("The daily limit for the org would be exceeded by this request.");
         }
+
+        singleEmailReserved += amountReserved;
     }
 
     public static void reserveMassEmailCapacity(int amountReserved)
@@ -140,11 +149,11 @@ public partial class Messaging
     public static List<RenderEmailTemplateBodyResult> renderEmailTemplate(string whoId, string whatId, string[] bodies) =>
         renderEmailTemplate(whoId, whatId, CopyBodies(bodies));
 
-    public static SendEmailResult[] sendEmail(SingleEmailMessage[] messages) => sendEmail(messages, true);
+    public static List<SendEmailResult> sendEmail(SingleEmailMessage[] messages) => sendEmail(messages, true);
 
-    public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages) => sendEmail(messages, true);
+    public static List<SendEmailResult> sendEmail(List<SingleEmailMessage> messages) => sendEmail(messages, true);
 
-    public static SendEmailResult[] sendEmail(SingleEmailMessage[] messages, bool allOrNothing)
+    public static List<SendEmailResult> sendEmail(SingleEmailMessage[] messages, bool allOrNothing)
     {
         var list = new List<SingleEmailMessage>();
         if (messages != null)
@@ -158,7 +167,7 @@ public partial class Messaging
         return sendEmail(list, allOrNothing);
     }
 
-    public static SendEmailResult[] sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
+    public static List<SendEmailResult> sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
     {
         Limits.recordEmailInvocation();
         EnsureSingleEmailDay();
@@ -174,6 +183,9 @@ public partial class Messaging
                 ApplyTemplateIfNeeded(message);
                 ApplyTreatBodiesAsTemplate(message);
                 var limitFailure = EvaluateSingleEmailLimits(message, pendingBillable);
+                if (limitFailure == null && message != null && message.getTargetObjectId() == null &&
+                    AddressCount(message.getToAddresses()) + AddressCount(message.getCcAddresses()) + AddressCount(message.getBccAddresses()) == 0)
+                    limitFailure = MassEmailFailure("REQUIRED_FIELD_MISSING", "SendEmail failed. First exception on row 0; first error: REQUIRED_FIELD_MISSING, Add a recipient (To, CC, or BCC) to send an email.: []");
                 if (limitFailure != null)
                 {
                     results.add(limitFailure);
@@ -211,14 +223,14 @@ public partial class Messaging
             singleEmailRecipientsUsed += delivery.Billable;
         }
 
-        return results.ToArray();
+        return results;
     }
 
-    public static SendEmailResult[] sendEmail(MassEmailMessage[] messages) => sendEmail(messages, true);
+    public static List<SendEmailResult> sendEmail(MassEmailMessage[] messages) => sendEmail(messages, true);
 
-    public static SendEmailResult[] sendEmail(List<MassEmailMessage> messages) => sendEmail(messages, true);
+    public static List<SendEmailResult> sendEmail(List<MassEmailMessage> messages) => sendEmail(messages, true);
 
-    public static SendEmailResult[] sendEmail(MassEmailMessage[] messages, bool allOrNothing)
+    public static List<SendEmailResult> sendEmail(MassEmailMessage[] messages, bool allOrNothing)
     {
         var list = new List<MassEmailMessage>();
         if (messages != null)
@@ -232,7 +244,7 @@ public partial class Messaging
         return sendEmail(list, allOrNothing);
     }
 
-    public static SendEmailResult[] sendEmail(List<MassEmailMessage> messages, bool allOrNothing)
+    public static List<SendEmailResult> sendEmail(List<MassEmailMessage> messages, bool allOrNothing)
     {
         Limits.recordEmailInvocation();
         EnsureMassEmailDay();
@@ -271,7 +283,7 @@ public partial class Messaging
             massEmailRecipientsUsed += delivery.Billable;
         }
 
-        return results.ToArray();
+        return results;
     }
 
     public class SendEmailResult
@@ -282,15 +294,10 @@ public partial class Messaging
         public List<SendEmailError> getErrors() => errors ?? new List<SendEmailError>();
     }
 
-    public class SendEmailError
+    public class SendEmailError : Database.Error
     {
-        public string message { get; set; }
-        public string statusCode { get; set; }
         public string targetObjectId { get; set; }
-        public string getMessage() => message;
-        public string getStatusCode() => statusCode;
         public string getTargetObjectId() => targetObjectId;
-        public List<string> getFields() => new();
     }
 
     public class RenderEmailTemplateBodyResult
@@ -317,40 +324,44 @@ public partial class Messaging
 
     public class EmailFileAttachment
     {
-        private string fileName;
-        private Blob body;
-        private string contentType;
+        public string fileName { get; set; }
+        public Blob body { get; set; }
+        public string contentType { get; set; }
         public void setFileName(string value) => fileName = value;
         public string getFileName() => fileName;
         public void setBody(Blob value) => body = value;
         public Blob getBody() => body;
         public void setContentType(string value) => contentType = value;
         public string getContentType() => contentType;
+        public bool inline { get; set; }
+        public void setInline(bool value) => inline = value;
+        public bool getInline() => inline;
+        
     }
 
     public class SingleEmailMessage : Email
     {
-        private string subject;
-        private string plainTextBody;
-        private string htmlBody;
-        private List<string> toAddresses = new();
-        private List<string> ccAddresses = new();
-        private List<string> bccAddresses = new();
-        private string targetObjectId;
-        private string whatId;
-        private string orgWideEmailAddressId;
-        private string charset;
-        private string inReplyTo;
-        private string references;
-        private string templateName;
-        private string emailPriority = "Normal";
-        private string optOutPolicy = "SEND";
-        private bool treatBodiesAsTemplate;
-        private bool treatTargetObjectAsRecipient = true;
-        private Map<string, string> customHeaders;
-        private EmailFileAttachment[] fileAttachments = Array.Empty<EmailFileAttachment>();
-        private List<ID> documentAttachments = new();
-        private List<string> entityAttachments = new();
+        public string subject { get; set; }
+        public string plainTextBody { get; set; }
+        public string htmlBody { get; set; }
+        public List<string> toAddresses { get; set; } = new();
+        public List<string> ccAddresses { get; set; } = new();
+        public List<string> bccAddresses { get; set; } = new();
+        public string targetObjectId { get; set; }
+        public string whatId { get; set; }
+        public string orgWideEmailAddressId { get; set; }
+        public string charset { get; set; }
+        public string inReplyTo { get; set; }
+        public string references { get; set; }
+        public string templateName { get; set; }
+        public string emailPriority { get; set; } = "Normal";
+        public string optOutPolicy { get; set; } = "SEND";
+        public bool treatBodiesAsTemplate { get; set; }
+        public bool treatTargetObjectAsRecipient { get; set; } = true;
+        public Map<string, string> customHeaders { get; set; }
+        public EmailFileAttachment[] fileAttachments { get; set; } = Array.Empty<EmailFileAttachment>();
+        public List<ID> documentAttachments { get; set; } = new();
+        public List<string> entityAttachments { get; set; } = new();
 
         public void setSubject(string value) => subject = value;
         public string getSubject() => subject;
@@ -373,6 +384,7 @@ public partial class Messaging
         public void setWhatId(ID value) => whatId = value?.ToString();
         public void setWhatId(string value) => whatId = value;
         public string getWhatId() => whatId;
+        public void setFileAttachments(List<EmailFileAttachment> attachments) => setFileAttachments(attachments?.ToArray());
         public void setFileAttachments(EmailFileAttachment[] attachments) => fileAttachments = attachments ?? Array.Empty<EmailFileAttachment>();
         public EmailFileAttachment[] getFileAttachments() => fileAttachments;
         public void setOrgWideEmailAddressId(ID value) => orgWideEmailAddressId = value?.ToString();
@@ -811,7 +823,7 @@ public partial class Messaging
             return false;
         }
 
-        var value = record.get("HasOptedOutOfEmail");
+        var value = record.Peek("HasOptedOutOfEmail");
         if (value is bool flag)
         {
             return flag;
@@ -950,6 +962,12 @@ public partial class Messaging
         {
             return MassEmailFailure("LIMIT_EXCEEDED", "Too many recipients.");
         }
+
+        foreach (var (_, list) in new[] { ("toAddresses", message?.getToAddresses()), ("ccAddresses", message?.getCcAddresses()), ("bccAddresses", message?.getBccAddresses()) })
+            if (list != null)
+                foreach (var address in list)
+                    if (!string.IsNullOrWhiteSpace(address) && !address.Contains('@') && !global::System.Text.RegularExpressions.Regex.IsMatch(address, "^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$"))
+                        return MassEmailFailure("INVALID_EMAIL_ADDRESS", "Email address is invalid: " + address);
 
         var byteFailure = EvaluateSingleEmailAddressBytes(message);
         if (byteFailure != null)
@@ -1323,7 +1341,7 @@ public partial class Messaging
 
     private static string FieldText(SObject record, string fieldName)
     {
-        var value = record?.get(fieldName);
+        var value = record?.Peek(fieldName);
         return FormatMergeValue(value);
     }
 
@@ -1416,7 +1434,7 @@ public partial class Messaging
 
         if (start >= parts.Length)
         {
-            return record.get("Name") ?? record.Id;
+            return record.Peek("Name") ?? record.Id;
         }
 
         object current = record;
@@ -1429,7 +1447,7 @@ public partial class Messaging
 
             if (i == parts.Length - 1)
             {
-                return currentRecord.get(parts[i]);
+                return currentRecord.Peek(parts[i]);
             }
 
             current = currentRecord.getSObject(parts[i]);

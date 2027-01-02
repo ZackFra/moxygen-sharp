@@ -100,7 +100,7 @@ internal static class ActivityAccountRuntime
             return null;
         }
 
-        var whatId = AsId(record.GetStoredField("WhatId") ?? record.get("WhatId"));
+        var whatId = AsId(record.GetStoredField("WhatId") ?? record.Peek("WhatId"));
         if (whatId != null)
         {
             var what = LocalDatabase.GetById(whatId);
@@ -110,7 +110,7 @@ internal static class ActivityAccountRuntime
             }
         }
 
-        var whoId = AsId(record.GetStoredField("WhoId") ?? record.get("WhoId"));
+        var whoId = AsId(record.GetStoredField("WhoId") ?? record.Peek("WhoId"));
         if (whoId == null)
         {
             return null;
@@ -119,7 +119,7 @@ internal static class ActivityAccountRuntime
         var who = LocalDatabase.GetById(whoId);
         if (who != null && string.Equals(who.ApiName, "Contact", StringComparison.OrdinalIgnoreCase))
         {
-            return AsId(who.GetStoredField("AccountId") ?? who.get("AccountId"));
+            return AsId(who.GetStoredField("AccountId") ?? who.Peek("AccountId"));
         }
 
         return null;
@@ -144,7 +144,7 @@ internal static class ActivityAccountRuntime
         if (string.Equals(what.ApiName, "Opportunity", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(what.ApiName, "Contract", StringComparison.OrdinalIgnoreCase))
         {
-            accountId = AsId(what.GetStoredField("AccountId") ?? what.get("AccountId"));
+            accountId = AsId(what.GetStoredField("AccountId") ?? what.Peek("AccountId"));
             return true;
         }
 
@@ -195,7 +195,7 @@ internal static class ActivityAccountRuntime
             return false;
         }
 
-        accountId = AsId(record.GetStoredField(chosen) ?? record.get(chosen));
+        accountId = AsId(record.GetStoredField(chosen) ?? record.Peek(chosen));
         return true;
     }
 

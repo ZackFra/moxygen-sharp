@@ -27,6 +27,8 @@ public static partial class Security
     public static SObjectAccessDecision stripInaccessible(AccessType accessType, List<SObject> records, bool enforceRootObjectCRUD)
     {
         if (records == null) throw new NullPointerException("Argument cannot be null.");
+        if (records.FirstOrDefault(r => r != null)?.ApiName == "AggregateResult")
+            throw new InvalidParameterValueException("AggregateResult SObject types are not supported");
         var grant = SecurityRuntime.Current();
         // Unrestricted users keep the records they passed in.
         if (grant == null || records.Count == 0) return new SObjectAccessDecision(records);

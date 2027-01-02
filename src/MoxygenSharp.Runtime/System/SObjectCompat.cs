@@ -61,6 +61,7 @@ public partial class SObject
     {
         var copy = SchemaCatalog.NewSObject(ApiName);
         copy.cloned = true;
+        copy.selected = selected;
         var describe = preserveAutonumber || !SchemaCatalog.Contains(ApiName) ? null : SchemaCatalog.GetType(ApiName).getDescribe().fields.getMap();
         foreach (var pair in fields)
         {

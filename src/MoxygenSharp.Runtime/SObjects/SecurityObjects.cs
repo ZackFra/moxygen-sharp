@@ -9,7 +9,7 @@ public class ObjectPermissions : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID ParentId { get => DataCompatRuntime.AsId(get("ParentId")); set => put("ParentId", value); }
     public PermissionSet Parent => getSObject("Parent") as PermissionSet;
-    public string SobjectType { get => get("SobjectType") as string; set => put("SobjectType", value); }
+    public string SobjectType { get => TextField("SobjectType"); set => put("SobjectType", value); }
     public bool PermissionsCreate { get => get("PermissionsCreate") is true; set => put("PermissionsCreate", value); }
     public bool PermissionsRead { get => get("PermissionsRead") is true; set => put("PermissionsRead", value); }
     public bool PermissionsEdit { get => get("PermissionsEdit") is true; set => put("PermissionsEdit", value); }
@@ -25,8 +25,8 @@ public class FieldPermissions : SObject
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public ID ParentId { get => DataCompatRuntime.AsId(get("ParentId")); set => put("ParentId", value); }
     public PermissionSet Parent => getSObject("Parent") as PermissionSet;
-    public string SobjectType { get => get("SobjectType") as string; set => put("SobjectType", value); }
-    public string Field { get => get("Field") as string; set => put("Field", value); }
+    public string SobjectType { get => TextField("SobjectType"); set => put("SobjectType", value); }
+    public string Field { get => TextField("Field"); set => put("Field", value); }
     public bool PermissionsRead { get => get("PermissionsRead") is true; set => put("PermissionsRead", value); }
     public bool PermissionsEdit { get => get("PermissionsEdit") is true; set => put("PermissionsEdit", value); }
 }

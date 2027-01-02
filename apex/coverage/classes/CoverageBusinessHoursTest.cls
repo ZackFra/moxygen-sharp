@@ -119,10 +119,14 @@ private class CoverageBusinessHoursTest {
         Assert.areEqual('Aborted', abortedQueueable.Status, 'queueable aborted');
 
         Id triggerId = System.schedule('Business hours abort', '0 0 0 * * ?', new CoverageScheduler());
+        Assert.areEqual(1, [SELECT COUNT() FROM CronTrigger WHERE Id = :triggerId], 'cron trigger exists');
         Assert.isNotNull(triggerId, 'schedule still returns cron trigger id');
         System.abortJob(triggerId);
-        CronTrigger abortedTrigger = [SELECT State FROM CronTrigger WHERE Id = :triggerId];
-        Assert.areEqual('ABORTED', abortedTrigger.State, 'cron trigger aborted');
+        Assert.areEqual(0, [SELECT COUNT() FROM CronTrigger WHERE Id = :triggerId], 'cron trigger removed');
+        Assert.areEqual(0, [SELECT COUNT() FROM CronJobDetail WHERE Name = 'Business hours abort'], 'cron detail removed');
+        Boolean again = false;
+        try { System.abortJob(triggerId); } catch (StringException e) { again = true; }
+        Assert.isTrue(again, 'second abort fails');
         AsyncApexJob abortedScheduled = [SELECT Status FROM AsyncApexJob WHERE CronTriggerId = :triggerId];
         Assert.areEqual('Aborted', abortedScheduled.Status, 'scheduled job aborted');
         Test.stopTest();

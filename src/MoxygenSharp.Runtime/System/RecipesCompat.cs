@@ -29,6 +29,16 @@ internal static class DmlErrors
         }
     }
 
+    public static void CheckInsert(List<SObject> records, bool allOrNone)
+    {
+        if (!allOrNone || records == null) return;
+        for (var i = 0; i < records.Count; i++)
+            if (records[i]?.ApiName == "ContentVersion" && records[i].GetStoredField("VersionData") is Blob data && data.bytes().Length == 0)
+                throw Fail("Insert", i, null, StatusCode.REQUIRED_FIELD_MISSING, "Required fields are missing: [VersionData]");
+            else if (records[i]?.ApiName == "ContentVersion" && records[i].GetStoredField("PathOnClient") is string { Length: 0 })
+                throw Fail("Insert", i, null, StatusCode.REQUIRED_FIELD_MISSING, "Required fields are missing: [PathOnClient]");
+    }
+
     public static void CheckUpdate(List<SObject> records, bool allOrNone)
     {
         if (!allOrNone || records == null || CorpusApiRuntime.IsDeletedHandler == null) return;
@@ -78,10 +88,11 @@ public partial class SObject
         if (shape == null) return;
         var names = SoqlCompat.Split(shape.Select).Where(n => Regex.IsMatch(n, @"^[A-Za-z_]\w*$")).ToArray();
         foreach (var row in rows) if (row != null) row.QueriedFields = names;
+        DefaultQueriedFlags(names, rows);
     }
 }
 
-public static class RecipesCompat
+public static partial class RecipesCompat
 {
     // Blob.toString() on an absent REST body yields null in Apex.
     public static string BodyText(Blob body) => body?.toString();
@@ -110,6 +121,9 @@ public static class RecipesCompat
             if (decimal.TryParse(parts[1], global::System.Globalization.NumberStyles.Number, global::System.Globalization.CultureInfo.InvariantCulture, out var v)) ApiVersions[parts[0]] = v;
         }
     }
+
+    public static readonly Dictionary<string, (string ContentType, string CacheControl)> ResourceMeta = new(StringComparer.OrdinalIgnoreCase);
+    public static void RegisterResourceMeta(string name, string contentType, string cacheControl) => ResourceMeta[name] = (contentType, cacheControl);
 
     public static void RegisterResource(string name, string base64) => Resources[name] = Convert.FromBase64String(base64);
 
@@ -140,6 +154,7 @@ public static class RecipesCompat
 
     internal static void Prepare(string soql)
     {
+        SeedQueues(soql);
         if (Apps.Count == 0 || soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;
         foreach (var (name, label) in Apps.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
@@ -178,22 +193,44 @@ public static class RecipesCompat
                 var ext = dot < 0 ? null : path.Substring(dot + 1).ToLowerInvariant();
                 var type = FileType(ext);
                 v.put("IsLatest", true);
+                v.put("VersionNumber", "1");
                 v.put("FileType", type);
                 if (ext != null) v.put("FileExtension", ext);
+                int? size = (v.GetStoredField("VersionData") as Blob)?.size();
+                if (size != null) v.put("ContentSize", size);
+                var modified = v.GetStoredField("ContentModifiedDate") ?? Datetime.now();
+                v.put("ContentModifiedDate", modified);
                 var docId = DataCompatRuntime.AsId(v.GetStoredField("ContentDocumentId"));
                 if (docId == null)
                 {
-                    docId = Insert("ContentDocument", ("Title", v.GetStoredField("Title")), ("FileExtension", ext), ("FileType", type), ("LatestPublishedVersionId", id));
+                    docId = Insert("ContentDocument", ("Title", v.GetStoredField("Title")), ("FileExtension", ext), ("FileType", type), ("ContentSize", size), ("ContentModifiedDate", modified), ("LatestPublishedVersionId", id));
                     v.put("ContentDocumentId", docId);
                     if (DataCompatRuntime.AsId(v.GetStoredField("FirstPublishLocationId")) is { } target)
                         Insert("ContentDocumentLink", ("ContentDocumentId", docId), ("LinkedEntityId", target), ("ShareType", "V"), ("Visibility", "AllUsers"));
                     return;
                 }
+                var number = 1;
                 foreach (var other in CorpusApiRuntime.All("ContentVersion"))
-                    if (other.Id != id && DataCompatRuntime.AsId(other.GetStoredField("ContentDocumentId")) == docId) other.put("IsLatest", false);
+                    if (other.Id != id && DataCompatRuntime.AsId(other.GetStoredField("ContentDocumentId")) == docId) { other.put("IsLatest", false); number++; }
+                v.put("VersionNumber", number.ToString());
                 var doc = CorpusApiRuntime.Stored(docId);
                 doc?.put("LatestPublishedVersionId", id);
                 doc?.put("FileType", type);
+                doc?.put("ContentModifiedDate", modified);
+                if (size != null) doc?.put("ContentSize", size);
+                return;
+            }
+            case "User":
+            {
+                var user = CorpusApiRuntime.Stored(id);
+                if (user != null && user.GetStoredField("IsActive") == null) user.put("IsActive", true);
+                return;
+            }
+            case "Attachment":
+            case "Document":
+            {
+                var file = CorpusApiRuntime.Stored(id);
+                if (file?.GetStoredField("Body") is Blob body) file.put("BodyLength", body.size());
                 return;
             }
             case "ContentDistribution":

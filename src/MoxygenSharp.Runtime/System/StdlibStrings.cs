@@ -55,7 +55,7 @@ public static partial class String
     public static string format(string pattern, List<ApexBoolean> args) => format<ApexBoolean>(pattern, args);
     public static string join<T>(IEnumerable<T> values, string separator) =>
         string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => v == null ? "" : Convert.ToString(ApexBoxing.Unbox(v), CultureInfo.InvariantCulture)));
-    public static string valueOfGmt(object value) => value is Datetime dt ? dt.format() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
+    public static string valueOfGmt(object value) => value is Datetime dt ? dt.GmtText() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
     public static string format<T>(string pattern, List<T> args) => format(pattern, args == null ? null : new List<object>(args.Cast<object>().Select(ApexBoxing.Unbox)));
 }
 
@@ -227,7 +227,7 @@ public static class StdlibEnumExtensions
     public static int compareTo<T>(this T value, T other) where T : struct, Enum => ApexEnumMethods.ordinal(value) - ApexEnumMethods.ordinal(other);
     public static bool equals<T>(this T value, object other) where T : struct, Enum => value.Equals(other);
     public static int hashCode<T>(this T value) where T : struct, Enum => value.GetHashCode();
-    public static int hashCode(this object value) => ApexValues.Hash(value ?? throw new NullPointerException());
+    public static int hashCode(this object value) => value is SObject record ? record.ContentHash() : ApexValues.InstanceHash(value ?? throw new NullPointerException());
     public static bool equals(this object value, object other) => ApexValues.Same(value ?? throw new NullPointerException(), other);
 }
 
@@ -329,7 +329,7 @@ public static partial class ApexAssert
     public static void areEqual(object expected, object actual) => areEqual(expected, actual, null);
     public static void areEqual(object expected, object actual, string message)
     {
-        if (!ApexStdlib.Eq(expected, actual)) throw new AssertException(message ?? $"Expected {expected} but was {actual}");
+        if (!ApexStdlib.Eq(expected, actual)) throw AssertException.Mismatch(message, expected, actual);
     }
 
     public static void areNotEqual(object expected, object actual) => areNotEqual(expected, actual, null);

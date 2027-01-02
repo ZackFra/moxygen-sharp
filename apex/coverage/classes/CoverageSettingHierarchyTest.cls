@@ -44,6 +44,13 @@ private class CoverageSettingHierarchyTest {
     }
 
     @IsTest
+    static void ownerlessRowIsTheOrgDefault() {
+        upsert new CoverageSetting__c(Enabled__c = true);
+        Assert.isTrue(CoverageSetting__c.getInstance().Enabled__c);
+        Assert.isTrue(CoverageSetting__c.getOrgDefaults().Enabled__c);
+    }
+
+    @IsTest
     static void missingHierarchyRowsReturnMergedDefaults() {
         CoverageSetting__c orgSetting = new CoverageSetting__c();
         orgSetting.Name = 'Org';

@@ -3,6 +3,7 @@ namespace Apex.System;
 public partial class SObject
 {
     private bool triggerReadOnly;
+    internal bool MissingParent;
     private List<Database.Error> triggerErrors;
 
     internal void FreezeForTrigger() => triggerReadOnly = true;

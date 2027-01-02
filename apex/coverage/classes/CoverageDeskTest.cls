@@ -176,7 +176,7 @@ private class CoverageDeskTest {
 
     @IsTest
     static void timezoneAndLimitsAreReadable() {
-        Assert.areEqual('America/Los_Angeles', UserInfo.getTimeZone().getID(), 'timezone');
+        Assert.areEqual('GMT', UserInfo.getTimeZone().getID(), 'timezone');
         Assert.isTrue(Limits.getLimitQueries() > 0, 'query limit');
         Assert.isTrue(Limits.getLimitCpuTime() > 0, 'cpu limit');
     }

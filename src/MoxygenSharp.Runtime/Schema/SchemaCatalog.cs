@@ -93,6 +93,7 @@ public static partial class SchemaCatalog
         RegisterApprovalObjects();
         RegisterSecurityObjects();
         RegisterGeneratedSchema();
+        AddCompoundAddresses();
     }
 
     public static Map<string, SObjectType> GlobalDescribe()
@@ -100,13 +101,14 @@ public static partial class SchemaCatalog
         var map = new Map<string, SObjectType>();
         foreach (var pair in Types)
         {
+            if (Dormant.Count > 0 && Dormant.Contains(pair.Key)) continue;
             map.put(pair.Key, pair.Value);
         }
 
         return map;
     }
 
-    public static bool Contains(string apiName) => !string.IsNullOrWhiteSpace(apiName) && Types.ContainsKey(apiName);
+    public static bool Contains(string apiName) => (apiName = ProjectNamespace.Local(apiName)) != null && !string.IsNullOrWhiteSpace(apiName) && ((Types.ContainsKey(apiName) && Dormant.Count == 0) || Materialize(apiName));
 
     public static SObjectType GetType(string apiName)
     {
@@ -115,18 +117,39 @@ public static partial class SchemaCatalog
             return null;
         }
 
+        if (ProjectNamespace.Prefix != null) apiName = ProjectNamespace.Local(apiName);
+        if (apiName is "LocationSObject" or "AddressSObject") apiName = apiName.Substring(0, apiName.Length - 7);
+        if (Aliases.Count > 0 && Aliases.TryGetValue(apiName, out var aliased)) apiName = aliased;
         if (Types.TryGetValue(apiName, out var type))
         {
+            if (Dormant.Count > 0) Wake(apiName);
             return type;
         }
+
+        if (Materialize(apiName)) return Types[apiName];
 
         RegisterCustom(apiName);
         return Types[apiName];
     }
 
+    private static readonly Dictionary<string, string> CanonicalNames = new(StringComparer.OrdinalIgnoreCase);
+
+    // Types is append-only and keeps its first spelling of each key.
+    private static string CanonicalName(string apiName)
+    {
+        if (apiName == null || !Types.ContainsKey(apiName)) return apiName;
+        if (CanonicalNames.TryGetValue(apiName, out var known)) return known;
+        if (CanonicalNames.Count < Types.Count)
+            foreach (var key in Types.Keys) CanonicalNames.TryAdd(key, key);
+        return CanonicalNames.TryGetValue(apiName, out known) ? known : apiName;
+    }
+
     public static SObject NewSObject(string apiName)
     {
-        var canonical = Types.Keys.FirstOrDefault(k => string.Equals(k, apiName, StringComparison.OrdinalIgnoreCase)) ?? apiName;
+        if (ProjectNamespace.Prefix != null) apiName = ProjectNamespace.Local(apiName);
+        if (Aliases.Count > 0 && apiName != null && Aliases.TryGetValue(apiName, out var aliased)) apiName = aliased;
+        if (apiName != null && !Types.ContainsKey(apiName)) Materialize(apiName);
+        var canonical = CanonicalName(apiName);
         if (Factories.TryGetValue(canonical, out var factory))
         {
             return factory();
@@ -275,6 +298,8 @@ public static partial class SchemaCatalog
 
         prefix ??= Types.TryGetValue(apiName, out var existing) ? existing.getDescribe().getKeyPrefix() : NextCustomPrefix();
         var fields = CommonFields(apiName).Concat(new[] { Field(apiName, "Name", DisplayType.STRING) });
+        if (apiName.EndsWith("__e", StringComparison.OrdinalIgnoreCase))
+            fields = fields.Concat(new[] { Field(apiName, "ReplayId", DisplayType.STRING), Field(apiName, "EventUuid", DisplayType.STRING) });
         if (apiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
             fields = fields.Concat(new[] { "DeveloperName", "MasterLabel", "Label", "QualifiedApiName", "NamespacePrefix" }.Select(n => Field(apiName, n, DisplayType.STRING)));
         if (extraFields != null)
@@ -284,7 +309,16 @@ public static partial class SchemaCatalog
 
         Register(apiName, prefix, fields.GroupBy(field => field.Name, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
         LinkCustomChildRelationships();
-        if (apiName.EndsWith("__c", StringComparison.OrdinalIgnoreCase)) LinkApprovalChildren(apiName);
+        if (apiName.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+        {
+            LinkApprovalChildren(apiName);
+            if (string.IsNullOrEmpty(customSettingsType))
+            {
+                var describe = Types[apiName].getDescribe();
+                describe.AddChildRelationship(new ChildRelationshipDef("Attachments", "Attachment", "ParentId"));
+                describe.AddChildRelationship(new ChildRelationshipDef("Notes", "Note", "ParentId"));
+            }
+        }
     }
 
     // Custom lookup and master-detail fields declare the child relationship name
@@ -294,7 +328,8 @@ public static partial class SchemaCatalog
         foreach (var childType in Types.Values.ToArray())
         {
             var childName = childType.ToString();
-            if (string.IsNullOrWhiteSpace(childName) || (!childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !childName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && !HasStandardCustomFields(childName)))
+            var metadata = childName?.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) == true;
+            if (string.IsNullOrWhiteSpace(childName) || (!metadata && !childName.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !HasStandardCustomFields(childName)))
             {
                 continue;
             }
@@ -316,6 +351,7 @@ public static partial class SchemaCatalog
 
                 foreach (var parentName in (field.MetadataReferenceTo() ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
+                    if (metadata && !parentName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase)) continue;
                     if (!Types.TryGetValue(parentName, out var parentType))
                     {
                         continue;
@@ -366,6 +402,7 @@ public static partial class SchemaCatalog
         var type = new SObjectType(name, prefix, fields, children, isCustom);
         Types[name] = type;
         PrefixToName[prefix] = name;
+        RollupRuntime.Index(name, fields);
     }
 
     private static FieldDef[] CommonFields(string objectName) => new[]
@@ -562,7 +599,8 @@ public static partial class SchemaCatalog
 
     private static ChildRelationshipDef[] UserChildren() => new[]
     {
-        new ChildRelationshipDef("PermissionSetAssignments", "PermissionSetAssignment", "AssigneeId")
+        new ChildRelationshipDef("PermissionSetAssignments", "PermissionSetAssignment", "AssigneeId"),
+        new ChildRelationshipDef("ManagedUsers", "User", "ManagerId")
     };
 
     private static ChildRelationshipDef[] CampaignChildren() => new[]
@@ -674,7 +712,7 @@ public static partial class SchemaCatalog
     {
         Field("Opportunity", "Name", DisplayType.STRING, nillable: false),
         Field("Opportunity", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
-        Field("Opportunity", "StageName", DisplayType.PICKLIST, nillable: false),
+        Field("Opportunity", "StageName", DisplayType.PICKLIST, nillable: false) with { PicklistValues = new[] { "Prospecting", "Qualification", "Needs Analysis", "Value Proposition", "Id. Decision Makers", "Perception Analysis", "Proposal/Price Quote", "Negotiation/Review", "Closed Won", "Closed Lost" } },
         Field("Opportunity", "CloseDate", DisplayType.DATE, nillable: false),
         Field("Opportunity", "Amount", DisplayType.CURRENCY),
         Field("Opportunity", "Probability", DisplayType.PERCENT),
@@ -704,7 +742,7 @@ public static partial class SchemaCatalog
     {
         Field("Case", "OwnerId", DisplayType.REFERENCE, "Owner", "User,Group"),
         Field("Case", "Subject", DisplayType.STRING),
-        Field("Case", "Status", DisplayType.PICKLIST),
+        Field("Case", "Status", DisplayType.PICKLIST) with { PicklistValues = new[] { "New", "Working", "Escalated", "Closed" } },
         Field("Case", "AccountId", DisplayType.REFERENCE, "Account", "Account"),
         Field("Case", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
         Field("Case", "Origin", DisplayType.PICKLIST),
@@ -864,7 +902,7 @@ public static partial class SchemaCatalog
     {
         Field("OpportunityContactRole", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
         Field("OpportunityContactRole", "ContactId", DisplayType.REFERENCE, "Contact", "Contact"),
-        Field("OpportunityContactRole", "Role", DisplayType.PICKLIST),
+        Field("OpportunityContactRole", "Role", DisplayType.PICKLIST) with { PicklistValues = new[] { "Business User", "Decision Maker", "Economic Buyer", "Economic Decision Maker", "Evaluator", "Executive Sponsor", "Influencer", "Technical Buyer", "Other" } },
         Field("OpportunityContactRole", "IsPrimary", DisplayType.BOOLEAN)
     }).ToArray();
 

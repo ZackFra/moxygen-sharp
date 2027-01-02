@@ -126,10 +126,10 @@ public partial class DescribeSObjectResult
     public DescribeSObjectResult(SObjectType token, string name, string keyPrefix, FieldDef[] fields, ChildRelationshipDef[] children, bool isCustom)
     {
         this.token = token;
-        this.name = name;
-        this.keyPrefix = keyPrefix;
-        this.custom = isCustom;
-        var fieldMap = new Map<string, SObjectField>(StringComparer.OrdinalIgnoreCase);
+        objectName = name;
+        prefix = keyPrefix;
+        customFlag = isCustom;
+        var fieldMap = new Map<string, SObjectField>(ProjectNamespace.Comparer);
         foreach (var field in fields)
         {
             fieldMap.put(field.Name, new SObjectField(new DescribeFieldResult(field, token)));
@@ -140,13 +140,16 @@ public partial class DescribeSObjectResult
     }
 
     private readonly SObjectType token;
-    private readonly string name;
-    private readonly string keyPrefix;
-    private readonly bool custom;
+    public string name => objectName;
+    public string keyPrefix => prefix;
+    public bool custom => customFlag;
+    private readonly string objectName;
+    private readonly string prefix;
+    private readonly bool customFlag;
     public FieldMapView fields { get; }
     private readonly List<ChildRelationship> children;
 
-    public string getName() => name;
+    public string getName() => objectName;
     public string getLabel() => ObjectMetadata.For(name)?.Label ?? name;
     public bool isCustomSetting() => !string.IsNullOrWhiteSpace(SchemaCatalog.GetCustomSettingsType(name));
     public string getPluralLabel() => getLabelPlural();
@@ -232,6 +235,16 @@ public class FieldMapView
     private readonly Map<string, SObjectField> map;
     public FieldMapView(Map<string, SObjectField> map) { this.map = map; }
     public Map<string, SObjectField> getMap() => map;
+
+    private Map<string, SObjectField> userMap;
+    // Salesforce returns lowercase keys and looks them up case-insensitively.
+    public Map<string, SObjectField> UserMap()
+    {
+        if (userMap != null && userMap.Count == map.Count) return userMap;
+        var lower = new Map<string, SObjectField>(ProjectNamespace.Comparer);
+        foreach (var pair in map) lower.put(ProjectNamespace.Qualified(pair.Key).ToLowerInvariant(), pair.Value);
+        return userMap = lower;
+    }
 }
 
 public partial class DescribeFieldResult
@@ -443,7 +456,7 @@ public partial class DescribeFieldResult
         var list = new List<SObjectType>();
         if (field.Name == "TargetObjectId" && field.ObjectName is "ProcessInstance" or "ProcessInstanceHistory")
         {
-            foreach (var name in SchemaCatalog.ApprovalTargetNames()) list.add(SchemaCatalog.GetType(name));
+            foreach (var name in SchemaCatalog.ApprovalTargetNames()) list.add(SchemaCatalog.GetReferenced(name));
             return list;
         }
 
@@ -464,11 +477,11 @@ public partial class ChildRelationship
     private readonly ChildRelationshipDef def;
     public ChildRelationship(ChildRelationshipDef def, SObjectType parent) { this.def = def; }
     public string getRelationshipName() => def.RelationshipName;
-    public SObjectType getChildSObject() => SchemaCatalog.GetType(def.ChildObject);
+    public SObjectType getChildSObject() => SchemaCatalog.GetReferenced(def.ChildObject);
     public SObjectField getField() => getChildSObject().getDescribe().fields.getMap().get(def.FieldName);
 }
 
-public class RecordTypeInfo
+public partial class RecordTypeInfo
 {
     private readonly RecordTypeDef info;
 
@@ -480,6 +493,8 @@ public class RecordTypeInfo
     }
 
     public string getName() => info.Label;
+
+    public string MxName() => getName();
     public string getDeveloperName() => info.DeveloperName;
     public bool isMaster() => info.Master;
     public bool isActive() => info.Active;

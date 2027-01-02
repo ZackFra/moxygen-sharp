@@ -269,6 +269,8 @@ internal static class Check
         var compilation = CSharpCompilation.Create("UserApex", trees, References(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, warningLevel: 0, concurrentBuild: true));
         var diagnostics = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
+        compilation = NumericConversionRepair.Repair(compilation, ref diagnostics, t => sources.ContainsKey(t.FilePath));
+        foreach (var t in compilation.SyntaxTrees) if (sources.ContainsKey(t.FilePath)) generated[t.FilePath] = t.ToString().Split('\n');
         var seen = new HashSet<(string, int, string)>();
         foreach (var d in diagnostics.OrderBy(d => d.Location.SourceTree?.FilePath, StringComparer.Ordinal).ThenBy(d => d.Location.SourceSpan.Start).ThenBy(d => d.GetMessage(CultureInfo.InvariantCulture), StringComparer.Ordinal))
         {
@@ -347,7 +349,7 @@ internal static class Check
     {
         var results = new List<TranspileResult>();
         var scratch = Path.Combine(work, "single");
-        var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+        var files = PackageDirectories.Files(root)
             .Where(f => f.EndsWith(".cls", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".trigger", StringComparison.OrdinalIgnoreCase))
             .OrderBy(f => f, StringComparer.Ordinal);
         foreach (var file in files)

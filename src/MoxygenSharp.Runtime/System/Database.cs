@@ -25,6 +25,7 @@ public static class LocalDatabase
 
 public class QueryRows : List<SObject>
 {
+    internal string QueriedType;
     public QueryRows() { }
     public QueryRows(IEnumerable<SObject> items) : base(items) { }
 
@@ -60,15 +61,25 @@ public partial class Database
     public static QueryRows query(string query, Apex.System.System.AccessLevel accessLevel) => queryWithBinds(query, new Map<string, object>(), accessLevel);
     public static QueryRows queryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
+        if (query == null) throw new NullPointerException("Argument 1 cannot be null");
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
-        query = SecurityEnforcement.Prepare(query, accessLevel);
-        var rows = LocalDatabase.QueryHandler(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? new List<SObject>();
+        using var sharing = SharingRuntime.Enter(query, accessLevel);
+        query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
+        var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
+        List<SObject> rows;
+        try { rows = SharingRuntime.Query(LocalDatabase.QueryHandler, query, unbound, accessLevel) ?? new List<SObject>(); }
+        catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
+        {
+            var aggregates = new QueryRows();
+            foreach (var row in aggregateQueryWithBinds(query, binds)) aggregates.add(row);
+            return aggregates;
+        }
         ConfigCompat.RecordQuery(query, rows.size());
         ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
         SObject.MarkQueried(query, rows);
-        return new QueryRows(rows);
+        return new QueryRows(rows) { QueriedType = rows.size() == 0 ? SoqlCompat.Parse(query)?.From : null };
     }
 
     public static List<AggregateResult> aggregateQuery(string query) => aggregateQueryWithBinds(query, new Map<string, object>());
@@ -76,16 +87,18 @@ public partial class Database
     public static List<AggregateResult> aggregateQueryWithBinds(string query, Map<string, object> binds)
     {
         if (LocalDatabase.AggregateHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
+        using var sharing = SharingRuntime.Enter(query, Apex.System.System.AccessLevel.SYSTEM_MODE);
         query = SecurityEnforcement.Strip(query);
-        var rows = LocalDatabase.AggregateHandler(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? new List<AggregateResult>();
+        var rows = SharingRuntime.Query(LocalDatabase.AggregateHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) ?? new List<AggregateResult>();
         ConfigCompat.RecordQuery(query, rows.size(), false);
         return rows;
     }
 
     public static int countQuery(string query)
     {
+        using var sharing = SharingRuntime.Enter(query, Apex.System.System.AccessLevel.SYSTEM_MODE);
         query = SecurityEnforcement.Strip(query);
-        var count = LocalDatabase.CountHandler?.Invoke(query, new Map<string, object>()) ?? Database.query(query).size();
+        var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) : Database.query(query).size();
         if (LocalDatabase.CountHandler != null)
         {
             ConfigCompat.RecordQuery(query, count, false);
@@ -93,11 +106,15 @@ public partial class Database
 
         return count;
     }
-    public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel) => countQuery(SecurityEnforcement.Prepare(query, accessLevel));
+    public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel)
+    {
+        using var sharing = SharingRuntime.Enter(query, accessLevel);
+        return countQuery(SecurityEnforcement.Prepare(query, accessLevel));
+    }
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
         query = SecurityEnforcement.Prepare(query, accessLevel);
-        var count = LocalDatabase.CountHandler?.Invoke(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
+        var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), accessLevel) : Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
             ConfigCompat.RecordQuery(query, count, false);
@@ -116,7 +133,8 @@ public partial class Database
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
+        DmlErrors.CheckInsert(records, allOrNone);
         return SaveHolidays(records, allOrNone, updating: false, (ready, flag) =>
         {
             if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
@@ -143,8 +161,23 @@ public partial class Database
     public static List<SaveResult> update(List<SObject> records) => update(records, true);
     public static List<SaveResult> update(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckUpdate(records, allOrNone);
+        if (!allOrNone && records != null && CorpusApiRuntime.IsDeletedHandler != null && records.Any(r => r != null && r.Id == null))
+        {
+            var kept = new List<SObject>(records.Where(r => r == null || r.Id != null));
+            var saved = kept.Count == 0 ? new List<SaveResult>() : DmlErrors.Run("Update", kept, () => UpdateWithoutLimits(kept, false));
+            var merged = new List<SaveResult>();
+            var cursor = 0;
+            foreach (var record in records)
+            {
+                if (record == null || record.Id != null) { merged.add(saved.get(cursor++)); continue; }
+                var failed = new SaveResult { success = false };
+                failed.errors.add(new Error { statusCode = StatusCode.MISSING_ARGUMENT, message = "Id not specified in an update call" });
+                merged.add(failed);
+            }
+            return merged;
+        }
         return DmlErrors.Run("Update", records, () => UpdateWithoutLimits(records, allOrNone));
     }
     internal static List<SaveResult> UpdateWithoutLimits(List<SObject> records, bool allOrNone)
@@ -171,9 +204,35 @@ public partial class Database
             var field = externalIdField.Substring(externalIdField.LastIndexOf('.') + 1);
             if (!string.Equals(field, "Id", StringComparison.OrdinalIgnoreCase))
             {
-                foreach (var record in records)
+                var missing = new bool[records.Count];
+                var any = false;
+                for (var i = 0; i < records.Count; i++)
                 {
+                    var record = records[i];
+                    if (record != null && record.Id != null && record.isSet(field) && record.Peek(field) == null)
+                    {
+                        if (allOrNone) throw new DmlException("Upsert failed. First exception on row " + i + "; first error: MISSING_ARGUMENT, " + field + " not specified: []");
+                        missing[i] = any = true;
+                        continue;
+                    }
                     ResolveExternalId(record, field);
+                }
+
+                if (any)
+                {
+                    var kept = new List<SObject>(records.Where((_, i) => !missing[i]));
+                    var saved = upsert(kept, false);
+                    if (kept.Count == 0) Limits.recordDml(records.Count); else Limits.AddDmlRows(records.Count - kept.Count);
+                    var merged = new List<UpsertResult>();
+                    var cursor = 0;
+                    for (var i = 0; i < records.Count; i++)
+                    {
+                        if (!missing[i]) { merged.add(saved.get(cursor++)); continue; }
+                        var failed = new UpsertResult { success = false };
+                        failed.errors.add(new Error { statusCode = "MISSING_ARGUMENT", message = field + " not specified" });
+                        merged.add(failed);
+                    }
+                    return merged;
                 }
             }
         }
@@ -184,12 +243,12 @@ public partial class Database
     // Matching an external id is part of the DML call and uses no SOQL limit.
     private static void ResolveExternalId(SObject record, string field)
     {
-        if (record == null || record.Id != null || record.get(field) == null || LocalDatabase.QueryHandler == null)
+        if (record == null || record.Id != null || record.Peek(field) == null || LocalDatabase.QueryHandler == null)
         {
             return;
         }
 
-        var value = Convert.ToString(record.get(field), global::System.Globalization.CultureInfo.InvariantCulture)?.Replace("'", "\\'");
+        var value = Convert.ToString(record.Peek(field), global::System.Globalization.CultureInfo.InvariantCulture)?.Replace("'", "\\'");
         var existing = LocalDatabase.QueryHandler("SELECT Id FROM " + record.ApiName + " WHERE " + field + " = '" + value + "' LIMIT 1", new Map<string, object>());
         if (existing != null && existing.size() > 0)
         {
@@ -199,7 +258,7 @@ public partial class Database
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         if (records != null)
         {
             foreach (var record in records)
@@ -239,7 +298,7 @@ public partial class Database
     public static List<DeleteResult> delete(List<SObject> records) => delete(records, true);
     public static List<DeleteResult> delete(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckDelete(records, allOrNone);
         return DmlErrors.Run("Delete", records, () => TriggerDispatcher.Delete(records, allOrNone, DataCompatRuntime.Delete));
     }
@@ -248,7 +307,7 @@ public partial class Database
     public static List<UndeleteResult> undelete(List<SObject> records) => undelete(records, true);
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
-        Limits.recordDml(records?.size() ?? 0);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         return TriggerDispatcher.Undelete(records, allOrNone, DataCompatRuntime.Undelete);
     }
     public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(LocalDatabase.GetById(id), allOrNone);
@@ -270,9 +329,9 @@ public partial class Database
         public string message { get; set; }
         public string statusCode { get; set; }
         public string getMessage() => message;
-        private List<string> errorFields;
-        internal void AddField(string field) => (errorFields ??= new List<string>()).add(field);
-        public List<string> getFields() => errorFields == null ? new() : new List<string>(errorFields);
+        public List<string> fields { get; set; } = new();
+        internal void AddField(string field) => (fields ??= new List<string>()).add(field);
+        public List<string> getFields() => fields == null ? new() : new List<string>(fields);
         public string getStatusCode() => statusCode;
     }
 
@@ -348,7 +407,7 @@ public partial class Database
                     continue;
                 }
 
-                if (master.get(field.Key) == null)
+                if (master.Peek(field.Key) == null)
                 {
                     master.put(field.Key, field.Value);
                 }
@@ -545,6 +604,7 @@ public partial class Database
 
         public ApexBoolean allowFieldTruncation { get => AllowFieldTruncation; set => AllowFieldTruncation = value; }
         public string localeOptions { get => LocaleOptions; set => LocaleOptions = value; }
+        public DuplicateRuleHeader DuplicateRuleHeader { get => duplicateRuleHeader; set => duplicateRuleHeader = value; }
         public ApexBoolean optAllOrNone { get => OptAllOrNone; set => OptAllOrNone = value; }
 
         public bool getAllowFieldTruncation() => AllowFieldTruncation ?? false;
@@ -557,7 +617,8 @@ public partial class Database
 
     public class AssignmentRuleHeader
     {
-        public ID assignmentRuleId { get; set; }
+        // Apex declares this header field as a String and does not validate it.
+        public string assignmentRuleId { get; set; }
         public bool useDefaultRule { get; set; }
     }
 
@@ -565,6 +626,12 @@ public partial class Database
     {
         public bool allowSave { get; set; }
         public bool runAsCurrentUser { get; set; }
+        public bool AllowSave { get => allowSave; set => allowSave = value; }
+        public bool RunAsCurrentUser { get => runAsCurrentUser; set => runAsCurrentUser = value; }
+        public bool getAllowSave() => allowSave;
+        public void setAllowSave(bool value) => allowSave = value;
+        public bool getRunAsCurrentUser() => runAsCurrentUser;
+        public void setRunAsCurrentUser(bool value) => runAsCurrentUser = value;
     }
 
     public class EmailHeader
@@ -724,8 +791,11 @@ public partial class Database
     }
 
     public static QueryLocator getQueryLocator(string query) => new QueryLocator(query).Counted();
-    public static QueryLocator getQueryLocatorWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel) =>
-        getQueryLocatorWithBinds(query, SecurityEnforcement.Prepare(query, accessLevel), binds);
+    public static QueryLocator getQueryLocatorWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
+    {
+        using var sharing = SharingRuntime.Enter(query, accessLevel);
+        return getQueryLocatorWithBinds(query, SecurityEnforcement.Prepare(query, accessLevel), binds);
+    }
     private static QueryLocator getQueryLocatorWithBinds(string query, string stripped, Map<string, object> binds) =>
         new QueryLocator(query, () => queryWithBinds(stripped, binds, Apex.System.System.AccessLevel.SYSTEM_MODE)).Counted();
     public static QueryLocator getQueryLocator(IEnumerable<SObject> rows)
@@ -739,7 +809,7 @@ public partial class Database
     public static ID executeBatch(object batch, int? scope) => executeBatch(batch, scope ?? 200);
     public static ID executeBatch(object batch, int scope)
     {
-        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, batch?.GetType().Name, null);
+        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
         Limits.recordQueueable();
         AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));
         return jobId;
@@ -765,13 +835,14 @@ public partial class Database
         AsyncRuntime.Run(AsyncJobKind.Batch, () => CorpusApiRuntime.RunBatch(batch, jobId, () =>
         {
             var context = new JobContext(jobId);
-            var start = batch.GetType().GetMethod("start")?.Invoke(batch, new object[] { context });
+            var start = AsyncCompat.BatchMethod(batch, "start")?.Invoke(batch, new object[] { context });
             var rows = AsyncCompat.BatchRows(start);
-            var execute = batch.GetType().GetMethod("execute");
+            var execute = AsyncCompat.BatchMethod(batch, "execute");
             var size = scope <= 0 ? 200 : scope;
             AsyncCompat.RunChunks(batch, context, execute, rows, size);
 
-            batch.GetType().GetMethod("finish")?.Invoke(batch, new object[] { context });
+            AsyncRuntime.StampCompletion(jobId);
+            AsyncCompat.BatchMethod(batch, "finish")?.Invoke(batch, new object[] { context });
         }));
     }
 

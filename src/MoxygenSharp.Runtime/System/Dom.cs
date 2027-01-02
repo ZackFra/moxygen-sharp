@@ -42,6 +42,17 @@ internal static class ApexXml
         }
     }
 
+    // Dom keeps a prefixed name given without a namespace as a literal name.
+    public static string Literal(string value, string what)
+    {
+        Require(value, what);
+        var colon = value.IndexOf(':');
+        if (colon <= 0) return Name(value, what);
+        Name(value.Substring(0, colon), what);
+        Name(value.Substring(colon + 1), what);
+        return value;
+    }
+
     public static string OrNull(string value) => string.IsNullOrEmpty(value) ? null : value;
 
     public static bool IsDeclaration(X.XmlAttribute a) => a.NamespaceURI == XmlnsUri;
@@ -100,8 +111,17 @@ public static class Dom
             }
         }
 
+        public readonly Seq.Dictionary<X.XmlNode, string> Literals = new();
+
         public X.XmlElement Create(X.XmlElement parent, string name, string ns, string prefix)
         {
+            if (string.IsNullOrEmpty(ns) && name != null && name.Contains(':'))
+            {
+                ApexXml.Literal(name, "element name");
+                var literal = Doc.CreateElement("", name.Substring(name.IndexOf(':') + 1), "");
+                Literals[literal] = name;
+                return literal;
+            }
             ApexXml.Name(name, "element name");
             ns ??= "";
             if (ns == "")
@@ -254,7 +274,7 @@ public static class Dom
         return null;
     }
 
-    private static void Write(X.XmlNode node, StringBuilder sb, string defaultNs)
+    private static void Write(X.XmlNode node, StringBuilder sb, string defaultNs, Seq.Dictionary<X.XmlNode, string> literals)
     {
         switch (node.NodeType)
         {
@@ -267,7 +287,8 @@ public static class Dom
         }
 
         var e = (X.XmlElement)node;
-        sb.Append('<').Append(e.Name);
+        var name = literals.TryGetValue(e, out var literal) ? literal : e.Name;
+        sb.Append('<').Append(name);
         var attrs = e.Attributes.Cast<X.XmlAttribute>().ToArray();
         foreach (var a in attrs.Where(ApexXml.IsDeclaration))
         {
@@ -286,22 +307,22 @@ public static class Dom
 
         foreach (var a in attrs.Where(a => !ApexXml.IsDeclaration(a)))
         {
-            sb.Append(' ').Append(a.Name).Append("=\"").Append(ApexXml.EscapeAttr(a.Value)).Append('"');
+            sb.Append(' ').Append(literals.TryGetValue(a, out var key) ? key : a.Name).Append("=\"").Append(ApexXml.EscapeAttr(a.Value)).Append('"');
         }
 
         if (!e.HasChildNodes)
         {
-            sb.Append("/>");
+            sb.Append(" />");
             return;
         }
 
         sb.Append('>');
         foreach (X.XmlNode child in e.ChildNodes)
         {
-            Write(child, sb, defaultNs);
+            Write(child, sb, defaultNs, literals);
         }
 
-        sb.Append("</").Append(e.Name).Append('>');
+        sb.Append("</").Append(name).Append('>');
     }
 
     public class Document
@@ -314,7 +335,7 @@ public static class Dom
             var parsed = new X.XmlDocument { XmlResolver = null, PreserveWhitespace = true };
             try
             {
-                using var reader = X.XmlReader.Create(new StringReader(xml.TrimStart('\uFEFF')), ApexXml.Settings());
+                using var reader = X.XmlReader.Create(new StringReader(xml.TrimStart('\uFEFF', ' ', '\t', '\r', '\n')), ApexXml.Settings());
                 parsed.Load(reader);
             }
             catch (X.XmlException e)
@@ -351,7 +372,7 @@ public static class Dom
             var sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
             foreach (X.XmlNode child in tree.Doc.ChildNodes)
             {
-                Write(child, sb, "");
+                Write(child, sb, "", tree.Literals);
             }
 
             return sb.ToString();
@@ -379,7 +400,9 @@ public static class Dom
             _ => XmlNodeType.TEXT
         };
 
-        public string getName() => (node as X.XmlElement)?.LocalName;
+        public string getName() => tree.Literals.TryGetValue(node, out var literal) ? literal : (node as X.XmlElement)?.LocalName;
+
+        public string MxName() => getName();
 
         public string getNamespace() => ApexXml.OrNull((node as X.XmlElement)?.NamespaceURI);
 
@@ -423,7 +446,7 @@ public static class Dom
 
         public XmlNode getChildElement(string name, string @namespace) =>
             tree.Wrap(node.ChildNodes.OfType<X.XmlElement>()
-                .FirstOrDefault(c => c.LocalName == name && c.NamespaceURI == (@namespace ?? "")));
+                .FirstOrDefault(c => (tree.Literals.TryGetValue(c, out var literal) ? literal : c.LocalName) == name && c.NamespaceURI == (@namespace ?? "")));
 
         public bool removeChild(XmlNode childNode)
         {
@@ -489,7 +512,7 @@ public static class Dom
             : Array.Empty<X.XmlAttribute>();
 
         private X.XmlAttribute Find(string key, string ns) =>
-            Attributes().FirstOrDefault(a => a.LocalName == key && a.NamespaceURI == (ns ?? ""));
+            Attributes().FirstOrDefault(a => Key(a) == key && a.NamespaceURI == (ns ?? ""));
 
         private X.XmlAttribute At(int index)
         {
@@ -518,7 +541,8 @@ public static class Dom
         }
 
         public int getAttributeCount() => Attributes().Length;
-        public string getAttributeKeyAt(int index) => At(index).LocalName;
+        private string Key(X.XmlAttribute a) => tree.Literals.TryGetValue(a, out var literal) ? literal : a.LocalName;
+        public string getAttributeKeyAt(int index) => Key(At(index));
         public string getAttributeKeyNsAt(int index) => ApexXml.OrNull(At(index).NamespaceURI);
         public string getAttribute(string key, string keyNamespace) => Find(key, keyNamespace)?.Value;
 
@@ -542,7 +566,9 @@ public static class Dom
         public void setAttributeNs(string key, string value, string keyNamespace, string valueNamespace)
         {
             var e = Element;
-            ApexXml.Name(key, "attribute name");
+            var literal = string.IsNullOrEmpty(keyNamespace) && key != null && key.Contains(':');
+            if (literal) ApexXml.Literal(key, "attribute name");
+            else ApexXml.Name(key, "attribute name");
             ApexXml.Require(value, "Attribute value");
             keyNamespace ??= "";
             if (!string.IsNullOrEmpty(valueNamespace))
@@ -554,7 +580,8 @@ public static class Dom
             if (a == null)
             {
                 var prefix = keyNamespace == "" ? "" : BindPrefix(e, keyNamespace);
-                a = tree.Doc.CreateAttribute(prefix, key, keyNamespace);
+                a = tree.Doc.CreateAttribute(prefix, literal ? "a" + tree.Literals.Count : key, keyNamespace);
+                if (literal) tree.Literals[a] = key;
                 e.Attributes.Append(a);
             }
 
@@ -865,22 +892,19 @@ public class XmlStreamReader
 
     public string getLocalName()
     {
-        Require(XmlTag.START_ELEMENT, XmlTag.END_ELEMENT);
-        return Current.Local;
+        return hasName() ? Current.Local : null;
     }
 
     public string getLocation() => "[row,col]:[" + Current.Line + "," + Current.Column + "]";
 
     public string getNamespace()
     {
-        Require(XmlTag.START_ELEMENT, XmlTag.END_ELEMENT);
-        return ApexXml.OrNull(Current.Ns);
+        return hasName() ? ApexXml.OrNull(Current.Ns) : null;
     }
 
     public string getPrefix()
     {
-        Require(XmlTag.START_ELEMENT, XmlTag.END_ELEMENT);
-        return ApexXml.OrNull(Current.Prefix);
+        return hasName() ? ApexXml.OrNull(Current.Prefix) : null;
     }
 
     public int getNamespaceCount()

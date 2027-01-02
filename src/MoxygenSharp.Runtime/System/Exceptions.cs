@@ -10,7 +10,7 @@ public partial class Exception : global::System.Exception
     public Exception(string message, global::System.Exception inner) : base(message, inner) { _apexMessage = message; ExceptionOrigin.Capture(this); }
 
     public override string Message => _apexMessage ?? base.Message;
-    public string getMessage() => Message;
+    public virtual string getMessage() => _apexMessage == null && InnerException == null && base.Message.StartsWith("Exception of type '", StringComparison.Ordinal) ? "Script-thrown exception" : Message;
     public void setMessage(string message) { _apexMessage = message; }
 }
 
@@ -149,6 +149,24 @@ public class AssertException : Exception
     public AssertException(string message) : base(message) { }
     public AssertException(global::System.Exception inner) : base(inner) { }
     public AssertException(string message, global::System.Exception inner) : base(message, inner) { }
+
+    // Keeps the compared values for test reports when a custom message hides them.
+    internal static AssertException Mismatch(string message, object expected, object actual)
+    {
+        var error = new AssertException(message ?? $"Expected {expected} but was {actual}");
+        if (message != null) error.Data["detail"] = $"Expected {Show(expected)} but was {Show(actual)}";
+        return error;
+    }
+
+    private static string Show(object value)
+    {
+        try
+        {
+            var text = ApexText.ValueOf(value) ?? "null";
+            return text.Length > 300 ? text[..300] + "..." : text;
+        }
+        catch (global::System.Exception) { return value?.GetType().Name ?? "null"; }
+    }
 }
 
 public class InvalidParameterValueException : Exception

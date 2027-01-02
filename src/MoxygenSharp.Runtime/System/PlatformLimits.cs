@@ -185,9 +185,14 @@ public partial class Database
             Limits.recordQuery(0);
             try { evaluated = Limits.RunLocator(source ?? (() => Database.query(Query))); }
             catch (LimitException) { throw; }
+            // Malformed dynamic SOQL fails where the locator is created.
+            catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && BareWhere(Query)) { throw new QueryException(e.Message); }
             catch (global::System.Exception) { evaluated = null; }
             return this;
         }
+
+        private static bool BareWhere(string query) =>
+            query != null && global::System.Text.RegularExpressions.Regex.IsMatch(query, @"\bwhere\s+(?:\w+\s*)?(?:$|\border\b|\blimit\b)", global::System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         internal List<SObject> Evaluate()
         {
@@ -211,6 +216,8 @@ public class OrgLimit
     }
 
     public string getName() => name;
+
+    public string MxName() => getName();
     public int getLimit() => limit;
     public int getValue() => used?.Invoke() ?? 0;
 }
@@ -234,7 +241,7 @@ public static class OrgLimits
         ("HourlySyncReportRuns", 500), ("HourlyTimeBasedWorkflow", 50), ("MassEmail", 10), ("MonthlyPlatformEvents", 750000),
         ("MonthlyPlatformEventsUsageEntitlement", 750000), ("Package2VersionCreates", 6), ("Package2VersionCreatesWithoutValidation", 500),
         ("PermissionSets", 1500), ("PlatformEventTriggersWithParallelProcessing", 5), ("PrivateConnectOutboundCalloutHourlyLimitMB", 0),
-        ("PublishCallbackUsageInApex", 524288000), ("SingleEmail", 15), ("StreamingApiConcurrentClients", 20)
+        ("PublishCallbackUsageInApex", 524288000), ("SingleEmail", Messaging.SingleEmailLimit), ("StreamingApiConcurrentClients", 20)
     };
 
     public static List<OrgLimit> getAll() => new(Known.Select(k => new OrgLimit(k.Name, k.Limit, Usage(k.Name))));
@@ -250,6 +257,7 @@ public static class OrgLimits
     {
         "DailyAsyncApexExecutions" => () => AsyncRuntime.TrackedJobs.Count,
         "HourlyPublishedPlatformEvents" => () => EventBusRuntime.Published,
+        "SingleEmail" => () => Messaging.SingleEmailUsed,
         _ => null
     };
 }

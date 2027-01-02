@@ -39,7 +39,7 @@ public enum ExternalCredentialParameterType
 
 public enum NamedCredentialParameterType
 {
-    AllowedManagedPackageNamespaces, ClientCertificate, HttpHeader
+    AllowedManagedPackageNamespaces, ClientCertificate, HttpHeader, ManagedByNamespace
 }
 
 public class CredentialCustomHeaderInput
@@ -178,7 +178,7 @@ public class NamedCredentialInput
     public Apex.System.List<NamedCredentialParameterInput> parameters { get; set; }
 }
 
-public class NamedCredential
+public partial class NamedCredential
 {
     public string calloutUrl { get; set; }
     public string description { get; set; }
@@ -259,7 +259,7 @@ public class FollowingPage
     public string previousPageUrl { get; set; }
     public int total { get; set; }
 }
-public static class ChatterUsers
+public static partial class ChatterUsers
 {
     public static FollowingPage getFollowings(string communityId, string userId)
     {
@@ -271,7 +271,7 @@ public static class ChatterUsers
 }
 
 // In-memory store for named credentials, external credentials and user credentials.
-public static class NamedCredentials
+public static partial class NamedCredentials
 {
     private static readonly Dictionary<string, ExternalCredential> External = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, NamedCredential> Named = new(StringComparer.OrdinalIgnoreCase);

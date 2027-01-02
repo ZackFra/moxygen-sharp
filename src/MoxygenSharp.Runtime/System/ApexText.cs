@@ -35,10 +35,12 @@ public static class ApexText
     public static bool Missing(object source, object key) => source is IDictionary map && (key == null ? source is not INullKeyMap { HasNullKey: true } : !map.Contains(key));
 
     // String.valueOf(null) is null in Apex.
-    public static string ValueOf(object value) => value == null ? null : String.valueOf(value);
+    public static string ValueOf(object value) => value is SObject or Exception or AggregateResult ? Format(value) : value == null ? null : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : ApexBoxing.Unbox(value) is decimal m ? DoubleDecimal.Text(m) : ApexBoxing.Unbox(value) is double d ? DoubleFormat.Text(d) : String.valueOf(value);
     public static string ValueOf(Date value) => String.valueOf(value);
 
     // Aggregates and currency fields hold decimals that Apex lets callers cast to Double.
+    public static double? ToNullableDouble(object value) => value == null ? null : ToDouble(ApexBoxing.Unbox(value));
+
     public static double ToDouble(object value) => value switch
     {
         null => 0,
@@ -48,20 +50,48 @@ public static class ApexText
 
     private static readonly global::System.Text.RegularExpressions.Regex CastError = new(@"Unable to cast object of type '([^']+)' to type '([^']+)'");
 
-    internal static string CastMessage(string message)
+    private static readonly ConditionalWeakTable<Assembly, Dictionary<string, List<ClrType>>> NestedTypes = new();
+
+    private static ClrType Outermost(ClrType type) => type.DeclaringType == null ? type : Outermost(type.DeclaringType);
+
+    private static Dictionary<string, List<ClrType>> NestedIn(Assembly assembly) => NestedTypes.GetValue(assembly, a =>
+    {
+        ClrType[] types;
+        try { types = a.GetTypes(); }
+        catch (ReflectionTypeLoadException e) { types = e.Types.Where(t => t != null).ToArray(); }
+        var top = new HashSet<string>(types.Where(t => !t.IsNested).Select(t => t.Name));
+        return types.Where(t => t.IsNested && !top.Contains(t.Name)).GroupBy(t => t.Name).ToDictionary(g => g.Key, g => new List<ClrType>(g));
+    });
+
+    internal static string CastMessage(string message, global::System.Exception error = null)
     {
         var m = CastError.Match(message ?? "");
         if (!m.Success || m.Groups[1].Value.Contains('`') || m.Groups[2].Value.Contains('`')) return message;
-        return $"Invalid conversion from runtime type {CastName(m.Groups[1].Value)} to {CastName(m.Groups[2].Value)}";
+        var frame = error == null ? null : new global::System.Diagnostics.StackTrace(error, false).GetFrames()
+            .Select(f => f.GetMethod()?.DeclaringType)
+            .FirstOrDefault(t => t != null && t.Namespace != "Moxygen" && !t.Assembly.IsDynamic && t.Assembly != typeof(ApexText).Assembly && References(t.Assembly));
+        return $"Invalid conversion from runtime type {CastName(m.Groups[1].Value, frame)} to {CastName(m.Groups[2].Value, frame)}";
     }
 
-    private static string CastName(string name)
+    private static string CastName(string name, ClrType frame)
     {
         switch (name)
         {
             case "System.Int32": return "Integer";
             case "System.Int64": return "Long";
             case "Apex.System.ID": return "Id";
+        }
+        if (!name.Contains('.') && frame != null)
+        {
+            // The runtime reports nested types by their simple name; prefer the one nearest the failing cast.
+            var matches = NestedIn(frame.Assembly).TryGetValue(name, out var found) ? found : null;
+            if (matches != null)
+            {
+                var outer = frame;
+                while (outer.DeclaringType != null) outer = outer.DeclaringType;
+                var near = matches.FirstOrDefault(t => Outermost(t) == outer) ?? (matches.Count == 1 ? matches[0] : null);
+                if (near != null) return ApexExceptions.QualifiedName(near);
+            }
         }
         var dot = name.LastIndexOf('.');
         return (dot < 0 ? name : name.Substring(dot + 1)).Replace('+', '.');
@@ -76,6 +106,18 @@ public static class ApexText
             case null: return "null";
             case string s: return s;
             case bool b: return b ? "true" : "false";
+            case double d: return DoubleFormat.Text(d);
+            case Exception error:
+                var user = error.GetType().Assembly != typeof(ApexText).Assembly;
+                var message = error.getMessage();
+                if (message != null && message.StartsWith("Exception of type '", StringComparison.Ordinal)) message = "Script-thrown exception";
+                return (user ? error.GetType().Name : ApexExceptions.TypeName(error.GetType())) + (user ? ":[]: " : ": ") + message;
+            case AggregateResult aggregate: return "AggregateResult:" + Format(aggregate.getPopulatedFieldsAsMap(), path);
+            case SObject record:
+                path ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
+                if (!path.Add(record)) return "(already output)";
+                try { return record.ApiName + ":{" + string.Join(", ", record.UserPopulatedFields().Select(f => f.Key + "=" + (f.Value is Date d ? d.format() + " 00:00:00" : Format(f.Value, path)))) + "}"; }
+                finally { path.Remove(record); }
             case IDictionary map and IApexCollection:
                 return "{" + string.Join(", ", Entries(map).Select(e => Format(e.Key, path) + "=" + Format(e.Value, path))) + "}";
             case IEnumerable items and IApexCollection:
@@ -84,9 +126,11 @@ public static class ApexText
         }
 
         var type = value.GetType();
+        var stub = ClassStubs.Any && ClassStubs.IsStub(value);
+        if (stub && type.Assembly.IsDynamic) type = type.BaseType;
         if (!IsUser(type)) return Convert.ToString(value, CultureInfo.InvariantCulture);
         var shape = Shapes.GetValue(type, Describe);
-        if (shape.Custom != null)
+        if (shape.Custom != null && !stub)
         {
             try { return (string)shape.Custom.Invoke(value, null); }
             catch (TargetInvocationException e) when (e.InnerException != null)
@@ -100,6 +144,12 @@ public static class ApexText
         if (!path.Add(value)) return "(already output)";
         try
         {
+            if (stub)
+            {
+                var members = shape.Fields.Select(f => (Name: f.Name.Contains('.') ? f.Name : type.Name + "." + f.Name, f.Read)).ToList();
+                members.Add(("stubProvider", ClassStubs.ProviderOf));
+                return type.Name + "__sfdc_ApexStub:[" + string.Join(", ", members.OrderBy(f => f.Name, StringComparer.Ordinal).Select(f => f.Name + "=" + Format(f.Read(value), path))) + "]";
+            }
             return type.Name + ":[" + string.Join(", ", shape.Fields.Select(f => f.Name + "=" + Format(f.Read(value), path))) + "]";
         }
         finally { path.Remove(value); }
@@ -166,11 +216,14 @@ public static class ApexClassSources
 {
     public static readonly Dictionary<string, string> Bodies = new(StringComparer.OrdinalIgnoreCase);
 
+    public static readonly Dictionary<string, string> Triggers = new(StringComparer.OrdinalIgnoreCase);
+
     public static void Register(string packed)
     {
         using var input = new global::System.IO.Compression.GZipStream(new global::System.IO.MemoryStream(Convert.FromBase64String(packed)), global::System.IO.Compression.CompressionMode.Decompress);
         using var reader = new global::System.IO.StreamReader(input);
         foreach (var pair in global::System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(reader.ReadToEnd()))
-            Bodies[pair.Key] = pair.Value;
+            if (pair.Key.EndsWith(".trigger")) Triggers[pair.Key[..^8]] = pair.Value;
+            else Bodies[pair.Key] = pair.Value;
     }
 }

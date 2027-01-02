@@ -48,6 +48,7 @@ public static partial class Limits
     }
 
     public static void recordDml() => recordDml(0);
+    internal static void AddDmlRows(int rows) => dmlRows += rows;
 
     public static void recordDml(int rows)
     {
@@ -120,8 +121,8 @@ public enum TriggerOperation
 public static class Trigger
 {
     public static bool isExecuting => TriggerDispatcher.Current != null;
-    public static TriggerOperation operationType => TriggerDispatcher.Current == null
-        ? TriggerOperation.BEFORE_INSERT
+    public static TriggerOperation? operationType => TriggerDispatcher.Current == null
+        ? null
         : TriggerDispatcher.Current.IsInsert && TriggerDispatcher.Current.IsBefore ? TriggerOperation.BEFORE_INSERT
         : TriggerDispatcher.Current.IsInsert ? TriggerOperation.AFTER_INSERT
         : TriggerDispatcher.Current.IsUpdate && TriggerDispatcher.Current.IsBefore ? TriggerOperation.BEFORE_UPDATE
@@ -129,6 +130,8 @@ public static class Trigger
         : TriggerDispatcher.Current.IsDelete && TriggerDispatcher.Current.IsBefore ? TriggerOperation.BEFORE_DELETE
         : TriggerDispatcher.Current.IsDelete ? TriggerOperation.AFTER_DELETE
         : TriggerOperation.AFTER_UNDELETE;
+    // Outside a trigger, Apex reports no operation.
+    public static TriggerOperation? UserOperationType => TriggerDispatcher.Current == null ? null : operationType;
     public static bool isBefore => TriggerDispatcher.Current?.IsBefore ?? false;
     public static bool isAfter => TriggerDispatcher.Current?.IsAfter ?? false;
     public static bool isInsert => TriggerDispatcher.Current?.IsInsert ?? false;
@@ -152,6 +155,8 @@ public partial class Blob
     public static Blob valueOf(byte[] value) => new(value);
     public byte[] bytes() => data;
     public int size() => data.Length;
+    public override bool Equals(object obj) => obj is Blob other && data.AsSpan().SequenceEqual(other.data);
+    public override int GetHashCode() { var h = new HashCode(); h.AddBytes(data); return h.ToHashCode(); }
     public override string ToString() => global::System.Text.Encoding.UTF8.GetString(data);
     public string toString()
     {
@@ -163,7 +168,15 @@ public partial class Blob
 public static class EncodingUtil
 {
     public static string base64Encode(Blob input) => Convert.ToBase64String(input == null ? Array.Empty<byte>() : input.bytes());
-    public static Blob base64Decode(string input) => new(Convert.FromBase64String(input ?? string.Empty));
+    public static Blob base64Decode(string input)
+    {
+        var text = string.Concat((input ?? string.Empty).Where(c => !char.IsWhiteSpace(c)));
+        // Apex ignores padding wherever it appears, accepts unpadded input and drops a dangling final character.
+        text = text.Replace("=", "");
+        if (text.Length % 4 != 0)
+            text = text.Length % 4 == 1 ? text.Substring(0, text.Length - 1) : text.PadRight(text.Length + 4 - text.Length % 4, '=');
+        return new(Convert.FromBase64String(text));
+    }
     public static string urlEncode(string input, string encoding) => UrlCodec.Encode(input, encoding);
     public static string urlDecode(string input, string encoding) => UrlCodec.Decode(input, encoding);
     public static string convertToHex(Blob input) => Convert.ToHexString(input?.bytes() ?? Array.Empty<byte>()).ToLowerInvariant();

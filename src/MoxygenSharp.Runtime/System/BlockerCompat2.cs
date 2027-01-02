@@ -16,6 +16,18 @@ public static class NullableEnumExtensions
 
 public partial class AggregateResult
 {
+    public Map<string, object> UserPopulatedFields() => getPopulatedFieldsAsMap();
+
+    internal static AggregateResult From(SObject record)
+    {
+        var result = new AggregateResult();
+        foreach (var field in record.getPopulatedFieldsAsMap()) result.put(field.Key, field.Value);
+        return result;
+    }
+
+    public static explicit operator AggregateResult(SObject record) =>
+        record == null ? null : record is Apex.SObjects.AggregateResultSObject ? From(record) : throw new TypeException($"Invalid conversion from runtime type {record.ApiName} to AggregateResult");
+
     // Apex treats AggregateResult as an SObject.
     public static implicit operator SObject(AggregateResult result)
     {
@@ -28,6 +40,18 @@ public partial class AggregateResult
 
 public partial class List<T>
 {
+    public static implicit operator List<T>(List<Messaging.SingleEmailMessage> source) => source == null ? null : new List<T>(source.Select(x => (T)(object)x));
+    public static implicit operator List<T>(List<Messaging.MassEmailMessage> source) => source == null ? null : new List<T>(source.Select(x => (T)(object)x));
+
+    // Messaging errors are Database.Error values in Apex.
+    public static implicit operator List<T>(List<Messaging.SendEmailError> errors)
+    {
+        if (errors == null) return null;
+        var list = new List<T>();
+        foreach (var e in errors) list.add((T)(object)e);
+        return list;
+    }
+
     // Messaging.sendEmail hands back an array, which Apex code may hold as a List.
     public static implicit operator List<T>(Messaging.SendEmailResult[] results)
     {

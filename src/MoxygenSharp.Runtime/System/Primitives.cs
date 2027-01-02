@@ -6,7 +6,9 @@ public static class Integer
     {
         try
         {
-            return Convert.ToInt32(ApexBoxing.Unbox(value));
+            var raw = ApexBoxing.Unbox(value);
+            if (raw is string text && WholeText(text) is { } whole) return int.Parse(whole);
+            return Convert.ToInt32(raw);
         }
         catch (global::System.Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
         {
@@ -16,7 +18,7 @@ public static class Integer
 
     public static int valueOf(string value)
     {
-        if (int.TryParse(value, out var parsed))
+        if (int.TryParse(value, out var parsed) || (WholeText(value) is { } whole && int.TryParse(whole, out parsed)))
         {
             return parsed;
         }
@@ -24,12 +26,19 @@ public static class Integer
         throw new TypeException("Invalid integer: " + value);
     }
 
+    // The org accepts an all-zero fraction such as "2.0".
+    internal static string WholeText(string value)
+    {
+        var m = value == null ? null : global::System.Text.RegularExpressions.Regex.Match(value, @"^\s*([+-]?\d+)\.0+\s*$");
+        return m is { Success: true } ? m.Groups[1].Value : null;
+    }
+
     public static string format(int value) => value.ToString();
 }
 
 public static class Long
 {
-    public static long valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToInt64(ApexBoxing.Unbox(value)), "long", value);
+    public static long valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToInt64(ApexBoxing.Unbox(value) is string text ? Integer.WholeText(text) ?? text : ApexBoxing.Unbox(value)), "long", value);
 }
 
 public static class Double
@@ -56,7 +65,7 @@ public static class Boolean
 public static partial class String
 {
     public static string valueOf(object value) => Convert.ToString(value);
-    public static string valueOfGmt(Datetime value) => value?.format();
+    public static string valueOfGmt(Datetime value) => value?.GmtText();
     public static string valueOf(Date value) => value?.format();
     public static string format(string pattern, List<string> args) => MessageFormat.Format(pattern, args);
 
@@ -64,6 +73,8 @@ public static partial class String
     public static bool isNotBlank(string value) => !isBlank(value);
     public static bool isEmpty(string value) => string.IsNullOrEmpty(value);
     public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
+    public static string join(Set<string> values, string separator) => join<string>(values, separator);
+    public static string join(Iterable<string> values, string separator) => global::System.String.Join(separator, values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<string>());
     public static string escapeSingleQuotes(string value) => value?.Replace("'", "\\'");
     public static string format(string pattern, List<object> args) => MessageFormat.Format(pattern, args);
 }
@@ -127,7 +138,7 @@ public static partial class UserInfo
     public static string getName() => SecurityRuntime.UserName();
     public static ID getProfileId() => SecurityRuntime.ProfileId;
     public static string getLocale() => SecurityRuntime.UserText("LocaleSidKey", "en_US", "en_US");
-    public static TimeZone getTimeZone() => TimeZone.getTimeZone(SecurityRuntime.UserText("TimeZoneSidKey", "America/Los_Angeles", "America/Los_Angeles"));
+    public static TimeZone getTimeZone() => TimeZone.getTimeZone(SecurityRuntime.IsAutomatedProcess ? DefaultTimeZone.Id : SecurityRuntime.UserText("TimeZoneSidKey", DefaultTimeZone.Id, DefaultTimeZone.Id));
     public static ID getOrganizationId() => ID.valueOf("00D000000000001");
     public static string getOrganizationName() => "Moxygen Sharp";
     public static string getFirstName() => SecurityRuntime.UserText("FirstName", "Local");
@@ -150,6 +161,10 @@ public static partial class UserInfo
 // SetupEntityAccess row for that CustomPermission. Names match case-insensitively.
 public static class CustomPermissionRuntime
 {
+    private static readonly Dictionary<string, (string Label, string Description)> Declared = new(StringComparer.OrdinalIgnoreCase);
+    public static IReadOnlyDictionary<string, (string Label, string Description)> Declarations => Declared;
+    public static void Declare(string name, string label, string description) => Declared[name] = (label, description);
+
     private static readonly HashSet<string> Assigned = new(StringComparer.OrdinalIgnoreCase);
 
     public static bool Has(string name)
@@ -280,6 +295,7 @@ public static partial class Test
     public static void setMock(Type interfaceType, object mock) => setMock(interfaceType?.clr(), mock);
     public static void setMock(global::System.Type interfaceType, object mock)
     {
+        if (mock is WebServiceMock soap) SoapMock = soap;
         if (mock is HttpCalloutMock callout)
         {
             CalloutMock = callout;
@@ -310,6 +326,8 @@ public partial class Type
     private static readonly object TypeIndexGate = new();
     private static global::System.Collections.Generic.Dictionary<string, global::System.Type> typeIndex;
     private static int indexedAssemblies = -1;
+    private static volatile bool assemblyLoaded = true;
+    static Type() { AppDomain.CurrentDomain.AssemblyLoad += (_, _) => assemblyLoaded = true; }
 
     public static Type forName(string name)
     {
@@ -324,6 +342,13 @@ public partial class Type
 
         if (index.TryGetValue(simple, out var match))
         {
+            if (!typeof(SObject).IsAssignableFrom(match) && SchemaCatalog.IsRegistered(simple) &&
+                (match.Assembly == typeof(Type).Assembly ? (match.IsAbstract && match.IsSealed) || match == typeof(Location) || match == typeof(Address) : match.IsNested || name.StartsWith("Schema.", StringComparison.OrdinalIgnoreCase)))
+            {
+                var record = SchemaCatalog.NewSObject(simple);
+                return new Type(record.GetType(), record.ApiName);
+            }
+
             return new Type(match, match.Name);
         }
 
@@ -335,6 +360,8 @@ public partial class Type
     // and rebuild only when another assembly has been loaded.
     private static global::System.Collections.Generic.Dictionary<string, global::System.Type> TypeIndex()
     {
+        if (typeIndex != null && !assemblyLoaded) return typeIndex;
+        assemblyLoaded = false;
         var assemblies = AppDomain.CurrentDomain.GetAssemblies();
         lock (TypeIndexGate)
         {
@@ -404,6 +431,8 @@ public partial class Type
     }
 
     public string getName() => name;
+
+    public string MxName() => getName();
     public global::System.Type clr() => clrType;
     public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, LiteralName(ApexBoxing.Clr(type)));
     public override bool Equals(object obj)
@@ -431,7 +460,7 @@ public partial class System
     public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
     public static ID enqueueJob(Queueable job, int delayMinutes)
     {
-        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, job?.GetType().Name, "execute");
+        var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, AsyncRuntime.JobClassName(job), null);
         Limits.recordQueueable();
         AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => CorpusApiRuntime.RunQueueable(job, jobId)));
         return jobId.AsShort();
@@ -446,7 +475,7 @@ public partial class System
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(batch, jobName, minutesFromNow, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value.GetHashCode();
+    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value is IApexCollection collection ? collection.ApexHashCode() : value.GetHashCode();
     public static bool equals(object left, object right)
     {
         left = ApexBoxing.Unbox(left);
@@ -469,13 +498,13 @@ public partial class System
     public static void assertEquals(object expected, object actual) => assertEquals(expected, actual, null);
     public static void assertEquals(object expected, object actual, object message)
     {
-        if (!Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException(Convert.ToString(message) ?? $"Expected {expected} but was {actual}");
+        if (!Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw AssertException.Mismatch(Convert.ToString(message), expected, actual);
     }
     public static void assertNotEquals(object expected, object actual) { if (Apex.ApexSharp.Extensions.ApexEquals.Eq(expected, actual)) throw new AssertException("Expected values to differ"); }
     public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
 }
 
-public enum LoggingLevel { ERROR, WARN, INFO, DEBUG, FINE, FINER, FINEST, NONE, INTERNAL }
+public enum LoggingLevel { NONE, INTERNAL, FINEST, FINER, FINE, DEBUG, INFO, WARN, ERROR }
 
 
 public static partial class Assert

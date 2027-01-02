@@ -23,19 +23,24 @@ public static class Compression
         private readonly long compressed, uncompressed;
         private readonly Method method;
         private readonly Datetime modified;
+        private readonly byte[] content;
 
-        internal ZipEntry(string name, string comment, long compressed, long uncompressed, Method method, Datetime modified)
+        internal ZipEntry(string name, string comment, long compressed, long uncompressed, Method method, Datetime modified, byte[] content)
         {
+            this.content = content;
             this.name = name; this.comment = comment; this.compressed = compressed;
             this.uncompressed = uncompressed; this.method = method; this.modified = modified;
         }
 
         public string getName() => name;
+
+        public string MxName() => getName();
         public string getComment() => comment;
         public long getCompressedSize() => compressed;
         public long getUncompressedSize() => uncompressed;
         public Method getMethod() => method;
         public Datetime getLastModifiedTime() => modified;
+        public Blob getContent() => new(content);
     }
 
     public class ZipWriter
@@ -56,7 +61,7 @@ public static class Compression
             if (entries.RemoveAll(e => e.Name == entryName) == 0) throw new ZipException($"Entry \"{entryName}\" not found");
         }
 
-        public List<ZipEntry> getEntries() => new(entries.Select(e => new ZipEntry(e.Name, "", -1, e.Data.Length, method, Datetime.now())));
+        public List<ZipEntry> getEntries() => new(entries.Select(e => new ZipEntry(e.Name, "", -1, e.Data.Length, method, Datetime.now(), e.Data)));
         public Level getLevel() => level;
         public void setLevel(Level level) => this.level = level;
         public Method getMethod() => method;
@@ -106,7 +111,7 @@ public static class Compression
                     source.CopyTo(copy);
                     var method = i < methods.Count ? methods[i] : Method.DEFLATED;
                     i++;
-                    var entry = new ZipEntry(e.FullName, e.Comment ?? "", e.CompressedLength, e.Length, method, new Datetime(e.LastWriteTime.UtcDateTime));
+                    var entry = new ZipEntry(e.FullName, e.Comment ?? "", e.CompressedLength, e.Length, method, new Datetime(e.LastWriteTime.UtcDateTime), copy.ToArray());
                     entries.Add(entry);
                     byName[e.FullName] = (entry, copy.ToArray());
                 }

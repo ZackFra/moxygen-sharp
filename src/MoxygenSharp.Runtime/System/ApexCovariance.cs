@@ -80,15 +80,18 @@ public partial class List<T> : IApexView, Iterable<T>
 
     public new T this[int index]
     {
-        get => base[index];
+        get => (uint)index < (uint)Count ? base[index] : throw OutOfBounds(index);
         set
         {
+            if ((uint)index >= (uint)Count) throw OutOfBounds(index);
             if (views == null) { base[index] = value; return; }
             Store(value);
             base[index] = value;
             Sync();
         }
     }
+
+    private static ArgumentOutOfRangeException OutOfBounds(int index) => new("index", index, "Index was out of range. Must be non-negative and less than the size of the collection.");
 
     internal void RawSet(int index, T item) => base[index] = item;
     internal void RawSync() => Sync();
@@ -192,6 +195,28 @@ public static partial class ApexCovariance
         return list;
     }
 
+    // Iterator<X> viewed as Iterator<Y>.
+    public static Iterator<T> UpIterator<T>(object value)
+    {
+        if (value == null) return null;
+        if (value is Iterator<T> same) return same;
+        var type = value.GetType();
+        var more = type.GetMethod("hasNext", global::System.Type.EmptyTypes);
+        var take = type.GetMethod("next", global::System.Type.EmptyTypes);
+        if (more == null || take == null) throw new TypeException($"Invalid conversion from runtime type {RuntimeName(value)} to {Name(typeof(Iterator<T>))}");
+        object Call(global::System.Reflection.MethodInfo method)
+        {
+            try { return method.Invoke(value, null); }
+            catch (global::System.Reflection.TargetInvocationException e) when (e.InnerException != null)
+            {
+                global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+                throw;
+            }
+        }
+
+        return new CustomIterator<T>(() => (bool)Call(more), () => (T)Loose(Call(take), typeof(T)));
+    }
+
     // Explicit (List<X>) or (Map<K, V>) cast.
     public static T Cast<T>(object value) where T : class
     {
@@ -215,6 +240,9 @@ public static partial class ApexCovariance
         if (root.CollectionType == target) return (T)root;
         var existing = view.Group?.Find(target);
         if (existing != null) return (T)existing;
+        if (target == typeof(List<AggregateResult>) && root is IList records && root.CollectionType == typeof(List<SObject>) &&
+            records.Cast<object>().All(r => r is SObject { ApiName: "AggregateResult" }))
+            return (T)(object)(List<AggregateResult>)new QueryRows(records.Cast<SObject>());
         if (view.Group == null && value is T same) return same;
 
         switch (Classify(root, target))
@@ -236,6 +264,7 @@ public static partial class ApexCovariance
         var root = RootOf(view);
         var target = typeof(T);
         if (root.CollectionType == target) return true;
+        if (Definition(target) == typeof(List<>) && root.KeyType == null && Bare(root.ElementType) == typeof(Date) && Bare(target.GetGenericArguments()[0]) == typeof(Datetime)) return true;
         var fit = Classify(root, target);
         if (fit == Fit.Loose) return view.Group == null && (value is T || (root.KeyType == null && root.ElementType == typeof(SObject) && IsRecord(target.GetGenericArguments()[^1]) && Definition(target) == typeof(List<>)));
         return fit != Fit.None;
@@ -298,7 +327,8 @@ public static partial class ApexCovariance
 
         var found = group.Find(target);
         if (found != null) return found;
-        var view = (IApexView)Activator.CreateInstance(target);
+        var view = (IApexView)(group.Root is IKeyComparerSource { IgnoresCase: true } && target.GetGenericArguments()[0] == typeof(string)
+            ? Activator.CreateInstance(target, ProjectNamespace.Comparer) : Activator.CreateInstance(target));
         view.CopyFrom(group.Root);
         view.Group = group;
         group.Views.Add(view);
@@ -372,6 +402,17 @@ public static partial class ApexCovariance
         });
     }
 
+    internal static bool Assignable(ClrType from, ClrType to)
+    {
+        var a = Bare(from);
+        var b = Bare(to);
+        if (a == b || b == typeof(object)) return true;
+        if (IsNumber(a) && IsNumber(b)) return Widens(a, b);
+        if (IsText(a) && IsText(b)) return true;
+        if (a == typeof(Date) && b == typeof(Datetime)) return true;
+        return IsCollection(from) && IsCollection(to) && CanUpcast(from, to);
+    }
+
     private static bool Widens(ClrType from, ClrType to)
     {
         if (from == to || to == typeof(object)) return true;
@@ -411,6 +452,7 @@ public static partial class ApexCovariance
             catch (OverflowException) { return false; }
         }
 
+        if (type == typeof(AggregateResult) && value is SObject { ApiName: "AggregateResult" } agg) { result = AggregateResult.From(agg); return true; }
         if (type == typeof(string) && value is ID id) { result = id.ToString(); return true; }
         if (type == typeof(ID) && value is string text)
         {

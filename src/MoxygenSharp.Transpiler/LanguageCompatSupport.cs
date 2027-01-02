@@ -191,6 +191,7 @@ internal static partial class LanguageCompatSupport
     public static string Preprocess(string apex, string ns)
     {
         if (!Enabled(ns) || string.IsNullOrEmpty(apex)) return apex;
+        apex = QualifyShadowEnums(LowerLateChains(DropPlusStatements(apex)));
         var m = SourceScanner.Mask(apex, false);
         var edits = new List<(int, int, string)>();
         foreach (var type in Scan(m, true).Where(t => t.Kind == "class"))
@@ -202,6 +203,7 @@ internal static partial class LanguageCompatSupport
             if (moved != null) calls.Append(moved);
 
             if (blocks.Count == 0 && moved == null) continue;
+            LoosenBlockFinals(type, blocks, m, edits);
             for (var k = 0; k < blocks.Count; k++)
             {
                 edits.Add((blocks[k].Body, 0, $"private void {InitName}{k}() "));
@@ -234,8 +236,21 @@ internal static partial class LanguageCompatSupport
     private static string MoveInstanceInitializers(string apex, string m, TypeDecl type, List<(int, int, string)> edits)
     {
         var methods = type.Members.Where(x => x.IsMethod && x.Name != null && !string.IsNullOrEmpty(x.Type)).ToLookup(x => x.Name, StringComparer.OrdinalIgnoreCase);
+        var fields = type.Members.Where(x => !x.IsMethod && x.Name != null && !x.Has("static")).Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         bool UsesInstance(string expr)
         {
+            if (fields.Count > 0)
+                foreach (Match v in Regex.Matches(expr, @"(?<![\w.@])([A-Za-z_]\w*)(?![\w])(?!\s*(?:\(|<(?![\s\d])))"))
+                {
+                    if (!fields.Contains(v.Groups[1].Value)) continue;
+                    var lead = expr.Substring(0, v.Index).TrimEnd();
+                    var tail = expr.Substring(v.Index + v.Length).TrimStart();
+                    if (Regex.IsMatch(lead, @"\b(new|instanceof)$", RegexOptions.IgnoreCase) || lead.EndsWith('<') || tail.StartsWith('>')) continue;
+                    if (Regex.IsMatch(tail, @"^=(?![=>])")) continue;
+                    if (lead.EndsWith('(') && tail.StartsWith(')') && tail.Length > 1 && Regex.IsMatch(tail, @"^\)\s*[\w(']")) continue;
+                    return true;
+                }
+
             if (Regex.IsMatch(expr, @"(?<![\w.])this\s*\.", RegexOptions.IgnoreCase)) return true;
             foreach (Match c in Regex.Matches(expr, @"(?<![\w.])(?<!\bnew\s+)([A-Za-z_]\w*)\s*\(", RegexOptions.IgnoreCase))
             {
@@ -254,7 +269,25 @@ internal static partial class LanguageCompatSupport
             var eq = f.Header.IndexOf('=');
             if (eq < 0) continue;
             var expr = f.Header.Substring(eq + 1);
-            if (SourceScanner.SplitArgs(f.Header, false).Count != 1) continue;
+            if (SourceScanner.SplitArgs(f.Header, false).Count != 1)
+            {
+                var parts = SourceScanner.SplitArgs(f.Name + " =" + apex.Substring(f.Start + eq + 1, f.End - f.Start - eq - 1), false);
+                var maskedParts = parts.Select(x => SourceScanner.Mask(x, false)).ToList();
+                if (!maskedParts.All(x => Regex.IsMatch(x, @"^\w+\s*=")) || !maskedParts.Any(x => UsesInstance(x.Substring(x.IndexOf('=') + 1)))) continue;
+                moved ??= new StringBuilder();
+                foreach (var part in parts)
+                {
+                    var cut = part.IndexOf('=');
+                    var pn = part.Substring(0, cut).Trim();
+                    movedNames.Add(pn);
+                    moved.Append($" this.{pn} = {part.Substring(cut + 1).Trim()};");
+                }
+
+                var from0 = f.Start + eq;
+                edits.Add((from0, f.End - from0, ", " + string.Join(", ", parts.Skip(1).Select(x => x.Substring(0, x.IndexOf('=')).Trim()))));
+                continue;
+            }
+
             if (!UsesInstance(expr) && !movedNames.Any(n => Regex.IsMatch(expr, @"(?<![\w.])" + Regex.Escape(n) + @"\b", RegexOptions.IgnoreCase))) continue;
             moved ??= new StringBuilder();
             movedNames.Add(f.Name);
@@ -287,6 +320,7 @@ internal static partial class LanguageCompatSupport
             updated = RewriteEnums(updated, symbols);
             updated = RewriteEnumSafeCalls(updated, symbols);
             updated = RenameReusedLoopVariables(updated);
+            updated = RenameReusedBlockLocals(updated);
             updated = ApexTranspiler.ExtendStringCasts(updated);
             updated = RewriteExactEquality(updated);
             updated = RewriteStringOrder(updated, symbols);
@@ -349,7 +383,10 @@ internal static partial class LanguageCompatSupport
         var iface = Regex.Match(type.Header, @"(?<iface>(?:Database\.)?Batchable)<(?<t>[\w.]+)>");
         if (!iface.Success) return;
         var declared = iface.Groups["t"].Value;
-        foreach (var member in type.Members.Where(x => x.IsMethod && x.Name == "execute" && !x.Has("static")))
+        var executes = type.Members.Where(x => x.IsMethod && x.Name == "execute" && !x.Has("static")).ToList();
+        // An overload that already matches the interface needs no bridge.
+        if (executes.Any(x => Regex.IsMatch(m.Substring(x.Paren + 1, x.ParenEnd - x.Paren - 1), @"^\s*(?:Database\.)?BatchableContext\s+\S+\s*,\s*List<\s*" + Regex.Escape(declared) + @"\s*>"))) return;
+        foreach (var member in executes)
         {
             var args = SourceScanner.SplitArgs(m.Substring(member.Paren + 1, member.ParenEnd - member.Paren - 1), true);
             if (args.Count != 2) continue;
@@ -444,12 +481,13 @@ internal static partial class LanguageCompatSupport
     // A type named like the property, as in Example.class inside property example.
     private static bool InTypePosition(string m, int before, int after)
     {
+        if (m[before] == '<' && m[after] == '>' && before >= 6 && m.Substring(before - 6, 6).EndsWith(".query")) return true;
         if (m[before] != '(') return false;
         if (before >= 6 && m.Substring(before - 6, 6) == "typeof") return true;
         if (m[after] != ')') return false;
         var next = SourceScanner.NextNonSpace(m, after + 1);
         var prior = SourceScanner.PrevNonSpace(m, before - 1);
-        return next < m.Length && m[next] == '(' && (prior < 0 || !SourceScanner.IsIdent(m[prior]) || m.Substring(0, prior + 1).EndsWith("return"));
+        return next < m.Length && (m[next] == '(' || (SourceScanner.IsIdent(m[next]) && !char.IsDigit(m[next]) && !Regex.IsMatch(m.Substring(next, Math.Min(5, m.Length - next)), @"^(is|as)\b"))) && (prior < 0 || !SourceScanner.IsIdent(m[prior]) || m.Substring(0, prior + 1).EndsWith("return"));
     }
 
     private static readonly Regex EnumSafeRx = new(@"\?\.\s*(?<fn>name|ordinal)\s*\(\s*\)");
@@ -518,6 +556,53 @@ internal static partial class LanguageCompatSupport
         }
 
         return Apply(code, edits);
+    }
+
+    // Apex lets a method declare a local after a nested block declared one of the same name.
+    private static string RenameReusedBlockLocals(string code)
+    {
+        var m = SourceScanner.Mask(code, true);
+        var edits = new List<(int, int, string)>();
+        foreach (var member in Scan(m, false).SelectMany(t => t.Members).Where(x => x.Body >= 0))
+        {
+            var locals = Locals(m, member.Body, member.BodyEnd).Where(l =>
+            {
+                var next = m[SourceScanner.NextNonSpace(m, l.At + m.Substring(l.At, l.Name.Length + 1).IndexOf(l.Name, StringComparison.Ordinal) + l.Name.Length)];
+                if (next is not ('=' or ';')) return false;
+                var start = m.LastIndexOf(l.Type, l.At, StringComparison.Ordinal);
+                return start > member.Body && m[SourceScanner.PrevNonSpace(m, start - 1)] is '{' or ';' or '}';
+            }).ToList();
+            foreach (var group in locals.GroupBy(l => l.Name).Where(g => g.Count() > 1))
+            {
+                var done = -1;
+                foreach (var l in group)
+                {
+                    if (l.At < done) continue;
+                    var open = -1;
+                    var depth = 0;
+                    for (var i = l.At - 1; i > member.Body; i--)
+                    {
+                        if (m[i] == '}') depth++;
+                        else if (m[i] == '{' && depth-- == 0) { open = i; break; }
+                    }
+                    if (open < 0) continue;
+                    var end = SourceScanner.FindClose(m, open);
+                    if (end < 0 || !group.Any(o => o.At > end && Encloses(m, member.Body, open, o.At))) continue;
+                    done = end;
+                    var renamed = l.Name + "Block" + l.At;
+                    foreach (Match r in Regex.Matches(m.Substring(l.At, end - l.At), @"(?<![\w.@])" + Regex.Escape(l.Name) + @"(?![\w])(?!\s*\()"))
+                    {
+                        var pos = l.At + r.Index;
+                        var before = SourceScanner.PrevNonSpace(m, pos - 1);
+                        var after = SourceScanner.NextNonSpace(m, pos + r.Length);
+                        if (m[before] is '{' or ',' && m[after] == '=' && m[after + 1] != '=' && InInitializer(m, open, pos)) continue;
+                        edits.Add((pos, r.Length, renamed));
+                    }
+                }
+            }
+        }
+
+        return edits.Count == 0 ? code : Apply(code, edits);
     }
 
     // True when the block holding `later` also holds `inner`.
@@ -844,7 +929,7 @@ internal static partial class LanguageCompatSupport
                 s.Fields.Add(n);
             }
 
-            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "Compression.Level", "Compression.Method", "FormulaEval.FormulaReturnType", "Cache.Visibility", "Apex.System.System.AccessLevel", "System.AccessLevel" })
+            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "Compression.Level", "Compression.Method", "FormulaEval.FormulaReturnType", "Cache.Visibility", "Apex.System.System.AccessLevel", "System.AccessLevel", "Reports.ColumnDataType", "Reports.ColumnSortOrder", "Reports.ReportFormat", "Metadata.MetadataType", "Metadata.DeployStatus", "Metadata.StatusCode", "Metadata.SortOrder", "Metadata.PlatformActionTypeEnum", "Metadata.PlatformActionListContextEnum", "DataSource.AuthenticationCapability", "DataSource.Capability", "DataSource.DataType", "DataSource.FilterType", "DataSource.IdentityType", "DataSource.OrderDirection", "DataSource.QueryAggregation", "DataSource.ReadContext", "ConnectApi.FeedElementType", "ConnectApi.FeedItemVisibilityType", "ConnectApi.MarkupType", "ConnectApi.FeedType" })
             {
                 s.Enums.Add(e);
             }

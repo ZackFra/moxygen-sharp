@@ -8,6 +8,7 @@ if (args.Length < 3)
 
 var includeTests = args.Contains("--tests");
 var results = ApexTranspiler.ConvertDirectory(args[0], args[1], args[2], includeTests);
+if (args[2] != "Moxygen") NumericConversionRepair.ApplyToDirectory(args[1], results.Where(r => r.Success).Select(r => r.OutputPath));
 var failed = results.Where(r => !r.Success).ToList();
 Console.WriteLine($"Transpiled {results.Count - failed.Count}/{results.Count} files");
 foreach (var failure in failed)

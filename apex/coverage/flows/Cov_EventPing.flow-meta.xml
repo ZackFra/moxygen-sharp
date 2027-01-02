@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>60.0</apiVersion>
+    <label>Cov_EventPing</label>
+    <processType>AutoLaunchedFlow</processType>
+    <start><connector><targetReference>Make</targetReference></connector><object>FlowPing__e</object><triggerType>PlatformEvent</triggerType></start>
+    <status>Active</status>
+    <recordCreates><name>Make</name><label>Make</label><inputAssignments><field>Message__c</field><value><elementReference>$Record.Message__c</elementReference></value></inputAssignments><object>FlowPong__e</object></recordCreates>
+</Flow>

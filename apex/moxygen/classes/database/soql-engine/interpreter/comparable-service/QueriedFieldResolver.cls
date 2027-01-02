@@ -135,7 +135,9 @@ public with sharing virtual class QueriedFieldResolver {
         } else {
             String parentFieldApiName = SchemaService.getFieldName(field);
             Id parentRecordId = (Id) childRecord.get(parentFieldApiName);
-            parentObjApiName = SchemaService.getSObjectName(parentRecordId);
+            parentObjApiName = parentRecordId == null && !objTypeList.isEmpty()
+                ? SchemaService.getSObjectName(objTypeList[0])
+                : SchemaService.getSObjectName(parentRecordId);
             isPolymorphic = true;
         }
 

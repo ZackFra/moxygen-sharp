@@ -106,14 +106,22 @@ public static partial class CustomObjectSupport
             }
         }
 
+        CatalogSchemaSupport.MergeCustom(objects, null);
+        CatalogSchemaSupport.Include(objects.Values.Concat(standard));
+
+        // Fields declared in metadata are not objects, even where `Obj__c.Field__c.getDescribe()` looks like a type.
+        var declaredFields = new HashSet<string>(objects.Values.Concat(standard).SelectMany(o => o.Fields).Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
         foreach (var source in apexSources)
         {
             var text = source ?? string.Empty;
-            foreach (var pattern in CustomTypePatterns)
+            for (var i = 0; i < CustomTypePatterns.Length; i++)
             {
-                foreach (Match match in pattern.Matches(text))
+                foreach (Match match in CustomTypePatterns[i].Matches(text))
                 {
-                    Get(objects, match.Groups[1].Value);
+                    var group = match.Groups[1];
+                    if (i > 0 && i != 2 && i != 3 && declaredFields.Contains(group.Value)) continue;
+                    if (i >= 4 && group.Index > 0 && text[group.Index - 1] == '.' && !text.Substring(Math.Max(0, group.Index - 7), Math.Min(7, group.Index)).EndsWith("Schema.", StringComparison.OrdinalIgnoreCase)) continue;
+                    Get(objects, group.Value);
                 }
             }
         }
@@ -171,7 +179,32 @@ public static partial class CustomObjectSupport
             }
         }
 
+        foreach (var item in objects.Values.Concat(standard)) AddCompoundComponents(item);
+
         return objects.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    // Address and geolocation fields expose their parts as Name__Part__s.
+    private static void AddCompoundComponents(CustomObject owner)
+    {
+        foreach (var field in owner.Fields.ToList())
+        {
+            if (field.Type is not ("Address" or "Location") || !field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase)) continue;
+            var stem = field.Name.Substring(0, field.Name.Length - 3);
+            var parts = field.Type == "Address"
+                ? new[] { "Street", "City", "PostalCode", "StateCode", "CountryCode", "Latitude", "Longitude", "GeocodeAccuracy" }
+                : new[] { "Latitude", "Longitude" };
+            foreach (var part in parts)
+            {
+                var name = stem + "__" + part + "__s";
+                if (owner.Fields.Any(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase))) continue;
+                owner.Fields.Add(new CustomField
+                {
+                    Name = name,
+                    Type = part is "Latitude" or "Longitude" ? "Number" : part is "StateCode" or "CountryCode" or "GeocodeAccuracy" ? "Picklist" : part == "Street" ? "TextArea" : "Text"
+                });
+            }
+        }
     }
 
     public static string Emit(IReadOnlyList<CustomObject> objects) => Emit(objects, Array.Empty<string>());
@@ -210,9 +243,14 @@ public static partial class CustomObjectSupport
         {
             builder.AppendLine("        {");
             builder.AppendLine("            var seeded = new " + row.TypeName + "();");
+            var owner = objects.FirstOrDefault(o => string.Equals(o.Name, row.TypeName, StringComparison.OrdinalIgnoreCase));
             foreach (var field in row.Fields)
             {
-                builder.AppendLine("            seeded.put(\"" + field.Key + "\", " + Literal(field.Value) + ");");
+                var declared = owner?.Fields.FirstOrDefault(f => f.DescribeMetadata != null && string.Equals(f.Name, field.Key, StringComparison.OrdinalIgnoreCase));
+                // Text fields keep values such as "7" or "true" as text.
+                var text = field.Value != null && declared != null && DisplayType(EffectiveType(declared)) is "DisplayType.STRING" or "DisplayType.TEXTAREA"
+                    or "DisplayType.EMAIL" or "DisplayType.PHONE" or "DisplayType.URL" or "DisplayType.PICKLIST" or "DisplayType.MULTIPICKLIST";
+                builder.AppendLine("            seeded.put(\"" + field.Key + "\", " + (text ? TextLiteral(field.Value) : Literal(field.Value)) + ");");
             }
 
             builder.AppendLine("            CustomMetadataStore.Register(seeded);");
@@ -316,7 +354,7 @@ public static partial class CustomObjectSupport
                 builder.AppendLine("    {");
                 builder.AppendLine("        if (records == null)");
                 builder.AppendLine("        {");
-                builder.AppendLine("            return null;");
+                builder.AppendLine("            return new List<T>();");
                 builder.AppendLine("        }");
                 builder.AppendLine("        var result = new List<T>();");
                 builder.AppendLine("        foreach (var record in records)");
@@ -555,13 +593,13 @@ public static partial class CustomObjectSupport
         if (field.Type == "MetadataRelationship") return "get(\"" + name + "\")?.ToString()";
         return ClrType(EffectiveType(field)) switch
         {
-            "bool?" => "get(\"" + name + "\") as bool?",
+            "bool?" => string.IsNullOrEmpty(field.Formula) ? "Checkbox(\"" + name + "\")" : "get(\"" + name + "\") as bool?",
             "decimal?" => "get(\"" + name + "\") == null ? null : Convert.ToDecimal(get(\"" + name + "\"))",
             "Date" => "get(\"" + name + "\") as Date",
             "Datetime" => "get(\"" + name + "\") as Datetime",
             "Time" => "get(\"" + name + "\") as Time",
             "ID" => "get(\"" + name + "\") as ID",
-            _ => "get(\"" + name + "\") as string"
+            _ => "TextField(\"" + name + "\")"
         };
     }
 
@@ -584,6 +622,11 @@ public static partial class CustomObjectSupport
         if (value == null) return "null";
         if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(value, "false", StringComparison.OrdinalIgnoreCase)) return value.ToLowerInvariant();
         if (decimal.TryParse(value, global::System.Globalization.NumberStyles.Number, global::System.Globalization.CultureInfo.InvariantCulture, out _)) return value;
+        return TextLiteral(value);
+    }
+
+    private static string TextLiteral(string value)
+    {
         return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
     }
 }

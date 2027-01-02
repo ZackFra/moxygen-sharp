@@ -124,10 +124,15 @@ public static partial class DataCompatRuntime
             var record = records[i];
             if (record == null || results[i] == null || !results[i].isSuccess()) continue;
             CorpusApiRuntime.AfterSave(record, results[i].getId());
+            if (record.ApiName is "OpportunityLineItem" or "QuoteLineItem" or "OrderItem" && Stored(record.Id ?? results[i].getId()) is { } line)
+                DeriveLinePrices(record, line, updating);
             var person = PersonObjects.Contains(record.ApiName);
-            if (!person && !updating) continue;
             var stored = Stored(record.Id ?? results[i].getId());
             if (stored == null) continue;
+            stored.NullBlankFields();
+            if (!updating) Wide4ADefaults.Apply(stored);
+            Wide4ADefaults.Derive(stored);
+            if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;
             var touched = record.isSet("FirstName") || record.isSet("LastName") || record.isSet("MiddleName") || record.isSet("Suffix");
@@ -293,7 +298,7 @@ public static partial class DataCompatRuntime
     private static readonly Regex AggregateCall = new(@"(?<![\w\.])(COUNT_DISTINCT|COUNT|SUM|AVG|MIN|MAX|GROUPING)\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex GroupBy = new(@"\bGROUP\s+BY\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex From = new(@"\bFROM\s+(\w+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    internal static readonly Regex Bind = new(@"(?<![\w])\s*:\s*([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)", RegexOptions.Compiled);
+    internal static readonly Regex Bind = new(@"(?<!\d)\s*:\s*([A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*)", RegexOptions.Compiled);
 
     public static string Mask(string soql)
     {

@@ -9,7 +9,7 @@ using ClrType = System.Type;
 namespace Apex.System;
 
 // One running flow interview.
-internal sealed class FlowExecution
+internal sealed partial class FlowExecution
 {
     private const int MaxElements = 2000;
     private static readonly Regex MergeField = new(@"\{!([^}]+)\}");
@@ -199,6 +199,10 @@ internal sealed class FlowExecution
                     break;
                 case "decisions":
                     next = Decide(node);
+                    break;
+                case "transforms":
+                    Transform(node);
+                    next = node.Next();
                     break;
                 case "loops":
                     next = Loop(node);
@@ -763,6 +767,11 @@ internal sealed class FlowExecution
             var records = Records(reference);
             if (records.Length == 0) return;
             var copies = new List<SObject>(records.Select(r => Writable(r, false)));
+            if (EventBusRuntime.IsEvent(copies[0].ApiName))
+            {
+                EventBusRuntime.Publish(copies);
+                return;
+            }
             Dml(() => Database.insert(copies));
             for (var i = 0; i < records.Length; i++) records[i].Id = copies[i].Id;
             return;
@@ -770,6 +779,11 @@ internal sealed class FlowExecution
 
         var created = SchemaCatalog.NewSObject(RequireObject(node.Str("object")));
         ApplyInputs(node, created);
+        if (EventBusRuntime.IsEvent(created.ApiName))
+        {
+            EventBusRuntime.Publish(new List<SObject> { created });
+            return;
+        }
         Dml(() => Database.insert(created));
         Store(node.Str("assignRecordIdToReference") ?? node.Str("name"), created.Id?.ToString());
     }
@@ -870,6 +884,7 @@ internal sealed class FlowExecution
     {
         var kind = node.Str("actionType");
         var name = node.Str("actionName");
+        if (string.Equals(kind, "emailSimple", StringComparison.OrdinalIgnoreCase)) { EmailSimple(node); return; }
         if (!string.Equals(kind, "apex", StringComparison.OrdinalIgnoreCase))
         {
             throw new FlowException("The action type " + kind + " isn't supported.");

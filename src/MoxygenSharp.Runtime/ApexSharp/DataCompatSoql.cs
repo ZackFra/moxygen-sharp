@@ -30,10 +30,25 @@ public static partial class Soql
 
     public static QueryRows dynamicQuery(string soql, AccessLevel level, object scope, params object[] locals)
     {
-        soql = SecurityEnforcement.Prepare(soql, level);
+        using var sharing = SharingRuntime.Enter(soql, level);
+        soql = SecurityEnforcement.Prepare(SoqlWide3.Space(soql), level);
         SoqlCompat.ValidateCustomFields(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
-        if (!DataCompatRuntime.IsAggregate(soql)) return Database.queryWithBinds(soql, binds, level);
+        return dynamicQueryWithBinds(soql, binds, level);
+    }
+
+    public static QueryRows dynamicQueryWithBinds(string soql, Map<string, object> binds, AccessLevel? level) =>
+        dynamicQueryWithBinds(soql, binds, level ?? throw new NullPointerException("Attempt to de-reference a null object"));
+
+    public static QueryRows dynamicQueryWithBinds(string soql, Map<string, object> binds, AccessLevel level)
+    {
+        if (!DataCompatRuntime.IsAggregate(soql))
+        {
+            var found = Database.queryWithBinds(soql, binds, level);
+            SObject.TrackSelected(soql, found);
+            return found;
+        }
+        using var sharing = SharingRuntime.Enter(soql, level);
         var rows = new QueryRows();
         foreach (var aggregate in Database.aggregateQueryWithBinds(soql, binds))
         {
@@ -50,6 +65,7 @@ public static partial class Soql
 
     public static int dynamicCount(string soql, AccessLevel level, object scope, params object[] locals)
     {
+        using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
         return Database.countQueryWithBinds(soql, binds, level);
@@ -61,6 +77,7 @@ public static partial class Soql
     public static Database.QueryLocator dynamicLocator(string soql, AccessLevel level, object scope, params object[] locals)
     {
         var original = soql;
+        using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
         return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, level)).Counted();
@@ -85,7 +102,9 @@ public static partial class Soql
             if (!TryResolve(path, values, scope, out var value)) continue;
             var name = "p" + n++;
             var start = soql.IndexOf(':', m.Index);
-            sb.Append(soql, cursor, start - cursor).Append(':').Append(name);
+            sb.Append(soql, cursor, start - cursor);
+            if (start > 0 && char.IsLetter(soql[start - 1])) sb.Append(' ');
+            sb.Append(':').Append(name);
             cursor = m.Index + m.Length;
             binds.put(name, ApexBoxing.UnboxDeep(value));
         }

@@ -30,6 +30,29 @@ internal static class LanguageFormsSupport
         TypePattern + @"(?:(?<=>|\])\s*|\s+)(?<name>" + string.Join("|", Keywords.Concat(TypeKeywords)) + @")\s*(?==|;|,|\)|:|\{)",
         RegexOptions.Compiled);
 
+    // The parser reserves these words, which Apex accepts as method names.
+    private static readonly Regex SharingMethod = new(@"(?<![\w])(with|without|inherited|tolabel)(?=\s*\()", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Schema.Location and Schema.Address are sObjects distinct from the System types of the same name.
+    private static readonly Regex ShadowedObject = new(@"(?<![\w.])Schema\s*\.\s*(Location|Address)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    public static string RenameSharingMethods(string apex, string ns)
+    {
+        if (ns != "Moxygen" && !string.IsNullOrEmpty(apex) && ShadowedObject.IsMatch(apex))
+        {
+            var hidden = SourceScanner.Mask(apex, false);
+            apex = SourceScanner.Apply(apex, ShadowedObject.Matches(hidden)
+                .Select(m => (m.Index, m.Length, char.ToUpperInvariant(m.Groups[1].Value[0]) + m.Groups[1].Value.Substring(1).ToLowerInvariant() + "SObject")).ToList());
+        }
+
+        if (ns == "Moxygen" || string.IsNullOrEmpty(apex) || !SharingMethod.IsMatch(apex)) return apex;
+        var masked = SourceScanner.Mask(apex, false);
+        var queries = QueryRanges(masked);
+        return SourceScanner.Apply(apex, SharingMethod.Matches(masked)
+            .Where(m => !queries.Any(q => m.Index > q.Start && m.Index < q.End))
+            .Select(m => (m.Index, m.Length, m.Value + "_kw")).ToList());
+    }
+
     public static string Preprocess(string apex)
     {
         if (string.IsNullOrEmpty(apex) || !KeywordDeclaration.IsMatch(apex))

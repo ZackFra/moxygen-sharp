@@ -136,7 +136,7 @@ public with sharing class ComparableService {
         String relationshipName = '';
         while (!fieldParts.isEmpty()) {
             Map<String, Object> parentInfo = ComparableService.getParentObjectData(
-                obj,
+                parentRecord == null ? obj : parentRecord,
                 parentField
             );
 
@@ -308,9 +308,9 @@ public with sharing class ComparableService {
                 } else {
                     String parentFieldApiName = SchemaService.getFieldName(f);
                     Id parentRecordId = (Id) sObj.get(parentFieldApiName);
-                    parentObjApiName = SchemaService.getSObjectName(
-                        parentRecordId
-                    );
+                    parentObjApiName = parentRecordId == null && !objTypeList.isEmpty()
+                        ? objTypeList[0].getDescribe().getName()
+                        : SchemaService.getSObjectName(parentRecordId);
                     isPolymorphic = true;
                 }
 

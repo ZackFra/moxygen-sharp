@@ -169,7 +169,7 @@ public static class SoqlCompat
             else
             {
                 polymorphic = rel.getReferenceTo().Count > 1;
-                var id = record.get(rel.getName());
+                var id = record.Peek(rel.getName());
                 var next = Stored(id);
                 if (next == null && id != null && Seed != null)
                 {
@@ -182,7 +182,7 @@ public static class SoqlCompat
         }
         var last = parts[^1];
         if (polymorphic && Same(last, "Type")) return record.ApiName;
-        return record.get(last);
+        return record.Peek(last);
     }
 
     // ---------- Engine hooks ----------
@@ -203,7 +203,7 @@ public static class SoqlCompat
             if (refs == null || refs.Count == 0) return null;
             if (!missing)
             {
-                record = Stored(record.get(rel.getName()));
+                record = Stored(record.Peek(rel.getName()));
                 missing = record == null;
             }
             target = missing ? refs[0].ToString() : record.ApiName;
@@ -218,6 +218,9 @@ public static class SoqlCompat
 
     public static bool Like(object value, object pattern)
     {
+        // LIKE bound to a list matches when any element matches.
+        if (pattern is global::System.Collections.IEnumerable items && pattern is not string)
+            return items.Cast<object>().Any(item => item != null && Like(value, item));
         var text = Convert.ToString(pattern, CultureInfo.InvariantCulture) ?? "";
         var sb = new StringBuilder(@"\A");
         for (var i = 0; i < text.Length; i++)
@@ -295,7 +298,20 @@ public static class SoqlCompat
     {
         if (string.IsNullOrWhiteSpace(soql)) return soql;
         binds = Binds(binds);
-        soql = NormalizeSpacing(soql);
+        soql = Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds);
+        // Without translations toLabel() returns the stored value.
+        if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
+        {
+            // Aliased calls stay intact for SoqlFormat.
+            var keepAliased = SoqlFormat.KeepsAliased(soql);
+            soql = Regex.Replace(soql, @"(?<![\w.])toLabel\s*\(\s*([\w.]+)\s*\)" + (keepAliased ? @"(?!\s*(?!from\b|as\b)[A-Za-z_]\w*\s*(?:,|from\b))" : ""), "$1", RegexOptions.IgnoreCase);
+        }
+        // SOQL treats an empty string literal as null.
+        if (soql.Contains("''"))
+        {
+            var text = soql;
+            soql = Regex.Replace(text, @"'(?:\\.|[^'\\])*'", m => m.Length == 2 && Regex.IsMatch(text.Substring(0, m.Index), @"[\w)]\s*(?:=|!=|<>)\s*$") ? "null" : m.Value);
+        }
         var masked = DataCompatRuntime.Mask(soql);
         var edits = new List<(int, int, string)>();
         var n = 0;
@@ -318,7 +334,31 @@ public static class SoqlCompat
         // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
         foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
         soql = Apply(soql, edits);
-        return Rewrite(soql, null, false);
+        return SoqlDistance.Rewrite(ResolveNestedJoins(Rewrite(soql, null, false), binds), binds);
+    }
+
+    private static readonly Regex JoinHead = new(@"\bIN\s*$", I);
+
+    // The engine's semi-join parser stops at the first closing parenthesis.
+    private static string ResolveNestedJoins(string soql, Map<string, object> binds)
+    {
+        if (Fetch == null || soql.IndexOf('(') < 0) return soql;
+        var masked = DataCompatRuntime.Mask(soql);
+        var edits = new List<(int, int, string)>();
+        foreach (var (start, end) in Subqueries(masked))
+        {
+            if (masked.IndexOf('(', start + 1, end - start - 1) < 0 || !JoinHead.IsMatch(masked.Substring(start > 10 ? start - 10 : 0, start > 10 ? 10 : start))) continue;
+            var body = soql.Substring(start + 1, end - start - 1).Trim();
+            var shape = Parse(body);
+            if (shape == null || !Regex.IsMatch(shape.Select, @"^\w+$")) continue;
+            var ids = new List<ID>();
+            foreach (var row in Fetch(body, binds) ?? new List<SObject>())
+                if (DataCompatRuntime.AsId(row.Peek(shape.Select)) is { } id) ids.Add(id);
+            var name = "mxjoin" + edits.Count;
+            binds[name] = ids;
+            edits.Add((start, end - start + 1, " :" + name));
+        }
+        return Apply(soql, edits);
     }
 
     // The engine expects single spaces between tokens; the transpiler can also
@@ -388,6 +428,27 @@ public static class SoqlCompat
             shape = Parse(soql);
         }
 
+        // `SELECT Id FROM Product2 WHERE Product2.Name = 'x'` qualifies a field with its own object.
+        if (target != null && soql.Contains(target + ".", StringComparison.OrdinalIgnoreCase) && FieldsOf(target) != null && Relationship(target, target) == null)
+        {
+            var masked = DataCompatRuntime.Mask(soql);
+            var inner = Subqueries(masked);
+            var edits = new List<(int, int, string)>();
+            foreach (Match m in Path.Matches(masked))
+            {
+                if (!Same(m.Groups[1].Value, target) || (m.Index < shape.FromEnd && m.Index >= shape.FromEnd - shape.From.Length)) continue;
+                if (inner.Any(s => m.Index > s.Start && m.Index < s.End)) continue;
+                var next = m.Groups[2].Value.Split('.')[0];
+                if (Field(target, next) == null && Relationship(target, next) == null) continue;
+                edits.Add((m.Index, m.Groups[1].Length + 1, ""));
+            }
+            if (edits.Count > 0)
+            {
+                soql = Apply(soql, edits);
+                shape = Parse(soql);
+            }
+        }
+
         var subs = Subqueries(DataCompatRuntime.Mask(soql));
         if (subs.Count > 0)
         {
@@ -404,6 +465,9 @@ public static class SoqlCompat
                 shape = Parse(soql);
             }
         }
+
+        if (!child && shape.Has("WHERE") && soql.Contains("false", StringComparison.OrdinalIgnoreCase))
+            soql = UnsetFlags(soql, shape, target);
 
         if (!AnyFields.IsMatch(shape.Select) || FieldsOf(target) == null) return soql;
         var items = Split(shape.Select);
@@ -429,6 +493,28 @@ public static class SoqlCompat
         if (!expanded) return soql;
         if (output.Count == 0) output.Add("Id");
         return "SELECT " + string.Join(", ", output) + " FROM " + shape.From + soql.Substring(shape.FromEnd);
+    }
+
+    private static readonly Regex FalseFlag = new(@"(?<![\w.:])([A-Za-z_]\w*)\s*(=|!=|<>)\s*false\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    // Stored checkboxes are never null on the platform, so an unset standard flag matches false.
+    private static string UnsetFlags(string soql, Shape shape, string target)
+    {
+        var masked = DataCompatRuntime.Mask(soql);
+        var where = Regex.Match(masked.Substring(shape.FromEnd), @"\bWHERE\b", RegexOptions.IgnoreCase);
+        if (!where.Success) return soql;
+        var start = shape.FromEnd + where.Index;
+        var end = start + where.Length + shape.Get("WHERE").Length + 2;
+        var inner = Subqueries(masked);
+        var edits = new List<(int, int, string)>();
+        foreach (Match m in FalseFlag.Matches(masked, start))
+        {
+            if (m.Index > end || inner.Any(s => m.Index > s.Start && m.Index < s.End)) continue;
+            var field = Field(target, m.Groups[1].Value);
+            if (field == null || field.getType() != DisplayType.BOOLEAN || field.isCustom() || field.isCalculated() || field.getName() is "IsActive" or "IsDeleted") continue;
+            edits.Add((m.Index, m.Length, m.Groups[1].Value + (m.Groups[2].Value == "=" ? " != true" : " = true")));
+        }
+        return Apply(soql, edits);
     }
 
     private static List<(int Start, int End)> Subqueries(string masked)

@@ -31,6 +31,27 @@ internal sealed class CheckRunLines
         if (!File.Exists(dll + ".sources")) return;
         var lines = new CheckRunLines(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(dll + ".sources")));
         Apex.System.StackLines.Resolver = lines.Resolve;
+        current = lines;
+    }
+
+    private static CheckRunLines current;
+
+    /// <summary>The approximate Apex line of the innermost user frame.</summary>
+    public static string Describe(Exception ex)
+    {
+        if (current == null) return null;
+        try
+        {
+            foreach (var frame in new StackTrace(ex, true).GetFrames())
+            {
+                var line = current.Resolve(frame);
+                if (line <= 0) continue;
+                var path = frame.GetFileName();
+                return $"{Path.GetFileName(current.sources[path])}:{line}: {current.files[path].Apex[line - 1].Trim()}";
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or IndexOutOfRangeException) { }
+        return null;
     }
 
     private int Resolve(StackFrame frame)

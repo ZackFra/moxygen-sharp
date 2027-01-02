@@ -74,6 +74,16 @@ public with sharing class MockDeleteHandler extends MockDMLHandler {
             );
         }
 
+        if (DataStore.isSoftDeleted(recordToDelete.Id)) {
+            if (allOrNone) {
+                throw new DmlException('Delete failed. First exception on row 0 with id ' + recordToDelete.Id + '; first error: ENTITY_IS_DELETED, entity is deleted: []');
+            }
+            return (Database.DeleteResult) JSON.deserialize(
+                '{"id":"' + recordToDelete.Id + '","success":false,"errors":[{"statusCode":"ENTITY_IS_DELETED","message":"entity is deleted","fields":[]}]}',
+                Database.DeleteResult.class
+            );
+        }
+
         DataStore.softDelete(recordToDelete.Id);
 
         SObject updatedRecord = Common.putReadOnlyField(

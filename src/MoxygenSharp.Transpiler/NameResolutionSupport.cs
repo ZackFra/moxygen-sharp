@@ -126,7 +126,7 @@ internal static partial class NameResolutionSupport
             yield return t;
             foreach (var b in t.Bases)
             {
-                var bt = t.User ? Find(b, t.Outer) : Runtime.Value.Top.GetValueOrDefault(b);
+                var bt = t.User ? Find(b, t.Outer) : t.Outer?.Nested.GetValueOrDefault(b) ?? Runtime.Value.Top.GetValueOrDefault(b);
                 if (bt == t) continue;
                 foreach (var x in Chain(bt, depth + 1)) yield return x;
             }
@@ -203,8 +203,7 @@ internal static partial class NameResolutionSupport
             if (ns is "Apex.System" or "Apex.SObjects") ScanRuntime(masked, 0, masked.Length, null, ns == "Apex.SObjects", rt);
             else if (ns == "ConnectApi")
             {
-                var c = new TypeSym { Name = "ConnectApi", Open = true };
-                rt.Top["ConnectApi"] = c;
+                if (!rt.Top.TryGetValue("ConnectApi", out var c)) rt.Top["ConnectApi"] = c = new TypeSym { Name = "ConnectApi", Open = true };
                 ScanRuntime(masked, 0, masked.Length, c, false, rt);
             }
 
@@ -544,6 +543,7 @@ internal static partial class NameResolutionSupport
                 w.Top[c.Name] = t;
             }
 
+            AddCatalogTypes(w);
             var decls = new List<(string, List<Decl>)>();
             foreach (var src in sources)
             {
@@ -720,6 +720,7 @@ internal static partial class NameResolutionSupport
         public TypeSym Type;
         public string Text;
         public bool IsType;
+        public TypeSym Scope;
     }
 
     private sealed class Local
@@ -1043,10 +1044,12 @@ internal static partial class NameResolutionSupport
             return close > g ? SourceScanner.SplitArgs(type.Substring(g + 1, close - g - 1), false) : new List<string>();
         }
 
+        private Val In(string type, TypeSym scope) => scope == null ? Of(type) : new() { Text = type, Type = w.Find(type, scope), Scope = scope };
+
         private Val Element(Val v)
         {
             var a = Args(v.Text);
-            return a.Count == 1 ? Of(a[0]) : default;
+            return a.Count == 1 ? In(a[0], v.Scope) : default;
         }
 
         private Val Result(TypeSym owner, Sym s, Val recv, bool call)
@@ -1055,17 +1058,17 @@ internal static partial class NameResolutionSupport
             if (call && s.Runtime && recv.Type != null && recv.Type.Name is "List" or "Map" or "Iterator" or "Iterable")
             {
                 var a = Args(recv.Text);
-                if (a.Count == 1 && Eq(s.Name, "get") || a.Count == 1 && Eq(s.Name, "remove") && recv.Type.Name == "List" || a.Count == 1 && Eq(s.Name, "next")) return Of(a[0]);
-                if (a.Count == 2 && Eq(s.Name, "get")) return Of(a[1]);
-                if (a.Count == 2 && Eq(s.Name, "values")) return Of("List<" + a[1] + ">");
+                if (a.Count == 1 && Eq(s.Name, "get") || a.Count == 1 && Eq(s.Name, "remove") && recv.Type.Name == "List" || a.Count == 1 && Eq(s.Name, "next")) return In(a[0], recv.Scope);
+                if (a.Count == 2 && Eq(s.Name, "get")) return In(a[1], recv.Scope);
+                if (a.Count == 2 && Eq(s.Name, "values")) return In("List<" + a[1] + ">", recv.Scope);
                 if (a.Count == 2 && Eq(s.Name, "keySet")) return Of("Set<" + a[0] + ">");
                 if (Eq(s.Name, "clone") || Eq(s.Name, "deepClone")) return recv;
-                if (a.Count == 1 && Eq(s.Name, "iterator")) return Of("Iterator<" + a[0] + ">");
+                if (a.Count == 1 && Eq(s.Name, "iterator")) return In("Iterator<" + a[0] + ">", recv.Scope);
             }
 
             if (owner != null && owner.IsEnum && !call) return new Val { Type = owner, Text = owner.Path };
             if (s.Type == null || s.Type == "void" || s.Type.Length == 1) return default;
-            return new Val { Text = s.Type, Type = w.Find(s.Type, owner != null && owner.User ? owner : null) };
+            return new Val { Text = s.Type, Type = w.Find(s.Type, owner != null && owner.User ? owner : null), Scope = owner != null && owner.User ? owner : null };
         }
 
         private Local FindLocal(string name, int at)
@@ -1109,7 +1112,7 @@ internal static partial class NameResolutionSupport
             while (i < to)
             {
                 var s = T(i);
-                if (s == "[" && t[i].Match > i && (Is(i + 1, "select") || Is(i + 1, "find"))) { Query(i + 1, t[i].Match); i = t[i].Match + 1; continue; }
+                if (s == "[" && t[i].Match > i && (Is(i + 1, "select") || Is(i + 1, "find"))) { Query(i + 1, t[i].Match); RecaseQueryField(i + 1, t[i].Match); i = t[i].Match + 1; continue; }
                 if (s == ")" && t[i].Match >= 0 && vals.TryGetValue(t[i].Match, out var pv)) vals[i] = pv;
                 if (s == "]" && t[i].Match > 0 && vals.TryGetValue(t[i].Match - 1, out var av)) vals[i] = Element(av);
                 if (!t[i].Id) { i++; continue; }
@@ -1168,7 +1171,9 @@ internal static partial class NameResolutionSupport
                 while (b < to && T(b) != "{") { if (t[b].Match > b) b = t[b].Match; b++; }
                 if (b >= to) return i + 2;
                 Body(i + 2, b);
-                vals.TryGetValue(b - 1, out var sv);
+                var subject = b - 1;
+                while (T(subject) == ")" && t[subject].Match >= i + 2 && (t[subject].Match == i + 2 || T(t[subject].Match - 1) == "(" && t[t[subject].Match - 1].Match == subject + 1)) subject--;
+                vals.TryGetValue(subject, out var sv);
                 switches[b] = sv.Type ?? InferEnum(b);
                 return b;
             }
@@ -1236,6 +1241,10 @@ internal static partial class NameResolutionSupport
                     {
                         TypeRef(i, self, out var type);
                         vals[i - 1] = Of(type);
+                        // `((Foo) x).member` reads a member of Foo.
+                        if (T(i - 2) == "(" && t[i - 2].Match > i && Dot(t[i - 2].Match + 1) && !(Id(i - 3) && !StatementWords.Contains(T(i - 3))) &&
+                            T(i - 3) is not (")" or "]") && !vals.ContainsKey(i - 2) && Of(type).Type is { User: true })
+                            vals[i - 2] = Of(type);
                         casts.Add(e + 2);
                         return e + 2;
                     }
@@ -1282,11 +1291,36 @@ internal static partial class NameResolutionSupport
             if (local != null) { Put(i, local.Name); vals[i] = Of(local.Type); return i + 1; }
 
             var field = w.Member(self, s, false, out var fo);
+            if (field != null && field.Static && fo != self && field.Name != s && self.Outer != null
+                && self.Outer.Fields.TryGetValue(s, out var enclosing) && enclosing.Static && enclosing.Name == s)
+            {
+                Put(i, self.Outer.Path + "." + enclosing.For(s));
+                vals[i] = Result(self.Outer, enclosing, default, false);
+                return i + 1;
+            }
+
             if (field != null)
             {
                 // A static use of an instance field's name can only mean the type of that name.
                 var shadowed = T(i + 1) == "." && (!field.Static && inStatic || PrefersType(s, field.Name, Result(fo, field, default, false).Type, i)) ? w.Lookup(s, self) : null;
                 if (shadowed == null) { Put(i, field.For(s)); vals[i] = Result(fo, field, default, false); return i + 1; }
+            }
+
+            // Inner classes see static fields of the enclosing class before a type of the same name.
+            if (field == null && self.Outer != null && T(i + 1) == "." && w.Lookup(s, self) is { } clash)
+            {
+                for (var o = self.Outer; o != null; o = o.Outer)
+                {
+                    var outerStatic = w.Member(o, s, false, out var holder);
+                    if (outerStatic == null) continue;
+                    if (outerStatic.Static && holder.User && clash.Name != s && !PrefersType(s, outerStatic.Name, Result(holder, outerStatic, default, false).Type, i))
+                    {
+                        Put(i, outerStatic.For(s));
+                        vals[i] = Result(holder, outerStatic, default, false);
+                        return i + 1;
+                    }
+                    break;
+                }
             }
 
             if (T(i + 1) == ".") return TypeHeadUse(i);
@@ -1404,6 +1438,7 @@ internal static partial class NameResolutionSupport
             bool Fits(TypeSym x) => x.IsEnum && labels.All(l => x.Fields.ContainsKey(l));
             var hits = w.UserTypes.Where(Fits).ToList();
             if (hits.Count == 0) hits = Runtime.Value.Top.Values.Where(x => x.Name != "AsyncJobKind" && Fits(x)).ToList();
+            if (hits.Count == 0) hits = Runtime.Value.Top.Values.Where(x => !x.IsSObject).SelectMany(x => x.Nested.Values).Where(Fits).Distinct().ToList();
             return hits.Count == 1 ? hits[0] : null;
         }
 
@@ -1422,6 +1457,11 @@ internal static partial class NameResolutionSupport
             if (Eq(s, "System") && Id(i + 2) && !(w.Top.TryGetValue("System", out var us) && us.User))
             {
                 Put(i, "System");
+                if (!call && Is(i + 2, "System") && T(i + 3) == "." && T(i + 5) == "(" && w.SystemClass.Methods.ContainsKey(T(i + 4)))
+                {
+                    Put(t[i].At, t[i + 2].At, "");
+                    return TypeHeadUse(i + 2);
+                }
                 if (call)
                 {
                     if (w.SystemClass.Methods.TryGetValue(member, out var sm)) { Put(i + 2, sm.For(member)); vals[i + 3] = Result(w.SystemClass, sm, default, true); return i + 4; }
@@ -1461,7 +1501,7 @@ internal static partial class NameResolutionSupport
             if (type == null) return i + 1;
             var outer = Id(i + 2) ? Unhidden(type, member, call) : null;
             if (outer != null) return UseHidden(i, outer);
-            if (!type.User && type.Name != s && !call && !Dot(i + 3) && w.Member(type, member, false) == null && !type.IsSObject && type.Name is not ("Label" or "Page" or "SObjectType"))
+            if (!type.User && type.Name != s && !call && !Dot(i + 3) && !Eq(member, "class") && w.Member(type, member, false) == null && !type.IsSObject && type.Name is not ("Label" or "Page" or "SObjectType"))
                 return i + 1;
             return UseType(i, type);
         }
@@ -1520,7 +1560,7 @@ internal static partial class NameResolutionSupport
                 if (RowCause(i, type) is var rc and > 0) return rc;
                 if (!Eq(f, "class"))
                 {
-                    if (!(StandardTokens.Contains(type.Name) || TokenRx.IsMatch(type.Name)))
+                    if (!(StandardTokens.Contains(type.Name) || CatalogSchemaSupport.IsGenerated(type.Name) || TokenRx.IsMatch(type.Name)))
                     {
                         edits.Remove(t[i].At);
                         Put(t[i].At, t[i + 2].At + t[i + 2].Len, $"SchemaCatalog.GetType('{type.Name}').getDescribe().fields.getMap().get('{f}')");
@@ -1595,6 +1635,13 @@ internal static partial class NameResolutionSupport
                     var n = w.NestedOf(type, s);
                     var f0 = w.Member(type, s, false);
                     if (n != null && (f0 == null || !f0.Static || f0.Name != s && n.Name == s)) return UseType(i, n);
+                }
+
+                if (call && recv.IsType && type.IsSObject && type.Name.Contains("__") && Eq(s, "getSObjectType") && T(i + 2) == ")")
+                {
+                    Put(t[i].At, t[i + 2].At + 1, "SObjectType");
+                    vals[i + 2] = Of("SObjectType");
+                    return i + 3;
                 }
 
                 if (call && !recv.IsType && type.IsSObject && Eq(s, "getSObjectType") && T(i + 2) == ")" && T(i - 1) == ".")

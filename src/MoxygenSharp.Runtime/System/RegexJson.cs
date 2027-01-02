@@ -32,7 +32,17 @@ public class Pattern
             Compiled.Clear();
         }
 
-        return Compiled.GetOrAdd(text, key => new Regex(key));
+        return Compiled.GetOrAdd(text, key =>
+        {
+            key = JavaRegexClasses.Translate(key);
+            try { return new Regex(key); }
+            catch (ArgumentException)
+            {
+                // Java accepts a backslash before any punctuation mark.
+                var relaxed = Regex.Replace(key, @"\\([^A-Za-z0-9\s])", m => "_@%!=,;:/~'<>&`\"".Contains(m.Groups[1].Value) ? m.Groups[1].Value : m.Value);
+                return new Regex(relaxed);
+            }
+        });
     }
 
     private Regex Wrap(string text)
@@ -425,6 +435,7 @@ public class JSONParser
 
     private void ReadTokens()
     {
+        if (utf8.All(b => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')) return;
         var reader = new Utf8JsonReader(utf8);
         var contexts = new List<string> { null };
         while (reader.Read())
@@ -804,13 +815,35 @@ public class JSONParser
     }
 }
 
-public static class JSON
+public static partial class JSON
 {
     public static JSONGenerator createGenerator(bool pretty) => new(pretty);
     public static JSONParser createParser(string json) => new(json);
+    [ThreadStatic] private static bool apexOrder;
+
+    // User code sees the org's key order: attributes first, maps reversed, Apex class fields sorted descending.
+    public static string UserSerialize(object value) => UserSerialize(value, false);
+    public static string UserSerialize(object value, bool suppressApexObjectNulls)
+    {
+        apexOrder = true;
+        try { return serialize(value, suppressApexObjectNulls); }
+        finally { apexOrder = false; }
+    }
+    public static string UserSerializePretty(object value) => UserSerializePretty(value, false);
+    public static string UserSerializePretty(object value, bool suppressApexObjectNulls)
+    {
+        apexOrder = true;
+        try { return serializePretty(value, suppressApexObjectNulls); }
+        finally { apexOrder = false; }
+    }
+
+    private static JSONException NotAList(object value, global::System.Type target) => value is string text
+        ? new JSONException("Expected " + ApexCovariance.Name(target) + " but found \"" + text + "\" at [line:1, column:2]")
+        : new JSONException("Malformed JSON: Expected '[' at the beginning of List/Set");
+
     public static string serialize(object value) => serialize(value, false);
     public static string serialize(object value, bool suppressApexObjectNulls) =>
-        JsonSerializer.Serialize(ToPlain(value, suppressApexObjectNulls));
+        JsonSerializer.Serialize(ToPlain(value, suppressApexObjectNulls), DoubleFormat.Options);
     public static string serializePretty(object value) => serializePretty(value, false);
     public static string serializePretty(object value, bool suppressApexObjectNulls)
     {
@@ -831,6 +864,11 @@ public static class JSON
         }
         catch (global::System.Exception ex)
         {
+            if (ex is JsonException && JsonLeadingValue.TryRead(json, out var leading))
+            {
+                using var first = JsonDocument.Parse(leading);
+                return FromElement(first.RootElement);
+            }
             if (ex is JsonException && JsonEndOfInput.Describe(json) is { } truncated) throw new JSONException(truncated, ex);
             throw new JSONException(ex.Message, ex);
         }
@@ -869,6 +907,7 @@ public static class JSON
             return ConvertValue(untyped, target, strict);
         }
 
+        if (untyped is Map<string, object> place && typeof(Location).IsAssignableFrom(target)) return ConvertValue(place, target, strict);
         var instance = CreateDeserializeInstance(apexType);
         if (instance is SObject sobj && untyped is Map<string, object> map)
         {
@@ -902,42 +941,61 @@ public static class JSON
 
     private static void Populate(object instance, Map<string, object> fields, bool strict)
     {
+        JsonAccessRules.CheckDeserialize(instance?.GetType());
         const BindingFlags flags =
             BindingFlags.Instance |
             BindingFlags.Public |
             BindingFlags.NonPublic |
             BindingFlags.DeclaredOnly;
-        foreach (var key in fields.keySet())
+        foreach (var jsonKey in fields.keySet())
         {
-            if (string.IsNullOrEmpty(key)) continue;
+            if (string.IsNullOrEmpty(jsonKey)) continue;
             var known = false;
+            var member = MemberName(instance.GetType(), jsonKey, flags);
             for (var type = instance.GetType(); type != null && type != typeof(object); type = type.BaseType)
             {
+                var key = member;
                 var prop = type.GetProperty(key, flags)
                     ?? type.GetProperty(char.ToUpperInvariant(key[0]) + key.Substring(1), flags)
-                    ?? type.GetProperty(key + "_kw", flags);
+                    ?? type.GetProperty(key + "_kw", flags)
+                    ?? type.GetProperties(flags).FirstOrDefault(p => string.Equals(JsonName(p.Name), key, StringComparison.OrdinalIgnoreCase));
                 if (prop != null)
                 {
                     known = true;
                     if (prop.CanWrite)
                     {
-                        prop.SetValue(instance, ConvertValue(fields.get(key), prop.PropertyType, strict));
+                        prop.SetValue(instance, ConvertValue(fields.get(jsonKey), prop.PropertyType, strict));
                     }
                 }
 
-                var field = type.GetField(key, flags) ?? type.GetField(key + "_kw", flags);
+                var field = type.GetField(key, flags) ?? type.GetField(key + "_kw", flags)
+                    ?? type.GetFields(flags).FirstOrDefault(f => string.Equals(JsonName(f.Name), key, StringComparison.OrdinalIgnoreCase));
                 if (field != null)
                 {
                     known = true;
-                    field.SetValue(instance, ConvertValue(fields.get(key), field.FieldType, strict));
+                    field.SetValue(instance, ConvertValue(fields.get(jsonKey), field.FieldType, strict));
                 }
             }
 
             if (strict && !known)
             {
-                throw new JSONException("Unknown field: " + ApexTypeName(instance.GetType()) + "." + key);
+                throw new JSONException("Unknown field: " + ApexTypeName(instance.GetType()) + "." + jsonKey);
             }
         }
+    }
+
+    // Apex matches JSON keys to class members regardless of case.
+    private static string MemberName(global::System.Type type, string key, BindingFlags flags)
+    {
+        string loose = null;
+        for (; type != null && type != typeof(object); type = type.BaseType)
+            foreach (var m in type.GetMembers(flags))
+            {
+                if (m is not (FieldInfo or PropertyInfo)) continue;
+                if (m.Name == key || m.Name == key + "_kw") return key;
+                if (loose == null && string.Equals(JsonName(m.Name), key, StringComparison.OrdinalIgnoreCase)) loose = JsonName(m.Name);
+            }
+        return loose ?? key;
     }
 
     private static string ApexTypeName(global::System.Type type)
@@ -965,6 +1023,12 @@ public static class JSON
         if (underlying == typeof(double)) return Convert.ToDouble(value, CultureInfo.InvariantCulture);
         if (underlying == typeof(float)) return Convert.ToSingle(value, CultureInfo.InvariantCulture);
         if (underlying == typeof(ID)) return value is ID id ? id : ID.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (value is int year && year is > 0 and < 10000 && (underlying == typeof(Datetime) || underlying == typeof(Date)))
+        {
+            // A bare number is read as a year.
+            var moment = Datetime.newInstanceGmt(year, 1, 1, 0, 0, 0);
+            return underlying == typeof(Date) ? moment.dateGmt() : moment;
+        }
         if (underlying == typeof(Date)) return value is Date date ? date : Date.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (underlying == typeof(Datetime)) return value is Datetime datetime ? datetime : Datetime.valueOfGmt(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (underlying == typeof(Time)) return value is Time time ? time : ParseTime(Convert.ToString(value, CultureInfo.InvariantCulture));
@@ -985,7 +1049,7 @@ public static class JSON
         if (underlying.IsGenericType && underlying.GetGenericTypeDefinition() == typeof(List<>))
         {
             var itemType = underlying.GetGenericArguments()[0];
-            if (value is not global::System.Collections.IList) throw new JSONException("Malformed JSON: Expected '[' at the beginning of List/Set");
+            if (value is not global::System.Collections.IList) throw NotAList(value, underlying);
             var list = (global::System.Collections.IList)Activator.CreateInstance(underlying);
             if (value is IEnumerable enumerable and not string)
             {
@@ -1006,7 +1070,7 @@ public static class JSON
         if (underlying.IsGenericType && underlying.GetGenericTypeDefinition() == typeof(Set<>))
         {
             var itemType = underlying.GetGenericArguments()[0];
-            if (value is not global::System.Collections.IList) throw new JSONException("Malformed JSON: Expected '[' at the beginning of List/Set");
+            if (value is not global::System.Collections.IList) throw NotAList(value, underlying);
             var set = Activator.CreateInstance(underlying);
             var add = underlying.GetMethod("add");
             if (value is IEnumerable enumerable and not string)
@@ -1035,6 +1099,8 @@ public static class JSON
             return map;
         }
 
+        if (value is Map<string, object> place && underlying == typeof(Address)) return Address.FromJson(place);
+        if (value is Map<string, object> spot && underlying == typeof(Location)) return Location.FromJson(spot);
         if (value is Map<string, object> nested && underlying.IsClass && underlying != typeof(string))
         {
             var sobjectName = underlying.Name;
@@ -1074,8 +1140,10 @@ public static class JSON
 
     private static void PopulateSObject(SObject sobj, Map<string, object> map, bool strict = false)
     {
-        foreach (var key in map.keySet())
+        sobj.FlatFields.EnsureCapacity(map.Count);
+        foreach (var given in map.keySet())
         {
+            var key = ProjectNamespace.Local(given);
             if (string.Equals(key, "attributes", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
@@ -1086,7 +1154,7 @@ public static class JSON
                 throw new JSONException("No such column '" + key + "' on sobject of type " + sobj.ApiName);
             }
 
-            var value = map.get(key);
+            var value = map.get(given);
             if (value is Map<string, object> relation && relation.containsKey("records"))
             {
                 var children = new List<SObject>();
@@ -1131,8 +1199,22 @@ public static class JSON
                 continue;
             }
 
-            sobj.put(key, value);
+            sobj.put(key, value is string quoted ? QuotedNumber(sobj, key, quoted) : value);
         }
+    }
+
+    // Numeric fields accept their value as a JSON string.
+    private static object QuotedNumber(SObject sobj, string key, string text)
+    {
+        if (text.Length == 0 || !(char.IsDigit(text[0]) || text[0] == '-')) return text;
+        switch (SoqlCompat.Field(sobj.ApiName, key)?.getType())
+        {
+            case DisplayType.INTEGER when int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i): return i;
+            case DisplayType.LONG when long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l): return l;
+            case DisplayType.DOUBLE or DisplayType.CURRENCY or DisplayType.PERCENT
+                when decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d): return d;
+        }
+        return text;
     }
 
     private static bool IsKnownSObjectJsonName(SObject sobj, string key)
@@ -1181,7 +1263,10 @@ public static class JSON
             case null: return null;
             case ApexValue wrapped: return wrapped.Raw;
             case SObject sobj:
-                var dict = new Dictionary<string, object>();
+                var dict = new Dictionary<string, object>(sobj.FlatFields.Count + 1);
+                var attributes = new Dictionary<string, object> { ["type"] = sobj.ApiName };
+                if (sobj.Id != null) attributes["url"] = "/services/data/v68.0/sobjects/" + sobj.ApiName + "/" + sobj.Id;
+                if (apexOrder) dict["attributes"] = attributes;
                 foreach (var pair in sobj.getPopulatedFieldsAsMap())
                 {
                     dict[pair.Key] = ToPlain(pair.Value, visiting, suppressApexObjectNulls);
@@ -1201,22 +1286,34 @@ public static class JSON
                     };
                 }
 
-                dict["attributes"] = new Dictionary<string, object> { ["type"] = sobj.ApiName };
+                dict["attributes"] = attributes;
                 return dict;
+            case SObjectField or SObjectType:
+                throw new JSONException("Apex Type unsupported in JSON: Schema." + value.GetType().Name);
+            case DescribeSObjectResult described:
+                return new Dictionary<string, object> { ["name"] = described.getName(), ["label"] = described.getLabel(), ["keyPrefix"] = described.getKeyPrefix(), ["custom"] = described.isCustom() };
+            case DescribeFieldResult describedField:
+                return new Dictionary<string, object> { ["name"] = describedField.getName(), ["label"] = describedField.getLabel(), ["type"] = describedField.getType().ToString().ToLowerInvariant() };
             case Blob blob: return Convert.ToBase64String(blob.bytes());
             case ID id: return id.ToString();
+            case AggregateResult aggregate: return ToPlain((SObject)aggregate, visiting, suppressApexObjectNulls);
+            case Location place: return place.ToJson();
+            case UUID uuid: return uuid.ToString();
             case Date d: return d.format();
             case Datetime dt: return FormatJsonDateTime(dt);
             case Time t: return t.toString();
             case Map<string, object> map:
-                var m = new Dictionary<string, object>();
-                foreach (var key in map.keySet()) m[key] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
+                var m = new Dictionary<string, object>(map.Count);
+                foreach (var key in apexOrder ? map.keySet().Reverse() : map.keySet()) m[key ?? throw new JSONException("Unable to serialize a map with a null key.")] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
                 return m;
             case IDictionary dictionary:
                 var mapped = new Dictionary<string, object>();
-                foreach (DictionaryEntry entry in dictionary)
+                var entries = new global::System.Collections.Generic.List<DictionaryEntry>();
+                foreach (DictionaryEntry e in dictionary) entries.Add(e);
+                if (apexOrder && dictionary is IApexCollection) entries.Reverse();
+                foreach (DictionaryEntry entry in entries)
                 {
-                    mapped[MapKey(entry.Key, visiting, suppressApexObjectNulls)] = ToPlain(entry.Value, visiting, suppressApexObjectNulls);
+                    mapped[MapKey(entry.Key, visiting, suppressApexObjectNulls) ?? "null"] = ToPlain(entry.Value, visiting, suppressApexObjectNulls);
                 }
 
                 return mapped;
@@ -1238,6 +1335,7 @@ public static class JSON
     private static string MapKey(object key, HashSet<object> visiting, bool suppressApexObjectNulls)
     {
         if (key == null) return "null";
+        if (key is SObjectField or SObjectType) return key.ToString();
         var plain = ToPlain(key, visiting, suppressApexObjectNulls);
         if (plain is bool flag) return flag ? "true" : "false";
         return Convert.ToString(plain, CultureInfo.InvariantCulture);
@@ -1245,6 +1343,7 @@ public static class JSON
 
     private static Dictionary<string, object> ToPlainApexObject(object value, HashSet<object> visiting, bool suppressApexObjectNulls)
     {
+        JsonAccessRules.CheckSerialize(value.GetType());
         if (!value.GetType().IsValueType && !visiting.Add(value))
         {
             throw new JSONException("Cannot serialize a circular Apex object graph");
@@ -1258,8 +1357,16 @@ public static class JSON
                 BindingFlags.Public |
                 BindingFlags.NonPublic |
                 BindingFlags.DeclaredOnly;
+            var ordered = apexOrder && value.GetType().Assembly != typeof(JSON).Assembly;
+            var levels = new global::System.Collections.Generic.List<global::System.Collections.Generic.List<string>>();
             for (var type = value.GetType(); type != null && type != typeof(object); type = type.BaseType)
             {
+                // Apex serializes none of the built-in exception state.
+                if (type == typeof(global::System.Exception) || value is global::System.Exception && type.Assembly == typeof(JSON).Assembly)
+                {
+                    break;
+                }
+                var seen = ordered ? dict.Count : 0;
                 foreach (var field in type.GetFields(flags))
                 {
                     if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
@@ -1282,8 +1389,10 @@ public static class JSON
                     if (suppressApexObjectNulls && plain == null) continue;
                     dict[JsonName(prop.Name)] = plain;
                 }
+                if (ordered) levels.Insert(0, dict.Keys.Skip(seen).OrderByDescending(k => k, StringComparer.OrdinalIgnoreCase).ToList());
             }
 
+            if (ordered) return levels.SelectMany(l => l).ToDictionary(k => k, k => dict[k]);
             return dict;
         }
         finally
@@ -1670,7 +1779,7 @@ public class JSONGenerator
         }
     }
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonSerializer.Serialize(value, DoubleFormat.Options);
 
     private static string FormatDouble(double value)
     {
@@ -1718,7 +1827,7 @@ public class JSONGenerator
 
         public string Render(bool pretty, int indent)
         {
-            if (Fields.Count == 0) return "{}";
+            if (Fields.Count == 0) return pretty ? "{ }" : "{}";
             var builder = new global::System.Text.StringBuilder();
             builder.Append('{');
             for (var i = 0; i < Fields.Count; i++)
@@ -1753,7 +1862,7 @@ public class JSONGenerator
 
         public string Render(bool pretty, int indent)
         {
-            if (Items.Count == 0) return "[]";
+            if (Items.Count == 0) return pretty ? "[ ]" : "[]";
             var scalarsOnly = pretty && Items.TrueForAll(item => item.IsScalar);
             var builder = new global::System.Text.StringBuilder();
             builder.Append('[');

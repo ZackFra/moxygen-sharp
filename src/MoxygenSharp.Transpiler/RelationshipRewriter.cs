@@ -81,6 +81,7 @@ internal sealed partial class StandardFieldRewriter
         foreach (var c in customObjects) known[c.Name] = c.Name;
         var rewriter = new StandardFieldRewriter(new(), new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase), known);
         foreach (var pair in StandardRels) rewriter.rels[pair.Key] = new Dictionary<string, Rel>(pair.Value, StringComparer.OrdinalIgnoreCase);
+        rewriter.AddCatalogRels();
 
         string TypeOf(string reference)
         {
@@ -88,12 +89,12 @@ internal sealed partial class StandardFieldRewriter
             if (string.IsNullOrEmpty(target) || target.Contains(',')) return null;
             if (known.TryGetValue(target, out var custom)) return custom;
             var standard = StandardSchema.Canonical(target);
-            return standard != null && Declared.ContainsKey(standard) ? standard : null;
+            return standard != null && (Declared.ContainsKey(standard) || CatalogSchemaSupport.IsGenerated(standard)) ? standard : null;
         }
 
         foreach (var owner in customObjects.Concat(extended))
         {
-            var fields = new HashSet<string>(StringComparer.Ordinal);
+            var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             rewriter.customFields[owner.Name] = fields;
             foreach (var field in owner.Fields)
             {
@@ -118,6 +119,7 @@ internal sealed partial class StandardFieldRewriter
         foreach (var (file, code) in candidates)
         {
             var updated = rewriter.relPattern.IsMatch(code) ? rewriter.RewriteRelFile(code) : code;
+            updated = rewriter.RewriteNullFieldReads(updated);
             updated = rewriter.InitLocals(updated);
             updated = rewriter.RewriteRelInitializers(updated, 0);
             if (updated != code) File.WriteAllText(file, updated);
@@ -150,7 +152,7 @@ internal sealed partial class StandardFieldRewriter
         return SourceScanner.Apply(code, edits);
     }
 
-    private bool IsRecord(string type) => type != null && !classes.ContainsKey(type) && (customTypes.ContainsKey(type) || (Declared.ContainsKey(type) && StandardSchema.Canonical(type) == type));
+    private bool IsRecord(string type) => type != null && !classes.ContainsKey(type) && (customTypes.ContainsKey(type) || CatalogSchemaSupport.IsGenerated(type) || (Declared.ContainsKey(type) && StandardSchema.Canonical(type) == type));
 
     private Rel FindRel(string type, string name)
     {
@@ -160,7 +162,7 @@ internal sealed partial class StandardFieldRewriter
     }
 
     private string DeclaredType(string type, string name) =>
-        Declared.TryGetValue(type, out var map) && map.TryGetValue(name, out var declared) ? declared : null;
+        Declared.TryGetValue(type, out var map) && map.TryGetValue(name, out var declared) ? declared : CatalogSchemaSupport.ByClr(type) is { Builtin: false } o && o.Members.TryGetValue(name, out var m) ? m.Clr : null;
 
     private bool HasMember(string type, string name) =>
         BaseMembers.Contains(name) || DeclaredType(type, name) != null || (customFields.TryGetValue(type, out var f) && f.Contains(name));
@@ -191,6 +193,12 @@ internal sealed partial class StandardFieldRewriter
             var type = InferRel(receiver, scope, match.Index);
             var rel = FindRel(type, name.Value);
             if (rel == null) continue;
+            if (!rel.Children && next.Success && !next.Groups[2].Success && customFields.TryGetValue(rel.Target, out var targetFields)
+                && targetFields.TryGetValue(next.Groups[1].Value, out var spelled) && spelled != next.Groups[1].Value && !BaseMembers.Contains(next.Groups[1].Value))
+            {
+                closes.Add((next.Groups[1].Index, next.Groups[1].Index, spelled));
+                removed.Add((next.Groups[1].Index, next.Groups[1].Index + next.Groups[1].Length));
+            }
             var safe = match.Groups[1].Length > 0;
             var custom = rel.Name.EndsWith("__r", StringComparison.OrdinalIgnoreCase);
             var standardOwner = !customTypes.ContainsKey(type);
@@ -222,7 +230,9 @@ internal sealed partial class StandardFieldRewriter
                     : AssignedTo(masked, start, after, rel.Target);
             }
             else needed = false;
-            var through = !safe && !rel.Children && next.Success && ReadsThrough(masked, rel.Target, after);
+            var through = !rel.Children && next.Success && ReadsThrough(masked, rel.Target, after);
+            // A safe-navigated chain still reads null through a missing parent.
+            if (safe && through && !needed && next.Value.TrimStart().StartsWith('?')) through = false;
             if (!needed)
             {
                 if (!through) continue;
@@ -237,7 +247,7 @@ internal sealed partial class StandardFieldRewriter
             {
                 // Keep null propagation for the rest of the chain.
                 opens.Add((start, after, ""));
-                closes.Add((end + 1, start, $"?.{(rel.Children ? "MxChildren" : "MxParent")}<{target}>(\"{rel.Name}\")"));
+                closes.Add((end + 1, start, $"?.{(rel.Children ? "MxChildren" : through ? "MxThrough" : "MxParent")}<{target}>(\"{rel.Name}\")"));
             }
             else
             {
@@ -247,7 +257,7 @@ internal sealed partial class StandardFieldRewriter
             removed.Add((end + 1, after));
         }
 
-        if (opens.Count == 0) return code;
+        if (opens.Count == 0 && closes.Count == 0) return code;
         var sb = new StringBuilder(code.Length + 64);
         var skipUntil = -1;
         for (var i = 0; i <= code.Length; i++)
@@ -280,7 +290,7 @@ internal sealed partial class StandardFieldRewriter
                 type = rel.Target;
                 continue;
             }
-            if (member is "IsDeleted" or "ApiName" or "MoxygenFields" or "CreatedBy" or "LastModifiedBy" or "RecordType") return false;
+            if (member is "IsDeleted" or "ApiName" or "MoxygenFields" or "MoxygenCatalog" or "CreatedBy" or "LastModifiedBy" or "RecordType") return false;
             if (!HasMember(type, member)) return false;
             var declared = DeclaredType(type, member);
             if (declared != null && (declared.StartsWith("List") || declared == "SObject" || IsRecord(declared) || declared is "bool" or "int" or "decimal" or "double")) return false;
@@ -293,6 +303,7 @@ internal sealed partial class StandardFieldRewriter
     private bool NeedsTyping(string target, string member)
     {
         if (member is "MoxygenFields") return false;
+        if (member is "MoxygenCatalog") return true;
         if (BaseMembers.Contains(member)) return false;
         return HasMember(target, member) || FindRel(target, member) != null;
     }

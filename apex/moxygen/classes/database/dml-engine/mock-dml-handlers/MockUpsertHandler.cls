@@ -241,6 +241,10 @@ public with sharing class MockUpsertHandler extends MockDMLHandler {
 
         for (String field : recordToUpdate.getPopulatedFieldsAsMap().keySet()) {
             Schema.SObjectField sObjField = SchemaService.getField(sot, field);
+            // Queried relationships are populated but are not fields.
+            if (sObjField == null) {
+                continue;
+            }
             Schema.DescribeFieldResult sObjFieldDescribe = SchemaService.describeField(
                 sObjField
             );
@@ -253,7 +257,9 @@ public with sharing class MockUpsertHandler extends MockDMLHandler {
                 .put(field, recordToUpdate.get(field));
         }
 
-        recordToUpdate = setSystemFieldsOnUpdate(recordToUpdate);
+        recordToUpdate = setSystemFieldsOnUpdate(
+            mockRecords.get(recordToUpdate.Id)
+        );
         mockRecords.put(recordToUpdate.Id, recordToUpdate);
         return (Database.SaveResult) srService.createSuccess(
             recordToUpdate.Id,
@@ -305,7 +311,10 @@ public with sharing class MockUpsertHandler extends MockDMLHandler {
             'IsDeleted' => false
         };
 
-        if (SchemaService.hasField(sot, 'OwnerId')) {
+        if (
+            SchemaService.hasField(sot, 'OwnerId') &&
+            recordToInsert.get('OwnerId') == null
+        ) {
             readOnlyFields.put('OwnerId', UserInfo.getUserId());
         }
 

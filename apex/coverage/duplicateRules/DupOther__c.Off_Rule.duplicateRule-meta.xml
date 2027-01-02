@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DuplicateRule xmlns="http://soap.sforce.com/2006/04/metadata"><actionOnInsert>Block</actionOnInsert><actionOnUpdate>Block</actionOnUpdate><alertText>no</alertText><duplicateRuleMatchRules><matchRuleSObjectType>DupItem__c</matchRuleSObjectType><matchingRule>Off</matchingRule></duplicateRuleMatchRules><isActive>true</isActive><masterLabel>Off_Rule</masterLabel><securityOption>EnforceSharingRules</securityOption><sortOrder>1</sortOrder></DuplicateRule>

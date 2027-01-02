@@ -11,11 +11,14 @@ internal static class FieldConstraints
     private static readonly Dictionary<string, long> Counters = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Regex FormatToken = new(@"\{(0+|YYYY|YY|MM|DD)\}", RegexOptions.Compiled);
 
-    internal static void ResetAutoNumbers() => Counters.Clear();
+    internal static void ResetAutoNumbers() { Counters.Clear(); Wide4ADefaults.Reset(); }
 
     internal static void Invalidate(string name) => Cache.Remove(name);
 
-    internal static bool Applies(SObject record) => For(record) != null || SchemaCatalog.IsListCustomSetting(record?.ApiName);
+    internal static bool Applies(SObject record) => For(record) != null || NameTooLong(record) || SchemaCatalog.IsListCustomSetting(record?.ApiName);
+
+    // Account names hold at most 255 characters.
+    private static bool NameTooLong(SObject record) => record?.ApiName == "Account" && record.GetStoredField("Name") is string { Length: > 255 };
 
     internal static DescribeFieldResult[] For(SObject record)
     {
@@ -124,6 +127,12 @@ internal static class FieldConstraints
         {
             var errors = new List<Database.Error>();
             if (record != null && SchemaCatalog.IsListCustomSetting(record.ApiName)) CheckListSetting(record, prior, errors);
+            if (NameTooLong(record))
+            {
+                var longName = (string)record.GetStoredField("Name");
+                if (record.getOptions()?.AllowFieldTruncation == true) record.put("Name", longName.Substring(0, 255));
+                else errors.add(Error(StatusCode.STRING_TOO_LONG, "Account Name: data value too large: " + longName + " (max length=255)", "Name"));
+            }
             var fields = For(record);
             if (fields == null)
             {

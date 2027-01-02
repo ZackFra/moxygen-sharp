@@ -6,6 +6,7 @@ namespace MoxygenSharp.Transpiler;
 public sealed class TriggerSource
 {
     public string Name { get; init; }
+    public string ClassName { get; init; }
     public string SObjectName { get; init; }
     public List<string> Events { get; init; }
     public string ClassSource { get; init; }
@@ -17,7 +18,7 @@ public static class TriggerSupport
         @"trigger\s+([A-Za-z_][\w]*)\s+on\s+([A-Za-z_][\w]*)\s*\(([^)]*)\)\s*\{",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    public static TriggerSource Rewrite(string source)
+    public static TriggerSource Rewrite(string source, Func<string, bool> taken = null)
     {
         var match = Header.Match(source ?? string.Empty);
         if (!match.Success)
@@ -33,6 +34,14 @@ public static class TriggerSupport
         }
 
         var body = source.Substring(open + 1, close - open - 1);
+        if (Regex.IsMatch(body, @"\b(private|public|static|final)\b", RegexOptions.IgnoreCase))
+        {
+            var masked = SourceScanner.Mask(body, false);
+            body = SourceScanner.Apply(body, Regex.Matches(masked, @"(?<![\w.])(?:(?:private|public|static|final)\s+)+(?=[A-Za-z_][\w.]*(?:\s*<[^;{}()]*>)?\s+[A-Za-z_]\w*\s*[=;])", RegexOptions.IgnoreCase)
+                .Where(x => { var b = SourceScanner.PrevNonSpace(masked, x.Index - 1); return b < 0 || masked[b] is ';' or '{' or '}'; })
+                .Select(x => (x.Index, x.Length, "")).ToList());
+        }
+
         var events = match.Groups[3].Value
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(value => Regex.Replace(value, @"\s+", " ").Trim().ToLowerInvariant())
@@ -40,10 +49,13 @@ public static class TriggerSupport
             .ToList();
 
         var name = match.Groups[1].Value;
-        var classSource = "public class " + name + " {\n    public static void run() {\n" + body + "\n    }\n}\n";
+        // Triggers live in their own namespace, so one may share its name with an object or class.
+        var className = taken != null && taken(name) ? name + "__trigger" : name;
+        var classSource = "public class " + className + " {\n    public static void run() {\n" + body + "\n    }\n}\n";
         return new TriggerSource
         {
             Name = name,
+            ClassName = className,
             SObjectName = match.Groups[2].Value,
             Events = events,
             ClassSource = classSource
@@ -66,7 +78,7 @@ public static class TriggerSupport
         foreach (var trigger in triggers)
         {
             var events = string.Join(", ", trigger.Events.Select(item => "\"" + item + "\""));
-            builder.AppendLine("        TriggerDispatcher.Register(\"" + trigger.Name + "\", \"" + trigger.SObjectName + "\", new[] { " + events + " }, " + trigger.Name + ".run);");
+            builder.AppendLine("        global::Apex.System.TriggerDispatcher.Register(\"" + trigger.Name + "\", \"" + trigger.SObjectName + "\", new[] { " + events + " }, " + (trigger.ClassName ?? trigger.Name) + ".run);");
         }
 
         builder.AppendLine("    }");

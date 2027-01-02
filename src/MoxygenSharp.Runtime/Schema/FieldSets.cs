@@ -12,6 +12,8 @@ public partial class Schema
         internal string Owner;
 
         public string getName() => name;
+
+        public string MxName() => getName();
         public string getLabel() => label;
         public string getDescription() => description;
         public string getNameSpace() => nameSpace;
@@ -46,6 +48,13 @@ public class FieldSetMapView
     private readonly string owner;
     internal FieldSetMapView(string owner) { this.owner = owner; }
     public Map<string, Schema.FieldSet> getMap() => FieldSetCatalog.For(owner);
+
+    public Map<string, Schema.FieldSet> UserMap()
+    {
+        var lower = new Map<string, Schema.FieldSet>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in getMap()) lower.put(pair.Key.ToLowerInvariant(), pair.Value);
+        return lower;
+    }
 }
 
 public static class FieldSetCatalog

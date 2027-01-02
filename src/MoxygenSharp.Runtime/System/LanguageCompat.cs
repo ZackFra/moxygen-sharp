@@ -30,7 +30,7 @@ public partial class Exception
     }
 
     public string getTypeName() => ApexExceptions.TypeName(GetType());
-    public string getStackTraceString() => ApexExceptions.StackTrace(ClrSource ?? this);
+    public virtual string getStackTraceString() => ApexExceptions.StackTrace(ClrSource ?? this);
     public int getLineNumber() => ApexExceptions.LineNumber(ClrSource ?? this);
 }
 
@@ -62,10 +62,11 @@ public static class ApexExceptions
         var message = error.Message;
         Exception result = error switch
         {
+            Clr.ArgumentOutOfRangeException { ParamName: "index", ActualValue: int at } => new ListException("List index out of bounds: " + at),
             Clr.IndexOutOfRangeException or Clr.ArgumentOutOfRangeException => new ListException(message),
             Clr.DivideByZeroException => new MathException("Divide by 0"),
             Clr.OverflowException => new MathException(message),
-            Clr.InvalidCastException => new TypeException(ApexText.CastMessage(global::System.Text.RegularExpressions.Regex.Replace(message, @"Apex\.System\.Apex(Integer|Long|Decimal|Double|Boolean)\b", "$1"))),
+            Clr.InvalidCastException => new TypeException(ApexText.CastMessage(global::System.Text.RegularExpressions.Regex.Replace(message, @"Apex\.System\.Apex(Integer|Long|Decimal|Double|Boolean)\b", "$1"), error)),
             Clr.InvalidOperationException when message == "Nullable object must have a value." => new NullPointerException(NullMessage),
             Clr.NullReferenceException => new NullPointerException(NullMessage),
             _ => new Exception(message)

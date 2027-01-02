@@ -89,7 +89,7 @@ internal static class NullablePrimitiveSupport
     {
         code = Unwrap(code);
         if (code.Contains("new CustomIterator<")) code = code.Replace("(source.hasNext, source.next)", "(() => source.hasNext(), source.next)");
-        code = ExtendCasts(code);
+        code = WrapDivisors(WrapUnboxedOperands(ExtendCasts(code)));
         code = FixComparisons(code);
         code = CoerceConditions(code);
         code = RewriteCasts(code);
@@ -144,6 +144,70 @@ internal static class NullablePrimitiveSupport
                 edits.Add((end, 0, ")"));
             }
 
+            return edits;
+        });
+    }
+
+    // Casts read from a map stay nullable CLR values; arithmetic and math calls need the wrapper operators.
+    private static string WrapUnboxedOperands(string code)
+    {
+        if (!code.Contains("ApexUnbox.To", StringComparison.Ordinal)) return code;
+        return Edit(code, masked =>
+        {
+            var edits = new List<(int, int, string)>();
+            foreach (Match m in Regex.Matches(masked, @"(?<![\w.])ApexUnbox(?=\.To(?:Decimal|Int)\()"))
+            {
+                var open = masked.IndexOf('(', m.Index);
+                var close = SourceScanner.FindClose(masked, open);
+                if (close < 0) continue;
+                var end = OperandEnd(masked, m.Index);
+                if (end <= close) continue;
+                var b = SourceScanner.PrevNonSpace(masked, m.Index - 1);
+                if (b >= 0 && masked[b] == '(' && end == close + 1)
+                {
+                    var wrap = SourceScanner.NextNonSpace(masked, end);
+                    if (wrap < masked.Length && masked[wrap] == ')' && OperandEnd(masked, b) > wrap + 1) { end = OperandEnd(masked, b); b = SourceScanner.PrevNonSpace(masked, b - 1); }
+                }
+                var a = SourceScanner.NextNonSpace(masked, end);
+                if (b < 1 || a >= masked.Length - 1) continue;
+                var c = masked[b]; var d = masked[a];
+                var left = c is '*' or '/' or '+' or '-' && masked[b - 1] != c;
+                var right = d is '*' or '/' or '+' or '-' && masked[a + 1] != d && masked[a + 1] != '=';
+                var math = false;
+                if (c is '(' or ',' && d is ')' or ',' && end == close + 1)
+                {
+                    var depth = 0; var i = b;
+                    for (; i >= 0; i--)
+                    {
+                        if (masked[i] == ')') depth++;
+                        else if (masked[i] == '(' && depth-- == 0) break;
+                        else if (masked[i] is ';' or '{' or '}') { i = -1; break; }
+                    }
+                    math = i > 0 && Regex.IsMatch(masked.Substring(Math.Max(0, i - 40), Math.Min(40, i)), @"\bMath\.\w+\s*$");
+                }
+                if (left || right || math) edits.Add((m.Index, m.Length, "ApexUnboxValue"));
+            }
+            return edits;
+        });
+    }
+
+    // Decimal.divide accepts the Double results of Math functions.
+    private static string WrapDivisors(string code)
+    {
+        if (!code.Contains(".divide(", StringComparison.Ordinal)) return code;
+        return Edit(code, masked =>
+        {
+            var edits = new List<(int, int, string)>();
+            foreach (Match m in Regex.Matches(masked, @"\.divide\(\s*(?=(?:Apex)?Math\.(?:cos|cosh|sin|sinh|tan|tanh|acos|asin|atan|atan2|exp|log|log10|sqrt|cbrt|pow|ceil|floor|rint|random)\()"))
+            {
+                var open = m.Index + 7;
+                var close = SourceScanner.FindClose(masked, open);
+                if (close < 0) continue;
+                var args = Split(masked, open + 1, close);
+                if (args.Count < 2) continue;
+                edits.Add((args[0].Item1, 0, "ApexBoxing.ToDecimal("));
+                edits.Add((args[0].Item2, 0, ")"));
+            }
             return edits;
         });
     }
@@ -238,7 +302,7 @@ internal static class NullablePrimitiveSupport
             var end = OperandEnd(masked, start);
             if (end <= start) continue;
             var operand = code.Substring(start, end - start);
-            var call = "ApexBoxing.To" + Names[m.Groups[1].Value] + "(" + operand + ")";
+            var call = operand == "null" ? "ApexBoxing.Null" + Names[m.Groups[1].Value] + "()" : "ApexBoxing.To" + Names[m.Groups[1].Value] + "(" + operand + ")";
             code = code.Substring(0, m.Index) + call + code.Substring(end);
             masked = masked.Substring(0, m.Index) + SourceScanner.Mask(call, true) + masked.Substring(end);
         }
@@ -286,7 +350,7 @@ internal static class NullablePrimitiveSupport
             if (c == '?' && i + 1 < s.Length && s[i + 1] == '.') { i++; continue; }
             if (c == '<' && i > start)
             {
-                var g = Regex.Match(s.Substring(i, Math.Min(200, s.Length - i)), @"^<[\w\.<>,\?\[\] ]+>(?=\()");
+                var g = Regex.Match(s.Substring(i, Math.Min(200, s.Length - i)), @"^<[\w\.<>,\?\[\]: ]+>(?=\()");
                 if (g.Success) { i += g.Length; continue; }
                 break;
             }
@@ -323,7 +387,7 @@ internal static class NullablePrimitiveSupport
 
         // The same name often has another type in this file; boxing there would not compile.
         var typed = new HashSet<string>();
-        foreach (Match m in Regex.Matches(masked, @"(?<![\w@])([A-Za-z_][\w\.]*(?:<[\w\.<>,\? ]+>)?\??)\s+(@?[A-Za-z_]\w*)\s*(?=[=;,)]|\bin\b)"))
+        foreach (Match m in Regex.Matches(masked, @"(?<![\w@])([A-Za-z_][\w\.]*(?:<[\w\.<>,\? ]+>)?\??)\s+(@?[A-Za-z_]\w*)\s*(?=[=;,)]|\{\s*(?:private\s+)?[gs]et|\bin\b)"))
         {
             var type = m.Groups[1].Value;
             if (type is "object" or "return" or "else" or "in" or "is" or "as" or "new" or "case" || Modifiers.Contains(type)) continue;
@@ -392,6 +456,9 @@ internal static class NullablePrimitiveSupport
                 if (!names.Contains(name)) continue;
                 var before = WordBefore(masked, m.Index);
                 if (before != null && before is not ("new" or "return" or "else")) continue;
+                var prev = SourceScanner.PrevNonSpace(masked, m.Index - 1);
+                if (prev > 0 && masked[prev] == '>' && masked[prev - 1] != '=') continue;
+                if (prev > 0 && masked[prev] == '.' && WordBefore(masked, prev) is "Math" or "ApexMath") continue;
                 var open = m.Index + m.Length - 1;
                 var close = SourceScanner.FindClose(masked, open);
                 if (close < 0) continue;
@@ -433,6 +500,7 @@ internal static class NullablePrimitiveSupport
         code = Wrap(code, spans, "ApexBoxing.Switch(");
         masked = SourceScanner.Mask(code, true);
         spans.Clear();
+        var conditional = new List<(int, int)>();
         foreach (Match m in Regex.Matches(masked, @"\.(writeNumber|writeNumberField)\s*\("))
         {
             var open = m.Index + m.Length - 1;
@@ -442,12 +510,30 @@ internal static class NullablePrimitiveSupport
             if (args.Count == (m.Groups[1].Value == "writeNumber" ? 1 : 2)) spans.Add(args[^1]);
         }
 
+        foreach (Match m in Regex.Matches(masked, @"(?<![\w\.])(?:System\.)?Math\.(?:min|max|mod)\s*\("))
+        {
+            var open = m.Index + m.Length - 1;
+            var close = SourceScanner.FindClose(masked, open);
+            if (close < 0) continue;
+            foreach (var (a, b) in Split(masked, open + 1, close))
+            {
+                var arg = masked.Substring(a, b - a);
+                if (Regex.IsMatch(arg, @"(?<!\?)\?(?![?.\[])") && !Regex.IsMatch(arg, @"[?:]\s*null\b|\bis\b|=>"))
+                    conditional.Add((a, b));
+            }
+        }
+
+        code = Wrap(code, conditional, "ApexMath.Arg(");
+        masked = SourceScanner.Mask(code, true);
         foreach (Match m in Regex.Matches(masked, @"((?:@?\w+\.)*)(@?\w+)\s+is\s+" + Prim + @"\b"))
         {
             var start = m.Index;
             if (start > 0 && masked[start - 1] is '.' or ')' or ']') continue;
             spans.Add((start, start + m.Groups[1].Length + m.Groups[2].Length));
         }
+
+        foreach (Match m in Regex.Matches(masked, @"(?<![\w.\)])((?:@?\w+\.)+get\([^()]*\))\s*is\s+" + Prim + @"\b(?!\s*[\[?])"))
+            spans.Add((m.Index, m.Index + m.Groups[1].Length));
 
         code = Wrap(code, spans, "ApexBoxing.Plain(");
         return Edit(code, s => Regex.Matches(s, @"(?<![\w\.])(?:System\.)?Math(?=\.\w+\s*\()")
@@ -470,6 +556,16 @@ internal static class NullablePrimitiveSupport
         return sb.ToString();
     }
 
+    // An override of a user-declared hasNext keeps the boxed return type of its base method.
+    private static bool UserHasNext(string masked, int at)
+    {
+        var decl = Regex.Matches(masked.Substring(0, at), @"\bclass\s+@?\w+\s*:\s*([^{]+)").LastOrDefault();
+        if (decl == null) return false;
+        var first = decl.Groups[1].Value.Split(',')[0].Trim();
+        if (first.Contains('<') || first.Contains('.')) return false;
+        return Regex.IsMatch(masked, @"\bclass\s+" + Regex.Escape(first) + @"\b[^{]*\{") && Regex.IsMatch(masked, @"\b(?:virtual|abstract)\s+bool\??\s+hasNext\s*\(");
+    }
+
     private static string MapTypes(string code, Context context)
     {
         var masked = SourceScanner.Mask(code, true);
@@ -482,7 +578,12 @@ internal static class NullablePrimitiveSupport
             if (next < masked.Length && masked[next] == '.') continue;
             var before = WordBefore(masked, m.Index);
             // Iterator<T>.hasNext is a virtual runtime method and keeps its plain return type.
-            if (m.Groups[1].Value == "bool" && before == "override" && Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(40, masked.Length - m.Index - m.Length)), @"^\s+hasNext\s*\(")) continue;
+            if (m.Groups[1].Value == "bool" && before == "override" && !UserHasNext(masked, m.Index) && Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(40, masked.Length - m.Index - m.Length)), @"^\s+hasNext\s*\(")) continue;
+            if (m.Groups[1].Value == "bool" && AsyncCompatSupport.IteratorInterfaces is { Count: > 0 } iterIfaces && Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(40, masked.Length - m.Index - m.Length)), @"^\s+hasNext\s*\(\s*\)\s*;"))
+            {
+                var decl = Regex.Matches(masked.Substring(0, m.Index), @"\binterface\s+(\w+)").LastOrDefault();
+                if (decl != null && iterIfaces.ContainsKey(decl.Groups[1].Value)) continue;
+            }
             if (before is "is" or "as" or "case" or "const") continue;
             var b = SourceScanner.PrevNonSpace(masked, m.Index - 1);
             if (b >= 5 && masked.Substring(b - 5, 6) == "typeof" && !m.Groups[2].Success) continue;

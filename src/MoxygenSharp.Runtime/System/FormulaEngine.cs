@@ -48,6 +48,8 @@ public static partial class FormulaRuntime
             return null;
         }
 
+        if (record.MissingParent) return null;
+
         if (RollupRuntime.IsRollup(record.ApiName, fieldName))
         {
             return RollupRuntime.Read(record, fieldName);
@@ -733,7 +735,7 @@ public static partial class FormulaRuntime
         var globalDescribe = FieldDescribe(record.ApiName, globalField);
         var globalRaw = globalDescribe?.isCalculated() == true
             ? FormulaRuntime.Read(record, globalDescribe.getName())
-            : record.GetStoredField(globalDescribe?.getName() ?? globalField) ?? record.get(globalField);
+            : record.GetStoredField(globalDescribe?.getName() ?? globalField) ?? record.Peek(globalField);
         nested[globalField] = ContextValue(globalRaw, globalDescribe?.getType() ?? DisplayType.STRING);
     }
 
@@ -1835,7 +1837,7 @@ public static partial class FormulaRuntime
         var describe = FieldDescribe(settingName, fieldName);
         var raw = describe?.isCalculated() == true
             ? FormulaRuntime.Read(record, describe.getName())
-            : record.GetStoredField(describe?.getName() ?? fieldName) ?? record.get(fieldName);
+            : record.GetStoredField(describe?.getName() ?? fieldName) ?? record.Peek(fieldName);
         nested[fieldName] = ContextValue(raw, describe?.getType() ?? DisplayType.STRING);
     }
 
@@ -1884,7 +1886,7 @@ public static partial class FormulaRuntime
         foreach (var row in rows)
         {
             var owner = SetupOwnerText(row);
-            var name = Convert.ToString(row.GetStoredField("Name") ?? row.get("Name"), CultureInfo.InvariantCulture);
+            var name = Convert.ToString(row.GetStoredField("Name") ?? row.Peek("Name"), CultureInfo.InvariantCulture);
             if (MatchesSetupOwner(owner, userId) || MatchesSetupOwner(name, userId))
             {
                 userRow = row;
@@ -1893,7 +1895,7 @@ public static partial class FormulaRuntime
             {
                 profileRow = row;
             }
-            else if (MatchesSetupOwner(owner, organizationId) || MatchesSetupOwner(name, organizationId) || string.Equals(name, "Org", StringComparison.OrdinalIgnoreCase))
+            else if (MatchesSetupOwner(owner, organizationId) || MatchesSetupOwner(name, organizationId) || string.Equals(name, "Org", StringComparison.OrdinalIgnoreCase) || (string.IsNullOrWhiteSpace(owner) && !CustomSettingRuntime.LooksLikeId(name)))
             {
                 organizationRow = row;
             }
@@ -1941,7 +1943,7 @@ public static partial class FormulaRuntime
             return null;
         }
 
-        var owner = row.GetStoredField("SetupOwnerId") ?? row.get("SetupOwnerId");
+        var owner = row.GetStoredField("SetupOwnerId") ?? row.Peek("SetupOwnerId");
         return IdText(owner);
     }
 
@@ -2211,7 +2213,7 @@ public static partial class FormulaRuntime
 
     private static string CanonicalTypeName(string identifier)
     {
-        if (string.IsNullOrWhiteSpace(identifier) || !SchemaCatalog.Contains(identifier))
+        if (string.IsNullOrWhiteSpace(identifier) || !SchemaCatalog.IsRegistered(identifier))
         {
             return null;
         }
@@ -2230,7 +2232,7 @@ public static partial class FormulaRuntime
         }
 
         var lookupField = LookupFieldName(record.ApiName, relationshipName);
-        var raw = record.GetStoredField(lookupField) ?? record.get(lookupField);
+        var raw = record.GetStoredField(lookupField) ?? record.Peek(lookupField);
         ID relatedId = raw as ID;
         if (relatedId == null && raw is string text && text.Length is 15 or 18)
         {
@@ -2588,6 +2590,9 @@ internal static class SformulaHost
         // ISNEW, ISCHANGED, PRIORVALUE and REGEX, which sformula lacks.
         const string anchor = "function traverseAndCreateFormula(";
         var bundle = ReadBundle().Replace(anchor, "moxygenSformulaInternals = { parse: _formula.parseFormula, types: _builtin.types, context: _builtin.context };\n" + anchor);
+        // ISBLANK and ISNULL see the stored value even when blanks count as zero.
+        bundle = bundle.Replace("var argument = traverseExpression(arg, typeDict, blankAsZero);",
+            "var argument = traverseExpression(arg, typeDict, callee.name === 'ISBLANK' || callee.name === 'ISNULL' ? false : blankAsZero);");
         created.Execute("var moxygenSformulaInternals = null;");
         created.Execute(bundle);
         created.Execute(ValidationAdapter);

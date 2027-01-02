@@ -159,7 +159,7 @@ public partial class DescribeFieldResult
     private bool IsLongText => Metadata != null && (Metadata.Is("LongTextArea") || Metadata.Is("Html"));
     private bool IsId => string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
 
-    public string getLabel() => Metadata?.Label ?? field.Name;
+    public string getLabel() => Metadata?.Label ?? (field.Name == "Name" && objectType?.ToString() is "Contact" or "Lead" or "User" ? "Full Name" : field.Name);
     public string getLocalName() => field.Name;
     public SObjectField getSObjectField() => objectType?.getDescribe().fields.getMap().get(field.Name) ?? new SObjectField(this);
 
@@ -174,10 +174,13 @@ public partial class DescribeFieldResult
         return field.Nillable && !meta.Required && !field.MasterDetail && !meta.AutoNumber && field.Type != DisplayType.BOOLEAN;
     }
 
-    internal bool SchemaCreateable => field.Createable && !isCalculated() && !isAutoNumber() && !IsId;
+    internal bool SchemaCreateable => field.Createable && !isCalculated() && !isAutoNumber() && !IsId && field.Name is not ("ReplayId" or "EventUuid");
     internal bool SchemaUpdateable => field.Updateable && SchemaCreateable;
-    public bool isCreateable() => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
-    public bool isUpdateable() => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
+    internal bool InternalCreateable => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
+    internal bool InternalUpdateable => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
+    private bool IsSystemManaged => field.Type == DisplayType.ADDRESS || field.Name is "CreatedDate" or "CreatedById" or "LastModifiedDate" or "LastModifiedById" or "SystemModstamp" or "IsDeleted" or "LastActivityDate" or "LastViewedDate" or "LastReferencedDate";
+    public bool isCreateable() => SchemaCreateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Create);
+    public bool isUpdateable() => SchemaUpdateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Edit);
     public bool isFilterable() => !IsLongText;
     public bool isSortable() => !IsLongText && !(Metadata != null && field.Type == DisplayType.MULTIPICKLIST);
     public bool isAggregatable() => !IsLongText && field.Type is not (DisplayType.BASE64 or DisplayType.ENCRYPTEDSTRING);
@@ -185,20 +188,21 @@ public partial class DescribeFieldResult
     public int getLength()
     {
         var meta = Metadata;
-        if (meta == null)
+        if (meta != null)
         {
-            return field.Type == DisplayType.STRING ? 255 : 0;
+            if (meta.Length is > 0)
+            {
+                return meta.Length.Value;
+            }
+
+            if (meta.AutoNumber) return 30;
+            if (meta.IsNameField) return 80;
+            if (isCalculated() && field.Type == DisplayType.STRING) return 1300;
+            if (IsLongText) return 32768;
         }
 
-        if (meta.Length is > 0)
-        {
-            return meta.Length.Value;
-        }
+        if (field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event") return 32000;
 
-        if (meta.AutoNumber) return 30;
-        if (meta.IsNameField) return 80;
-        if (isCalculated() && field.Type == DisplayType.STRING) return 1300;
-        if (IsLongText) return 32768;
         return field.Type switch
         {
             DisplayType.STRING or DisplayType.TEXTAREA or DisplayType.PICKLIST or DisplayType.COMBOBOX or DisplayType.URL => 255,

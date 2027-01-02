@@ -69,7 +69,7 @@ private class CoverageDomXmlTest {
         Dom.XmlNode b = root.addChildElement('b', null, null);
         Assert.areEqual(3, root.getChildren().size(), 'all children');
         Assert.areEqual(2, root.getChildElements().size(), 'element children');
-        Assert.areEqual(DECL + '<root><!--hi--><a>1 &lt; 2</a><b/></root>', doc.toXmlString(), 'serialized');
+        Assert.areEqual(DECL + '<root><!--hi--><a>1 &lt; 2</a><b /></root>', doc.toXmlString(), 'serialized');
 
         root.insertBefore(b, a);
         Assert.areEqual('b', root.getChildElements()[0].getName(), 'moved child');

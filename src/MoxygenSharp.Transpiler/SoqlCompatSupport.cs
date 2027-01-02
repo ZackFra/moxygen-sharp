@@ -17,7 +17,11 @@ internal static class SoqlCompatSupport
     public static string Convert(string apex, string ns, Func<string, string> transpile)
     {
         if (apex == null) return transpile(apex);
-        if (ns == "Moxygen") return transpile(Hook(apex));
+        if (ns == "Moxygen")
+        {
+            var engine = transpile(Hook(apex));
+            return apex.Contains("class RecordOrderByHandler ") ? engine.Replace("sObjects.sort(comparator);", "global::MoxygenSharp.Moxygen.OrderBySort.Run(sObjects, comparator);") : engine;
+        }
         var prepared = Preprocess(apex);
         var code = transpile(prepared);
         if (prepared.Contains(Marker)) code = code.Replace(Marker, ":");
@@ -26,6 +30,19 @@ internal static class SoqlCompatSupport
 
     private static string Hook(string apex)
     {
+        if (apex.Contains("class Common {"))
+        {
+            apex = Regex.Replace(apex, @"return \(Map<String, Object>\) JSON\.deserializeUntyped\(\s*JSON\.serialize\(record\)\s*\);", "return JSON.RoundTripMap(record);");
+            apex = Regex.Replace(apex, @"return \(SObject\) JSON\.deserialize\(\s*JSON\.serialize\(recordMap\),\s*Type\.forName\(sObjectType\)\s*\);", "return JSON.RoundTripRecord(recordMap, sObjectType);");
+        }
+        else if (apex.Contains("class FieldSelectHandler "))
+            apex = Regex.Replace(apex, @"Map<String, Object> objMap = Common\.mapFromRecord\(queriedRecord\);.*?recordFromMap\(objMap, SObjectName\);", "queriedRecord = JSON.RoundTripPut(queriedRecord, fieldName, fieldValue, sObjectName);", RegexOptions.Singleline);
+        else if (apex.Contains("class MockRecordQueryHandler "))
+            apex = apex.Replace("return queriedrecord;", "return JSON.ReleaseRoundTrip(queriedRecord);");
+        if (apex.Contains("class LikeHandler"))
+            apex = apex.Replace("if (sObjectFieldValue == null) {", "if (fieldValue == null && SoqlCompat.Active) { return sObjectFieldValue == null; }\n        if (sObjectFieldValue == null) {");
+        if (apex.Contains("class ParentSubQuerySelectHandler"))
+            apex = apex.Replace("Map<Id, sObject> mockRecords = DataStore.getAllBySot(", "DataCompatRuntime.LoadParent(parentRecord.Id);\n            Map<Id, sObject> mockRecords = DataStore.getAllBySot(");
         if (apex.Contains("class WhereLogicParentFieldStrategy"))
         {
             apex = apex.Replace("SObject parentRecord = record;",
@@ -72,7 +89,8 @@ internal static class SoqlCompatSupport
             var query = apex.Substring(open, close - open + 1);
             var inner = masked.Substring(open, close - open + 1);
             // The upstream splitter reads every colon as a bind.
-            query = SourceScanner.Apply(query, TimeConst.Matches(inner).Select(m => (m.Index, m.Length, m.Value.Replace(":", Marker))).ToList());
+            query = SourceScanner.Apply(query, TimeConst.Matches(inner).Select(m => (m.Index, m.Length, m.Value.Replace(":", Marker)))
+                .Concat(Regex.Matches(inner, @"(?i)(?<=\b(?:in|like|includes|excludes|limit|offset)):(?=\s*[A-Za-z_])").Select(m => (m.Index, 0, " "))).ToList());
             sb.Append(query);
             i = close + 1;
             if (!start.Groups[1].Value.Equals("find", StringComparison.OrdinalIgnoreCase)) continue;

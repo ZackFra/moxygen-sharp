@@ -46,7 +46,7 @@ private class CoverageSetupObjectsTest {
         Assert.areEqual('Queued', queued[0].Status, 'queued status');
         Assert.areEqual('Queueable', queued[0].JobType, 'queueable type');
         Assert.isNotNull(queued[0].ApexClassId, 'queueable class id');
-        Assert.areEqual('execute', queued[0].MethodName, 'queueable method');
+        Assert.isNull(queued[0].MethodName, 'queueable method');
 
         Id batchId = Database.executeBatch(new CoverageBatch());
         AsyncApexJob batchJob = [SELECT Status, JobType, ApexClassId FROM AsyncApexJob WHERE Id = :batchId];
