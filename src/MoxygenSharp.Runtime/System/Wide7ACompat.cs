@@ -40,6 +40,7 @@ public static partial class SecurityRuntime
 
     private static void ReadWide7Access(Definition d, XElement root)
     {
+        ReadWide9Access(d, root);
         foreach (var node in root.Elements())
         {
             if (node.Name.LocalName == "objectPermissions" && Flag(node, "viewAllFields") && Text(node, "object") is { } target) d.ViewAllFields.Add(ProjectNamespace.Local(target));
@@ -49,7 +50,9 @@ public static partial class SecurityRuntime
 
     private static void AddWide7Access(Grant grant, SObject set, Definition d)
     {
+        AddEventLogAccess(grant, set, d);
         if (set.GetStoredField("PermissionsViewSetup") is true) grant.ViewSetup = true;
+        AddWide9Access(grant, set, d);
         if (d == null) return;
         grant.Standard |= d.Standard;
         grant.ViewSetup |= d.Standard || d.UserPermissions.Contains("ViewSetup") || d.UserPermissions.Contains("CustomizeApplication");
@@ -80,8 +83,9 @@ public static partial class SecurityRuntime
     {
         if (name.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
             return grant.AllMetadata || grant.MetadataTypes.Contains(name) ? Crud.All : Crud.None;
+        if (SettingAccess(grant, name) is { } setting) return setting;
         if (Same(name, "SetupAuditTrail")) return grant.ViewSetup || grant.ViewAllData ? Crud.Read : Crud.None;
-        if (!ExtraPermissioned.TryGetValue(name, out var standard)) return null;
+        if (!ExtraPermissioned.TryGetValue(name, out var standard)) return Wide9Access(grant, name);
         if (Same(name, "TimeSlot") && grant.Objects.TryGetValue("OperatingHours", out var hours)) return hours;
         var crud = grant.Standard ? standard : Crud.None;
         return grant.ViewAllData ? crud | Crud.Read | Crud.ViewAll : crud;

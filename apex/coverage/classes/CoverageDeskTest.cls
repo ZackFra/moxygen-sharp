@@ -194,7 +194,7 @@ private class CoverageDeskTest {
         Assert.areEqual('On', CoverageDesk.metadataFlag(), 'custom metadata');
         Assert.areEqual('00042', '42'.leftPad(5, '0'), 'left pad');
         Assert.areEqual('&lt;x&gt;', '<x>'.escapeHtml4(), 'html escape');
-        Assert.areEqual('/apex/local', ApexPages.currentPage().getUrl(), 'current page');
+        Assert.areEqual(null, ApexPages.currentPage().getUrl(), 'current page');
         Assert.isTrue(Limits.getLimitAsyncCalls() > 0, 'async limit');
         Assert.areEqual('moxygen-sharp.local', Url.getOrgDomainUrl().getHost(), 'org domain');
     }
@@ -294,7 +294,7 @@ private class CoverageDeskTest {
         attach.setBody(Blob.valueOf('hi'));
         Assert.areEqual('a.txt', attach.getFileName(), 'email attachment');
         Continuation chain = new Continuation(40);
-        Assert.areEqual('callout-1', chain.addHttpRequest(new HttpRequest()), 'continuation');
+        Assert.areEqual('Continuation-1', chain.addHttpRequest(new HttpRequest()), 'continuation');
         CoverageStub stub = (CoverageStub) Test.createStub(CoverageStub.class, new CoverageStubProvider());
         Assert.areEqual('pong desk', stub.ping('desk'), 'stub reply');
     }

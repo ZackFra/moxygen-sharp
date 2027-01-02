@@ -31,7 +31,7 @@ internal static class Wide5ACompat
         // System.Label.get(namespace, name[, language]) and Label.translationExists(...).
         if (apex.Contains("label", StringComparison.OrdinalIgnoreCase))
             foreach (Match x in Regex.Matches(M(), @"(?<![\w.])(?:System\s*\.\s*)?Label\s*\.\s*(get|translationExists)\s*(?=\()", I))
-                edits.Add((x.Index, x.Length, "Wide5ALabels." + (x.Groups[1].Value.Equals("get", StringComparison.OrdinalIgnoreCase) ? "get" : "translationExists")));
+                if (!Wide9CCompat.IsUserLabel(M(), x)) edits.Add((x.Index, x.Length, "Wide5ALabels." + (x.Groups[1].Value.Equals("get", StringComparison.OrdinalIgnoreCase) ? "get" : "translationExists")));
 
         // Whitespace between a method name and its arguments.
         if (Regex.IsMatch(apex, @"\w[ \t]+\("))

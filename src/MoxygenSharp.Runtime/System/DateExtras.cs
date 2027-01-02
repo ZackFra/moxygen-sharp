@@ -2,6 +2,7 @@ namespace Apex.System;
 
 public sealed partial class Date
 {
+    internal string JavaText() => value.ToString("ddd MMM dd '00:00:00 GMT' ", global::System.Globalization.CultureInfo.InvariantCulture) + RealYear;
     public Date addDays(int? n) => addDays(ApexBoxing.V(n));
     public Date addMonths(int? n) => addMonths(ApexBoxing.V(n));
     public Date addYears(int? n) => addYears(ApexBoxing.V(n));

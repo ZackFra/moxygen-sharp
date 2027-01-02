@@ -159,7 +159,7 @@ public static partial class RecipesCompat
         SeedPublicGroups(soql);
         SeedLibraryRights(soql);
         SeedNotificationTypes(soql);
-        if (Apps.Count == 0 || soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
+        if (soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;
         foreach (var (name, label) in Apps.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
         {
@@ -167,6 +167,7 @@ public static partial class RecipesCompat
             Put("AppMenuItem", Prefix("AppMenuItem"), n, ("Name", name), ("Label", label), ("ApplicationId", ID.valueOf("02u" + n.ToString("000000000000"))),
                 ("Type", "TabSet"), ("SortOrder", n), ("IsVisible", true), ("IsAccessible", true));
         }
+        SeedStandardApps(n);
     }
 
     private static string FileType(string ext) => ext?.ToLowerInvariant() switch

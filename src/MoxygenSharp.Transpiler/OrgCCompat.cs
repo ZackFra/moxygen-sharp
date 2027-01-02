@@ -75,7 +75,7 @@ internal static class OrgCCompat
                     case "ToString":
                         var receiver = model.GetTypeInfo(access.Expression).Type;
                         if (receiver == null || call.Ancestors().Any(a => a is AttributeSyntax)) break;
-                        if (receiver.SpecialType is SpecialType.System_Double or SpecialType.System_Decimal ||
+                        if (receiver.SpecialType is SpecialType.System_Double or SpecialType.System_Decimal or SpecialType.System_Boolean ||
                             receiver.ContainingNamespace?.ToDisplayString() == "Apex.System" && receiver.Name is "ApexDouble" or "ApexDecimal")
                             Wrap(call, access.Expression, "ApexText.ValueOf");
                         break;

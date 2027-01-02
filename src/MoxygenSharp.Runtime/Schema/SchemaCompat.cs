@@ -13,7 +13,7 @@ public partial class Schema
         var results = new List<DescribeSObjectResult>();
         foreach (var name in sObjectTypes)
         {
-            if (!SchemaCatalog.Contains(name)) throw new InvalidParameterValueException("Invalid sobject provided. The Schema class methods do not support object " + name + ".");
+            if (!SchemaCatalog.Contains(name) || Wide7BCompat.IsPhantom(name)) throw new InvalidParameterValueException("Invalid sobject provided. The Schema class methods do not support object " + name + ".");
             results.add(SchemaCatalog.GetType(name).getDescribe());
         }
 

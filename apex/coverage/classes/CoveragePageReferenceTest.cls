@@ -3,7 +3,7 @@ private class CoveragePageReferenceTest {
     @IsTest
     static void parsesAndRebuildsQueryParameters() {
         PageReference ref1 = new PageReference('/apex/Home?Id=123&q=hello%20world+again&my%20key=a%26b#top');
-        Assert.areEqual('/apex/Home?Id=123&q=hello%20world+again&my%20key=a%26b#top', ref1.getUrl(), 'unchanged url');
+        Assert.areEqual('/apex/Home?Id=123&my+key=a%26b&q=hello+world+again#top', ref1.getUrl(), 'normalized url');
         Map<String, String> params = ref1.getParameters();
         Assert.areEqual('123', params.get('id'), 'case-insensitive key');
         Assert.isTrue(params.containsKey('ID'), 'case-insensitive containsKey');
@@ -14,7 +14,7 @@ private class CoveragePageReferenceTest {
         params.put('extra', 'x y');
         params.remove('q');
         String url = ref1.getUrl();
-        Assert.isTrue(url.contains('extra=x%20y'), 'added parameter in url');
+        Assert.isTrue(url.contains('extra=x+y'), 'added parameter in url');
         Assert.isFalse(url.contains('q='), 'removed parameter gone');
         Assert.isTrue(url.endsWith('#top'), 'anchor kept');
         Assert.areEqual('a&b', new PageReference(url).getParameters().get('my key'), 'round trip');
@@ -112,18 +112,18 @@ private class CoveragePageReferenceTest {
         controller.addFields(new List<String>{ 'Industry' });
         Assert.areEqual('Energy', partial.Industry, 'addFields loads field');
 
-        Assert.areEqual('/' + account.Id + '/e', controller.edit().getUrl(), 'edit url');
+        Assert.areEqual('/' + String.valueOf(account.Id).left(15) + '/e?retURL=%2F' + String.valueOf(account.Id).left(15), controller.edit().getUrl(), 'edit url');
         partial.Name = 'Changed';
         controller.reset();
         Assert.areEqual('Controller Triggered', partial.Name, 'reset restores');
         Assert.areEqual('Energy', partial.Industry, 'reset keeps added field');
 
         partial.Name = 'Saved';
-        Assert.areEqual('/' + account.Id, controller.save().getUrl(), 'save url');
+        Assert.areEqual('/' + String.valueOf(account.Id).left(15), controller.save().getUrl(), 'save url');
         Account saved = [SELECT Name FROM Account WHERE Id = :account.Id];
         Assert.areEqual('Saved', saved.Name, 'saved value');
 
-        Assert.areEqual('/001/o', controller.delete().getUrl(), 'delete url');
+        Assert.areEqual('/setup/own/deleteredirect.jsp?delID=' + String.valueOf(account.Id).left(15) + '&retURL=%2F001%2Fo', controller.delete().getUrl(), 'delete url');
         Assert.areEqual(0, [SELECT Id FROM Account WHERE Id = :account.Id].size(), 'deleted');
     }
 

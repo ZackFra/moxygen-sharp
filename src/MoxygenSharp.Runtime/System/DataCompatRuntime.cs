@@ -74,7 +74,7 @@ public static partial class DataCompatRuntime
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null);
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || record.ApiName == "Contact" && record.GetStoredField("ReportsToId") != null || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null);
 
     internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? DuplicateRuleRuntime.CheckSetData(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting) ?? RecipesCompat.CheckFile(record, inserting);
 
@@ -218,6 +218,7 @@ public static partial class DataCompatRuntime
     {
         var fields = new List<string>();
         if (StandardCascade.TryGetValue(child, out var standard)) fields.AddRange(standard);
+        if (Wide9BCompat.CascadeField(child) is { } extra) fields.add(extra);
         if (!SchemaCatalog.Contains(child)) return fields;
         foreach (var token in SchemaCatalog.GetType(child).getDescribe().fields.getMap().Values)
         {

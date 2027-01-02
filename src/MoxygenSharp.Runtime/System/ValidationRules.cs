@@ -151,7 +151,7 @@ public static class ValidationRuleRuntime
                 return errors;
             }
 
-            if ((DataCompatRuntime.CheckRequired(record, inserting[index]) ?? (inserting[index] ? DuplicateRuleRuntime.CheckBatch(record, records, index) : null)) is { } missing) { errors.add(missing); return errors; }
+            if ((DataCompatRuntime.CheckRequired(record, inserting[index]) ?? (inserting[index] ? DuplicateRuleRuntime.CheckBatch(record, records, index) : Wide9BCompat.CheckReportsTo(record, records, inserting, index))) is { } missing) { errors.add(missing); return errors; }
             if ((inserting[index] || prior[index] != null) && Wide7BCompat.CheckFilters(record, prior[index]) is { } filtered) return filtered;
             if (FieldConstraints.Applies(record) && (inserting[index] ? record.Id == null : prior[index] != null))
             {

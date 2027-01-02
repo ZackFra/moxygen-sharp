@@ -115,7 +115,7 @@ private class CoverageEmailMassLimitTest {
         } catch (HandledException error) {
             thrown = true;
             Assert.areEqual(
-                'The daily limit for the org would be exceeded by this request.',
+                'The daily limit for the org would be exceeded by this request',
                 error.getMessage(),
                 'reserveMassEmailCapacity uses the documented daily-limit error'
             );

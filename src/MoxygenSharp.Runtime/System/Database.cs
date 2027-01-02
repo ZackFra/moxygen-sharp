@@ -69,7 +69,8 @@ public partial class Database
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
         try { rows = SharingRuntime.Query(LocalDatabase.QueryHandler, query, unbound, accessLevel) ?? new List<SObject>(); }
-        catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide4ECompat.Malformed(query)) { throw new QueryException(e.Message); }
+        catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide9CCompat.NotSelect(query) is { } token) { throw new QueryException("unexpected token: '" + token + "'"); }
+        catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && (Wide4ECompat.Malformed(query) || Wide9BCompat.DoubledOperator(query))) { throw new QueryException(e.Message); }
         catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
         {
             var aggregates = new QueryRows();
@@ -135,6 +136,12 @@ public partial class Database
     }
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
+    {
+        try { return InsertAll(records, allOrNone); }
+        catch (DmlException e) when (e.TagRows(records)) { throw; }
+    }
+
+    private static List<SaveResult> InsertAll(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckInsert(records, allOrNone);
@@ -266,6 +273,12 @@ public partial class Database
     }
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
+    {
+        try { return UpsertAll(records, allOrNone); }
+        catch (DmlException e) when (e.TagRows(records)) { throw; }
+    }
+
+    private static List<UpsertResult> UpsertAll(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         if (records != null)
@@ -593,8 +606,8 @@ public partial class Database
             Apex.System.System.AccessLevel.SYSTEM_MODE);
     }
 
-    public static Savepoint setSavepoint() => EventBusRuntime.Savepoint();
-    public static void rollback(Savepoint savepoint) => EventBusRuntime.Rollback(savepoint);
+    public static Savepoint setSavepoint() => Track(EventBusRuntime.Savepoint());
+    public static void rollback(Savepoint savepoint) { Unwind(savepoint, false); EventBusRuntime.Rollback(savepoint); }
 
     public partial class QueryLocator
     {
@@ -848,7 +861,7 @@ public partial class Database
     public static ID executeBatch(object batch, int? scope) => executeBatch(batch, scope ?? 200);
     public static ID executeBatch(object batch, int scope)
     {
-        batch = Wide6BCompat.Unwrap(batch);
+        batch = Wide6BCompat.Unwrap(batch) ?? throw new NullPointerException("Argument 'batchable' cannot be null");
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
         Limits.recordQueueable();
         batch = JobCopy.Of(batch);

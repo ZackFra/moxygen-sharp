@@ -97,6 +97,7 @@ internal static partial class StandardRecordDefaults
     internal static void AfterSave(SObject record, SObject stored, bool updating)
     {
         SideEffects(record, stored, updating);
+        QuoteSaved(record, stored, updating);
         if (stored.ApiName == "OpportunityLineItem")
         {
             Line(stored);

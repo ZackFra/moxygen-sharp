@@ -49,7 +49,7 @@ public static partial class EventBus
         public string lastError { get; internal set; }
 
         public static TriggerContext currentContext() =>
-            EventBusRuntime.Current ?? throw new IllegalArgumentException("EventBus.TriggerContext is only available in a platform event trigger.");
+            EventBusRuntime.Current ?? EventBusRuntime.Idle();
 
         public string getResumeCheckpoint() => Checkpoint < 0 ? null : EventBusRuntime.ReplayId(Batch[Checkpoint]);
 

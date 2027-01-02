@@ -25,24 +25,11 @@ public class Version
 
     public int compareTo(Version other)
     {
-        if (other == null)
-        {
-            return 1;
-        }
+        Wide9MCompat.Arg(other, 1);
+        if (majorValue != other.majorValue) return majorValue - other.majorValue;
+        if (minorValue != other.minorValue) return minorValue - other.minorValue;
+        return patchValue is { } a && other.patchValue is { } b ? a - b : 0;
 
-        var majorCompare = majorValue.CompareTo(other.majorValue);
-        if (majorCompare != 0)
-        {
-            return majorCompare;
-        }
-
-        var minorCompare = minorValue.CompareTo(other.minorValue);
-        if (minorCompare != 0)
-        {
-            return minorCompare;
-        }
-
-        return (patchValue ?? 0).CompareTo(other.patchValue ?? 0);
     }
 
     public override string ToString() =>

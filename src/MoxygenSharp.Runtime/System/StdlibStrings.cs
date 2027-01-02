@@ -54,7 +54,14 @@ public static partial class String
     public static string join(Set<ApexBoolean> values, string separator) => join<ApexBoolean>(values, separator);
     public static string format(string pattern, List<ApexBoolean> args) => format<ApexBoolean>(pattern, args);
     public static string join<T>(IEnumerable<T> values, string separator) =>
-        string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => v == null ? "" : Convert.ToString(ApexBoxing.Unbox(v), CultureInfo.InvariantCulture)));
+        string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => JoinText(v)));
+    private static string JoinText(object v) => v is Date day ? day.JavaText() : ApexBoxing.Unbox(v) switch
+    {
+        null => "",
+        bool b => b ? "true" : "false",
+        double d => DoubleFormat.Text(d),
+        var o => Convert.ToString(o, CultureInfo.InvariantCulture)
+    };
     public static string valueOfGmt(object value) => value is Datetime dt ? dt.GmtText() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
     public static string format<T>(string pattern, List<T> args) => format(pattern, args == null ? null : new List<object>(args.Cast<object>().Select(ApexBoxing.Unbox)));
 }
@@ -328,15 +335,9 @@ public static class ApexStdlib
 
 public static partial class ApexAssert
 {
-    public static void areEqual(object expected, object actual) => areEqual(expected, actual, null);
-    public static void areEqual(object expected, object actual, string message)
-    {
-        if (!ApexStdlib.Eq(expected, actual)) throw AssertException.Mismatch(message, expected, actual);
-    }
+    public static void areEqual(object expected, object actual) => Wide9MCompat.Equal(expected, actual, null);
+    public static void areEqual(object expected, object actual, string message) => Wide9MCompat.Equal(expected, actual, Wide9MCompat.Arg(message, 3));
+    public static void areNotEqual(object expected, object actual) => Wide9MCompat.NotEqual(expected, actual, null);
+    public static void areNotEqual(object expected, object actual, string message) => Wide9MCompat.NotEqual(expected, actual, Wide9MCompat.Arg(message, 3));
 
-    public static void areNotEqual(object expected, object actual) => areNotEqual(expected, actual, null);
-    public static void areNotEqual(object expected, object actual, string message)
-    {
-        if (ApexStdlib.Eq(expected, actual)) throw new AssertException(message ?? "Expected values to differ");
-    }
 }

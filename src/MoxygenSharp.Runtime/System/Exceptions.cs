@@ -158,23 +158,9 @@ public class AssertException : Exception
     public AssertException(global::System.Exception inner) : base(inner) { }
     public AssertException(string message, global::System.Exception inner) : base(message, inner) { }
 
-    // Keeps the compared values for test reports when a custom message hides them.
-    internal static AssertException Mismatch(string message, object expected, object actual)
-    {
-        var error = new AssertException(message ?? $"Expected {expected} but was {actual}");
-        if (message != null) error.Data["detail"] = $"Expected {Show(expected)} but was {Show(actual)}";
-        return error;
-    }
+    internal static AssertException Mismatch(string message, object expected, object actual) =>
+        Wide9MCompat.Prefixed($"Expected: {Wide9MCompat.Text(expected)}, Actual: {Wide9MCompat.Text(actual)}", message);
 
-    private static string Show(object value)
-    {
-        try
-        {
-            var text = ApexText.ValueOf(value) ?? "null";
-            return text.Length > 300 ? text[..300] + "..." : text;
-        }
-        catch (global::System.Exception) { return value?.GetType().Name ?? "null"; }
-    }
 }
 
 public class InvalidParameterValueException : Exception

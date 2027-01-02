@@ -34,7 +34,7 @@ public static partial class Limits
     public static int getRecordTypesDescribes() => 0;
     public static int getLimitRecordTypesDescribes() => 100;
     public static int getFindSimilarCalls() => 0;
-    public static int getLimitFindSimilarCalls() => 10;
+    public static int getLimitFindSimilarCalls() => 20;
 
     internal static bool HasPendingWork => pendingWork;
     internal static void MarkPendingWork() => pendingWork = true;
@@ -124,7 +124,7 @@ public static partial class Limits
         (cursors, cursorRows, paginationCursors, paginationRows, cursorFetches) = (s[15], s[16], s[17], s[18], s[19]);
     }
 
-    internal static void ForgetTest() { beforeTest = null; testPhase = 0; }
+    internal static void ForgetTest() { beforeTest = null; testPhase = 0; Database.ForgetSavepoints(); }
 
     internal static void StartTest()
     {
@@ -188,6 +188,7 @@ public partial class Database
             // Malformed dynamic SOQL fails where the locator is created.
             catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && BareWhere(Query)) { throw new QueryException(e.Message); }
             catch (global::System.Exception) { evaluated = null; }
+            if (evaluated != null && Query != null) SObject.TrackSelected(Query, evaluated);
             return this;
         }
 

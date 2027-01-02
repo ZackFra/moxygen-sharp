@@ -75,7 +75,7 @@ public static partial class RelationshipAccess
         var first = records[0]?.ApiName;
         if (records.Any(r => r == null) || records.All(r => SoqlCompat.Same(r.ApiName, first))) return null;
         var results = new List<Database.SaveResult>();
-        var savepoint = allOrNone ? Database.setSavepoint() : null;
+        var savepoint = allOrNone ? EventBusRuntime.Savepoint() : null;
         try
         {
             for (var start = 0; start < records.Count;)
@@ -88,7 +88,7 @@ public static partial class RelationshipAccess
                 results.AddRange(Database.InsertChunk(chunk, allOrNone));
             }
         }
-        catch when (savepoint != null) { Database.rollback(savepoint); throw; }
+        catch when (savepoint != null) { EventBusRuntime.Rollback(savepoint); throw; }
         return results;
     }
 

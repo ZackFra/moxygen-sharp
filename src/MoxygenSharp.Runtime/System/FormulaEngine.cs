@@ -17,6 +17,7 @@ internal sealed class FormulaDefinition
     public DisplayType ResultType { get; init; }
     public bool TreatBlanksAsZero { get; init; }
     public int Scale { get; init; }
+    public bool IsField { get; init; }
     public string[] ReferencedFields { get; init; }
     public Dictionary<string, object> InputTypes { get; init; }
     public bool Supported { get; init; }
@@ -260,6 +261,7 @@ public static partial class FormulaRuntime
             ResultType = describe.getType(),
             TreatBlanksAsZero = describe.isFormulaTreatNullNumberAsZero(),
             Scale = describe.InternalScale,
+            IsField = true,
             ReferencedFields = fields,
             InputTypes = inputTypes,
             Supported = compiled
@@ -796,11 +798,13 @@ public static partial class FormulaRuntime
 
     private static string NormalizeFormula(string formula, string objectName)
     {
+        formula = Wide9ACompat.EscapeInnerQuotes(formula);
         if (string.IsNullOrEmpty(formula))
         {
             return formula;
         }
 
+        formula = Wide9BCompat.ActivityFormula(formula, objectName);
         var output = new global::System.Text.StringBuilder(formula.Length);
         var index = 0;
         var pathObject = objectName;
@@ -2347,6 +2351,7 @@ public static partial class FormulaRuntime
         if (definition.Scale > 0)
         {
             number = global::System.Math.Round(number, definition.Scale, global::System.MidpointRounding.AwayFromZero);
+            if (definition.IsField) number = Wide9CCompat.FormulaScale(number, definition.Scale);
         }
 
         return number;

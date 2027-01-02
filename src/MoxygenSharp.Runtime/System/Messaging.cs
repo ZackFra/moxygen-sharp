@@ -74,7 +74,7 @@ public partial class Messaging
         // Reservations accumulate within a transaction.
         if (singleEmailRecipientsUsed + (long)singleEmailReserved + amountReserved > DailySingleEmailLimit)
         {
-            throw new HandledException("The daily limit for the org would be exceeded by this request.");
+            throw new HandledException("The daily limit for the org would be exceeded by this request");
         }
 
         singleEmailReserved += amountReserved;
@@ -90,7 +90,7 @@ public partial class Messaging
 
         if (massEmailRecipientsUsed + amountReserved > DailyMassEmailLimit)
         {
-            throw new HandledException("The daily limit for the org would be exceeded by this request.");
+            throw new HandledException("The daily limit for the org would be exceeded by this request");
         }
     }
 

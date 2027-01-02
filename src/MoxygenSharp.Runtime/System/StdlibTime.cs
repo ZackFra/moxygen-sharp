@@ -94,7 +94,11 @@ public class TimeZone
         return (int)OffsetAt(date.toDateTime()).TotalMilliseconds;
     }
 
-    public string getDisplayName() => Names.TryGetValue(id, out var known) ? known.Name : zone.StandardName;
+    public string getDisplayName()
+    {
+        var now = DT.UtcNow;
+        return "(GMT" + Offset(OffsetAt(now), ":") + ") " + DisplayName(IsDaylight(now), true) + " (" + id + ")";
+    }
 
     internal string DisplayName(bool daylight, bool full)
     {

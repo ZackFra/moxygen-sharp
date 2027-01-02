@@ -25,7 +25,7 @@ public partial class SelectOption
 
 public enum RoundingMode
 {
-    CEILING, DOWN, FLOOR, HALF_DOWN, HALF_EVEN, HALF_UP, UNNECESSARY, UP
+    UP, DOWN, CEILING, FLOOR, HALF_UP, HALF_DOWN, HALF_EVEN, UNNECESSARY
 }
 
 public enum AccessType
@@ -363,12 +363,15 @@ public class Continuation
     private readonly Map<string, HttpRequest> requests = new();
     public string addHttpRequest(HttpRequest request)
     {
-        var label = "callout-" + (requests.size() + 1);
+        var label = "Continuation-" + (++issued);
         requests.put(label, request);
         return label;
     }
+    private static int issued;
+    internal static void ResetLabels() { issued = 0; Responses.Clear(); }
+    public override string ToString() => "Continuation:[ContinuationMethod: " + (continuationMethod ?? "null") + ", Timeout: " + timeout + "]";
     public Map<string, HttpRequest> getRequests() => requests;
-    public static HttpResponse getResponse(string label) => label != null && Responses.TryGetValue(label, out var r) ? r : new();
+    public static HttpResponse getResponse(string label) => label != null && Responses.TryGetValue(label, out var r) ? r : null;
 }
 
 public static class LabelCatalog

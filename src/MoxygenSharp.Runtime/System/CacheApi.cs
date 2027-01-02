@@ -63,6 +63,7 @@ public static class Cache
 
     public class OrgPartition : Partition
     {
+        public int MAX_TTL_SECS => 172800;
         private readonly Dictionary<string, OrgPartition> named = new(StringComparer.OrdinalIgnoreCase);
         private OrgPartition fallback;
         public OrgPartition() : base("default") { IsRoot = true; }
@@ -87,6 +88,7 @@ public static class Cache
 
     public class SessionPartition : Partition
     {
+        public int MAX_TTL_SECS => 28800;
         private readonly Dictionary<string, SessionPartition> named = new(StringComparer.OrdinalIgnoreCase);
         private SessionPartition fallback;
         public SessionPartition() : base("default") { IsRoot = true; }

@@ -61,7 +61,7 @@ private class CoverageWide5BTest {
             System.assertEquals(StatusCode.REQUIRED_FIELD_MISSING, w.getDmlType(0));
             System.assertEquals('LastName', w.getDmlFieldNames(0)[0]);
             System.assertEquals(e.getDmlMessage(0), w.getDmlMessage(0));
-            System.assertEquals(0, w.getDmlFields(0).size());
+            System.assertEquals(Contact.LastName, w.getDmlFields(0)[0]);
         }
         try { new LeafError('x').getNumDml(); System.assert(false); } catch (TypeException e) { }
     }

@@ -8,16 +8,14 @@ public static partial class Assert
     public static void isInstanceOfType(object instance, Type expectedType) => isInstanceOfType(instance, expectedType, null);
     public static void isInstanceOfType(object instance, Type expectedType, string msg)
     {
-        if (!IsInstance(instance, expectedType)) throw new AssertException(msg ?? "Assertion Failed: " + Describe(instance) + " is not an instance of " + expectedType.getName());
+        if (!IsInstance(instance, expectedType)) throw Wide9MCompat.Suffixed("The provided object is not an instance of class " + expectedType.getName(), msg);
     }
 
     public static void isNotInstanceOfType(object instance, Type expectedType) => isNotInstanceOfType(instance, expectedType, null);
     public static void isNotInstanceOfType(object instance, Type expectedType, string msg)
     {
-        if (IsInstance(instance, expectedType)) throw new AssertException(msg ?? "Assertion Failed: " + Describe(instance) + " is an instance of " + expectedType.getName());
+        if (IsInstance(instance, expectedType)) throw Wide9MCompat.Suffixed("The provided object is an instance of class " + expectedType.getName(), msg);
     }
-
-    private static string Describe(object value) => value == null ? "null" : Apex.ApexSharp.Extensions.ApexCast.RuntimeTypeName(value);
 
     private static bool IsInstance(object instance, Type expected)
     {
@@ -56,27 +54,47 @@ public static partial class Crypto
             "HMACSHA256" => HMACSHA256.HashData(key, data),
             "HMACSHA384" => HMACSHA384.HashData(key, data),
             "HMACSHA512" => HMACSHA512.HashData(key, data),
-            _ => throw new SecurityException("Unrecognized crypto algorithm: " + algorithmName)
+            _ => throw new SecurityException("Algorithm " + algorithmName + " not available")
         });
     }
 
     public static bool verifyHMac(string algorithmName, Blob data, Blob privateKey, Blob macToVerify) =>
         CryptographicOperations.FixedTimeEquals(generateMac(algorithmName, data, privateKey).bytes(), Bytes(macToVerify));
 
+    private static int KeySize(string algorithm) => (algorithm ?? throw new NullPointerException("Argument cannot be null.")) switch
+    {
+        "AES128" or "AES128-CBC" => 16,
+        "AES192" or "AES192-CBC" => 24,
+        "AES256" or "AES256-CBC" or "AES256-GCM" => 32,
+        _ => throw new InvalidParameterValueException("Invalid algorithm '" + algorithm + "'. Must be one of: AES128, AES192, AES256, AES128-CBC, AES192-CBC, AES256-CBC, or AES256-GCM.")
+    };
+
+    private static byte[] CipherKey(string algorithm, Blob key)
+    {
+        var size = KeySize(algorithm);
+        if (Bytes(key).Length != size) throw new InvalidParameterValueException("Invalid private key. Must be " + size + " bytes.");
+        return key.bytes();
+    }
+
     private static Aes Cipher(string algorithm, Blob key, Blob iv)
     {
-        var size = Norm(algorithm) switch
-        {
-            "AES128" => 16,
-            "AES192" => 24,
-            "AES256" => 32,
-            _ => throw new SecurityException("Unrecognized crypto algorithm: " + algorithm)
-        };
-        if (Bytes(key).Length != size) throw new InvalidParameterValueException("Invalid private key. Must be " + size + " bytes.");
+        if (algorithm == "AES256-GCM") throw new InvalidParameterValueException("Not expecting a customer provided IV for encrypt/decrypt with AES/GCM.");
+        var bytes = CipherKey(algorithm, key);
         if (Bytes(iv).Length != 16) throw new InvalidParameterValueException("Invalid initialization vector. Must be 16 bytes.");
         var aes = Aes.Create();
-        aes.Key = key.bytes();
+        aes.Key = bytes;
         return aes;
+    }
+
+    private static byte[] DecryptCbc(Aes aes, byte[] data, byte[] iv)
+    {
+        if (data.Length == 0) return data;
+        if (data.Length % 16 != 0) throw new SecurityException("Input length must be multiple of 16 when decrypting with padded cipher");
+        try { return aes.DecryptCbc(data, iv); }
+        catch (CryptographicException ex)
+        {
+            throw new SecurityException("Given final block not properly padded. Such issues can arise if a bad key is used during decryption.", ex);
+        }
     }
 
     public static Blob encrypt(string algorithmName, Blob privateKey, Blob initializationVector, Blob clearText)
@@ -88,14 +106,49 @@ public static partial class Crypto
     public static Blob decrypt(string algorithmName, Blob privateKey, Blob initializationVector, Blob cipherText)
     {
         using var aes = Cipher(algorithmName, privateKey, initializationVector);
-        try
+        return new Blob(DecryptCbc(aes, Bytes(cipherText), initializationVector.bytes()));
+    }
+
+    public static Blob encryptWithManagedIV(string algorithm, Blob key, Blob data)
+    {
+        var secret = CipherKey(algorithm, key);
+        var clear = Bytes(data);
+        if (algorithm == "AES256-GCM")
         {
-            return new Blob(aes.DecryptCbc(Bytes(cipherText), initializationVector.bytes()));
+            // IV length, IV, ciphertext, then the 16-byte tag.
+            var output = new byte[29 + clear.Length];
+            output[0] = 12;
+            RandomNumberGenerator.Fill(output.AsSpan(1, 12));
+            using var gcm = new AesGcm(secret, 16);
+            gcm.Encrypt(output.AsSpan(1, 12), clear, output.AsSpan(13, clear.Length), output.AsSpan(13 + clear.Length));
+            return new Blob(output);
         }
-        catch (CryptographicException ex)
+
+        using var aes = Aes.Create();
+        aes.Key = secret;
+        var iv = RandomNumberGenerator.GetBytes(16);
+        return new Blob(iv.Concat(aes.EncryptCbc(clear, iv)).ToArray());
+    }
+
+    public static Blob decryptWithManagedIV(string algorithm, Blob key, Blob data)
+    {
+        var secret = CipherKey(algorithm, key);
+        var packed = Bytes(data);
+        if (algorithm == "AES256-GCM")
         {
-            throw new SecurityException("Given final block not properly padded", ex);
+            if (packed.Length < 13 || packed[0] != 12) throw new InvalidParameterValueException("Invalid initialization vector. Must be 12 bytes.");
+            if (packed.Length < 29) throw new SecurityException("data too short");
+            var clear = new byte[packed.Length - 29];
+            using var gcm = new AesGcm(secret, 16);
+            try { gcm.Decrypt(packed.AsSpan(1, 12), packed.AsSpan(13, clear.Length), packed.AsSpan(13 + clear.Length), clear); }
+            catch (CryptographicException ex) { throw new SecurityException("mac check in GCM failed", ex); }
+            return new Blob(clear);
         }
+
+        if (packed.Length < 16) throw new InvalidParameterValueException("Invalid initialization vector. Must be 16 bytes.");
+        using var aes = Aes.Create();
+        aes.Key = secret;
+        return new Blob(DecryptCbc(aes, packed[16..], packed[..16]));
     }
 
     private static (bool Ec, HashAlgorithmName Hash) Signature(string algorithm)
@@ -110,8 +163,14 @@ public static partial class Crypto
             case "ECDSA-SHA256": return (true, HashAlgorithmName.SHA256);
             case "ECDSA-SHA384": return (true, HashAlgorithmName.SHA384);
             case "ECDSA-SHA512": return (true, HashAlgorithmName.SHA512);
-            default: throw new SecurityException("Unrecognized crypto algorithm: " + algorithm);
+            default: throw new SecurityException("Unrecognized algorithm: " + algorithm);
         }
+    }
+
+    private static void LoadKey(Action load)
+    {
+        try { load(); }
+        catch (CryptographicException ex) { throw new SecurityException("Invalid Crypto Key", ex); }
     }
 
     private static T Guard<T>(Func<T> action)
@@ -130,12 +189,12 @@ public static partial class Crypto
             if (ec)
             {
                 using var ecdsa = ECDsa.Create();
-                ecdsa.ImportPkcs8PrivateKey(key, out _);
+                LoadKey(() => ecdsa.ImportPkcs8PrivateKey(key, out _));
                 return ecdsa.SignData(data, hash, DSASignatureFormat.Rfc3279DerSequence);
             }
 
             using var rsa = RSA.Create();
-            Wide6ACompat.ImportRsa(rsa, key);
+            LoadKey(() => Wide6ACompat.ImportRsa(rsa, key));
             return rsa.SignData(data, hash, RSASignaturePadding.Pkcs1);
         }));
     }
@@ -151,12 +210,12 @@ public static partial class Crypto
             if (ec)
             {
                 using var ecdsa = ECDsa.Create();
-                ecdsa.ImportSubjectPublicKeyInfo(key, out _);
+                LoadKey(() => ecdsa.ImportSubjectPublicKeyInfo(key, out _));
                 return ecdsa.VerifyData(input, sig, hash, DSASignatureFormat.Rfc3279DerSequence);
             }
 
             using var rsa = RSA.Create();
-            rsa.ImportSubjectPublicKeyInfo(key, out _);
+            LoadKey(() => rsa.ImportSubjectPublicKeyInfo(key, out _));
             return rsa.VerifyData(input, sig, hash, RSASignaturePadding.Pkcs1);
         });
     }
@@ -222,16 +281,19 @@ internal static class UrlCodec
 {
     private static Encoding Charset(string encoding)
     {
-        if (string.IsNullOrEmpty(encoding)) return Encoding.UTF8;
+        Wide9MCompat.Required(encoding);
+        if (encoding.Length == 0) throw new StringException("Encoding is not supported");
+        if (encoding.Equals("utf8", StringComparison.OrdinalIgnoreCase)) return Encoding.UTF8;
         try { return Encoding.GetEncoding(encoding); }
-        catch (ArgumentException) { throw new StringException("Unsupported encoding: " + encoding); }
+        catch (global::System.Exception e) when (e is ArgumentException or NotSupportedException) { throw new StringException("Encoding " + encoding + " is not supported"); }
     }
 
     // application/x-www-form-urlencoded, matching java.net.URLEncoder.
     public static string Encode(string input, string encoding)
     {
+        Wide9MCompat.Required(input);
         var sb = new StringBuilder();
-        foreach (var b in Charset(encoding).GetBytes(input ?? ""))
+        foreach (var b in Charset(encoding).GetBytes(input))
         {
             var c = (char)b;
             if (char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '*' or '_') sb.Append(c);
@@ -244,15 +306,19 @@ internal static class UrlCodec
 
     public static string Decode(string input, string encoding)
     {
+        Wide9MCompat.Required(input);
         var charset = Charset(encoding);
-        input ??= "";
         var sb = new StringBuilder();
         var bytes = new global::System.Collections.Generic.List<byte>();
         for (var i = 0; i < input.Length; i++)
         {
             var c = input[i];
-            if (c == '%' && i + 2 < input.Length && Uri.IsHexDigit(input[i + 1]) && Uri.IsHexDigit(input[i + 2]))
+            if (c == '%')
             {
+                if (i + 2 >= input.Length) throw new StringException("URLDecoder: Incomplete trailing escape (%) pattern");
+                for (var k = 0; k < 2; k++)
+                    if (!Uri.IsHexDigit(input[i + 1 + k]))
+                        throw new StringException($"URLDecoder: Illegal hex characters in escape (%) pattern - Error at index {k} in: \"{input.Substring(i + 1, 2)}\"");
                 bytes.Add((byte)((Uri.FromHex(input[i + 1]) << 4) | Uri.FromHex(input[i + 2])));
                 i += 2;
                 continue;

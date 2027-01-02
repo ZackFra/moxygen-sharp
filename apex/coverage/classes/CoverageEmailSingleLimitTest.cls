@@ -132,7 +132,7 @@ private class CoverageEmailSingleLimitTest {
         } catch (HandledException error) {
             thrown = true;
             Assert.areEqual(
-                'The daily limit for the org would be exceeded by this request.',
+                'The daily limit for the org would be exceeded by this request',
                 error.getMessage(),
                 'reserveSingleEmailCapacity uses the documented daily-limit error'
             );

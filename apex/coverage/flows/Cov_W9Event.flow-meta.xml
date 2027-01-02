@@ -1,0 +1,5 @@
+<Flow xmlns="http://soap.sforce.com/2006/04/metadata"><apiVersion>60.0</apiVersion><label>Cov_W9Event</label><processType>AutoLaunchedFlow</processType>
+<start><connector><targetReference>Act</targetReference></connector><filterLogic>and</filterLogic><filters><field>Message__c</field><operator>EqualTo</operator><value><stringValue>ok</stringValue></value></filters><object>Wide9A__e</object><triggerType>PlatformEvent</triggerType></start>
+<status>Active</status>
+<actionCalls><name>Act</name><actionName>CovW9Action</actionName><actionType>apex</actionType><inputParameters><name>input</name><value><elementReference>$Record.ReplayId</elementReference></value></inputParameters></actionCalls>
+</Flow>

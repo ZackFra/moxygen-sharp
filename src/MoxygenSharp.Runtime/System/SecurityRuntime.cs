@@ -244,6 +244,7 @@ public static partial class SecurityRuntime
         if (query == null || query.IndexOf('p') < 0 && query.IndexOf('P') < 0 || !SetupQuery.IsMatch(query)) return false;
         Seed();
         SeedNamedProfiles(query);
+        DropExpiredAssignments(query);
         return true;
     }
 
@@ -385,6 +386,7 @@ public static partial class SecurityRuntime
     {
         foreach (var name in new[] { "Account", "Contact", "Lead", "Opportunity", "Case", "Asset", "Contract", "Order", "Quote", "Document" }) d.Objects[name] = Crud.All;
         foreach (var name in new[] { "Campaign", "Product2", "Pricebook2", "Solution" }) d.Objects[name] = Crud.Read;
+        foreach (var field in new[] { "ExternalIdentifier", "DigitalAssetStatus", "Uuid", "ManufactureDate", "ProductFamily", "LocationId" }) d.Fields["Asset." + field] = Crud.None;
         if (d.Name != MarketingProfile) return;
         d.Objects["Case"] = Crud.Read;
         d.Objects["Campaign"] = Crud.All;
@@ -430,7 +432,7 @@ public static partial class SecurityRuntime
 
         foreach (var row in All("PermissionSetAssignment"))
         {
-            if (DataCompatRuntime.AsId(row.get("AssigneeId")) == current.Id && DataCompatRuntime.AsId(row.get("PermissionSetId")) is { } id)
+            if (!Expired(row) && DataCompatRuntime.AsId(row.get("AssigneeId")) == current.Id && DataCompatRuntime.AsId(row.get("PermissionSetId")) is { } id)
             {
                 sets.Add(id);
                 sets.UnionWith(CorpusApiRuntime.GroupMembers(id));
@@ -452,7 +454,7 @@ public static partial class SecurityRuntime
         foreach (var row in All("ObjectPermissions"))
         {
             if (!sets.Contains(DataCompatRuntime.AsId(row.get("ParentId")))) continue;
-            var target = Convert.ToString(row.get("SobjectType"));
+            var target = LocalPermission(row.get("SobjectType"));
             if (string.IsNullOrEmpty(target)) continue;
             var crud = Crud.None;
             if (IsTrue(row, "PermissionsRead")) crud |= Crud.Read;
@@ -481,7 +483,7 @@ public static partial class SecurityRuntime
         foreach (var row in All("FieldPermissions"))
         {
             if (!sets.Contains(DataCompatRuntime.AsId(row.get("ParentId")))) continue;
-            var field = Convert.ToString(row.get("Field"));
+            var field = LocalPermission(row.get("Field"));
             if (string.IsNullOrEmpty(field)) continue;
             var crud = IsTrue(row, "PermissionsEdit") ? Crud.Read | Crud.Edit : IsTrue(row, "PermissionsRead") ? Crud.Read : Crud.None;
             foreach (var key in ExpandField(field))

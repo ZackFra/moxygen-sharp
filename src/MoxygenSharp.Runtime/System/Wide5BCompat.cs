@@ -81,10 +81,12 @@ public partial class DmlException
 {
     public override List<SObjectField> getDmlFields(int i)
     {
-        var (_, id, error) = DmlError(i);
+        var (index, id, error) = DmlError(i);
+        if (error.getFields().Count == 0 || getNumDml() > 1) return null;
         var list = new List<SObjectField>();
-        if (string.IsNullOrEmpty(id)) return list;
-        var map = SchemaCatalog.TypeFromId(ID.valueOf(id))?.getDescribe().fields.getMap();
+        var type = !string.IsNullOrEmpty(id) ? SchemaCatalog.TypeFromId(ID.valueOf(id))
+            : rowTypes != null && index >= 0 && index < rowTypes.Length && rowTypes[index] != null ? SchemaCatalog.GetType(rowTypes[index]) : null;
+        var map = type?.getDescribe().fields.getMap();
         foreach (var f in error.getFields()) if (map?.get(f) is { } token) list.add(token);
         return list;
     }

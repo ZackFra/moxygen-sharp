@@ -17,8 +17,7 @@ internal static class Wide7BCompat
     public static void FindPhantoms(HashSet<string> declared, IEnumerable<string> all, IEnumerable<string> sources)
     {
         phantoms = new List<string>();
-        if (declared.Count == 0) return;
-        var candidates = all.Where(n => !declared.Contains(n) && n.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && n.IndexOf("__", StringComparison.Ordinal) == n.Length - 3).ToList();
+        var candidates = all.Where(n => !declared.Contains(n) && (declared.Count > 0 || Wide9BCompat.AnnouncesAbsence(n)) && n.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && n.IndexOf("__", StringComparison.Ordinal) == n.Length - 3).ToList();
         if (candidates.Count == 0) return;
         var texts = sources.Where(s => s != null).ToList();
         var masks = new Dictionary<string, string>();

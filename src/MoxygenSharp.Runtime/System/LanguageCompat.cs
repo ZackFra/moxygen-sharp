@@ -41,7 +41,7 @@ public static class ApexExceptions
 
     public static bool Matches<T>(Clr.Exception error) where T : Exception
     {
-        if (error is FinalException or UnexpectedException) return false;
+        if (error is FinalException or UnexpectedException or AssertException) return false;
         if (error is Exception) return error is T;
         if (error is Clr.OutOfMemoryException or Clr.StackOverflowException or Clr.Threading.ThreadAbortException) return false;
         var ns = error.GetType().Namespace ?? "";

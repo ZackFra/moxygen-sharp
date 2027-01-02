@@ -167,19 +167,21 @@ public partial class Blob
 
 public static class EncodingUtil
 {
-    public static string base64Encode(Blob input) => Convert.ToBase64String(input == null ? Array.Empty<byte>() : input.bytes());
+    public static string base64Encode(Blob input) => Convert.ToBase64String(Wide9MCompat.Required(input).bytes());
     public static Blob base64Decode(string input)
     {
-        var text = string.Concat((input ?? string.Empty).Where(c => !char.IsWhiteSpace(c)));
+        var text = string.Concat(Wide9MCompat.Required(input).Where(c => !char.IsWhiteSpace(c)));
         // Apex ignores padding wherever it appears, accepts unpadded input and drops a dangling final character.
         text = text.Replace("=", "");
-        if (text.Length % 4 == 1 && text[^1] is var last && !(char.IsAsciiLetterOrDigit(last) || last is '+' or '/')) throw new StringException("Unrecognized base64 character: " + last);
+        foreach (var c in text)
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '+' or '/')) throw new StringException("Unrecognized base64 character: " + c);
         if (text.Length % 4 != 0)
             text = text.Length % 4 == 1 ? text.Substring(0, text.Length - 1) : text.PadRight(text.Length + 4 - text.Length % 4, '=');
         return new(Convert.FromBase64String(text));
     }
     public static string urlEncode(string input, string encoding) => UrlCodec.Encode(input, encoding);
     public static string urlDecode(string input, string encoding) => UrlCodec.Decode(input, encoding);
-    public static string convertToHex(Blob input) => Convert.ToHexString(input?.bytes() ?? Array.Empty<byte>()).ToLowerInvariant();
-    public static Blob convertFromHex(string input) => Blob.valueOf(OrgCCompat.FromHex(input));
+    public static string convertToHex(Blob input) => Convert.ToHexString(Wide9MCompat.Required(input).bytes()).ToLowerInvariant();
+    public static Blob convertFromHex(string input) => Blob.valueOf(OrgCCompat.FromHex(Wide9MCompat.Required(input)));
+
 }

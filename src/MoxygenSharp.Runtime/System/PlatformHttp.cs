@@ -40,7 +40,16 @@ namespace Apex.System
 
     public partial class HttpResponse
     {
-        public void setBodyAsBlob(Blob value) => body = value?.toString();
+        public void setBodyAsBlob(Blob value)
+        {
+            binary = null;
+            try { body = Wide9MCompat.Arg(value, 1).toString(); }
+            catch (StringException)
+            {
+                binary = value;
+                body = global::System.Text.Encoding.UTF8.GetString(value.bytes());
+            }
+        }
     }
 
     public partial class RestRequest
@@ -86,9 +95,9 @@ namespace Apex.System
         public HttpResponse respond(HttpRequest request)
         {
             var response = new HttpResponse();
-            response.setStatus(status);
+            response.status = status;
             response.setStatusCode(statusCode);
-            foreach (var pair in headers) response.setHeader(pair.Key, pair.Value);
+            foreach (var pair in headers) if (pair.Key != null && pair.Value != null) response.setHeader(pair.Key, pair.Value);
             response.setBodyAsBlob(StaticResourceCatalog.Load(ResourceFor(request)));
             return response;
         }

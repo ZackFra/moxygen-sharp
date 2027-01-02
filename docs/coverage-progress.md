@@ -201,6 +201,15 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - `Math.cbrt`, `Double.valueOf`, unicode regex folding, JSON number parsing, and `FormulaEval` division by zero follow the org. Async jobs from `@TestSetup` run at the end of setup.
 - Remaining gaps: `Datetime.now()` has whole-second precision, and flows lack screens and timed waits.
 
+## Coverage-17
+
+- `cursor/moxygen-coverage-17-3b68`: stricter assertions and platform API behavior checked against the org. Local coverage NUnit: 1,083. 3,059 of 3,072 default tests, 2,006 of 2,081 `wide3` tests (up from 1,979), 4,901 of 5,213 `wide4` tests (up from 4,797), and 6,314 of 6,562 `wide5` tests pass. 348 of 401 platform API probes match the org, up from 147.
+- Failed assertions can no longer be caught, compare strings case-sensitively, and use the org's messages. `String.join` and `String.valueOf` print booleans, doubles, and dates as the org does.
+- `Crypto` supports AES-CBC aliases and AES256-GCM. HTTP callouts, cursors, savepoints, `Test.setCreatedDate`, `PageReference`, and the Visualforce controllers follow the org's checks.
+- Async jobs keep their user, expired and namespaced permissions are honored, and numeric fields keep their precision. Event-triggered flows see `EventBus.TriggerContext`. Quote totals and syncing are approximated.
+- Life Sciences objects, `AppMenuItem`, and `ContentWorkspaceDoc` are available. `ContentDocumentLink` requires both ids, and `QueryLocator` rows reject reads of unqueried fields.
+- Remaining gaps: `FeatureManagement`, `Site`, `Network`, cache partitions, certificates, and approval locks are still approximations.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 80% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

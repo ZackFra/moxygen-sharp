@@ -181,6 +181,7 @@ public static class ApexTranspiler
         Wide5BCompat.Apply(results, ns);
         Wide6BCompat.Apply(results, ns);
         Wide7ACompat.Apply(results);
+        Wide9CCompat.Apply(results, triggers, ns);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;

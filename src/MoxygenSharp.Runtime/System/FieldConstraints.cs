@@ -55,7 +55,7 @@ internal static partial class FieldConstraints
         }
 
         return !meta.IsNameField && (meta.Required || meta.Unique || meta.Restricted || meta.Length is > 0
-            || meta.DefaultValue != null || field.getDefaultValue() != null || field.getType() == DisplayType.EMAIL);
+            || meta.DefaultValue != null || field.getDefaultValue() != null || field.getType() == DisplayType.EMAIL || HasRange(field));
     }
 
     internal static void ApplyDefaults(List<SObject> records)
@@ -175,7 +175,7 @@ internal static partial class FieldConstraints
                     }
                 }
 
-                if (InvalidEmail(field, value, prior) is { } badEmail)
+                if ((InvalidEmail(field, value, prior) ?? OutOfRange(field, value, prior)) is { } badEmail)
                 {
                     errors.add(badEmail);
                     continue;

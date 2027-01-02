@@ -293,7 +293,7 @@ public static partial class FlowRuntime
                 execution.SetTrigger(Clone(item), null, true, false);
                 try
                 {
-                    if (execution.MeetsEntryCriteria()) execution.Run();
+                    if (execution.MeetsEntryCriteria()) EventBusRuntime.RunFlow(item, () => execution.Run());
                 }
                 catch (global::System.Exception error) when (error is not (LimitException or AssertException))
                 {

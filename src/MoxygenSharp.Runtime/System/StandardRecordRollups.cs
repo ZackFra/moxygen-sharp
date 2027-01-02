@@ -123,6 +123,7 @@ internal static partial class StandardRecordDefaults
     {
         "OpportunityLineItem" => "OpportunityId",
         "CampaignMember" => "CampaignId",
+        "QuoteLineItem" => "QuoteId",
         _ => null,
     };
 
@@ -140,13 +141,14 @@ internal static partial class StandardRecordDefaults
         if (parents == null) return;
         var groups = new Dictionary<string, List<SObject>>();
         foreach (var p in parents) groups[p.to15()] = new();
-        foreach (var (type, f) in new[] { ("OpportunityLineItem", "OpportunityId"), ("CampaignMember", "CampaignId") })
+        foreach (var (type, f) in new[] { ("OpportunityLineItem", "OpportunityId"), ("CampaignMember", "CampaignId"), ("QuoteLineItem", "QuoteId") })
             foreach (var child in CorpusApiRuntime.All(type))
                 if (DataCompatRuntime.AsId(child.GetStoredField(f)) is { } p && groups.TryGetValue(p.to15(), out var list)) list.Add(child);
         foreach (var p in parents)
         {
             if (CorpusApiRuntime.Stored(p) is not { } parent || CorpusApiRuntime.IsDeleted(p)) continue;
             var kids = groups[p.to15()];
+            if (parent.ApiName == "Quote") { RefreshQuote(parent, kids); continue; }
             if (parent.ApiName == "Campaign")
             {
                 Put(parent, "NumberOfContacts", kids.Count(k => k.GetStoredField("ContactId") != null));

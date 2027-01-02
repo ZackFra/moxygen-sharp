@@ -19,7 +19,7 @@ internal static class SoqlCompatSupport
         if (apex == null) return transpile(apex);
         if (ns == "Moxygen")
         {
-            var engine = transpile(Hook(apex));
+            var engine = transpile(Wide9CCompat.Engine(Hook(apex)));
             return apex.Contains("class RecordOrderByHandler ") ? engine.Replace("sObjects.sort(comparator);", "global::MoxygenSharp.Moxygen.OrderBySort.Run(sObjects, comparator);") : engine;
         }
         var prepared = Preprocess(apex);

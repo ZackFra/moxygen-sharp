@@ -48,7 +48,7 @@ public partial class Database
 
     public static void releaseSavepoint(Savepoint savepoint)
     {
-        if (savepoint == null) throw new NullPointerException("Argument cannot be null.");
+        Unwind(savepoint, true);
         Limits.recordDml(0);
         savepoint.State = null;
     }
@@ -172,10 +172,15 @@ public partial class Database
 
         public int getNumRecords() => rows.Length;
 
+        public List<SObject> fetch(int? position, int? count) =>
+            fetch(position ?? throw new NullPointerException("Attempt to de-reference a null object"), count ?? throw new NullPointerException("Attempt to de-reference a null object"));
+
         public List<SObject> fetch(int position, int count)
         {
-            if (position < 0 || position > rows.Length || count < 0) throw new InvalidParameterValueException("Invalid cursor fetch position or count.");
-            if (count > 2000) throw new InvalidParameterValueException("Fetch size cannot exceed 2000.");
+            if (position < 0) throw new InvalidParameterValueException("Start position cannot be a negative value: " + position);
+            if (count < 0) throw new InvalidParameterValueException("Fetch size cannot be a negative value: " + count);
+            if (count > 2000) throw new InvalidParameterValueException("Fetch size cannot exceed 2000");
+            if ((long)position + count > rows.Length) throw new InvalidParameterValueException("Fetch beyond bound detected: " + ((long)position + count));
             Limits.RecordCursorFetch();
             return new List<SObject>(rows.Skip(position).Take(count));
         }

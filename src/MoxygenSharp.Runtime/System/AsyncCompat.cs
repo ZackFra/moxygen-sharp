@@ -94,7 +94,8 @@ internal static class AsyncCompat
 
     internal static ID ScheduleBatch(object batch, string jobName, int minutesFromNow, int scope)
     {
-        if (batch == null || jobName == null) throw new NullPointerException("Argument cannot be null.");
+        if (batch == null) throw new NullPointerException("Argument 'batchable' cannot be null");
+        if (jobName == null) throw new NullPointerException("Argument cannot be null.");
         if (minutesFromNow < 0) throw new AsyncException("minutesFromNow cannot be negative");
         var fire = Datetime.now().addMinutes(minutesFromNow);
         var t = UserClock.ToLocal(fire.toDateTime());

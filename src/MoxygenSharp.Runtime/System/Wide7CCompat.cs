@@ -18,6 +18,15 @@ namespace Apex.System
             if (r.ApiName == "ContentDocumentLink")
             {
                 ID doc = Ref(r, "ContentDocumentId"), target = Ref(r, "LinkedEntityId");
+                if (doc == null || target == null)
+                {
+                    var missing = new List<string>();
+                    if (doc == null) missing.add("ContentDocumentId");
+                    if (target == null) missing.add("LinkedEntityId");
+                    var error = new Database.Error { statusCode = StatusCode.REQUIRED_FIELD_MISSING, message = "Required fields are missing: [" + string.Join(", ", missing) + "]" };
+                    foreach (var name in missing) error.AddField(name);
+                    return error;
+                }
                 return doc != null && target != null && LinkOf(doc, target) != null
                     ? new Database.Error { statusCode = StatusCode.DUPLICATE_VALUE, message = $"Document with ID: {doc.to15()} is already linked with the entity with ID: {target.to15()}" }
                     : null;
@@ -121,6 +130,9 @@ namespace Apex.System
                     break;
                 case "ContentDocumentLink" when !updating:
                     ShareFile(stored);
+                    break;
+                case "ContentWorkspaceDoc" when !updating:
+                    AddToLibrary(stored);
                     break;
                 case "FeedItem" when !updating:
                     Default(stored, "HasContent", false);

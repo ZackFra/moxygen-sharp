@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Wide9A</label>
+    <pluralLabel>Wide9As</pluralLabel>
+    <nameField>
+        <label>Wide9A Name</label>
+        <type>Text</type>
+    </nameField>
+</CustomObject>

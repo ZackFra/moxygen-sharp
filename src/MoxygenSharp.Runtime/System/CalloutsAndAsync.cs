@@ -66,18 +66,18 @@ public partial class HttpRequest
     public int timeout { get; set; } = 10000;
     public bool compressed { get; set; }
 
-    public void setMethod(string value) { method = value; methodSet = true; }
+    public void setMethod(string value) { method = Wide9MCompat.Arg(value, 1); methodSet = true; }
     public string getMethod() => methodSet || method != "GET" ? method : null;
-    public void setEndpoint(string value) => endpointValue = value;
+    public void setEndpoint(string value) => endpointValue = Wide9MCompat.Arg(value, 1);
     public string getEndpoint() => endpointValue;
     private Blob binary;
 
-    public void setBody(string value) { body = value; binary = null; }
+    public void setBody(string value) { body = Wide9MCompat.Arg(value, 1); binary = null; }
     public string getBody() => body ?? "";
     public void setBodyAsBlob(Blob value)
     {
         binary = null;
-        try { body = value?.toString(); }
+        try { body = Wide9MCompat.Arg(value, 1).toString(); }
         catch (StringException)
         {
             // Binary payloads travel as bytes.
@@ -85,11 +85,11 @@ public partial class HttpRequest
             body = global::System.Text.Encoding.UTF8.GetString(value.bytes());
         }
     }
-    public Blob getBodyAsBlob() => binary ?? Blob.valueOf(body);
-    public void setTimeout(int value) => timeout = value;
+    public Blob getBodyAsBlob() => binary ?? (body == null ? null : Blob.valueOf(body));
+    public void setTimeout(int value) => timeout = value is < 1 or > 120000 ? throw new CalloutException("Timeout must be between 1 and 120000") : value;
     public int getTimeout() => timeout;
     public void setCompressed(bool value) => compressed = value;
-    public void setHeader(string key, string value) => headers.put(key, value);
+    public void setHeader(string key, string value) => headers.put(Wide9MCompat.Arg(key, 1), Wide9MCompat.Arg(value, 2));
     public string getHeader(string key) => headers.get(key);
     public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
@@ -103,12 +103,13 @@ public partial class HttpResponse
 
     public void setStatusCode(int value) => statusCode = value;
     public int getStatusCode() => statusCode;
-    public void setStatus(string value) => status = value;
+    public void setStatus(string value) => status = Wide9MCompat.Arg(value, 1);
     public string getStatus() => status;
-    public void setBody(string value) => body = value;
+    private Blob binary;
+    public void setBody(string value) { body = Wide9MCompat.Arg(value, 1); binary = null; }
     public string getBody() => body ?? "";
-    public Blob getBodyAsBlob() => Blob.valueOf(body);
-    public void setHeader(string key, string value) => headers.put(key, value);
+    public Blob getBodyAsBlob() => binary ?? (body == null ? null : Blob.valueOf(body));
+    public void setHeader(string key, string value) => headers.put(Wide9MCompat.Arg(key, 1), Wide9MCompat.Arg(value, 2));
     public string getHeader(string key) => headers.get(key);
     public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
@@ -127,7 +128,7 @@ public class Http
         var mock = Test.CalloutMock;
         if (mock == null)
         {
-            throw new CalloutException("Methods defined as TestMethod do not support Web service callouts");
+            throw new TypeException("Methods defined as TestMethod do not support Web service callouts");
         }
 
         CalloutGuard.Check();
@@ -142,8 +143,8 @@ public static partial class Crypto
 {
     public static Blob generateDigest(string algorithm, Blob input)
     {
-        var bytes = input == null ? Array.Empty<byte>() : input.bytes();
-        var hash = (algorithm ?? "SHA-256").Replace("-", string.Empty).ToUpperInvariant() switch
+        var bytes = Bytes(input);
+        var hash = Wide9MCompat.Required(algorithm).Replace("-", string.Empty).ToUpperInvariant() switch
         {
             "MD5" => MD5.HashData(bytes),
             "SHA1" or "SHA" => SHA1.HashData(bytes),
@@ -169,27 +170,6 @@ public static partial class Crypto
         return Blob.valueOf(key);
     }
 
-    public static Blob encryptWithManagedIV(string algorithm, Blob key, Blob data)
-    {
-        using var aes = Aes.Create();
-        aes.Key = key?.bytes() ?? Array.Empty<byte>();
-        aes.GenerateIV();
-        var cipher = aes.EncryptCbc(data?.bytes() ?? Array.Empty<byte>(), aes.IV);
-        var packed = new byte[aes.IV.Length + cipher.Length];
-        Buffer.BlockCopy(aes.IV, 0, packed, 0, aes.IV.Length);
-        Buffer.BlockCopy(cipher, 0, packed, aes.IV.Length, cipher.Length);
-        return Blob.valueOf(packed);
-    }
-
-    public static Blob decryptWithManagedIV(string algorithm, Blob key, Blob data)
-    {
-        var packed = data?.bytes() ?? Array.Empty<byte>();
-        using var aes = Aes.Create();
-        aes.Key = key?.bytes() ?? Array.Empty<byte>();
-        var iv = packed.Take(16).ToArray();
-        var cipher = packed.Skip(16).ToArray();
-        return Blob.valueOf(aes.DecryptCbc(cipher, iv));
-    }
 }
 
 public interface Queueable
@@ -318,7 +298,7 @@ public static partial class AsyncRuntime
 
     public static void Enqueue(ID jobId, Action job)
     {
-        Jobs.Enqueue(new QueuedJob { Id = jobId, Action = job });
+        Jobs.Enqueue(new QueuedJob { Id = jobId, Action = job, User = SecurityRuntime.RunAsUser });
         if (!Test.Running)
         {
             Drain();
@@ -354,7 +334,7 @@ public static partial class AsyncRuntime
                 Mark(queued.Id, "Processing");
                 try
                 {
-                    queued.Action();
+                    using (SecurityRuntime.ResumeAs(queued.User)) queued.Action();
                     Mark(queued.Id, "Completed");
                 }
                 catch (Exception ex)
@@ -373,7 +353,7 @@ public static partial class AsyncRuntime
     public static ID NextJobId()
     {
         jobCount++;
-        return ID.valueOf("707" + jobCount.ToString("000000000000"));
+        return ID.valueOf("707" + (Wide8ACompat.FirstSavedId + jobCount).ToString("000000000000"));
     }
 
     // AsyncApexJob rows point at the top-level class.
@@ -596,6 +576,7 @@ public static partial class AsyncRuntime
     {
         public ID Id { get; init; }
         public Action Action { get; init; }
+        public SObject User { get; init; }
     }
 
     private static void Enter(AsyncJobKind kind)

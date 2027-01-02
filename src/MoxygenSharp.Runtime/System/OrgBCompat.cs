@@ -158,9 +158,9 @@ public static partial class Limits
 
     internal static void EnterTest()
     {
-        if (testPhase == 1) throw new FinalException("Testing already started");
-        if (testPhase == 2) throw new FinalException("Testing already stopped");
+        if (testPhase != 0) throw new FinalException("Testing already started");
         testPhase = 1;
+        Database.ForgetSavepoints();
         StartTest();
     }
 
@@ -169,6 +169,7 @@ public static partial class Limits
         if (testPhase == 0) throw new FinalException("Testing has not started");
         if (testPhase == 2) throw new FinalException("Testing already stopped");
         testPhase = 2;
+        Database.ForgetSavepoints();
         StopTest();
     }
 }
@@ -221,7 +222,7 @@ public partial class Database
                 results.add(failed);
             }
         }
-        else results = DmlErrors.Run("Upsert", records, () => TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities));
+        else results = AtomicUpsert(records, allOrNone, () => DmlErrors.Run("Upsert", records, () => TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities)));
         if (results != null && results.Count == fresh.Length)
             for (var i = 0; i < fresh.Length; i++)
                 if (fresh[i] && results[i] is { success: false }) results[i].created = true;
