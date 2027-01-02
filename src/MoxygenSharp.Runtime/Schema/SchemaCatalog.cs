@@ -303,7 +303,7 @@ public static partial class SchemaCatalog
         if (apiName.EndsWith("__e", StringComparison.OrdinalIgnoreCase))
             fields = fields.Concat(new[] { Field(apiName, "ReplayId", DisplayType.STRING), Field(apiName, "EventUuid", DisplayType.STRING) });
         if (apiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
-            fields = fields.Concat(new[] { "DeveloperName", "MasterLabel", "Label", "QualifiedApiName", "NamespacePrefix" }.Select(n => Field(apiName, n, DisplayType.STRING)));
+            fields = fields.Concat(new[] { "DeveloperName", "MasterLabel", "Label", "QualifiedApiName", "NamespacePrefix", "Language" }.Select(n => Field(apiName, n, DisplayType.STRING)));
         if (extraFields != null)
         {
             fields = fields.Concat(extraFields);

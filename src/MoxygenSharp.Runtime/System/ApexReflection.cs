@@ -94,6 +94,8 @@ public static partial class ApexReflection
     {
         if (SchemaTypes.Contains(name) || Primitives.ContainsKey(name)) return null;
         var t = Builtins.Value.FirstOrDefault(b => !b.IsNested && b.Namespace == "Apex.System" && Eq(b.Name, name));
+        if (t == typeof(Limits)) return null;
+        if (t == null && MoreSystemType(name) is { } more) return more;
         if (t == null && Raw.TryGetValue(name, out var raw)) return new Type(raw.Type, raw.Name);
         return t == null ? null : new Type(t, "System." + t.Name);
     }
@@ -110,10 +112,12 @@ public static partial class ApexReflection
     {
         if (Eq(outer, "Database") && Eq(name, "Batchable")) return new Type(typeof(Database.Batchable<object>), "Database.Batchable");
         var t = Builtins.Value.FirstOrDefault(b => b.IsNested && Eq(b.DeclaringType.Name, outer) && Eq(b.Name, name));
-        return t == null ? null : new Type(t, t.DeclaringType.Name + "." + t.Name);
+        return t == null ? null : new Type(t, Namespace(t.DeclaringType) + "." + t.Name);
     }
 
-    public static Type ForName(string name)
+    public static Type ForName(string name) => Padded(Required(name)) ? null : Checked(Resolve(name));
+
+    private static Type Resolve(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         name = name.Trim();
@@ -129,11 +133,13 @@ public static partial class ApexReflection
         var outer = name.Substring(0, dot);
         var rest = name.Substring(dot + 1);
         if (Eq(outer, "Schema")) return RecordType(rest) ?? Schema(rest);
-        if (Eq(outer, "System")) return SystemType(rest) ?? (rest.Contains('.') ? ForName(rest) : null);
+        if (Eq(outer, "System")) return SystemType(rest) ?? (rest.Contains('.') ? Resolve(rest) : null);
         return User(name) ?? Nested(outer, rest);
     }
 
-    public static Type ForName(string namespaceName, string name)
+    public static Type ForName(string namespaceName, string name) => Checked(Resolve(namespaceName, Required(name)));
+
+    private static Type Resolve(string namespaceName, string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         if (string.IsNullOrEmpty(namespaceName)) return ForName(name);
@@ -150,6 +156,7 @@ public static partial class ApexReflection
         var head = name.Substring(0, open).Trim();
         if (head.StartsWith("System.", StringComparison.OrdinalIgnoreCase)) head = head.Substring(7);
         if (Eq(head, "Database.Batchable")) return Nested("Database", "Batchable");
+        if (RawGeneric(head, out var raw)) return new Type(raw.Type, raw.Name);
         var def = head.ToLowerInvariant() switch { "list" => typeof(List<>), "set" => typeof(Set<>), "map" => typeof(Map<,>), _ => null };
         if (def == null) return null;
 
@@ -165,7 +172,7 @@ public static partial class ApexReflection
 
         parts.Add(body.Substring(start));
         if (parts.Count != def.GetGenericArguments().Length) return null;
-        var args = parts.Select(ForName).ToArray();
+        var args = parts.Select(Resolve).ToArray();
         if (args.Any(a => a == null)) return null;
         var clr = def.MakeGenericType(args.Select(a => a.clr()).ToArray());
         var text = string.Join(",", args.Select(a => a.clr() == typeof(object) ? "ANY" : a.getName()));
@@ -176,7 +183,7 @@ public static partial class ApexReflection
 public partial class Type
 {
     internal static string LiteralName(ClrType type) =>
-        type == typeof(int) ? "Integer" : type == typeof(long) ? "Long" :
+        type == typeof(int) ? "Integer" : type == typeof(long) ? "Long" : Wide16CName(type) is { } known ? known :
         type.DeclaringType?.Name == "MoxygenFlowInterviews" ? (type.IsDefined(typeof(MissingFlowAttribute), false) ? "Flow.Interview" : "Flow.Interview." + type.Name) :
         type.DeclaringType == typeof(Database) ? "Database." + type.Name.Split('`')[0] :
         type == typeof(Exception) ? "Exception" :

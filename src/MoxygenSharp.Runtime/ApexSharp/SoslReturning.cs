@@ -93,7 +93,7 @@ public static partial class Sosl
             if (!spec.Success) continue;
             var target = spec.Groups["obj"].Value;
             objects?.Add(target);
-            var rows = SearchObject(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level, named != null || head.Groups["b"].Success);
+            var rows = Limits.Unmetered(() => SearchObject(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level, named != null || head.Groups["b"].Success));
             if (total != null) caps.Add(Cap(spec.Groups["body"].Value, binds));
             results.Add(rows);
         }

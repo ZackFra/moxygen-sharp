@@ -13,6 +13,7 @@ public static class CustomSettingRuntime
 
     public static SObject GetInstance(string apiName, string owner)
     {
+        Wide16CSettings.CheckOwner(owner, true);
         var ownerId = string.IsNullOrWhiteSpace(owner) ? IdText(UserInfo.getUserId()) : owner.Trim();
         var rows = LoadRows(apiName);
         var organizationId = IdText(UserInfo.getOrganizationId());
@@ -46,6 +47,7 @@ public static class CustomSettingRuntime
 
     public static SObject GetValues(string apiName, string owner)
     {
+        Wide16CSettings.CheckOwner(owner, false);
         if (string.IsNullOrWhiteSpace(owner))
         {
             return null;
@@ -101,11 +103,7 @@ public static class CustomSettingRuntime
         Overlay(merged, highest);
         Overlay(merged, middle);
         Overlay(merged, lowest);
-        if (lowest == null)
-        {
-            merged.put("Id", null);
-        }
-
+        Wide16CSettings.Shape(merged, lowest == null);
         merged.put("SetupOwnerId", ID.valueOf(ownerId));
         return merged;
     }
@@ -158,7 +156,7 @@ public static class CustomSettingRuntime
             copy.put("SetupOwnerId", owner);
         }
 
-        return copy;
+        return Wide16CSettings.Shape(copy, false);
     }
 
     private static QueryRows LoadRows(string apiName)
@@ -238,7 +236,7 @@ public static class CustomSettingRuntime
             return null;
         }
 
-        var rows = Database.query("SELECT Id, ProfileId FROM User WHERE Id = '" + userId.Replace("'", "\\'") + "'");
+        var rows = Limits.Unmetered(() => Database.query("SELECT Id, ProfileId FROM User WHERE Id = '" + userId.Replace("'", "\\'") + "'"));
         if (rows == null || rows.Count == 0)
         {
             return null;

@@ -15,7 +15,7 @@ internal static partial class FieldConstraints
 
     internal static void Invalidate(string name) => Cache.Remove(name);
 
-    internal static bool Applies(SObject record) => For(record) != null || StateCountryPicklists.Applies(record) || NameTooLong(record) || SchemaCatalog.IsListCustomSetting(record?.ApiName);
+    internal static bool Applies(SObject record) => For(record) != null || StateCountryPicklists.Applies(record) || NameTooLong(record) || SchemaCatalog.IsListCustomSetting(record?.ApiName) || Wide16CSettings.IsSetting(record);
 
     // Account names hold at most 255 characters.
     private static bool NameTooLong(SObject record) => record?.ApiName == "Account" && record.GetStoredField("Name") is string { Length: > 255 };
@@ -119,13 +119,14 @@ internal static partial class FieldConstraints
         });
     }
 
-    internal sealed class Batch
+    internal sealed partial class Batch
     {
         private readonly Dictionary<string, Dictionary<string, string>> taken = new(StringComparer.OrdinalIgnoreCase);
 
         internal List<Database.Error> Check(SObject record, SObject prior)
         {
             var errors = new List<Database.Error>();
+            CheckSetting(record, prior, errors);
             if (record != null && SchemaCatalog.IsListCustomSetting(record.ApiName)) CheckListSetting(record, prior, errors);
             if (NameTooLong(record))
             {
@@ -227,6 +228,7 @@ internal static partial class FieldConstraints
         // Records the unique values of an accepted row for later rows in the batch.
         internal void Accept(SObject record, SObject prior)
         {
+            AcceptSetting(record, prior);
             if (prior == null && record != null && SchemaCatalog.IsListCustomSetting(record.ApiName) && record.GetStoredField("Name") is string listName)
                 ListNames(record.ApiName)[listName] = listName;
 

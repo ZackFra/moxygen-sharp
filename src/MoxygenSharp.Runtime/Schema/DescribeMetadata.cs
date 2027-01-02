@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace Apex.System;
 
-public sealed class ObjectMetadata
+public sealed partial class ObjectMetadata
 {
     private static readonly Dictionary<string, ObjectMetadata> Objects = new(StringComparer.OrdinalIgnoreCase);
 
@@ -159,7 +159,7 @@ public partial class DescribeFieldResult
     private bool IsLongText => Metadata != null && (Metadata.Is("LongTextArea") || Metadata.Is("Html"));
     private bool IsId => string.Equals(@field.Name, "Id", StringComparison.OrdinalIgnoreCase);
 
-    public string getLabel() => Metadata?.Label ?? (@field.Name == "Name" && objectType?.ToString() is "Contact" or "Lead" or "User" ? "Full Name" : Metadata != null ? @field.Name : StandardFieldDescribe.Label(objectType?.ToString(), @field.Name));
+    public string getLabel() => Metadata?.Label ?? Wide16CLabel() ?? (@field.Name == "Name" && objectType?.ToString() is "Contact" or "Lead" or "User" ? "Full Name" : Metadata != null ? @field.Name : StandardFieldDescribe.Label(objectType?.ToString(), @field.Name));
     private StandardFieldDescribe.Entry Standard => Metadata == null ? StandardFieldDescribe.Find(objectType?.ToString(), @field.Name) : null;
     public string getLocalName() => @field.Name;
     public SObjectField getSObjectField() => objectType?.getDescribe().fields.getMap().get(@field.Name) ?? new SObjectField(this);
@@ -167,7 +167,7 @@ public partial class DescribeFieldResult
     public bool isNillable()
     {
         if (Org is { } o) return o.Has(OrgACompat.F.Nillable);
-        if (UnlistedFlag) return false;
+        if (UnlistedFlag || SystemLabel != null || Metadata is { IsNameField: true, AutoNumber: true }) return false;
         var meta = Metadata;
         if (meta == null || meta.IsNameField)
         {
@@ -182,11 +182,11 @@ public partial class DescribeFieldResult
     internal bool InternalCreateable => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
     internal bool InternalUpdateable => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
     private bool IsSystemManaged => StandardDescribe.ReadOnly(objectType?.ToString(), @field.Name) || @field.Type == DisplayType.ADDRESS || @field.Name is "CreatedDate" or "CreatedById" or "LastModifiedDate" or "LastModifiedById" or "SystemModstamp" or "IsDeleted" or "LastActivityDate" or "LastViewedDate" or "LastReferencedDate";
-    public bool isCreateable() => (Org is { } o ? o.Has(OrgACompat.F.Createable) && !isCalculated() : SchemaCreateable && !IsSystemManaged) && SecurityRuntime.CanField(this, AccessOp.Create);
-    public bool isUpdateable() => (Org is { } o ? o.Has(OrgACompat.F.Updateable) && !isCalculated() : SchemaUpdateable && !IsSystemManaged) && SecurityRuntime.CanField(this, AccessOp.Edit);
-    public bool isFilterable() => Org is { } o ? o.Has(OrgACompat.F.Filterable) : !IsLongText && !(field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event");
-    public bool isSortable() => Org is { } o ? o.Has(OrgACompat.F.Sortable) : !IsLongText && !(Metadata != null && field.Type == DisplayType.MULTIPICKLIST);
-    public bool isAggregatable() => Org is { } o ? o.Has(OrgACompat.F.Aggregatable) : !IsLongText && field.Type is not (DisplayType.BASE64 or DisplayType.ENCRYPTEDSTRING);
+    public bool isCreateable() => !IsGeo && !OnMetadata && (Org is { } o ? o.Has(OrgACompat.F.Createable) && !isCalculated() : SchemaCreateable && !IsSystemManaged) && SecurityRuntime.CanField(this, AccessOp.Create);
+    public bool isUpdateable() => !IsGeo && !OnMetadata && (Org is { } o ? o.Has(OrgACompat.F.Updateable) && !isCalculated() : SchemaUpdateable && !IsSystemManaged) && SecurityRuntime.CanField(this, AccessOp.Edit);
+    public bool isFilterable() => Org is { } o ? o.Has(OrgACompat.F.Filterable) : !IsLongText && !IsGeo && !(field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event");
+    public bool isSortable() => Org is { } o ? o.Has(OrgACompat.F.Sortable) : !IsLongText && !IsGeo && !(Metadata != null && field.Type == DisplayType.MULTIPICKLIST);
+    public bool isAggregatable() => Org is { } o ? o.Has(OrgACompat.F.Aggregatable) : Wide16CAggregatable() ?? (!IsLongText && field.Type is not (DisplayType.BASE64 or DisplayType.ENCRYPTEDSTRING));
 
     public int getLength()
     {
@@ -198,7 +198,8 @@ public partial class DescribeFieldResult
                 return meta.Length.Value;
             }
 
-            if (meta.AutoNumber) return 30;
+            if (meta.AutoNumber) return meta.IsNameField ? 80 : 30;
+            if (IsGeo) return 0;
             if (meta.IsNameField) return 80;
             if (isCalculated() && field.Type == DisplayType.STRING) return 1300;
             if (IsLongText) return 32768;
@@ -220,11 +221,12 @@ public partial class DescribeFieldResult
         };
     }
 
-    public int getByteLength() => field.Type is DisplayType.ID or DisplayType.REFERENCE ? getLength() : getLength() * 3;
+    public int getByteLength() => field.Type is DisplayType.ID or DisplayType.REFERENCE || field.Type == DisplayType.MULTIPICKLIST && Metadata != null ? getLength() : getLength() * 3;
 
     // Fields without metadata keep the historical default of 18.
     public int getPrecision()
     {
+        if (Wide16CPrecision() is { } known) return known;
         var meta = Metadata;
         if (meta == null)
         {
@@ -241,7 +243,7 @@ public partial class DescribeFieldResult
         _ => 0
     };
 
-    public SoapType getSoapType() => field.Type switch
+    public SoapType getSoapType() => IsGeo ? SoapType.LOCATION : field.Type switch
     {
         DisplayType.BOOLEAN => SoapType.BOOLEAN,
         DisplayType.INTEGER => SoapType.INTEGER,
@@ -259,17 +261,17 @@ public partial class DescribeFieldResult
     };
 
     public bool isAutoNumber() => Org is { } o ? o.Has(OrgACompat.F.AutoNumber) : Metadata?.AutoNumber == true;
-    public bool isUnique() => Org is { } o ? o.Has(OrgACompat.F.Unique) : IsId || Metadata?.Unique == true;
-    public bool isCaseSensitive() => Org is { } o ? o.Has(OrgACompat.F.CaseSensitive) : IsId || Metadata?.CaseSensitive == true;
+    public bool isUnique() => Org is { } o ? o.Has(OrgACompat.F.Unique) : IsId && SystemLabel == null || Metadata?.Unique == true;
+    public bool isCaseSensitive() => Org is { } o ? o.Has(OrgACompat.F.CaseSensitive) : IsId && SystemLabel == null || Metadata?.CaseSensitive == true;
     public bool isExternalID() => Org is { } o ? o.Has(OrgACompat.F.ExternalId) : Metadata?.ExternalId == true;
-    public bool isIdLookup() => Org is { } o ? o.Has(OrgACompat.F.IdLookup) : IsId || isExternalID() || isAutoNumber() || (IsPlainName && Metadata != null) || IsStandardIdLookup();
+    public bool isIdLookup() => Org is { } o ? o.Has(OrgACompat.F.IdLookup) : IsId || isExternalID() || isAutoNumber() && Metadata?.IsNameField != false || (IsPlainName && Metadata != null) || IsStandardIdLookup();
     public bool isRestrictedPicklist() => Org is { } o ? o.Has(OrgACompat.F.RestrictedPicklist) : Metadata?.Restricted == true || AddressKind > 0;
     public string getInlineHelpText() => Metadata?.InlineHelpText;
 
     // Outside checkboxes and picklists, Salesforce reports even a literal default as a formula.
     private bool FormulaOnlyDefault => @field.Type is not (DisplayType.BOOLEAN or DisplayType.PICKLIST or DisplayType.MULTIPICKLIST)
         && AddressKind == 0 && string.IsNullOrWhiteSpace(@field.PicklistDefault) && !isCalculated() && !string.IsNullOrEmpty(Metadata?.DefaultValue);
-    public object getDefaultValue() => FormulaOnlyDefault ? null : LiteralDefault();
+    public object getDefaultValue() => FormulaOnlyDefault ? null : SystemLabel != null && @field.Type == DisplayType.BOOLEAN ? false : LiteralDefault();
     public string getDefaultValueFormula() => FormulaOnlyDefault ? Metadata.DefaultValue : ComputedDefault();
 
     internal object LiteralDefault()
@@ -296,7 +298,7 @@ public partial class DescribeFieldResult
     }
 
     public bool isDefaultedOnCreate() =>
-        Org?.Has(OrgACompat.F.DefaultedOnCreate) == true ||
+        Org?.Has(OrgACompat.F.DefaultedOnCreate) == true || Wide16CDefaulted() ||
         getDefaultValue() != null || getDefaultValueFormula() != null || (Metadata != null && field.Type == DisplayType.BOOLEAN && !isCalculated());
 
     public bool isHtmlFormatted() => Org is { } o ? o.Has(OrgACompat.F.HtmlFormatted) : Metadata?.Is("Html") == true || (isCalculated() && field.Formula?.Contains("IMAGE(", StringComparison.OrdinalIgnoreCase) == true);
@@ -310,7 +312,7 @@ public partial class DescribeFieldResult
     public bool isDeprecatedAndHidden() => false;
     public bool isHighScaleNumber() => false;
     public bool isAiPredictionField() => false;
-    public bool isSearchPrefilterable() => false;
-    public string getCompoundFieldName() => null;
+    public bool isSearchPrefilterable() => Wide16CPrefilterable();
+    public string getCompoundFieldName() => GeoParent?.getName() ?? Wide16CDescribe.AddressOf(objectType, @field.Name);
     public string getReferenceTargetField() => null;
 }

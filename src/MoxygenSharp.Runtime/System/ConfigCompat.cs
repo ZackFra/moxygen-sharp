@@ -12,7 +12,8 @@ public static class ConfigCompat
     // Custom metadata queries are exempt from SOQL limits unless they select a long text area.
     internal static void RecordQuery(string query, int rows, bool subqueries = true)
     {
-        if (IsExempt(query)) return;
+        if (Limits.Quiet) return;
+        if (IsExempt(query)) { Limits.AddQueryRows(rows); return; }
         if (subqueries) Limits.RecordQuery(query, rows);
         else Limits.recordQuery(rows);
     }
@@ -35,7 +36,7 @@ public static class ConfigCompat
     }
 
     private static IEnumerable<SObject> MetadataRows(string type) =>
-        LocalDatabase.QueryHandler?.Invoke("SELECT " + string.Join(", ", FieldNames(type)) + " FROM " + type, new Map<string, object>())
+        LocalDatabase.QueryHandler?.Invoke("SELECT " + string.Join(", ", Wide16CSettings.MetadataFields(FieldNames(type), type)) + " FROM " + type, new Map<string, object>())
         ?? (IEnumerable<SObject>)Array.Empty<SObject>();
 
     private static IEnumerable<string> FieldNames(string type) =>
@@ -58,7 +59,7 @@ public static class ConfigCompat
         foreach (var row in MetadataRows(type))
         {
             var key = MetadataKey(row);
-            if (key != null) all.put(key, Typed<T>(row));
+            if (key != null) all.put(key, Wide16CSettings.Truncate(Typed<T>(row)));
         }
 
         return all;
@@ -72,7 +73,7 @@ public static class ConfigCompat
         var match = rows.FirstOrDefault(r => string.Equals(MetadataKey(r), key, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(Convert.ToString(r.GetStoredField("DeveloperName")), key, StringComparison.OrdinalIgnoreCase))
             ?? rows.FirstOrDefault(r => SameId(r.Id?.ToString(), key));
-        return match == null ? null : Typed<T>(match);
+        return match == null ? null : Wide16CSettings.Truncate(Typed<T>(match));
     }
 
     private static bool SameId(string id, string key) =>

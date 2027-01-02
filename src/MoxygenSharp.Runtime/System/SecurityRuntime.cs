@@ -158,11 +158,11 @@ public static partial class SecurityRuntime
     public static IDisposable RunAs(SObject user)
     {
         var previous = current;
-        if (user == null) throw new NullPointerException("Argument 1 cannot be null");
+        if (user == null) throw new NullPointerException("Attempt to de-reference a null object");
         // The platform saves a user that runAs receives without an Id.
         if (user.Id == null && user.ApiName == "User" && (user.Peek("ProfileId") != null || user.HasAssignedParents) && LocalDatabase.InsertHandler != null)
         {
-            try { current = null; StandardRecordDefaults.Lenient(() => Database.insert(user)); }
+            try { current = null; StandardRecordDefaults.Lenient(() => Database.insert(user)); Limits.recordDml(0); }
             catch (global::System.Exception) { }
             finally { current = previous; }
         }
@@ -576,7 +576,7 @@ public static partial class SecurityRuntime
     {
         var name = field.getName();
         if (SystemFields.Contains(name) || field.isMasterDetail() || field.Metadata?.Required == true) return false;
-        if (field.isCustom()) return !EventBusRuntime.IsEvent(target) && !target.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(target));
+        if (field.isCustom() && field.Metadata != null || field.isCustom() && !name.EndsWith("__s", StringComparison.OrdinalIgnoreCase)) return !EventBusRuntime.IsEvent(target) && !target.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(target));
         if (!field.InternalNillable || AlwaysGranted.Contains(target + "." + name) || DataCompatRuntime.IsRequiredStandard(target, name)) return false;
         return Governed(target) || Inherited.ContainsKey(target) || Same(target, "Task") || Same(target, "Event");
     }

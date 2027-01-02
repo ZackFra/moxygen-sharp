@@ -315,9 +315,9 @@ public static partial class ApexValues
 
 public partial class Type
 {
-    private string Unconstructable() =>
+    private string Unconstructable() => Wide16CUnconstructable() ?? (
         clrType != null && clrType.IsClass && !clrType.IsAbstract && clrType.Assembly != typeof(Type).Assembly && clrType.Namespace != "Moxygen"
-            ? name + " does not have a no-arg constructor" : name + " cannot be constructed";
+            ? name + " does not have a no-arg constructor" : name + " cannot be constructed");
 }
 
 // ---------- security ----------

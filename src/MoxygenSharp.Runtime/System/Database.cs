@@ -77,7 +77,7 @@ public partial class Database
             foreach (var row in aggregateQueryWithBinds(query, binds)) aggregates.add(row);
             return aggregates;
         }
-        ConfigCompat.RecordQuery(query, rows.size());
+        ConfigCompat.RecordQuery(query, rows.size() + (query.Contains('(') ? rows.Sum(r => r?.ChildRowCount() ?? 0) : 0));
         ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
@@ -600,10 +600,10 @@ public partial class Database
     {
         var binds = new Map<string, object>();
         binds.put("duplicateId", duplicateId);
-        return Database.queryWithBinds(
+        return Limits.Unmetered(() => Database.queryWithBinds(
             "SELECT Id FROM " + objectName + " WHERE " + fieldName + " = :duplicateId",
             binds,
-            Apex.System.System.AccessLevel.SYSTEM_MODE);
+            Apex.System.System.AccessLevel.SYSTEM_MODE));
     }
 
     public static Savepoint setSavepoint() => Track(EventBusRuntime.Savepoint());

@@ -133,7 +133,7 @@ public partial class Type
         return nested == null ? null : new Type(nested, nested.DeclaringType.Name + "." + nested.Name);
     }
 
-    public bool isAssignableFrom(Type sourceType) => sourceType != null && clrType != null && sourceType.clrType != null && (clrType.IsAssignableFrom(sourceType.clrType) || ApexCovariance.Assignable(sourceType.clrType, clrType));
+    public bool isAssignableFrom(Type sourceType) => Wide16CAssignable(this, sourceType) || sourceType != null && clrType != null && sourceType.clrType != null && (clrType.IsAssignableFrom(sourceType.clrType) || ApexCovariance.Assignable(sourceType.clrType, clrType));
     public override string ToString() => name;
     public string toString() => name;
 }

@@ -206,14 +206,14 @@ public partial class Database
         var type = records[0]?.ApiName;
         if (type == null || records.Any(r => r == null || r.ApiName != type)) return null;
         var describe = SoqlCompat.Field(type, field);
-        if (describe == null || !(describe.isExternalID() || describe.isIdLookup())) return null;
+        if (describe == null || !(describe.isExternalID() || describe.isIdLookup() || describe.Metadata != null && describe.isAutoNumber())) return null;
         field = describe.getName();
 
         var keys = new string[records.Count];
         var shown = new Dictionary<string, string>();
         var counts = new Dictionary<string, int>();
         var errors = new Error[records.Count];
-        var ignoreCase = !describe.isCaseSensitive();
+        var ignoreCase = !describe.isCaseSensitive() && describe.getType() != DisplayType.ID;
         for (var i = 0; i < records.Count; i++)
         {
             var r = records[i];

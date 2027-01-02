@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public static class Cache
+public static partial class Cache
 {
     public static OrgPartition Org { get; } = new();
     public static SessionPartition Session { get; } = new();
@@ -71,7 +71,7 @@ public static class Cache
         internal override void Clear() { base.Clear(); foreach (var p in named.Values) p.Clear(); }
         internal void Declare(string partitionName, bool isDefault)
         {
-            var p = getPartition(partitionName);
+            var p = named[partitionName] = new OrgPartition(partitionName);
             if (isDefault) fallback = p;
         }
 
@@ -82,7 +82,7 @@ public static class Cache
         public OrgPartition getPartition(string partitionName)
         {
             var key = Normalize(partitionName);
-            return named.TryGetValue(key, out var p) ? p : named[key] = new OrgPartition(key);
+            return named.TryGetValue(key, out var p) ? p : throw Missing(key);
         }
     }
 
@@ -96,7 +96,7 @@ public static class Cache
         internal override void Clear() { base.Clear(); foreach (var p in named.Values) p.Clear(); }
         internal void Declare(string partitionName, bool isDefault)
         {
-            var p = getPartition(partitionName);
+            var p = named[partitionName] = new SessionPartition(partitionName);
             if (isDefault) fallback = p;
         }
 
@@ -107,11 +107,11 @@ public static class Cache
         public SessionPartition getPartition(string partitionName)
         {
             var key = Normalize(partitionName);
-            return named.TryGetValue(key, out var p) ? p : named[key] = new SessionPartition(key);
+            return named.TryGetValue(key, out var p) ? p : throw Missing(key);
         }
     }
 
-    public class Partition
+    public partial class Partition
     {
         public const int MAX_KEY_SIZE = 50;
         public const int DEFAULT_TTL_SECS = 86400;
@@ -145,7 +145,7 @@ public static class Cache
 
         internal static string Normalize(string partitionName)
         {
-            if (string.IsNullOrWhiteSpace(partitionName)) throw new InvalidCacheKeyException("Invalid partition name");
+            if (string.IsNullOrWhiteSpace(partitionName)) throw new InvalidParamException("Partition name cannot be null or empty and must be alphanumeric");
             return partitionName.Contains('.') ? partitionName : "local." + partitionName;
         }
 
@@ -166,9 +166,10 @@ public static class Cache
 
         private void Store(string key, object value, int? ttl, bool immutable)
         {
+            CheckKey(key, value);
             var target = Route(ref key);
             if (target != this) { target.Store(key, value, ttl, immutable); return; }
-            if (key == null) throw new InvalidCacheKeyException("Invalid Key, Key cannot be null or empty");
+            CheckPut(key, ttl);
             if (Live(key) && values[key].Immutable) return;
             values[key] = (ApexBoxing.Unbox(value), ttl == null ? null : DateTime.UtcNow.AddSeconds(ttl.Value), immutable);
         }
@@ -181,8 +182,8 @@ public static class Cache
             if (target != this) return target.get(cacheBuilder, key);
             var slot = Key(cacheBuilder, key);
             if (Live(slot)) return values[slot].Value;
-            var loaded = ApexBoxing.Unbox((cacheBuilder.newInstance() as CacheBuilder ?? throw new InvalidCacheBuilderException("Invalid CacheBuilder: " + cacheBuilder.getName())).doLoad(key));
-            Store(slot, loaded, null, false);
+            var loaded = ApexBoxing.Unbox((cacheBuilder.newInstance() as CacheBuilder ?? throw new InvalidCacheBuilderException(cacheBuilder.getName() + " does not implement CacheBuilder")).doLoad(key));
+            values[slot] = (loaded, null, false);
             return loaded;
         }
 
@@ -210,7 +211,7 @@ public static class Cache
 
         public Set<string> getKeys() { var t = Default(); return new(t.values.Keys.ToArray().Where(t.Live)); }
         public long getNumKeys() => getKeys().Count;
-        public string getName() => name;
+        public string getName() => Default().name;
         public string MxName() => getName();
         public bool isAvailable() => true;
         public decimal getCapacity() => 0m;

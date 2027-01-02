@@ -83,6 +83,7 @@ public static class CustomMetadataStore
             }
 
             Wide11CCompat.FillMetadataDefaults(copy);
+            Wide16CSettings.SeedMetadata(copy);
             copies.add(copy);
         }
 

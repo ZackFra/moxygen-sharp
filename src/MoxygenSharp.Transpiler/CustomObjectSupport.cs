@@ -142,7 +142,7 @@ public static partial class CustomObjectSupport
 
         foreach (var custom in objects.Values)
         {
-            if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase)
+            if ((string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase) || string.Equals(custom.CustomSettingsType, "List", StringComparison.OrdinalIgnoreCase))
                 && custom.Fields.All(existing => !string.Equals(existing.Name, "SetupOwnerId", StringComparison.OrdinalIgnoreCase)))
             {
                 custom.Fields.Add(new CustomField

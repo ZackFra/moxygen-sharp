@@ -95,8 +95,9 @@ public partial class SObjectType
     public SObject newSObject() => SchemaCatalog.NewSObject(name);
     public SObject newSObject(ID id) 
     {
+        Wide16CDescribe.CheckId(name, keyPrefix, id);
         var record = newSObject();
-        record.Id = id;
+        if (id != null || SecurityRuntime.InEngine) record.Id = id;
         return record;
     }
 
@@ -157,7 +158,7 @@ public partial class DescribeSObjectResult
     public bool isCustom() => custom;
     public bool isDeletable() => Wide6ECompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
     public bool isUpdateable() => Wide6ECompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isSearchable() => OrgACompat.Allows(name, OrgACompat.O.Searchable) && !Wide6CCompat.Unsearchable(name);
+    public bool isSearchable() => OrgACompat.Allows(name, OrgACompat.O.Searchable) && !Wide6CCompat.Unsearchable(name) && !Wide16CDescribe.Unsearchable(name);
     public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? Org?.Plural ?? name + "s";
     public string getLocalName() => name;
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
@@ -237,12 +238,14 @@ public class FieldMapView
     public Map<string, SObjectField> getMap() => map;
 
     private Map<string, SObjectField> userMap;
+    private int userMapSource;
     // Salesforce returns lowercase keys and looks them up case-insensitively.
     public Map<string, SObjectField> UserMap()
     {
-        if (userMap != null && userMap.Count == map.Count) return userMap;
+        if (userMap != null && userMapSource == map.Count) return userMap;
+        userMapSource = map.Count;
         var lower = new Map<string, SObjectField>(ProjectNamespace.Comparer);
-        foreach (var pair in map) lower.put(ProjectNamespace.Qualified(pair.Key).ToLowerInvariant(), pair.Value);
+        foreach (var pair in map) if (!Wide16CDescribe.Hidden(pair.Value.getDescribe().getSObjectType()?.ToString(), pair.Key)) lower.put(ProjectNamespace.Qualified(pair.Key).ToLowerInvariant(), pair.Value);
         return userMap = lower;
     }
 }
@@ -259,10 +262,10 @@ public partial class DescribeFieldResult
     }
 
     public string getName() => field.Name;
-    public DisplayType getType() => field.Type == DisplayType.STRING && field.Name == "Subject" && field.ObjectName is "Task" or "Event" ? DisplayType.COMBOBOX : field.Type;
+    public DisplayType getType() => IsGeo && !SecurityRuntime.InEngine ? DisplayType.LOCATION : field.Type == DisplayType.STRING && field.Name == "Subject" && field.ObjectName is "Task" or "Event" ? DisplayType.COMBOBOX : field.Type;
     public bool isMasterDetail() => field.MasterDetail;
     public bool isAccessible() => SecurityRuntime.CanField(this, AccessOp.Read);
-    public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
+    public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) || GeoParent != null;
     public string getRelationshipName()
     {
         if (!string.IsNullOrWhiteSpace(field.ReferenceTo)
@@ -279,8 +282,8 @@ public partial class DescribeFieldResult
 
     internal string MetadataReferenceTo() => field.ReferenceTo;
     public SObjectType getSObjectType() => objectType;
-    public bool isGroupable() => Org is { } o ? o.Has(OrgACompat.F.Groupable) : field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
-    public int getScale() => field.Scale == 0 && IsNumeric && Org is { } o ? o.Scale : InternalScale;
+    public bool isGroupable() => Org is { } o ? o.Has(OrgACompat.F.Groupable) : Wide16CGroupable() ?? EngineisGroupable();
+    public int getScale() => IsGeo ? 0 : GeoParent is { } geoParent ? geoParent.InternalScale : field.Scale == 0 && IsNumeric && Org is { } o ? o.Scale : InternalScale;
     public bool isCalculated() => !string.IsNullOrWhiteSpace(field.Formula) || IsRollup();
     public bool IsRollup() => !string.IsNullOrWhiteSpace(field.SummaryOperation);
     public string getCalculatedFormula() => field.Formula;

@@ -422,6 +422,7 @@ public partial class Type
 
     public object newInstance()
     {
+        if (Wide16CInstance(out var made)) return made;
         if (typeof(SObject).IsAssignableFrom(clrType))
         {
             return SchemaCatalog.NewSObject(name);
@@ -434,7 +435,7 @@ public partial class Type
 
     public string MxName() => getName();
     public global::System.Type clr() => clrType;
-    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, LiteralName(ApexBoxing.Clr(type)));
+    public static implicit operator Type(global::System.Type type) => type == null ? null : new Type(type, LiteralName(ApexBoxing.Clr(type))).ForUser();
     public override bool Equals(object obj)
     {
         if (obj is Type other) return clrType == other.clrType || (clrType != null && other.clrType != null && ApexBoxing.Clr(clrType) == ApexBoxing.Clr(other.clrType)) || string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
