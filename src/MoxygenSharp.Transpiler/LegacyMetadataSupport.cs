@@ -86,7 +86,7 @@ internal sealed class LegacyMetadataSupport : IDisposable
 
     private static XDocument Load(string file)
     {
-        try { return XDocument.Load(file); }
+        try { return MetadataXml.Load(file); }
         catch (XmlException) { return null; }
     }
 

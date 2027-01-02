@@ -2408,7 +2408,7 @@ public static partial class FormulaRuntime
     }
 }
 
-internal static class SformulaHost
+internal static partial class SformulaHost
 {
     private static readonly object Gate = new();
     private static Engine engine;
@@ -2596,6 +2596,7 @@ internal static class SformulaHost
         created.Execute("var moxygenSformulaInternals = null;");
         created.Execute(bundle);
         created.Execute(ValidationAdapter);
+        created.Execute(Wide4CAdapter);
         created.Execute(@"
 function moxygenOptions(req) {
   var options = {

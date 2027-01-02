@@ -112,7 +112,7 @@ public static partial class CustomObjectSupport
             return map;
         }
 
-        foreach (var owner in all)
+        foreach (var owner in ChildOrder(all))
         {
             var standard = StandardSchema.IsStandard(owner.Name);
             var map = For(owner.Name);

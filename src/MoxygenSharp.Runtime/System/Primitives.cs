@@ -460,6 +460,7 @@ public partial class System
     public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
     public static ID enqueueJob(Queueable job, int delayMinutes)
     {
+        QueueableState.Check(job);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, AsyncRuntime.JobClassName(job), null);
         Limits.recordQueueable();
         AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => CorpusApiRuntime.RunQueueable(job, jobId)));

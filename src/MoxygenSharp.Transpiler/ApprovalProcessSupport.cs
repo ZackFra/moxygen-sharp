@@ -40,7 +40,7 @@ public static class ApprovalProcessSupport
             }
 
             XElement root;
-            try { root = XDocument.Load(file).Root; }
+            try { root = MetadataXml.Load(file).Root; }
             catch (System.Xml.XmlException) when (method.Contains('.')) { continue; }
             if (root == null)
             {

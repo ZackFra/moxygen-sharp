@@ -632,6 +632,7 @@ public static class ApexEquals
             return global::System.Convert.ToDecimal(left) == global::System.Convert.ToDecimal(right);
         }
 
+        if (Wide4ECompat.SameInstant(left, right, out var instant)) return instant;
         if (left is SObject record && right is SObject other) return record.SameRecord(other);
         if (left is string idText && right is ID rightId) return idText.Trim().Length is 15 or 18 && rightId.Equals(idText);
 

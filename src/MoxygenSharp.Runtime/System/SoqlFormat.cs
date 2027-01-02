@@ -12,7 +12,7 @@ public static class SoqlFormat
     private static bool Handles(string item)
     {
         var m = Call.Match(item);
-        return m.Success && (m.Groups["alias"].Success || (SoqlCompat.Same(m.Groups["fn"].Value, "tolabel") && !m.Groups["path"].Value.Contains('.')));
+        return m.Success && (m.Groups["alias"].Success || (SoqlCompat.Same(m.Groups["fn"].Value, "format") || SoqlCompat.Same(m.Groups["fn"].Value, "tolabel") && !m.Groups["path"].Value.Contains('.')));
     }
 
     internal static bool KeepsAliased(string soql)
@@ -31,13 +31,13 @@ public static class SoqlFormat
         var select = new List<string>(items.Where(i => !Handles(i)));
         if (select.Count == items.Count) return query(soql, binds);
 
-        var calls = new List<(string Path, string Target, bool Label)>();
+        var calls = new List<(string Path, string Target, bool Label, bool Inline)>();
         foreach (var item in items.Where(Handles))
         {
             var m = Call.Match(item);
             var path = m.Groups["path"].Value;
             var target = m.Groups["alias"].Success ? m.Groups["alias"].Value : SoqlCompat.Field(shape.From, path)?.getName() ?? path;
-            calls.Add((path, target, SoqlCompat.Same(m.Groups["fn"].Value, "tolabel")));
+            calls.Add((path, target, SoqlCompat.Same(m.Groups["fn"].Value, "tolabel"), !m.Groups["alias"].Success && SoqlCompat.Same(m.Groups["fn"].Value, "format")));
             if (!select.Contains(path, StringComparer.OrdinalIgnoreCase)) select.Add(path);
         }
 
@@ -47,7 +47,7 @@ public static class SoqlFormat
         {
             var stored = SoqlCompat.Stored(row.Id) ?? row;
             var values = calls.Select(c => c.Label ? Label(SoqlCompat.Describe(shape.From, c.Path, out _), SoqlCompat.Read(stored, c.Path)) : Format(SoqlCompat.Read(stored, c.Path))).ToList();
-            for (var i = 0; i < calls.Count; i++) row.PutInternal(calls[i].Target, values[i]);
+            for (var i = 0; i < calls.Count; i++) if (calls[i].Inline) row.PutFormatted(calls[i].Target, values[i]); else row.PutInternal(calls[i].Target, values[i]);
         }
         return rows;
     }

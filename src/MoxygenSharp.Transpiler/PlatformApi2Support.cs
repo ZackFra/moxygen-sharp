@@ -41,7 +41,7 @@ public static partial class CustomObjectSupport
         }
 
         static string Read(XElement e, string n) => e.Elements().FirstOrDefault(c => c.Name.LocalName == n)?.Value.Trim();
-        static XElement Load(string f) { try { return XDocument.Load(f).Root; } catch (System.Xml.XmlException) { return null; } }
+        static XElement Load(string f) { try { return MetadataXml.Load(f).Root; } catch (System.Xml.XmlException) { return null; } }
 
         foreach (var file in roots.Where(Directory.Exists).SelectMany(r => Directory.EnumerateFiles(r, "*", SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {

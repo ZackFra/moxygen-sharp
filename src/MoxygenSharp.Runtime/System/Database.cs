@@ -68,6 +68,7 @@ public partial class Database
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
         try { rows = SharingRuntime.Query(LocalDatabase.QueryHandler, query, unbound, accessLevel) ?? new List<SObject>(); }
+        catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide4ECompat.Malformed(query)) { throw new QueryException(e.Message); }
         catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
         {
             var aggregates = new QueryRows();
@@ -128,13 +129,14 @@ public partial class Database
     public static SaveResult insert(SObject record, DMLOptions options)
     {
         ApplyOptions(record, options);
-        return insert(record, options?.OptAllOrNone ?? AllOrNone(record, true));
+        return insert(record, options != null ? options.OptAllOrNone ?? false : AllOrNone(record, true));
     }
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckInsert(records, allOrNone);
+        SetupReferences.CheckInsert(records, allOrNone);
         return SaveHolidays(records, allOrNone, updating: false, (ready, flag) =>
         {
             if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
@@ -148,7 +150,7 @@ public partial class Database
     public static List<SaveResult> insert(List<SObject> records, DMLOptions options)
     {
         ApplyOptions(records, options);
-        return insert(records, options?.OptAllOrNone ?? true);
+        return insert(records, options == null || (options.OptAllOrNone ?? false));
     }
 
     public static SaveResult update(SObject record) => update(record, AllOrNone(record, true));
@@ -156,7 +158,7 @@ public partial class Database
     public static SaveResult update(SObject record, DMLOptions options)
     {
         ApplyOptions(record, options);
-        return update(record, options?.OptAllOrNone ?? AllOrNone(record, true));
+        return update(record, options != null ? options.OptAllOrNone ?? false : AllOrNone(record, true));
     }
     public static List<SaveResult> update(List<SObject> records) => update(records, true);
     public static List<SaveResult> update(List<SObject> records, bool allOrNone)
@@ -192,7 +194,7 @@ public partial class Database
     public static List<SaveResult> update(List<SObject> records, DMLOptions options)
     {
         ApplyOptions(records, options);
-        return update(records, options?.OptAllOrNone ?? true);
+        return update(records, options == null || (options.OptAllOrNone ?? false));
     }
 
     public static UpsertResult upsert(SObject record) => upsert(new List<SObject> { record }, true).get(0);
@@ -321,6 +323,7 @@ public partial class Database
     {
         var records = new List<SObject>();
         foreach (var id in ids) records.add(LocalDatabase.GetById(id));
+        if (!allOrNone && DeleteKnown(ids, records) is { } partial) return partial;
         return delete(records, allOrNone);
     }
 
@@ -590,7 +593,8 @@ public partial class Database
     {
         public ApexBoolean AllowFieldTruncation { get; set; } = false;
         public string LocaleOptions { get; set; }
-        public ApexBoolean OptAllOrNone { get; set; } = true;
+        // Unset in Salesforce. Passed to Database.insert or update, unset means partial success.
+        public ApexBoolean OptAllOrNone { get; set; }
         public AssignmentRuleHeader assignmentRuleHeader { get; set; }
         public DuplicateRuleHeader duplicateRuleHeader { get; set; }
         public EmailHeader emailHeader { get; set; }

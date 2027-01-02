@@ -132,6 +132,8 @@ public static partial class DataCompatRuntime
             stored.NullBlankFields();
             if (!updating) Wide4ADefaults.Apply(stored);
             Wide4ADefaults.Derive(stored);
+            Wide4DValues.TaskClosed(stored);
+            if (!updating) Wide4DValues.CaseAccount(stored);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;
@@ -145,6 +147,7 @@ public static partial class DataCompatRuntime
             stored.put("Name", string.Join(" ", parts));
         }
 
+        OrderDerived.AfterSave(records, results, updating);
         return results;
     }
 
@@ -212,7 +215,13 @@ public static partial class DataCompatRuntime
         return fields;
     }
 
-    internal static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone) => RelationshipDml.Delete(records, allOrNone, DeleteCascade);
+    internal static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone)
+    {
+        var orders = OrderDerived.Parents(records);
+        var results = RelationshipDml.Delete(records, allOrNone, DeleteCascade);
+        OrderDerived.Refresh(orders);
+        return results;
+    }
 
     private static List<Database.DeleteResult> DeleteCascade(List<SObject> records, bool allOrNone)
     {

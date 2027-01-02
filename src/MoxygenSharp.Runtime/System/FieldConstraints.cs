@@ -5,7 +5,7 @@ namespace Apex.System;
 
 // Applies defaults, auto-numbers and the constraints declared in custom
 // field metadata during DML.
-internal static class FieldConstraints
+internal static partial class FieldConstraints
 {
     private static readonly Dictionary<string, (DescribeSObjectResult Describe, DescribeFieldResult[] Fields)> Cache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, long> Counters = new(StringComparer.OrdinalIgnoreCase);
@@ -55,7 +55,7 @@ internal static class FieldConstraints
         }
 
         return !meta.IsNameField && (meta.Required || meta.Unique || meta.Restricted || meta.Length is > 0
-            || meta.DefaultValue != null || field.getDefaultValue() != null);
+            || meta.DefaultValue != null || field.getDefaultValue() != null || field.getType() == DisplayType.EMAIL);
     }
 
     internal static void ApplyDefaults(List<SObject> records)
@@ -172,6 +172,12 @@ internal static class FieldConstraints
                         errors.add(Error(StatusCode.STRING_TOO_LONG, field.getLabel() + ": data value too large: " + text + " (max length=" + meta.Length.Value + ")", name));
                         continue;
                     }
+                }
+
+                if (InvalidEmail(field, value, prior) is { } badEmail)
+                {
+                    errors.add(badEmail);
+                    continue;
                 }
 
                 if (meta.Restricted && value is string choice && (prior == null || !Equals(prior.GetStoredField(name), choice)))

@@ -10,7 +10,7 @@ public interface Callable
     object call(string action, Map<string, object> args);
 }
 
-public class SelectOption
+public partial class SelectOption
 {
     private readonly string value;
     private readonly string label;

@@ -126,6 +126,10 @@ internal static class DataCompatSupport
             {
                 edits.Add((m.Index, field.Index + field.Length - m.Index, $"{token}.getDescribe().fields.getMap().get(\"{field.Groups["field"].Value}\").getDescribe()"));
             }
+            else if (Wide4DCompat.DescribeMember(masked, m.Index + m.Length) is { } member)
+            {
+                edits.Add((m.Index, m.Length + member.Length, token + member.Text));
+            }
             else
             {
                 edits.Add((m.Index, m.Length, token));

@@ -173,6 +173,7 @@ public static class ApexTranspiler
         CovarianceSupport.MakeEnumsNullable(results, ns);
         ApexSemanticsSupport.Apply(results, ns);
         Wide4ACompat.Apply(results, ns);
+        Wide4ECompat.Apply(results, ns);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
@@ -718,7 +719,8 @@ public static class ApexTranspiler
                 var type = match.Groups[1].Value;
                 var name = match.Groups[2].Value;
                 var source = match.Groups[3].Value;
-                return $"foreach ({type} {name}Item in {source})\n            {{\n                {type} {name} = {name}Item;";
+                var item = Wide4DCompat.LoopItem(code, name);
+                return $"foreach ({type} {item} in {source})\n            {{\n                {type} {name} = {item};";
             });
     }
 

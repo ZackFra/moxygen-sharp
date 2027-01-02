@@ -23,7 +23,7 @@ public static class ValidationRuleSupport
                 continue;
             }
 
-            var root = XDocument.Load(file).Root;
+            var root = MetadataXml.Load(file).Root;
             if (root == null)
             {
                 continue;

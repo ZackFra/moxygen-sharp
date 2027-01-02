@@ -654,6 +654,7 @@ internal sealed partial class FlowExecution
             }
         }
 
+        Wide4ECompat.PrepareFlowLookup(type);
         var rows = (LocalDatabase.AllHandler?.Invoke(type) ?? Enumerable.Empty<SObject>())
             .Where(r => r != null && !r.IsDeleted && Filters(node, r))
             .ToArray();

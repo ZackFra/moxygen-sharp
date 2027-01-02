@@ -15,7 +15,7 @@ public partial class Database
         SecurityEnforcement.Run(Dml.Insert, records, allOrNone, accessLevel, r => insert(r, allOrNone));
     public static SaveResult insert(SObject record, DMLOptions options, AccessLevel accessLevel) => insert(One(record), options, accessLevel).get(0);
     public static List<SaveResult> insert(List<SObject> records, DMLOptions options, AccessLevel accessLevel) =>
-        SecurityEnforcement.Run(Dml.Insert, records, options?.OptAllOrNone ?? true, accessLevel, r => insert(r, options));
+        SecurityEnforcement.Run(Dml.Insert, records, options == null || (options.OptAllOrNone ?? false), accessLevel, r => insert(r, options));
 
     public static SaveResult update(SObject record, AccessLevel accessLevel) => update(record, AllOrNone(record, true), accessLevel);
     public static List<SaveResult> update(List<SObject> records, AccessLevel accessLevel) => update(records, true, accessLevel);
@@ -24,7 +24,7 @@ public partial class Database
         SecurityEnforcement.Run(Dml.Update, records, allOrNone, accessLevel, r => update(r, allOrNone));
     public static SaveResult update(SObject record, DMLOptions options, AccessLevel accessLevel) => update(One(record), options, accessLevel).get(0);
     public static List<SaveResult> update(List<SObject> records, DMLOptions options, AccessLevel accessLevel) =>
-        SecurityEnforcement.Run(Dml.Update, records, options?.OptAllOrNone ?? true, accessLevel, r => update(r, options));
+        SecurityEnforcement.Run(Dml.Update, records, options == null || (options.OptAllOrNone ?? false), accessLevel, r => update(r, options));
 
     public static UpsertResult upsert(SObject record, AccessLevel accessLevel) => upsert(record, true, accessLevel);
     public static List<UpsertResult> upsert(List<SObject> records, AccessLevel accessLevel) => upsert(records, true, accessLevel);

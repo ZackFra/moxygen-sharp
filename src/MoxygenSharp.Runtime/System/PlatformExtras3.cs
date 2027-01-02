@@ -30,7 +30,7 @@ public interface WebServiceMock
     void doInvoke(object stub, object request, Map<string, object> response, string endpoint, string soapAction, string requestName, string responseNS, string responseName, string responseType);
 }
 
-public static class WebServiceCallout
+public static partial class WebServiceCallout
 {
     public static void invoke(object stub, object request, Map<string, object> response, List<string> infoArray)
     {

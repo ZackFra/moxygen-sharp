@@ -165,6 +165,8 @@ public static partial class TriggerDispatcher
             foreach (var row in failed)
             {
                 foreach (var error in row.Record.getErrors()) exception.AddDmlError(row.Index, ErrorId(row), error);
+                // The errors now live on the exception, so a retry of the same record starts clean.
+                row.Record.clearErrors();
             }
 
             throw exception;
@@ -266,6 +268,7 @@ public static partial class TriggerDispatcher
             else if (operation == "update" && Find(row.Record.Id) != null)
             {
                 row.View = Merge(row.Record, row.Old);
+                Wide4DValues.TaskClosed(row.View);
                 row.Baseline = row.View.CopyRecord();
             }
             else if (operation == "insert" && row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null)
@@ -273,6 +276,7 @@ public static partial class TriggerDispatcher
                 // Salesforce assigns the default owner before triggers run.
                 row.View = row.Record.CopyRecord();
                 row.View.PutInternal("OwnerId", UserInfo.getUserId());
+                Wide4DValues.TaskClosed(row.View);
                 row.Baseline = row.View.CopyRecord();
             }
             else row.View = row.Record;

@@ -323,7 +323,8 @@ public static partial class CustomObjectSupport
                 }
             }
 
-            foreach (var child in objects.Concat(StandardObjects))
+            var childNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var child in ChildOrder(objects.Concat(StandardObjects)))
             {
                 foreach (var field in child.Fields)
                 {
@@ -341,6 +342,7 @@ public static partial class CustomObjectSupport
                     var childRelationship = field.RelationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase)
                         ? field.RelationshipName
                         : field.RelationshipName + "__r";
+                    if (!FirstChildRelationship(childNames, childRelationship)) continue;
                     builder.AppendLine("    public List<" + child.Name + "> " + childRelationship + " => CastChildren<" + child.Name + ">(getSObjects(\"" + childRelationship + "\"));");
                 }
             }
@@ -397,14 +399,14 @@ public static partial class CustomObjectSupport
 
     private static string ReadCustomSettingsType(string path)
     {
-        var document = XDocument.Load(path);
+        var document = MetadataXml.Load(path);
         var ns = document.Root?.Name.Namespace ?? XNamespace.None;
         return document.Root?.Element(ns + "customSettingsType")?.Value;
     }
 
     private static CustomField ReadField(string path)
     {
-        var document = XDocument.Load(path);
+        var document = MetadataXml.Load(path);
         var ns = document.Root?.Name.Namespace ?? XNamespace.None;
         var name = document.Root?.Element(ns + "fullName")?.Value ?? Path.GetFileName(path).Replace(".field-meta.xml", "", StringComparison.OrdinalIgnoreCase);
         var type = document.Root?.Element(ns + "type")?.Value ?? "Text";

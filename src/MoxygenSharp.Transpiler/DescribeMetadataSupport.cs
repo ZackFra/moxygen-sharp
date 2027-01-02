@@ -9,7 +9,7 @@ public static class DescribeMetadataSupport
 {
     public static string ReadObject(string path)
     {
-        var root = XDocument.Load(path).Root;
+        var root = MetadataXml.Load(path).Root;
         if (root == null)
         {
             return null;

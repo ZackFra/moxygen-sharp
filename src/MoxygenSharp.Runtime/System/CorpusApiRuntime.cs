@@ -150,7 +150,7 @@ public static partial class Test
             var group = CorpusApiRuntime.Stored(DataCompatRuntime.AsId(text));
             if (group?.ApiName != "PermissionSetGroup") throw new IllegalArgumentException("Invalid permission set group ID: " + text);
             group.put("Status", "Updated");
-            CorpusApiRuntime.GroupPermissionSet(group);
+            CorpusApiRuntime.AggregateGroupAccess(CorpusApiRuntime.GroupPermissionSet(group));
         }
     }
 
@@ -158,7 +158,7 @@ public static partial class Test
 
 }
 
-public static class CorpusApiRuntime
+public static partial class CorpusApiRuntime
 {
     public static Func<ID, bool> IsDeletedHandler { get; set; }
     public static Action<ID> PurgeHandler { get; set; }
@@ -312,6 +312,7 @@ public static class CorpusApiRuntime
     internal static void AfterSave(SObject record, ID id)
     {
         RecipesCompat.AfterSave(record, record.Id ?? id);
+        Wide4CDerived.AfterSave(record, record.Id ?? id);
         switch (record.ApiName)
         {
             case "Event":
@@ -511,6 +512,7 @@ public static class CorpusApiRuntime
                     var viewer = grant == null ? null : new SharingRuntime.Viewer(user, grant) { UserMode = true };
                     foreach (var id in ids.Where(i => !users.Contains(i) || targets.Contains(i)))
                     {
+                        if (IsDeleted(id)) { RevokeAccess(user, id); continue; }
                         if (Stored(id) is not { } record) continue;
                         var crud = SecurityRuntime.ObjectAccess(grant, record.ApiName);
                         // Every user can read their own User record.

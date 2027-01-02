@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StandardValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <sorted>false</sorted>
+    <standardValue><fullName>Built</fullName><default>true</default><label>Built</label></standardValue>
+    <standardValue><fullName>Shipped</fullName><default>false</default><label>On the way</label></standardValue>
+    <standardValue><fullName>Gone</fullName><default>false</default><isActive>false</isActive><label>Gone</label></standardValue>
+</StandardValueSet>

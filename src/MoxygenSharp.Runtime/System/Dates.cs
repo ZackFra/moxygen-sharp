@@ -164,7 +164,7 @@ public sealed partial class Datetime : IComparable<Datetime>
         new(new global::System.DateTime(date.toDateTime().Year, date.month(), date.day(), time.hour(), time.minute(), time.second(), time.millisecond(), global::System.DateTimeKind.Utc), date.shift);
     public static Datetime newInstanceGmt(int year, int month, int day) => newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(0, 0, 0, 0));
     public static Datetime newInstanceGmt(int year, int month, int day, int hour, int minute, int second) =>
-        newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(hour, minute, second, 0));
+        QueueableState.Rolled(newInstanceGmt(year, month, day), hour, minute, second);
     public static Datetime newInstance(int year, int month, int day, int hour, int minute, int second) =>
         UserClock.FromLocal(newInstanceGmt(year, month, day, hour, minute, second));
     public static Datetime valueOf(string value) => valueOfGmt(value);

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Wide4CItem__c</fullName>
+    <label>Wide4C Item</label>
+    <type>Lookup</type>
+    <referenceTo>Wide4CItem__c</referenceTo>
+    <relationshipName>Wide4CTasks</relationshipName>
+</CustomField>

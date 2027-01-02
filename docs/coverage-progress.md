@@ -123,6 +123,16 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 - `cursor/moxygen-dotnet10-3b68`: the build moves from .NET 8, whose support ended in November 2026, to .NET 10 LTS with Roslyn 5.12. Generated code compiles as C# 13 because C# 14 rebinds a member named `field` inside property accessors. ApexSharp stays at upstream `4eb5983`, its last commit.
 
+## Coverage-10
+
+- `cursor/moxygen-dotnet10-3b68`: a second round of `wide4` fixes. Local coverage NUnit: 871. 4,848 of 5,214 `wide4` tests pass (up from 4,173), 2,038 of 3,118 `blind3` tests pass (up from 2,020), and the default corpus is unchanged at 3,042.
+- Activity lookups expose one child relationship, resolved to `Task`. Metadata files with percent-encoded names load, and `unpackagedMetadata` and `seedMetadata` directories are included.
+- `standardValueSets` metadata and default standard picklists load. Standard fields report lengths and read-only and required flags.
+- `DMLOptions.optAllOrNone` is null until set. Passed to `Database.insert` or `Database.update`, an unset value allows partial success, as checked in an org.
+- Derived fields include `Order.StatusCode`, `Order.TotalAmount`, `Task.IsClosed`, `Contract.EndDate`, and `Quote.IsSyncing`. `addError` errors clear after a failed all-or-none DML call.
+- `UserRecordAccess` honors the running user's permissions, and `PermissionSetAssignment` rows carry `IsActive` and `IsRevoked`.
+- `WebServiceCallout.invoke` accepts typed response maps, `@WebService` is recognized, and the `aiplatform` Models API compiles and throws `ModelsAPIException` when called.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 75% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

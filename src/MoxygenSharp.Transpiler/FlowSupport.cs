@@ -81,7 +81,7 @@ public static class FlowSupport
                 continue;
             }
 
-            var root = XDocument.Load(file).Root;
+            var root = MetadataXml.Load(file).Root;
             if (root == null || root.Name.LocalName != "Flow")
             {
                 continue;

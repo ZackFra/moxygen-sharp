@@ -201,6 +201,7 @@ public static class ValidationRuleRuntime
                 current = Merge(record, prior[index]);
             }
 
+            Wide4CDerived.Derive(current);
             foreach (var rule in rules)
             {
                 rule.Definition ??= FormulaRuntime.CompileValidation(record.ApiName, rule.Name, rule.Condition);

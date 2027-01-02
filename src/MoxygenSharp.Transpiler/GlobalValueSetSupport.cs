@@ -23,7 +23,7 @@ internal static class GlobalValueSetSupport
                         continue;
                     }
 
-                    var element = XDocument.Load(file).Root;
+                    var element = MetadataXml.Load(file).Root;
                     if (element == null)
                     {
                         continue;

@@ -99,7 +99,7 @@ internal static class CorpusApiSupport
 
     private static XElement Load(string file)
     {
-        try { return XDocument.Load(file).Root; }
+        try { return MetadataXml.Load(file).Root; }
         catch (System.Xml.XmlException) { return null; }
     }
 

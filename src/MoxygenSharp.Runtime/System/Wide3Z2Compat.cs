@@ -144,6 +144,7 @@ internal static class StatusRows
                         row.put("IsClosed", Has("closed") || Has("completed"));
                         break;
                 }
+                StandardValueSets.ApplyStatus(row, kind.Owner, kind.Field, value);
                 LocalDatabase.StoreHandler(row);
             }
             return;
