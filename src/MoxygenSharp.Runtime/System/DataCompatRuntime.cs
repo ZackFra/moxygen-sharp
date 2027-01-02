@@ -137,6 +137,7 @@ public static partial class DataCompatRuntime
             stored.NullBlankFields();
             StandardRecordDefaults.Normalize(stored);
             stored.NormalizeSaved(record);
+            stored.DropMilliseconds();
             if (!updating) { Wide4ADefaults.Apply(stored); Wide6ECompat.AfterInsert(stored); DuplicateRuleRuntime.AfterInsert(stored); RecipesCompat.PermissionSetDefaults(stored); }
             Wide4ADefaults.Derive(stored);
             RecordTypeCatalog.MarkPersonAccount(stored);

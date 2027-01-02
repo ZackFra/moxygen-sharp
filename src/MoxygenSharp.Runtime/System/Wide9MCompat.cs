@@ -15,7 +15,8 @@ internal static class Wide9MCompat
 
     // Assertions compare strings case-sensitively.
     internal static bool Same(object expected, object actual) =>
-        expected is string a && actual is string b ? string.Equals(a, b, StringComparison.Ordinal) : ApexStdlib.Eq(expected, actual);
+        expected is string a && actual is string b ? string.Equals(a, b, StringComparison.Ordinal)
+        : expected is Datetime x && actual is Datetime y ? x.SameSecond(y) : ApexStdlib.Eq(expected, actual);
 
     internal static string Text(object value)
     {

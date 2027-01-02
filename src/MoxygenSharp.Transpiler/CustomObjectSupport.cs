@@ -174,7 +174,8 @@ public static partial class CustomObjectSupport
                 var fieldName = match.Groups[1].Value;
                 foreach (var custom in mentioned)
                 {
-                    if (custom.Fields.All(existing => !string.Equals(existing.Name, fieldName, StringComparison.OrdinalIgnoreCase)))
+                    if (custom.Fields.All(existing => !string.Equals(existing.Name, fieldName, StringComparison.OrdinalIgnoreCase))
+                        && !Wide11CCompat.OwnedElsewhere(text, match.Groups[1].Index, fieldName, custom, schema))
                     {
                         custom.Fields.Add(new CustomField { Name = fieldName, Type = "Text" });
                     }

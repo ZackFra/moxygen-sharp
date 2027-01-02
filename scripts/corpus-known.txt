@@ -45,3 +45,4 @@ MindMentor|Logger and labels are missing
 hlth-ivf|static start() method
 access-explainer|fake Id collides with the default user
 soql-sosl-query-builder|org contradicts the test
+LightningSurge|org also rejects ObjectPermissions without read access

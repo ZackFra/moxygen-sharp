@@ -141,6 +141,7 @@ public static class ApexTranspiler
         RewriteGeneratedDoubleLiterals(csharpDir);
         StdlibSupport.Apply(csharpDir, ns);
         AsyncCompatSupport.Apply(csharpDir, ns);
+        Wide11CCompat.UsePreciseClock(csharpDir, ns);
         results = results.DistinctBy(result => result.OutputPath).ToList();
         ClassStubSupport.Instrument(results);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenTriggerRegistration.cs"), triggers.Count > 0 ? TriggerSupport.RegistrationSource(ns, triggers) : null);

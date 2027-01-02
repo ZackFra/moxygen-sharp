@@ -71,6 +71,7 @@ public static class CustomMetadataStore
                 copy.put(field.Key, field.Value);
             }
 
+            Wide11CCompat.FillMetadataDefaults(copy);
             copies.add(copy);
         }
 

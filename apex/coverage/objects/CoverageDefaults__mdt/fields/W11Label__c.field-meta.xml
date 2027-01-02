@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>W11Label__c</fullName><defaultValue>"hello"</defaultValue><length>40</length><fieldManageability>DeveloperControlled</fieldManageability><label>W11Label</label><type>Text</type></CustomField>

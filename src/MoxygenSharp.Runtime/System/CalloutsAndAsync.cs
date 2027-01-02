@@ -298,6 +298,7 @@ public static partial class AsyncRuntime
 
     public static void Enqueue(ID jobId, Action job)
     {
+        if (HoldsFuture(jobId)) return;
         Jobs.Enqueue(new QueuedJob { Id = jobId, Action = job, User = SecurityRuntime.RunAsUser });
         if (!Test.Running)
         {
