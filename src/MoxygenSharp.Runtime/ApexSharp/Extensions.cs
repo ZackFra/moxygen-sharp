@@ -9,8 +9,8 @@ public static partial class StringExtensions
     public static string toUpperCase(this string value) => value?.ToUpperInvariant();
     public static bool contains(this string value, string other) => value != null && other != null && value.Contains(other);
     public static bool containsIgnoreCase(this string value, string other) => value != null && other != null && value.IndexOf(other, StringComparison.OrdinalIgnoreCase) >= 0;
-    public static bool startsWith(this string value, string other) => value != null && other != null && value.StartsWith(other);
-    public static bool endsWith(this string value, string other) => value != null && other != null && value.EndsWith(other);
+    public static bool startsWith(this string value, string other) => value != null && other != null && value.StartsWith(other, StringComparison.Ordinal);
+    public static bool endsWith(this string value, string other) => value != null && other != null && value.EndsWith(other, StringComparison.Ordinal);
     public static bool equals(this string value, string other) => string.Equals(value, other);
     public static bool equalsIgnoreCase(this string value, string other) => string.Equals(value, other, StringComparison.OrdinalIgnoreCase);
     public static int length(this string value) => value?.Length ?? 0;
@@ -36,7 +36,7 @@ public static partial class StringExtensions
     public static bool isWhitespace(this string value) => string.IsNullOrWhiteSpace(value);
     public static string valueOf(this string value) => value;
 
-    public static int indexOf(this string value, string other) => value.IndexOf(other);
+    public static int indexOf(this string value, string other) => value.IndexOf(other, StringComparison.Ordinal);
     public static int indexOf(this string value, string other, int start)
     {
         if (value == null) throw new NullPointerException();
@@ -116,22 +116,22 @@ public static partial class StringExtensions
     public static string right(this string value, int length) => value == null ? null : value.Substring(value.Length - global::System.Math.Clamp(length, 0, value.Length));
     public static string substringAfter(this string value, string token)
     {
-        var idx = value.IndexOf(token);
+        var idx = value.IndexOf(token, StringComparison.Ordinal);
         return idx < 0 ? string.Empty : value.Substring(idx + token.Length);
     }
     public static string substringBefore(this string value, string token)
     {
-        var idx = value.IndexOf(token);
+        var idx = value.IndexOf(token, StringComparison.Ordinal);
         return idx < 0 ? value : value.Substring(0, idx);
     }
     public static string substringAfterLast(this string value, string token)
     {
-        var idx = value.LastIndexOf(token);
+        var idx = value.LastIndexOf(token, StringComparison.Ordinal);
         return idx < 0 ? string.Empty : value.Substring(idx + token.Length);
     }
     public static string substringBeforeLast(this string value, string token)
     {
-        var idx = value.LastIndexOf(token);
+        var idx = value.LastIndexOf(token, StringComparison.Ordinal);
         return idx < 0 ? value : value.Substring(0, idx);
     }
     public static bool isBlank(this string value) => string.IsNullOrWhiteSpace(value);
@@ -146,8 +146,8 @@ public static partial class StringExtensions
     public static string normalizeSpace(this string value) => string.Join(" ", (value ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries));
     public static string capitalize(this string value) => string.IsNullOrEmpty(value) ? value : char.ToUpper(value[0]) + value.Substring(1);
     public static string remove(this string value, string token) => value.Replace(token, string.Empty);
-    public static string removeStart(this string value, string token) => value.StartsWith(token) ? value.Substring(token.Length) : value;
-    public static string removeEnd(this string value, string token) => value.EndsWith(token) ? value.Substring(0, value.Length - token.Length) : value;
+    public static string removeStart(this string value, string token) => value.StartsWith(token, StringComparison.Ordinal) ? value.Substring(token.Length) : value;
+    public static string removeEnd(this string value, string token) => value.EndsWith(token, StringComparison.Ordinal) ? value.Substring(0, value.Length - token.Length) : value;
     public static string abbreviate(this string value, int max) => StdlibStringExtensions.Abbreviate(value, max, 0);
     public static int compareTo(this string value, string other) => string.CompareOrdinal(value, other);
     public static int compareToIgnoreCase(this string value, string other) => string.Compare(value, other, StringComparison.OrdinalIgnoreCase);

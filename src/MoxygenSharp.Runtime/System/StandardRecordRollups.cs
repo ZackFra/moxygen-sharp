@@ -52,7 +52,7 @@ internal static partial class StandardRecordDefaults
 
     internal static Database.Error TooLong(SObject r)
     {
-        foreach (var (owner, field, max, label) in Lengths)
+        foreach (var (owner, field, max, label) in Lengths.Concat(MoreLengths))
         {
             if (owner != r.ApiName || r.GetStoredField(field) is not string text || text.Length <= max || text.Trim().Length <= max) continue;
             if (r.getOptions()?.AllowFieldTruncation == true) { r.put(field, text.Trim().Substring(0, max)); continue; }
@@ -152,7 +152,7 @@ internal static partial class StandardRecordDefaults
             if (parent.ApiName == "Campaign")
             {
                 Put(parent, "NumberOfContacts", kids.Count(k => k.GetStoredField("ContactId") != null));
-                Put(parent, "NumberOfLeads", kids.Count(k => k.GetStoredField("ContactId") == null && k.GetStoredField("LeadId") != null));
+                Put(parent, "NumberOfLeads", kids.Count(k => k.GetStoredField("LeadId") != null));
                 Put(parent, "NumberOfResponses", kids.Count(k => GeneratedFieldAccess.Flag(k.GetStoredField("HasResponded")) == true));
                 continue;
             }

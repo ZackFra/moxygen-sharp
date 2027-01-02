@@ -486,6 +486,7 @@ public static partial class CorpusApiRuntime
     {
         if (soql == null || LocalDatabase.StoreHandler == null) return;
         RecipesCompat.Prepare(soql);
+        StandardRecordDefaults.PrepareDerived(soql);
         DuplicateRuleRuntime.Prepare(soql);
         SetupMetadata.Prepare(soql);
         SharingRuntime.Prepare(soql);

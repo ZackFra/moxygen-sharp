@@ -270,6 +270,7 @@ public static partial class Wide7BCompat
 
         void Check(string name)
         {
+            if (!custom) CheckName(target, name);
             if (fields.ContainsKey(name) || Common.Contains(name) || Keywords.Contains(name)) return;
             if (name.Contains("__"))
             {

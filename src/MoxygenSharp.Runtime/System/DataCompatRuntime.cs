@@ -74,9 +74,9 @@ public static partial class DataCompatRuntime
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || record.ApiName == "Contact" && record.GetStoredField("ReportsToId") != null || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null);
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || record.ApiName == "Contact" && record.GetStoredField("ReportsToId") != null || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || StandardRecordDefaults.CheckedMore(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null || StandardRecordDefaults.MayFailReferences(record));
 
-    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? DuplicateRuleRuntime.CheckSetData(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting) ?? RecipesCompat.CheckFile(record, inserting);
+    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? DuplicateRuleRuntime.CheckSetData(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckMore(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting) ?? RecipesCompat.CheckFile(record, inserting) ?? StandardRecordDefaults.CheckReferences(record, inserting);
 
     private static Database.Error CheckCore(SObject record, bool inserting)
     {
@@ -132,7 +132,7 @@ public static partial class DataCompatRuntime
             if (record.ApiName is "OpportunityLineItem" or "QuoteLineItem" or "OrderItem" && Stored(record.Id ?? results[i].getId()) is { } line)
                 DeriveLinePrices(record, line, updating);
             var person = PersonObjects.Contains(record.ApiName);
-            var stored = Stored(record.Id ?? results[i].getId());
+            var stored = RecipesCompat.SavedRow(record, record.Id ?? results[i].getId(), Stored(record.Id ?? results[i].getId()));
             if (stored == null) continue;
             stored.NullBlankFields();
             StandardRecordDefaults.Normalize(stored);
@@ -141,10 +141,12 @@ public static partial class DataCompatRuntime
             Wide4ADefaults.Derive(stored);
             RecordTypeCatalog.MarkPersonAccount(stored);
             RecipesCompat.AfterFileSave(record, stored, updating);
+            RecipesCompat.SyncNote(stored);
             Wide4DValues.TaskClosed(stored);
             if (!updating) Wide4DValues.CaseAccount(stored);
             StandardRecordDefaults.AfterSave(record, stored, updating);
             StandardRecordDefaults.AfterOrgSave(stored, updating);
+            StandardRecordDefaults.AfterMoreSave(stored, updating);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;
@@ -234,10 +236,11 @@ public static partial class DataCompatRuntime
         var orders = OrderDerived.Parents(records);
         var parents = StandardRecordDefaults.Parents(records);
         var sets = DuplicateRuleRuntime.SetsOf(records);
-        var results = RelationshipDml.Delete(records, allOrNone, DeleteCascade);
+        var results = Wide10CDelete.Delete(records, allOrNone, (r, a) => RelationshipDml.Delete(r, a, DeleteCascade));
         DuplicateRuleRuntime.Recount(sets);
         if (results != null && results.Any(x => x != null && x.isSuccess())) StandardRecordDefaults.Refresh(parents);
         OrderDerived.Refresh(orders);
+        RecipesCompat.SyncNoteDeletion();
         return results;
     }
 
@@ -293,7 +296,7 @@ public static partial class DataCompatRuntime
         return results;
     }
 
-    internal static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone) => RelationshipDml.Undelete(UndeleteCascade(records, allOrNone));
+    internal static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone) { var r = RelationshipDml.Undelete(UndeleteCascade(records, allOrNone)); RecipesCompat.SyncNoteDeletion(); return r; }
 
     private static List<Database.UndeleteResult> UndeleteCascade(List<SObject> records, bool allOrNone)
     {

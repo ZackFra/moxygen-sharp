@@ -895,6 +895,7 @@ public static partial class JSON
     {
         try { return DeserializeCore(json, apexType, strict); }
         catch (StringException e) { throw new JSONException(e.Message, e); }
+        catch (FormatException e) { throw new JSONException(e.Message, e); }
     }
 
     private static object DeserializeCore(string json, Type apexType, bool strict)
@@ -1039,15 +1040,15 @@ public static partial class JSON
         if (wrapped != null) return ApexBoxing.Wrap(ConvertValue(value, wrapped, strict), target);
         var underlying = Nullable.GetUnderlyingType(target) ?? target;
         if (underlying.IsInstanceOfType(value) && underlying != typeof(string)) return value;
-        if (underlying == typeof(bool)) return Convert.ToBoolean(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(bool)) return Wide10CCompat.JsonScalar(value, underlying);
         if (underlying == typeof(string)) return Convert.ToString(value, CultureInfo.InvariantCulture);
-        if (underlying == typeof(int)) return Convert.ToInt32(value, CultureInfo.InvariantCulture);
-        if (underlying == typeof(long)) return Convert.ToInt64(value, CultureInfo.InvariantCulture);
-        if (underlying == typeof(short)) return Convert.ToInt16(value, CultureInfo.InvariantCulture);
-        if (underlying == typeof(byte)) return Convert.ToByte(value, CultureInfo.InvariantCulture);
-        if (underlying == typeof(decimal)) return Convert.ToDecimal(value, CultureInfo.InvariantCulture);
-        if (underlying == typeof(double)) return Convert.ToDouble(value, CultureInfo.InvariantCulture);
-        if (underlying == typeof(float)) return Convert.ToSingle(value, CultureInfo.InvariantCulture);
+        if (underlying == typeof(int)) return Wide10CCompat.JsonScalar(value, underlying);
+        if (underlying == typeof(long)) return Wide10CCompat.JsonScalar(value, underlying);
+        if (underlying == typeof(short)) return Wide10CCompat.JsonScalar(value, underlying);
+        if (underlying == typeof(byte)) return Wide10CCompat.JsonScalar(value, underlying);
+        if (underlying == typeof(decimal)) return Wide10CCompat.JsonScalar(value, underlying);
+        if (underlying == typeof(double)) return Wide10CCompat.JsonScalar(value, underlying);
+        if (underlying == typeof(float)) return Wide10CCompat.JsonScalar(value, underlying);
         if (underlying == typeof(ID)) return value is ID id ? id : ID.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (value is int year && year is > 0 and < 10000 && (underlying == typeof(Datetime) || underlying == typeof(Date)))
         {

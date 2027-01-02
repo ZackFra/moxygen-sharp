@@ -52,6 +52,7 @@ public static partial class Limits
 
     public static void recordDml(int rows)
     {
+        if (Fold()) return;
         dmlStatements++;
         if (rows > 0) pendingWork = true;
         dmlRows += rows;

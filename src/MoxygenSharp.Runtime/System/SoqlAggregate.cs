@@ -35,6 +35,7 @@ public static class SoqlAggregate
     {
         public string Fn, Path, Alias, Name;
         public Expr Arg;
+        public bool Formatted;
         public DescribeFieldResult Field;
         public string Key => Fn == null ? Path.ToLowerInvariant() : Fn + "(" + Arg?.Key + ")";
         public bool IsAggregate => Fn != null && Aggregates.Contains(Fn);
@@ -85,9 +86,10 @@ public static class SoqlAggregate
         }
         e.Fn = m.Groups["fn"].Value.ToLowerInvariant();
         var arg = m.Groups["arg"].Value.Trim();
-        if (e.Fn == "tolabel")
+        if (e.Fn is "tolabel" or "format")
         {
             var inner = ParseExpr(plan, arg, false);
+            inner.Formatted = e.Fn == "format";
             inner.Alias = e.Alias;
             return inner;
         }
@@ -193,7 +195,7 @@ public static class SoqlAggregate
         foreach (var g in groups)
         {
             var result = new AggregateResult { Complete = true };
-            foreach (var e in plan.Selected) result.put(e.Alias, e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : Value(plan, g, e));
+            foreach (var e in plan.Selected) result.put(e.Alias, e.Formatted ? SoqlFormat.Aggregate(e.Fn, e.Field, Value(plan, g, e)) : e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : Value(plan, g, e));
             results.Add(result);
         }
         return results;

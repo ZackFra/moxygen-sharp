@@ -151,6 +151,7 @@ internal static partial class StandardRecordDefaults
         foreach (var type in new[] { "Task", "Event" })
             foreach (var a in CorpusApiRuntime.All(type))
                 if (Is(a.GetStoredField("WhoId"), lead.Id)) { a.PutInternal("WhoId", contact); Fill(a, "AccountId", account); }
+        if (created && opportunity != null) ConvertedCampaign(lead, opportunity);
         HashSet<ID> campaigns = null;
         foreach (var m in CorpusApiRuntime.All("CampaignMember"))
         {

@@ -228,6 +228,13 @@ public static partial class TriggerDispatcher
 
     private static void FirePhase(Row[] rows, string timing)
     {
+        var folding = Limits.Unfold();
+        try { FireEach(rows, timing); }
+        finally { Limits.Refold(folding); }
+    }
+
+    private static void FireEach(Row[] rows, string timing)
+    {
         foreach (var operation in new[] { "insert", "update", "delete", "undelete" })
         {
             if (operation == "undelete" && timing == "before") continue;

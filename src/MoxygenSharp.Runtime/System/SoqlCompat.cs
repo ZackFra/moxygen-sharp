@@ -6,7 +6,7 @@ namespace Apex.System;
 
 // SOQL features layered over the Moxygen engine: query shape, FIELDS(),
 // object aliases, date constants, SObject binds, and relationship reads.
-public static class SoqlCompat
+public static partial class SoqlCompat
 {
     private const RegexOptions I = RegexOptions.IgnoreCase | RegexOptions.Compiled;
     private const RegexOptions IS = I | RegexOptions.Singleline;
@@ -298,6 +298,7 @@ public static class SoqlCompat
     {
         if (string.IsNullOrWhiteSpace(soql)) return soql;
         binds = Binds(binds);
+        Wide10CCompat.FillUserTypes(soql);
         soql = ProjectNamespace.LocalPrefixFilter(soql, binds);
         soql = Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds);
         // Without translations toLabel() returns the stored value.
@@ -335,7 +336,7 @@ public static class SoqlCompat
         // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
         foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
         soql = Apply(soql, edits);
-        return SoqlDistance.Rewrite(ResolveNestedJoins(Rewrite(soql, null, false), binds), binds);
+        return SoqlDistance.Rewrite(ResolveNestedJoins(WidenShortIds(Rewrite(soql, null, false), binds), binds), binds);
     }
 
     private static readonly Regex JoinHead = new(@"\bIN\s*$", I);
@@ -470,6 +471,7 @@ public static class SoqlCompat
             }
         }
 
+        if (shape.Has("ORDER BY") && (soql = PicklistNulls(soql, shape, target)) != shape.Text) shape = Parse(soql);
         if (!child && shape.Has("WHERE") && soql.Contains("false", StringComparison.OrdinalIgnoreCase))
             soql = UnsetFlags(soql, shape, target);
 

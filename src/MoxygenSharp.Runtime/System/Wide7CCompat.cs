@@ -122,6 +122,9 @@ namespace Apex.System
         {
             switch (stored.ApiName)
             {
+                case "ContentNote":
+                    SaveNote(record, stored, updating);
+                    break;
                 case "ContentVersion" when updating && GeneratedFieldAccess.Flag(stored.GetStoredField("IsLatest")) == true:
                     Mirror(record, stored, CorpusApiRuntime.Stored(Ref(stored, "ContentDocumentId")));
                     break;

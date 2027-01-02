@@ -735,7 +735,9 @@ public partial class Database
     }
 
     public static LeadConvertResult convertLead(LeadConvert request) => convertLead(new List<LeadConvert> { request }, true).get(0);
-    public static List<LeadConvertResult> convertLead(List<LeadConvert> requests, bool allOrNone)
+    public static List<LeadConvertResult> convertLead(List<LeadConvert> requests, bool allOrNone) => Limits.AsConversion(requests?.Count ?? 0, () => ConvertEach(requests, allOrNone));
+
+    private static List<LeadConvertResult> ConvertEach(List<LeadConvert> requests, bool allOrNone)
     {
         var results = new List<LeadConvertResult>();
         foreach (var request in requests ?? new List<LeadConvert>())

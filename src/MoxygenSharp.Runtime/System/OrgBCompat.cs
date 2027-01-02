@@ -42,6 +42,7 @@ internal static partial class StandardRecordDefaults
             "OpportunityLineItem" when inserting => CheckLine(r),
             _ => null,
         };
+        error ??= TooLong(r);
         if (error != null || !Lookups.TryGetValue(r.ApiName, out var lookups)) return error;
 
         foreach (var (field, expected, label) in lookups)

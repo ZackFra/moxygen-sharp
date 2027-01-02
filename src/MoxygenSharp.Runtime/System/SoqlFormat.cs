@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace Apex.System;
 
 // Evaluates aliased FORMAT() and toLabel() in the select list of record queries.
-public static class SoqlFormat
+public static partial class SoqlFormat
 {
     private static readonly Regex Call = new(@"^(?<fn>FORMAT|TOLABEL)\s*\(\s*(?<path>[A-Za-z_][\w.]*)\s*\)\s*(?<alias>[A-Za-z_]\w*)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly CultureInfo Us = CultureInfo.GetCultureInfo("en-US");

@@ -34,3 +34,12 @@ turbodocx-salesforce|test expects substring matching from List.contains
 empowered-sandbox-logins|ConnectApi credentials
 salt-yastf|person account fields create the cycle
 campaign-member-status|triggers excluded by the corpus config
+Controlled-Document-Tracker|needs org-specific business hours
+content-manager|calls startTest twice
+Cloud-Agentic-IoT|needs community licenses or Data Cloud
+uk-housing-easy-repair-locator-diagnostic|needs a sandbox
+salesforce-llm-document-pipeline|System.assertStartsWith does not exist
+salesforce-paymenthighway|new Date() is invalid
+sf-quality-search-lwc|empty source file
+MindMentor|Logger and labels are missing
+hlth-ivf|static start() method

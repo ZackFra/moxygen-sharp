@@ -15,6 +15,7 @@ internal static class CorpusApiBridge
             DataStore.getAllBySot(SchemaCatalog.TypeFromId(id))?.remove(id);
             DataStore.restore(id);
         };
+        Wide10BSort.RemoveView = (name, id) => DataStore.getAllBySot(SchemaCatalog.GetType(name))?.remove(id);
         var query = LocalDatabase.QueryHandler;
         var count = LocalDatabase.CountHandler;
         var fetch = SoqlCompat.Fetch;

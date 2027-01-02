@@ -159,6 +159,7 @@ public static partial class RecipesCompat
         SeedPublicGroups(soql);
         SeedLibraryRights(soql);
         SeedNotificationTypes(soql);
+        PrepareNotes(soql);
         if (soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;
         foreach (var (name, label) in Apps.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
