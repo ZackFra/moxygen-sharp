@@ -28,6 +28,7 @@ namespace Apex.System
     {
         internal static void Check()
         {
+            if (Limits.HasPendingWork && Database.HoldsSavepoint) throw new CalloutException("All active Savepoints must be released before making callouts.");
             if (Limits.HasPendingWork) throw new CalloutException("You have uncommitted work pending. Please commit or rollback before calling out");
         }
     }

@@ -108,7 +108,7 @@ public static partial class Sosl
         var fields = ListView.Replace(body.Substring(0, first), "").Trim();
         string Get(string name) => clauses.FirstOrDefault(c => c.Name == name).Body;
         CheckReturning(target, fields, dynamic);
-        var fixedIds = Test.FixedSearchResults;
+        var fixedIds = Test.FixedIds;
         var shaped = clauses.Count > 0;
 
         if (fixedIds != null && !shaped)
@@ -152,15 +152,20 @@ public static partial class Sosl
         var soql = new StringBuilder($"SELECT {fields} FROM {target}");
         if (conditions.Count > 0) soql.Append(" WHERE ").Append(string.Join(" AND ", conditions));
         if (order != null) soql.Append(" ORDER BY ").Append(order);
-        if (limit != null) soql.Append(" LIMIT ").Append(limit);
-        if (offset != null) soql.Append(" OFFSET ").Append(offset);
+        // Fixed results keep their given order, so paging waits until they are sorted.
+        var paged = fixedIds != null && order == null && (limit != null || offset != null)
+            && int.TryParse(limit?.Trim() ?? "2147483647", out _) && int.TryParse(offset?.Trim() ?? "0", out _);
+        if (limit != null && !paged) soql.Append(" LIMIT ").Append(limit);
+        if (offset != null && !paged) soql.Append(" OFFSET ").Append(offset);
         var found = Database.queryWithBinds(soql.ToString(), local, level);
 
         if (!shaped) return new Rows(found.Where(row => Matches(row, term, scope)));
         if (fixedIds != null && order == null)
         {
             var rank = fixedIds.Select(id => id?.to15()).ToList();
-            return new Rows(found.OrderBy(row => rank.IndexOf(row.Id?.to15())));
+            var ranked = found.OrderBy(row => rank.IndexOf(row.Id?.to15())).AsEnumerable();
+            if (paged) ranked = ranked.Skip(int.Parse(offset?.Trim() ?? "0")).Take(int.Parse(limit?.Trim() ?? "2147483647"));
+            return new Rows(ranked);
         }
         return new Rows(found);
     }

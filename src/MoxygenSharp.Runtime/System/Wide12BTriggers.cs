@@ -4,26 +4,6 @@ public static partial class TriggerDispatcher
 {
     private static readonly Dictionary<TriggerFrame, string> FrameNames = new();
 
-    // A record held by a before trigger cannot be updated or deleted from inside it.
-    private static void CheckSelfReference(List<SObject> records, string operation)
-    {
-        if (Frames.Count == 0 || operation is not ("update" or "delete")) return;
-        for (var i = 0; i < records.Count; i++)
-        {
-            if (records[i]?.Id is not { } id) continue;
-            foreach (var frame in Frames)
-            {
-                if (!frame.IsBefore || !(frame.IsUpdate || frame.IsDelete && operation == "delete")) continue;
-                if (frame.OldMap?.ContainsKey(id) != true || !FrameNames.TryGetValue(frame, out var name)) continue;
-                throw DmlFailure(operation, i, id.ToString(), new Database.Error
-                {
-                    statusCode = StatusCode.SELF_REFERENCE_FROM_TRIGGER,
-                    message = $"Object (id = {id.to15()}) is currently in trigger {name}, therefore it cannot recursively {operation} itself"
-                });
-            }
-        }
-    }
-
     // Upsert finishes its inserts before it starts its updates.
     private static void RunGroups<T>(Row[] rows, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> handler) where T : Database.SaveResult, new()
     {
@@ -52,6 +32,8 @@ public static partial class TriggerDispatcher
         FrameNames[frame] = trigger;
         if (frame.NewRecords != null) frame.NewRecords.Frozen = true;
         if (frame.OldRecords != null) frame.OldRecords.Frozen = true;
+        if (frame.NewMap != null) frame.NewMap.Frozen = true;
+        if (frame.OldMap != null) frame.OldMap.Frozen = true;
         foreach (var row in rows)
         {
             if (timing == "before" && operation == "insert" && !ReferenceEquals(row.View, row.Record)) row.View.CopyCloneMark(row.Record);
@@ -65,6 +47,8 @@ public static partial class TriggerDispatcher
         FrameNames.Remove(frame);
         if (frame.NewRecords != null) frame.NewRecords.Frozen = false;
         if (frame.OldRecords != null) frame.OldRecords.Frozen = false;
+        if (frame.NewMap != null) frame.NewMap.Frozen = false;
+        if (frame.OldMap != null) frame.OldMap.Frozen = false;
     }
 }
 
@@ -80,8 +64,5 @@ public partial class SObject
     private void BeforeTriggerError(string field)
     {
         if (ErrorsRefused) throw new FinalException("SObject row does not allow errors");
-        // A later error on the record replaces the earlier one.
-        if (string.IsNullOrWhiteSpace(field) && triggerErrors != null && TriggerDispatcher.Current != null)
-            triggerErrors.RemoveAll(e => e.getFields().Count == 0 && e.statusCode == StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION);
     }
 }

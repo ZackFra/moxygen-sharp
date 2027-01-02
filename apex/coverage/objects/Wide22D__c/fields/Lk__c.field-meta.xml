@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="UTF-8"?><CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Lk__c</fullName><label>Lk</label><deleteConstraint>SetNull</deleteConstraint><referenceTo>Wide22D__c</referenceTo><relationshipName>Lks</relationshipName><type>Lookup</type></CustomField>

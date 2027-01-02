@@ -440,7 +440,7 @@ public partial class Database
     {
         if (master == null || duplicates == null) return new List<MergeResult>();
         // A merge counts as one DML statement on one row.
-        return Wide6ECompat.OneMerge(Limits.AsOneDml(() => MergeChecked(master, duplicates, allOrNone)));
+        return Wide6ECompat.OneMerge(Limits.AsMergeDml(() => MergeChecked(master, duplicates, allOrNone)));
     }
 
     private static List<MergeResult> MergeEach(SObject master, List<SObject> duplicates, bool allOrNone)
@@ -517,7 +517,7 @@ public partial class Database
         return result;
     }
 
-    private static List<ID> ReparentMergeChildren(SObject master, SObject duplicate)
+    private static List<ID> ReparentMergeChildren(SObject master, SObject duplicate, bool quiet = false)
     {
         var updatedRelatedIds = new List<ID>();
         if (master?.Id == null || duplicate?.Id == null)
@@ -567,7 +567,7 @@ public partial class Database
                     var patch = SchemaCatalog.NewSObject(child.ApiName);
                     patch.Id = child.Id;
                     patch.put(fieldName, master.Id);
-                    Database.update(patch);
+                    MoveChild(patch, quiet);
                     if (seen.add(child.Id))
                     {
                         updatedRelatedIds.add(child.Id);

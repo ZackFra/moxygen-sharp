@@ -34,7 +34,7 @@ public partial class List<T> : IFixedList
     internal bool Fixed;
     internal void Mutable()
     {
-        if (Fixed || views != null && ApexCovariance.RootOf(this) is IFixedList { IsFixed: true }) throw new FinalException("Collection is read-only");
+        if (Frozen || views?.Root is List<SObject> { Frozen: true } || Fixed || views != null && ApexCovariance.RootOf(this) is IFixedList { IsFixed: true }) throw new FinalException("Collection is read-only");
     }
 }
 

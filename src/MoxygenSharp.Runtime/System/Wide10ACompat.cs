@@ -185,7 +185,7 @@ public static partial class CorpusApiRuntime
         var prefix = SchemaCatalog.GetType("PermissionSetGroup").getKeyPrefix();
         return text is { Length: 15 or 18 } && text.StartsWith(prefix, StringComparison.Ordinal)
             ? new NoDataFoundException("Data Not Available: You do not have Edit access to one of the two records you are trying to merge. Please contact your administrator to get additional access or merge the two records")
-            : new StringException("Invalid permission set group id: " + text);
+            : new StringException("Invalid permission set group id: " + (text ?? "null"));
     }
 
     internal static void AfterGroupSave(SObject record, ID id)

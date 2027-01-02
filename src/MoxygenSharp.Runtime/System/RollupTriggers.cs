@@ -104,7 +104,7 @@ public static partial class TriggerDispatcher
             pendingRollups = group.ToDictionary(c => c.Id);
             try
             {
-                var results = Database.UpdateWithoutLimits(parents, allOrNone);
+                var results = Database.UpdateWithoutLimits(parents, false);
                 var index = 0;
                 foreach (var change in group)
                 {
@@ -112,6 +112,7 @@ public static partial class TriggerDispatcher
                     if (result.isSuccess()) continue;
                     foreach (var child in change.Children) child.Record.AddTriggerErrors(result.getErrors());
                 }
+                if (allOrNone) ReportOnChildren(group);
             }
             finally
             {

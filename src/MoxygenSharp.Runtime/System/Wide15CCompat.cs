@@ -80,7 +80,7 @@ internal static class Wide15CCompat
     {
         if (type == null) throw new NullPointerException("Attempt to de-reference a null object");
         if (provider == null) throw new NullPointerException("stubProvider cannot be null");
-        if (type == typeof(string) || type == typeof(object) || type.IsPrimitive || type == typeof(decimal) || type.IsGenericType && type.Assembly == typeof(Wide15CCompat).Assembly)
+        if (ApexBoxing.Underlying(type) != null || type == typeof(Date) || type == typeof(Datetime) || type == typeof(Time) || type == typeof(ID) || type == typeof(Blob) || typeof(SObject).IsAssignableFrom(type) || type == typeof(string) || type == typeof(object) || type.IsPrimitive || type == typeof(decimal) || type.IsGenericType && type.Assembly == typeof(Wide15CCompat).Assembly)
             throw new TypeException("Test.createStub() can only be invoked on user defined types.");
         if (type.Assembly == typeof(Wide15CCompat).Assembly || typeof(SObject).IsAssignableFrom(type))
             throw new TypeException("Test.createStub() can only be called with classes in the current namespace");
@@ -143,7 +143,8 @@ public static partial class AsyncRuntime
         for (var i = 0; i < count && FlexQueue.Order.Count < 100; i++)
         {
             var id = BeginJob(AsyncJobKind.Batch, null, null);
-            HoldOverflow(id);
+            // In a test only the first of these jobs starts at once.
+            if (History.Any(j => j.JobType == "BatchApex" && j.Status == "Queued" && j.Id != id)) { Find(id).Status = "Holding"; FlexQueue.Order.Add(id); }
             Enqueue(id, () => { });
         }
     }

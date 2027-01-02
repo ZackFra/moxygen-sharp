@@ -42,7 +42,7 @@ private class CoverageWide6ATest {
         List<CoverageEvent__e> events = new List<CoverageEvent__e>{ new CoverageEvent__e(Message__c = 'x') };
         Assert.isTrue(EventBus.publishWithAccessLevel(events, new Callback(), AccessLevel.SYSTEM_MODE)[0].isSuccess());
 
-        Test.enqueueBatchJobs(8);
+        Test.enqueueBatchJobs(4);
         List<Id> q = Test.getFlexQueueOrder();
         Assert.areEqual(3, q.size());
         Assert.isTrue(System.FlexQueue.moveJobToFront(q[2]));

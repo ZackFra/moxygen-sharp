@@ -34,7 +34,7 @@ public static partial class TriggerDispatcher
         if (records != null && CorpusApiRuntime.IsDeletedHandler != null)
             foreach (var r in records)
                 if (r != null && r.SetAsideErrors() is { } kept) (aside ??= new()).Add((r, kept));
-        try { return ExecuteCore(records, allOrNone, operation, handler); }
+        try { return ExecuteChecked(records, allOrNone, operation, handler); }
         finally { if (aside != null) foreach (var (r, kept) in aside) r.PutBackErrors(kept); }
     }
 
@@ -108,7 +108,7 @@ public static partial class TriggerDispatcher
         foreach (var row in rows)
         {
             if (row.Record == null || !row.Record.hasErrors()) continue;
-            row.Errors = row.Record.getErrors();
+            row.Errors = row.Record.FirstError();
             row.Record.clearErrors();
             foreach (var e in row.Errors) defer.Errors.Add((row.Index, ErrorId(row), e));
             any = true;
@@ -145,7 +145,7 @@ public static partial class TriggerDispatcher
         if (!allOrNone && saved != null && saved.Count == ready.Length)
             for (var i = 0; i < ready.Length; i++)
                 if (saved[i] is { success: false } failed && operation is "insert" or "update" or "upsert" && ready[i].Record != null
-                    && failed.getErrors().Any(x => x.statusCode is StatusCode.REQUIRED_FIELD_MISSING or StatusCode.INVALID_CROSS_REFERENCE_KEY or "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY" or StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION))
+                    && failed.getErrors().Any(x => x.statusCode is StatusCode.REQUIRED_FIELD_MISSING or StatusCode.INVALID_CROSS_REFERENCE_KEY or "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY" or StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION or StatusCode.DUPLICATE_VALUE or StatusCode.ENTITY_IS_DELETED))
                     ready[i].Unsaved = true;
         return saved;
     }
@@ -225,7 +225,7 @@ public partial class SObject
     private bool AddStray(Database.Error error)
     {
         if (TriggerDispatcher.Current != null || CorpusApiRuntime.IsDeletedHandler == null) return false;
-        (strayErrors ??= new()).add(error);
+        Keep(strayErrors ??= new(), error);
         return true;
     }
 

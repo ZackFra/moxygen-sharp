@@ -174,8 +174,11 @@ public static partial class Test
     }
 
     public static void testSandboxPostCopyScript(SandboxPostCopy script, ID organizationId, ID sandboxId, string sandboxName) =>
-        script.runApexClass(new LocalSandboxContext { Org = organizationId, Sandbox = sandboxId, Name = sandboxName });
+        Script(script, "testSandboxPostCopyScript").runApexClass(new LocalSandboxContext { Org = organizationId, Sandbox = sandboxId, Name = sandboxName });
 
-    public static void testSandboxPostCopyScript(SandboxPostCopy script, ID organizationId, ID sandboxId, string sandboxName, bool runAsAutoProcUser) =>
-        testSandboxPostCopyScript(script, organizationId, sandboxId, sandboxName);
+    public static void testSandboxPostCopyScript(SandboxPostCopy script, ID organizationId, ID sandboxId, string sandboxName, bool runAsAutoProcUser)
+    {
+        if (runAsAutoProcUser) AsAutoProcess(() => testSandboxPostCopyScript(script, organizationId, sandboxId, sandboxName));
+        else testSandboxPostCopyScript(script, organizationId, sandboxId, sandboxName);
+    }
 }

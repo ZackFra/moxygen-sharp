@@ -25,19 +25,19 @@ public partial class SObject
 
     internal IEnumerable<KeyValuePair<string, object>> RawFields => fields;
 
-    public void addError(string message) => AddTriggerError(null, message);
-    public void addError(string message, bool escape) => AddTriggerError(null, message);
-    public void addError(Exception error) => AddTriggerError(null, error?.getMessage());
-    public void addError(Exception error, bool escape) => AddTriggerError(null, error?.getMessage());
-    public void addError(string fieldName, string message) => AddTriggerError(fieldName, message);
-    public void addError(string fieldName, string message, bool escape) => AddTriggerError(fieldName, message);
-    public void addError(SObjectField field, string message) => AddTriggerError(field?.getDescribe()?.getName(), message);
-    public void addError(SObjectField field, string message, bool escape) => AddTriggerError(field?.getDescribe()?.getName(), message);
+    public void addError(string message) => AddTriggerError(null, ErrorText(message));
+    public void addError(string message, bool escape) => AddTriggerError(null, ErrorText(message));
+    public void addError(Exception error) => AddTriggerError(null, ErrorText(error));
+    public void addError(Exception error, bool escape) => AddTriggerError(null, ErrorText(error));
+    public void addError(string fieldName, string message) => NamedError(fieldName, message);
+    public void addError(string fieldName, string message, bool escape) => NamedError(fieldName, message);
+    public void addError(SObjectField field, string message) => TokenError(field, message);
+    public void addError(SObjectField field, string message, bool escape) => TokenError(field, message);
 
-    internal void AddFieldError(string field, string message) => AddTriggerError(field, message);
+    internal void AddFieldError(string field, string message) => AddTriggerError(field, ErrorText(message));
 
     public bool hasErrors() => triggerErrors is { Count: > 0 } || strayErrors is { Count: > 0 };
-    public List<Database.Error> getErrors() => strayErrors != null ? new List<Database.Error>(strayErrors.Concat(triggerErrors ?? new())) : triggerErrors == null ? new() : new List<Database.Error>(triggerErrors);
+    public List<Database.Error> getErrors() => Listed(AllErrors());
     public void clearErrors() { triggerErrors = null; strayErrors = null; }
 
     internal void CopyErrorsTo(SObject target)
@@ -58,7 +58,7 @@ public partial class SObject
         }
 
         if (AddStray(error)) return;
-        (triggerErrors ??= new()).add(error);
+        Keep(triggerErrors ??= new(), error);
     }
 }
 
@@ -113,5 +113,5 @@ public static partial class TriggerErrors
         member.EndsWith("__c", StringComparison.OrdinalIgnoreCase) || record.isSet(member) ||
         (SchemaCatalog.Contains(record.ApiName) && SchemaCatalog.GetType(record.ApiName).getDescribe().fields.getMap().get(member) != null);
 
-    private static string Text(object value) => value is global::System.Exception error ? error.Message : Convert.ToString(value);
+    private static string Text(object value) => value is global::System.Exception error ? error.Message : value == null ? null : Convert.ToString(value);
 }

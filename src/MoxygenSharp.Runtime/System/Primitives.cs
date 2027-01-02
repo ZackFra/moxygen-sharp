@@ -284,13 +284,13 @@ public static partial class Test
         if (Limits.InTest) throw new NoAccessException("Use Test.setCreatedDate() only before Test.startTest().");
         if (recordId == null) throw new InvalidParameterValueException("Provide the ID of a test-context sObject as the first parameter for setCreatedDate().");
         if (createdDate == null) throw new InvalidParameterValueException("Provide a DateTime value as the second parameter for setCreatedDate().");
-        if (LocalDatabase.GetByIdHandler != null && CorpusApiRuntime.Stored(recordId) == null)
+        if (LocalDatabase.GetByIdHandler != null && Gone(recordId))
             throw new NoDataFoundException("The sObject with the ID " + ID.valueOf(recordId.to15()) + " isn\u2019t part of this transaction. Provide the ID of an sObject that this test method created.");
         LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate.WholeSecond());
     }
     public static List<ID> FixedSearchResults { get; set; }
-    public static void setFixedSearchResults(List<ID> ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids.Distinct());
-    public static void setFixedSearchResults(ID[] ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids.Distinct());
+    public static void setFixedSearchResults(List<ID> ids) => Fix(ids);
+    public static void setFixedSearchResults(ID[] ids) { fixedSource = null; FixedSearchResults = Distinct(ids); }
     public static List<SObject> loadData(SObjectType type, string resourceName) => StaticDataLoader.Load(type, resourceName);
     public static ID getStandardPricebookId()
     {
@@ -305,7 +305,7 @@ public static partial class Test
     public static void testInstall(InstallHandler handler, Version version) => testInstall(handler, version, false);
     public static void testInstall(InstallHandler handler, Version version, bool isPush)
     {
-        handler?.onInstall(new LocalInstallContext(version, version != null, isPush));
+        Script(handler, "testInstall").onInstall(new LocalInstallContext(version, version != null, isPush));
     }
 
     // Local hook that grants a custom permission to the current user without
@@ -497,7 +497,8 @@ public partial class System
     public static void assertEquals(object expected, object actual) => ApexAssert.areEqual(expected, actual);
     public static void assertEquals(object expected, object actual, object message) => ApexAssert.areEqual(expected, actual, message);
     public static void assertNotEquals(object expected, object actual) => ApexAssert.areNotEqual(expected, actual);
-    public static IDisposable runAs(SObject user) { var scope = SecurityRuntime.RunAs(user); Limits.RecordRunAs(); return scope; }
+    public static IDisposable runAs(Version version) => SecurityRuntime.RunAsVersion(version);
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
 }
 
 public enum LoggingLevel { NONE, INTERNAL, FINEST, FINER, FINE, DEBUG, INFO, WARN, ERROR }

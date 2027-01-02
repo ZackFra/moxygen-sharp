@@ -26,7 +26,6 @@ public static partial class TriggerDispatcher
         if (records == null) return handler(records, allOrNone);
         FormulaRuntime.ForgetRecalculated(records);
         if (operation != "insert") CheckDuplicateIds(records);
-        CheckSelfReference(records, operation);
 
         var relevant = operation == "upsert" ? HasRelevant(records, "insert") || HasRelevant(records, "update") : HasRelevant(records, operation);
         relevant = relevant || HasRollupTriggers(records);
@@ -79,6 +78,7 @@ public static partial class TriggerDispatcher
 
             FirePhase(Live(active, operation), "before");
             var refused = Collect(active, allOrNone, operation);
+            if (operation == "delete") Database.RunAfterMergeDelete();
 
             var ready = active.Where(r => r.Errors == null).ToArray();
             var list = new List<SObject>(ready.Select(r => r.Record));
@@ -97,6 +97,7 @@ public static partial class TriggerDispatcher
                 continue;
             }
             var rollups = RecalculateRollups(succeeded);
+            if (operation == "undelete") AddRestored(succeeded, rollups);
             FirePhase(succeeded, "after");
             var rejected = Collect(succeeded, allOrNone, operation) | RetryBefore(refused && !allOrNone, active, succeeded) | RetryUnsaved(ready, succeeded);
             if (allOrNone && DeferralOf(active) != null && (rejected || refused || succeeded.Length < ready.Length)) return;
@@ -158,10 +159,10 @@ public static partial class TriggerDispatcher
         if (failed.Length == 0) return false;
         if (allOrNone)
         {
-            var exception = new DmlException(DmlMessage(operation, failed[0].Index, ErrorId(failed[0]), failed[0].Record.getErrors()[0]));
+            var exception = new DmlException(DmlMessage(operation, failed[0].Index, ErrorId(failed[0]), failed[0].Record.FirstError()[0]));
             foreach (var row in failed)
             {
-                foreach (var error in row.Record.getErrors()) exception.AddDmlError(row.Index, ErrorId(row), error);
+                foreach (var error in row.Record.FirstError()) exception.AddDmlError(row.Index, ErrorId(row), error);
                 // The errors now live on the exception, so a retry of the same record starts clean.
                 row.Record.clearErrors();
             }
@@ -171,7 +172,7 @@ public static partial class TriggerDispatcher
 
         foreach (var row in failed)
         {
-            row.Errors = row.Record.getErrors();
+            row.Errors = row.Record.SaveErrors();
             row.Record.clearErrors();
             if (row.Operation == "insert") row.Record.DropField("Id");
         }
@@ -311,6 +312,7 @@ public static partial class TriggerDispatcher
         });
 
         PrepareFrame(rows, timing, operation, matches[0].Name);
+        HoldRows(rows, operation);
         if (after) Hide(rows, operation);
         try
         {
@@ -336,6 +338,7 @@ public static partial class TriggerDispatcher
         finally
         {
             Unhide(rows);
+            ReleaseRows(rows, timing, operation);
             EndFrame();
             Frames.Pop();
             SetAside(rows);

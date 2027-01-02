@@ -44,12 +44,7 @@ public static partial class StaticDataLoader
     private static void Insert(List<SObject> rows)
     {
         try { StandardRecordDefaults.Lenient(() => Database.insert(rows)); }
-        catch (DmlException e) when (e.Rows().Count > 0 && e.getDmlType(0) == "INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST")
-        {
-            var text = e.getDmlMessage(0);
-            var at = text.IndexOf("bad value", StringComparison.Ordinal);
-            throw new SObjectException(at > 0 ? text[at..] : text);
-        }
+        catch (DmlException e) when (e.Rows().Count > 0) { throw LoadFailure(e); }
     }
 
     // Loaded rows carry the audit fields and owner assigned on insert.
@@ -60,6 +55,7 @@ public static partial class StaticDataLoader
             if (SoqlCompat.Stored(row.Id) is not { } stored) continue;
             foreach (var name in SecurityRuntime.AuditFields.Append("OwnerId"))
                 if (!row.isSet(name) && stored.GetStoredField(name) is { } v) row.FlatFields[name] = v;
+            FillComputed(row, stored);
         }
     }
 }

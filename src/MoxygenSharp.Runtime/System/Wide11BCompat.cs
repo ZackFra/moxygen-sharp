@@ -296,7 +296,7 @@ public partial class Database
                 at = CorpusApiRuntime.Stored(parent);
             }
         }
-        return MergeEach(master, duplicates, allOrNone);
+        return MergeTogether(master, duplicates, allOrNone);
     }
 
     // The master keeps its own membership when both records belong to one campaign.

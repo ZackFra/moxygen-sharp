@@ -11,6 +11,7 @@ public static partial class TriggerDispatcher
     {
         var writes = operation is "insert" or "update" or "upsert";
         if (writes) DropOverlong(rows, allOrNone, operation, defer);
+        if (writes && allOrNone && defer == null) FailsAlone(rows, operation, handler);
         if (allOrNone && defer == null || !HasApexTrigger(rows.Select(r => r.Record), operation))
         {
             RunGroups(rows, allOrNone, operation, handler);
@@ -47,7 +48,7 @@ public static partial class TriggerDispatcher
         foreach (var row in rows)
         {
             if (row.Record?.ApiName == null || EventBusRuntime.IsEvent(row.Record.ApiName)) continue;
-            if (FieldConstraints.Overlong(row.Record, row.Operation == "insert") is not { } errors) continue;
+            if ((allOrNone && defer == null ? FieldConstraints.Overlong(row.Record, row.Operation == "insert") : Precheck(row, operation)) is not { } errors) continue;
             if (allOrNone && defer == null) throw DmlFailure(operation, row.Index, ErrorId(row), errors[0]);
             row.Errors = errors;
             if (defer != null) defer.Errors.Add((row.Index, ErrorId(row), errors[0]));
@@ -58,6 +59,7 @@ public static partial class TriggerDispatcher
     {
         foreach (var row in rows)
         {
+            if (row.Held != null) CheckChanged(row, matches);
             if (row.Held == null || FieldConstraints.Overlong(row.Record, row.Operation == "insert") is not { } errors) continue;
             var field = errors[0].getFields().FirstOrDefault();
             if (field == null || !row.Held.ContainsKey(field)) continue;

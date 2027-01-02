@@ -128,6 +128,7 @@ public static partial class StaticDataLoader
             {
                 var header = headers[column].Trim();
                 var text = values[column].Trim();
+                CheckCalculated(owner, resourceName, i + 1, header, text);
                 if (text.Length > 0 && string.Equals(header, "Id", StringComparison.OrdinalIgnoreCase)) { key = text; continue; }
                 if (text.Length > 0 && SoqlCompat.Field(owner, header) is { } field && field.getType() == DisplayType.REFERENCE)
                 {

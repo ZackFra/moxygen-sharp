@@ -16,7 +16,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
             return null;
         }
 
-        var result = new List<T>();
+        var result = new List<T> { Frozen = source.Frozen };
 
         foreach (var row in source)
         {
@@ -65,6 +65,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     public T get(int index) => this[index];
     public T set(int index, T item)
     {
+        Mutable();
         var previous = this[index];
         this[index] = ApexBoxing.UnboxItem(item);
         return previous;
@@ -97,7 +98,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         return previous;
     }
 
-    public bool remove(T item) { var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
+    public bool remove(T item) { Mutable(); var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
     public List<T> clone() => SameShape(new(this) { Untyped = Untyped });
     public string toString() => ApexText.Format(this);
     public Iterator<T> iterator() => CheckedIterator();
@@ -314,6 +315,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
     public TValue put(TKey key, TValue value)
     {
+        Mutable();
         key = ApexBoxing.UnboxItem(key);
         value = ApexBoxing.UnboxItem(value);
         TryGetValue(key, out var previous);
@@ -323,6 +325,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
     public void putAll(Map<TKey, TValue> other)
     {
+        Mutable();
         if (other == null)
         {
             return;
@@ -340,6 +343,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
 
     public void putAll<T>(List<T> records) where T : SObject
     {
+        Mutable();
         foreach (var record in records)
         {
             this[typeof(TKey) == typeof(string) ? (TKey)(object)record.Id?.ToString() : (TKey)(object)record.Id] = (TValue)(object)record;
@@ -351,6 +355,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public bool containsValue(TValue value) => typeof(TValue) == typeof(object) ? AllValues.Any(item => Wide22CCompat.Same(item, value)) : AllValues.Contains(value);
     public TValue remove(TKey key)
     {
+        Mutable();
         key = ApexBoxing.UnboxItem(key);
         TryGetValue(key, out var previous);
         Remove(key);

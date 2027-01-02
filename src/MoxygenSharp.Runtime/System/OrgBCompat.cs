@@ -159,6 +159,7 @@ public static partial class Limits
     internal static void EnterTest()
     {
         if (testPhase != 0) throw new FinalException("Testing already started");
+        if (TriggerDispatcher.InRecordTrigger) throw new FinalException("Cannot start testing while executing a trigger");
         testPhase = 1;
         Database.ForgetSavepoints();
         StartTest();
@@ -168,6 +169,7 @@ public static partial class Limits
     {
         if (testPhase == 0) throw new FinalException("Testing has not started");
         if (testPhase == 2) throw new FinalException("Testing already stopped");
+        if (TriggerDispatcher.InRecordTrigger) throw new FinalException("Cannot stop testing while executing a trigger");
         testPhase = 2;
         Database.ForgetSavepoints();
         StopTest();

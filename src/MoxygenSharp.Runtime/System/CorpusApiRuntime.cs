@@ -155,7 +155,7 @@ public static partial class Test
         }
     }
 
-    public static void testUninstall(UninstallHandler handler) => handler?.onUninstall(new LocalUninstallContext());
+    public static void testUninstall(UninstallHandler handler) => Script(handler, "testUninstall").onUninstall(new LocalUninstallContext());
 
 }
 

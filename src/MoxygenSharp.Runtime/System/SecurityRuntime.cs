@@ -159,12 +159,14 @@ public static partial class SecurityRuntime
     {
         var previous = current;
         if (user == null) throw new NullPointerException("Attempt to de-reference a null object");
+        CheckRunAsUser(user);
         // The platform saves a user that runAs receives without an Id.
         if (user.Id == null && user.ApiName == "User" && (user.Peek("ProfileId") != null || user.HasAssignedParents) && LocalDatabase.InsertHandler != null)
         {
             try { current = null; StandardRecordDefaults.Lenient(() => Database.insert(user)); Limits.recordDml(0); }
             catch (global::System.Exception) { }
             finally { current = previous; }
+            CheckActive(user.Id);
         }
         else Limits.recordDml(0);
         if (user.Id != null)
