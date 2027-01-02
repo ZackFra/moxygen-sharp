@@ -238,12 +238,12 @@ public class Url
         return "/" + string.Join("/", kept);
     }
 
-    public static Url getOrgDomainUrl() => new("https://moxygen-sharp.local");
+    public static Url getOrgDomainUrl() => new("https://moxygen-sharp.my.salesforce.com");
     public static Url getSalesforceBaseUrl() => getOrgDomainUrl();
     public static Url getCurrentRequestUrl()
     {
         var page = ApexPages.CurrentPage?.getUrl();
-        return string.IsNullOrEmpty(page) ? getOrgDomainUrl() : new(page.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? page : "https://moxygen-sharp.local" + (page.StartsWith('/') ? "" : "/") + page);
+        return string.IsNullOrEmpty(page) ? getOrgDomainUrl() : new(page.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? page : "https://moxygen-sharp.my.salesforce.com" + (page.StartsWith('/') ? "" : "/") + page);
     }
     public string getHost() => host;
     public string getPath() => path;

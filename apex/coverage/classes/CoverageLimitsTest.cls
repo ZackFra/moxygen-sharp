@@ -15,7 +15,7 @@ private class CoverageLimitsTest {
         Assert.isTrue(Limits.getLimitCallouts() > 0, 'callout limit');
         Assert.isTrue(Limits.getLimitSoslQueries() > 0, 'sosl limit');
         Assert.areEqual(0, Limits.getCpuTime(), 'cpu stays unmeasured');
-        Assert.areEqual(0, Limits.getHeapSize(), 'heap stays unmeasured');
+        Assert.isTrue(Limits.getHeapSize() > 0, 'heap is estimated');
 
         Test.startTest();
         Assert.areEqual(0, Limits.getQueries(), 'startTest resets queries');

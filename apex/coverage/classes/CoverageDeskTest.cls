@@ -197,7 +197,7 @@ private class CoverageDeskTest {
         Assert.areEqual('&lt;x&gt;', '<x>'.escapeHtml4(), 'html escape');
         Assert.areEqual(null, ApexPages.currentPage().getUrl(), 'current page');
         Assert.isTrue(Limits.getLimitAsyncCalls() > 0, 'async limit');
-        Assert.areEqual('moxygen-sharp.local', Url.getOrgDomainUrl().getHost(), 'org domain');
+        Assert.areEqual('moxygen-sharp.my.salesforce.com', Url.getOrgDomainUrl().getHost(), 'org domain');
     }
 
     @IsTest

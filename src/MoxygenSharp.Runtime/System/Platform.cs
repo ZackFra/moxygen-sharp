@@ -16,7 +16,7 @@ public static partial class Limits
     public static int getLimitDmlRows() => 10000;
     public static int getCpuTime() => 0;
     public static int getLimitCpuTime() => IsAsync && !CorpusApiRuntime.InFinalizer ? 60000 : 10000;
-    public static int getHeapSize() => 0;
+    public static int getHeapSize() => HeapEstimate();
     public static int getLimitHeapSize() => IsAsync ? 12000000 : 10000000;
     public static int getCallouts() => callouts;
     public static int getLimitCallouts() => Wide15CCompat.CalloutLimit;
@@ -85,6 +85,7 @@ public static partial class Limits
         emailInvocations = 0;
         ResetExtra();
         ResetExtended();
+        ResetHeap();
     }
 
     public static void recordSosl()

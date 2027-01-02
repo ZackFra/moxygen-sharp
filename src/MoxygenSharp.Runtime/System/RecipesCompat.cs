@@ -250,8 +250,8 @@ public static partial class RecipesCompat
                 if (d == null || d.GetStoredField("ContentDownloadUrl") != null) return;
                 var version = DataCompatRuntime.AsId(d.GetStoredField("ContentVersionId"));
                 if (CorpusApiRuntime.Stored(version)?.GetStoredField("ContentDocumentId") is { } doc) d.put("ContentDocumentId", doc);
-                d.put("ContentDownloadUrl", $"https://moxygen-sharp.local/sfc/dist/version/download/?d={id}&ids={version}");
-                d.put("DistributionPublicUrl", $"https://moxygen-sharp.local/sfc/p/{id}");
+                d.put("ContentDownloadUrl", $"https://moxygen-sharp.my.salesforce.com/sfc/dist/version/download/?d={id}&ids={version}");
+                d.put("DistributionPublicUrl", $"https://moxygen-sharp.my.salesforce.com/sfc/p/{id}");
                 return;
             }
             case "EmailMessage":

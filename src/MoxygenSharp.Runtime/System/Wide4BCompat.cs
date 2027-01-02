@@ -126,7 +126,7 @@ public static class DomainCreator
     private const string Org = "moxygen-sharp";
     private static string Pkg(string packageName) => string.IsNullOrEmpty(packageName) ? "c" : packageName.ToLowerInvariant();
 
-    public static string getOrgMyDomainHostname() => "moxygen-sharp.local";
+    public static string getOrgMyDomainHostname() => "moxygen-sharp.my.salesforce.com";
     public static string getLightningHostname() => Org + ".lightning.force.com";
     public static string getVisualforceHostname(string packageName) => Org + "--" + Pkg(packageName) + ".vf.force.com";
     public static string getContentHostname() => Org + ".file.force.com";

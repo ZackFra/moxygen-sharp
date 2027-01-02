@@ -240,6 +240,7 @@ public static partial class RecipesCompat
     {
         var root = global::System.Xml.Linq.XDocument.Parse(xml).Root;
         NotificationTypes[name] = (Text(root, "masterLabel") ?? name, Text(root, "description"));
+        RegisterChannels(name, root);
     }
 
     private static void SeedNotificationTypes(string soql)
@@ -249,7 +250,7 @@ public static partial class RecipesCompat
         var prefix = Prefix("CustomNotificationType") ?? "0ML";
         var n = 0;
         foreach (var (name, t) in NotificationTypes.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
-            Put("CustomNotificationType", prefix, ++n, ("DeveloperName", name), ("CustomNotifTypeName", t.Label), ("MasterLabel", t.Label), ("Description", t.Description), ("Language", "en_US"));
+            FillNotification(name, Put("CustomNotificationType", prefix, ++n, ("DeveloperName", name), ("CustomNotifTypeName", t.Label), ("MasterLabel", t.Label), ("Description", t.Description), ("Language", "en_US")));
     }
 
     internal static void PermissionSetDefaults(SObject stored)
