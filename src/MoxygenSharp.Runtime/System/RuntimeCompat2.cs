@@ -162,6 +162,11 @@ internal static class FormulaVisibility
 {
     private static bool IsGlobal(MemberInfo m) => m.GetCustomAttributesData().Any(a => a.AttributeType.Name == "GlobalAttribute");
 
+    public static void RequireGlobal(ClrType type)
+    {
+        if (type != null && ExceptionOrigin.IsUser(type.Assembly) && !IsGlobal(type)) throw new FormulaValidationException("context type must be global");
+    }
+
     // FormulaEval only reads global members of global Apex classes.
     public static void Require(MemberInfo member, string path)
     {

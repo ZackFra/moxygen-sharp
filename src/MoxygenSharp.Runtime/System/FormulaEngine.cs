@@ -2597,17 +2597,20 @@ internal static partial class SformulaHost
         // Expose the parser and builtin tables so validation rules can add
         // ISNEW, ISCHANGED, PRIORVALUE and REGEX, which sformula lacks.
         const string anchor = "function traverseAndCreateFormula(";
-        var bundle = ReadBundle().Replace(anchor, "moxygenSformulaInternals = { parse: _formula.parseFormula, types: _builtin.types, context: _builtin.context };\n" + anchor);
+        var bundle = ReadBundle().Replace(anchor, "moxygenSformulaInternals = { parse: _formula.parseFormula, types: _builtin.types, context: _builtin.context, build: _esformula.build, fields: _fieldExtraction.extractFields };\n" + anchor);
         // ISBLANK and ISNULL see the stored value even when blanks count as zero.
+        bundle = bundle.Replace("var peg$f7 = function peg$f7() {\n    return '+';", "var peg$f7 = function peg$f7() {\n    return moxygenFeParsing ? '&' : '+';");
         bundle = bundle.Replace("var argument = traverseExpression(arg, typeDict, blankAsZero);",
             "var argument = traverseExpression(arg, typeDict, callee.name === 'ISBLANK' || callee.name === 'ISNULL' ? false : blankAsZero);");
-        created.Execute("var moxygenSformulaInternals = null;");
+        bundle = bundle.Replace("var peg$r4 = /^[^'\"\\\\\\0-\\x1F\\x7F]/;", "var peg$r4 = /^[^'\"\\\\\\0-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/;");
+        created.Execute("var moxygenSformulaInternals = null; var moxygenFeParsing = false;");
         created.Execute(PatchWide15B(PatchLazyCalls(bundle)));
         created.Execute(ValidationAdapter);
         created.Execute(Wide4CAdapter);
         created.Execute(Wide8CAdapter);
         created.Execute(Wide12CAdapter);
         RegisterWide15B(created);
+        RegisterFormulaEval(created);
         created.Execute(@"
 function moxygenOptions(req) {
   var options = {

@@ -92,26 +92,6 @@ public partial class DmlException
     }
 }
 
-public static partial class FormulaRuntime
-{
-    private static readonly (DisplayType Type, string Name)[] ResultKinds =
-    {
-        (DisplayType.BOOLEAN, "Boolean"), (DisplayType.DOUBLE, "Number"), (DisplayType.DATE, "Date"),
-        (DisplayType.DATETIME, "Datetime"), (DisplayType.TIME, "Time"), (DisplayType.STRING, "Text")
-    };
-
-    // Reports a result of another type the way Salesforce words it.
-    internal static FormulaValidationException InvalidFormula(string text, string formula, Dictionary<string, object> types, bool zero, DisplayType expected)
-    {
-        var want = ResultKinds.FirstOrDefault(k => k.Type == expected).Name;
-        if (want != null)
-            foreach (var (type, name) in ResultKinds)
-                if (type != expected && SformulaHost.TryCompile(formula, types, zero, ReturnType(type), null, out _))
-                    return new FormulaValidationException($"Formula result is data type ({name}), incompatible with expected data type ({want}).");
-        return new FormulaValidationException("Invalid formula: " + text);
-    }
-}
-
 // Workflow rules with immediate field updates.
 public static partial class ApprovalRuntime
 {

@@ -32,10 +32,6 @@ public static partial class FormulaEval
 
         private FormulaInstance BuildExtended()
         {
-            if (objectName == null && contextType == null) throw new FormulaValidationException("Missing required parameter: type");
-            if (returnType == null) throw new FormulaValidationException("Missing required parameter: returnType");
-            if (string.IsNullOrWhiteSpace(formula)) throw new FormulaValidationException("Missing required parameter: formula");
-            if (template && returnType != FormulaReturnType.STRING) throw new FormulaValidationException("Template mode requires the STRING return type.");
             return new FormulaInstance(new FormulaRuntime.Dynamic(formula, returnType.Value, objectName, contextType, globals ?? new HashSet<FormulaGlobal>(), nullAsZero, template));
         }
     }
@@ -52,11 +48,6 @@ public static partial class FormulaRuntime
     // A formula built through Formula.builder(). Each field reference is bound to a flat synthetic input.
     internal sealed class Dynamic
     {
-        private static readonly Regex Token = new(
-            @"'(?:\\.|[^'\\])*'|""(?:\\.|[^""\\])*""|/\*[\s\S]*?\*/|(?<![\w.$])(?<path>\$?[A-Za-z_][\w$]*(?:\s*\.\s*[A-Za-z_][\w$]*)*)(?![\w$]|\s*\()",
-            RegexOptions.Compiled);
-        private static readonly Regex Merge = new(@"\{!([^}]*)\}", RegexOptions.Compiled);
-
         private readonly FormulaEval.FormulaReturnType returnType;
         private readonly string objectName;
         private readonly Clr.Type contextType;
@@ -65,46 +56,24 @@ public static partial class FormulaRuntime
         private readonly Dictionary<string, object> types = new(StringComparer.Ordinal);
         private readonly Dictionary<string, (string Slot, DisplayType Type, Func<object, object> Read)> inputs = new(StringComparer.OrdinalIgnoreCase);
         private readonly global::System.Collections.Generic.List<string> globals = new();
-        private readonly global::System.Collections.Generic.List<(string Literal, string Expression)> parts = new();
-        private readonly DisplayType display;
+        private readonly Dictionary<string, string> names = new(StringComparer.Ordinal);
+        private readonly AdHocBody body;
         public readonly global::System.Collections.Generic.List<string> Referenced = new();
 
         public Dynamic(string formula, FormulaEval.FormulaReturnType returnType, string objectName, Clr.Type contextType,
             IEnumerable<FormulaEval.FormulaGlobal> allowed, bool zero, bool template)
         {
+            FormulaVisibility.RequireGlobal(contextType);
             this.returnType = returnType;
             this.objectName = objectName;
             this.contextType = contextType;
             this.allowed = new HashSet<FormulaEval.FormulaGlobal>(allowed);
             this.zero = zero;
-            display = returnType switch
+            body = new AdHocBody(formula, template, text =>
             {
-                FormulaEval.FormulaReturnType.BOOLEAN => DisplayType.BOOLEAN,
-                FormulaEval.FormulaReturnType.DATE => DisplayType.DATE,
-                FormulaEval.FormulaReturnType.DATETIME => DisplayType.DATETIME,
-                FormulaEval.FormulaReturnType.TIME => DisplayType.TIME,
-                FormulaEval.FormulaReturnType.STRING or FormulaEval.FormulaReturnType.ID => DisplayType.STRING,
-                _ => DisplayType.DOUBLE
-            };
-
-            if (!template) { parts.Add((null, Compile(formula))); return; }
-            var at = 0;
-            foreach (Match m in Merge.Matches(formula))
-            {
-                if (m.Index > at) parts.Add((formula.Substring(at, m.Index - at), null));
-                parts.Add((null, Compile(m.Groups[1].Value)));
-                at = m.Index + m.Length;
-            }
-
-            if (at < formula.Length) parts.Add((formula.Substring(at), null));
-        }
-
-        private string Compile(string expression)
-        {
-            var rewritten = Token.Replace(expression, m => m.Groups["path"].Success ? Bind(Regex.Replace(m.Value, @"\s+", "")) : m.Value);
-            if (!SformulaHost.TryCompile(rewritten, types, zero, ReturnType(display), null, out _))
-                throw InvalidFormula(expression, rewritten, types, zero, display);
-            return rewritten;
+                var rewritten = AdHocToken.Replace(text, m => m.Groups["path"].Success ? Bind(Regex.Replace(m.Value, @"\s+", "")) : m.Value);
+                return CompileAdHoc(text, rewritten, types, names, returnType, this.zero, template);
+            });
         }
 
         private string Bind(string path)
@@ -119,6 +88,7 @@ public static partial class FormulaRuntime
                 {
                     var normalized = NormalizeFormula(path, objectName ?? "Account");
                     AddGlobalPathTypes(types, normalized);
+                    CheckGlobal(normalized);
                     if (!globals.Contains(normalized)) globals.Add(normalized);
                     return normalized;
                 }
@@ -143,6 +113,7 @@ public static partial class FormulaRuntime
             var slot = "moxygenEval" + inputs.Count;
             inputs[path] = (slot, type, read);
             types[slot] = FlowInputType(type);
+            names[slot] = path.Substring(path.LastIndexOf('.') + 1);
             if (canonical != null && !Referenced.Contains(canonical)) Referenced.Add(canonical);
             return slot;
         }
@@ -155,13 +126,13 @@ public static partial class FormulaRuntime
             {
                 if (last)
                 {
-                    var field = FieldDescribe(obj, s[i]) ?? throw Missing();
+                    var field = FieldDescribe(obj, s[i]) ?? throw new FormulaValidationException("Could not access the following field: " + s[i] + ". Contact your administrator.");
                     var name = field.getName();
                     var calculated = field.isCalculated();
                     return (field.getType(), name, o => o is SObject r ? (calculated ? Read(r, name) : r.GetStoredField(name)) : null);
                 }
 
-                if (!TryRelationship(obj, s[i], out var rel, out var targets) || targets.Length == 0) throw Missing();
+                if (!TryRelationship(obj, s[i], out var rel, out var targets) || targets.Length == 0) throw new FormulaValidationException("Field " + s[i] + " does not exist. Check spelling.");
                 foreach (var target in targets)
                 {
                     try
@@ -215,57 +186,29 @@ public static partial class FormulaRuntime
             return DisplayType.STRING;
         }
 
+        private void CheckGlobal(string path)
+        {
+            var parts = path.Split('.');
+            if (parts.Length != 2) return;
+            var owner = parts[0] == "$User" ? "User" : TryGlobalSObject(parts[0], out var o) ? o : null;
+            if (owner == null) return;
+            var field = FieldDescribe(owner, parts[1]);
+            var known = owner == "User" && parts[1] is "UserType" or "UITheme" or "UIThemeDisplayed";
+            if (field == null && !known) throw new FormulaValidationException("Field " + parts[1] + " does not exist. Check spelling.");
+            // Global picklists read as text here.
+            if (field?.getType() == DisplayType.PICKLIST && types[parts[0]] is Dictionary<string, object> root && root["properties"] is Dictionary<string, object> members)
+                members[parts[1]] = new Dictionary<string, object> { ["type"] = "string" };
+        }
+
         public object Run(object context)
         {
-            if (context != null && (objectName != null && (context is not SObject r || !string.Equals(r.ApiName, objectName, StringComparison.OrdinalIgnoreCase))
-                || contextType != null && !contextType.IsInstanceOfType(context)))
+            if (contextType != null && !contextType.IsInstanceOfType(context))
                 throw new FormulaEvaluationException("The context object does not match the formula type.");
 
             var values = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (var input in inputs.Values) values[input.Slot] = ContextValue(input.Read(context), input.Type);
             foreach (var global in globals) AddGlobalContext(values, global);
-
-            if (parts.Count == 1 && parts[0].Expression != null) return Shape(Eval(parts[0].Expression, values));
-            var sb = new StringBuilder();
-            foreach (var (literal, expression) in parts) sb.Append(literal ?? (string)Eval(expression, values));
-            return sb.ToString();
-        }
-
-        private object Eval(string expression, Dictionary<string, object> values)
-        {
-            var request = new Dictionary<string, object>
-            {
-                ["formula"] = ApplyRuntimeClock(expression),
-                ["blankAsZero"] = zero,
-                ["returnType"] = ReturnType(display),
-                ["scale"] = null,
-                ["inputTypes"] = types,
-                ["context"] = values
-            };
-            SformulaHost.DividedByZero = false;
-            SformulaHost.Strict = true;
-            try
-            {
-                if (SformulaHost.TryEvaluate(request, out var raw))
-                    return CoerceResult(raw, new FormulaDefinition { ResultType = display });
-            }
-            catch (Clr.Exception e) { throw new FormulaEvaluationException(e.Message, e); }
-            finally { SformulaHost.Strict = false; }
-            SformulaHost.CheckDivision();
-            throw new FormulaEvaluationException("The formula could not be evaluated.");
-        }
-
-        private object Shape(object value)
-        {
-            if (value == null) return null;
-            return returnType switch
-            {
-                FormulaEval.FormulaReturnType.INTEGER => (int)decimal.Truncate(Convert.ToDecimal(value)),
-                FormulaEval.FormulaReturnType.LONG => (long)decimal.Truncate(Convert.ToDecimal(value)),
-                FormulaEval.FormulaReturnType.DOUBLE => Convert.ToDouble(value, CultureInfo.InvariantCulture),
-                FormulaEval.FormulaReturnType.ID => ID.valueOf(value),
-                _ => value
-            };
+            return body.Run(returnType, _ => values);
         }
     }
 }

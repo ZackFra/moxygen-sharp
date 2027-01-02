@@ -4,6 +4,7 @@
 Usage: scripts/org-eval.py [SNIPPET ...] [-f FILE] [--api-version V] [--cache FILE] [--diff]
 A snippet is an expression, or statements ending in `return <value>;`.
 FILE separates snippets with a line containing only `---`.
+A snippet written `MEMBERS /*body*/ BODY` declares inner classes and static members before the body.
 --cache keeps org results in FILE and only reruns the local side for known snippets.
 MOXYGEN_ORG_CACHE names a shared cache used when --cache is absent.
 --diff prints only the mismatches. --local evaluates snippets without an org.
@@ -27,10 +28,14 @@ def body(snippet):
 
 
 def source(name, snippet):
+    members, sep, rest = body(snippet).partition("/*body*/")
+    if not sep:
+        members, rest = "", members
     return f"""@IsTest
 private class {name} {{
+{members}
     static Object value() {{
-{body(snippet)}
+{rest}
     }}
     @IsTest
     static void check() {{
@@ -59,7 +64,15 @@ def result(side):
         m = re.match(r"check: (?:System\.)?(\w+Exception): (.*)", err.strip(), re.S)
         if m:
             return f"fatal {m.group(1)}: {m.group(2)}"
-    return f"[{status}] {err.strip()}"
+    return Status(f"[{status}] {err.strip()}")
+
+
+class Status(str):
+    """A probe status such as [compile-error]. Evaluated values may start with a bracket too."""
+
+
+def failed(value):
+    return isinstance(value, Status) or value.startswith("[compile-error]")
 
 
 def evaluate(root, snippets, version, cached, built=False):
@@ -92,6 +105,24 @@ def evaluate(root, snippets, version, cached, built=False):
     return out
 
 
+def evaluate_cached(root, snippets, version, cached, jobs):
+    """Evaluate locally in parallel batches against known org results."""
+    os.environ["PATH"] = os.path.expanduser("~/.dotnet") + os.pathsep + os.environ.get("PATH", "")
+    os.environ["MSBUILDDISABLENODEREUSE"] = "1"
+    build = subprocess.run(["dotnet", "build", os.path.join(root, "..", "src", "MoxygenSharp.Cli"), "--nologo", "-v", "quiet", "-clp:ErrorsOnly"], capture_output=True, text=True)
+    if build.returncode:
+        sys.stderr.write(build.stdout + build.stderr)
+        sys.exit(2)
+    order = list(snippets)
+    size = max(100, min(300, -(-len(order) // max(1, jobs))))
+    parts = [{i: snippets[i] for i in order[start:start + size]} for start in range(0, len(order), size)]
+    results = {}
+    with ThreadPoolExecutor(max(1, jobs)) as pool:
+        for done in pool.map(lambda part: evaluate(root, part, version, {i: cached[i] for i in part}, True), parts):
+            results.update(done)
+    return results
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("snippets", nargs="*")
@@ -114,17 +145,7 @@ def main():
                     cases[c["snippet"]] = c["org"]
         snippets = list(cases)
         root = os.path.dirname(os.path.abspath(__file__))
-        os.environ["PATH"] = os.path.expanduser("~/.dotnet") + os.pathsep + os.environ.get("PATH", "")
-        os.environ["MSBUILDDISABLENODEREUSE"] = "1"
-        build = subprocess.run(["dotnet", "build", os.path.join(root, "..", "src", "MoxygenSharp.Cli"), "--nologo", "-v", "quiet", "-clp:ErrorsOnly"], capture_output=True, text=True)
-        if build.returncode:
-            sys.stderr.write(build.stdout + build.stderr)
-            return 2
-        parts = [{i: snippets[i] for i in range(start, min(start + 300, len(snippets)))} for start in range(0, len(snippets), 300)]
-        results = {}
-        with ThreadPoolExecutor(max(1, a.jobs)) as pool:
-            for done in pool.map(lambda part: evaluate(root, part, a.api_version, {i: cases[s] for i, s in part.items()}, True), parts):
-                results.update(done)
+        results = evaluate_cached(root, dict(enumerate(snippets)), a.api_version, {i: cases[s] for i, s in enumerate(snippets)}, a.jobs)
         bad = [i for i in results if results[i][0] != results[i][1]]
         for i in bad:
             print("DIFF  " + " ".join(snippets[i].split()))
@@ -154,12 +175,13 @@ def main():
     cache = json.load(open(a.cache)) if a.cache and os.path.exists(a.cache) else {}
     keys = [hashlib.sha1(((a.api_version or "") + "\0" + body(s)).encode()).hexdigest() for s in snippets]
     known = {i: cache[k] for i, k in enumerate(keys) if k in cache}
-    results = evaluate(root, {i: snippets[i] for i in known}, a.api_version, known)
+    batch = {i: snippets[i] for i in known}
+    results = evaluate_cached(root, batch, a.api_version, known, a.jobs) if len(batch) > 100 else evaluate(root, batch, a.api_version, known)
     fresh = evaluate(root, {i: s for i, s in enumerate(snippets) if i not in known}, a.api_version, None)
     results.update(fresh)
     if a.cache and fresh:
         for i, (org, _) in fresh.items():
-            if not org.startswith("[") or org.startswith("[compile-error]"):
+            if not failed(org) or org.startswith("[compile-error]"):
                 cache[keys[i]] = org
         if os.path.exists(a.cache):  # Keep entries other processes added meanwhile.
             cache = {**json.load(open(a.cache)), **cache}
@@ -171,7 +193,7 @@ def main():
         with open(a.record, "a") as out:
             for i, s in enumerate(snippets):
                 org, local = results[i]
-                if org == local and not org.startswith("[") and body(s) not in seen:
+                if org == local and not failed(org) and body(s) not in seen:
                     seen.add(body(s))
                     out.write(json.dumps({"snippet": body(s), "org": org}) + "\n")
     differ = 0
