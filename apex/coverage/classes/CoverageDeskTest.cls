@@ -307,6 +307,7 @@ private class CoverageDeskTest {
         insert product;
         Pricebook2 book = new Pricebook2(Name = 'Coverage Book', IsActive = true);
         insert book;
+        insert new PricebookEntry(Pricebook2Id = Test.getStandardPricebookId(), Product2Id = product.Id, UnitPrice = 25, IsActive = true);
         PricebookEntry entry = new PricebookEntry(Pricebook2Id = book.Id, Product2Id = product.Id, UnitPrice = 25, IsActive = true);
         insert entry;
         Opportunity opportunity = new Opportunity(Name = 'Lines Deal', StageName = 'Prospecting', CloseDate = Date.today(), AccountId = account.Id, Pricebook2Id = book.Id);

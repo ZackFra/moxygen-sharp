@@ -111,7 +111,7 @@ internal static partial class StandardRecordDefaults
                 break;
             case "EmailMessage":
                 if (updating) break;
-                Fill(r, "Status", "3");
+                Fill(r, "Status", r.GetStoredField("ParentId") != null ? "3" : "5");
                 Flags(r, "Incoming", "HasAttachment");
                 Fill(r, "MessageDate", Datetime.now());
                 Fill(r, "RelatedToId", r.GetStoredField("ParentId"));

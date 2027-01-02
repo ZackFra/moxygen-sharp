@@ -80,6 +80,7 @@ public static partial class DataCompatRuntime
         || RelationshipDml.HasMasters(record)
         || StandardRecordDefaults.Checked(record)
         || StandardRecordDefaults.CheckedMore(record)
+        || StandardRecordDefaults.CheckedRanges(record)
         || DuplicateRuleRuntime.IsSetData(record)
         || RecipesCompat.ChecksFiles(record)
         || RecipesCompat.ChecksFileRules(record)
@@ -89,10 +90,12 @@ public static partial class DataCompatRuntime
         || record.ApiName == "PermissionSetAssignment");
 
     internal static Database.Error CheckRequired(SObject record, bool inserting) =>
-        CheckCore(record, inserting)
+        StandardRecordDefaults.CheckFirst(record, inserting)
+        ?? CheckCore(record, inserting)
         ?? DuplicateRuleRuntime.CheckSetData(record, inserting)
         ?? StandardRecordDefaults.CheckOrgRules(record, inserting)
         ?? StandardRecordDefaults.CheckMore(record, inserting)
+        ?? StandardRecordDefaults.CheckRanges(record, inserting)
         ?? StandardRecordDefaults.CheckOwnerType(record, inserting)
         ?? RecipesCompat.CheckFile(record, inserting)
         ?? RecipesCompat.CheckFileRules(record, inserting)
@@ -170,6 +173,7 @@ public static partial class DataCompatRuntime
             StandardRecordDefaults.AfterSave(record, stored, updating);
             StandardRecordDefaults.AfterOrgSave(stored, updating);
             StandardRecordDefaults.AfterMoreSave(stored, updating);
+            StandardRecordDefaults.AfterRangeSave(record, stored, updating);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;

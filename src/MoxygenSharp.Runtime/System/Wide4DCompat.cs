@@ -106,7 +106,7 @@ namespace Apex.System
                 }
                 var status = Convert.ToString(stored.GetStoredField("Status"));
                 if (!string.IsNullOrEmpty(status)) stored.put("StatusCode", status.Equals("Draft", StringComparison.OrdinalIgnoreCase) ? "Draft" : "Activated");
-                if (!updating && stored.GetStoredField("TotalAmount") == null) stored.put("TotalAmount", 0m);
+                if (!updating && stored.GetStoredField("TotalAmount") == null) stored.put("TotalAmount", 0.00m);
             }
             Refresh(orders);
         }

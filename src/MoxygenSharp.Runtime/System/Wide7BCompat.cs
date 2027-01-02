@@ -443,7 +443,7 @@ public static partial class DuplicateRuleRuntime
 
     internal static Database.Error CheckBatch(SObject r, List<SObject> batch, int index)
     {
-        if (index == 0 || r.ApiName != "DuplicateRecordItem") return StandardRecordDefaults.CheckPermissionBatch(r, batch, index);
+        if (index == 0 || r.ApiName != "DuplicateRecordItem") return StandardRecordDefaults.CheckPermissionBatch(r, batch, index) ?? StandardRecordDefaults.CheckStandardPrice(r, batch);
         var set = DataCompatRuntime.AsId(r.GetStoredField("DuplicateRecordSetId"));
         var record = DataCompatRuntime.AsId(r.GetStoredField("RecordId"));
         for (var i = 0; i < index; i++)

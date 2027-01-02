@@ -176,7 +176,7 @@ internal static partial class FieldConstraints
                     }
                 }
 
-                if ((InvalidEmail(field, value, prior) ?? OutOfRange(field, value, prior)) is { } badEmail)
+                if ((InvalidEmail(field, value, prior) ?? OutOfRange(field, value, prior) ?? OutsideDates(field, value, prior)) is { } badEmail)
                 {
                     errors.add(badEmail);
                     continue;
