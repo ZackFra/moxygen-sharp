@@ -268,7 +268,7 @@ private class CoverageDeskTest {
         Database.LeadConvertResult converted = Database.convertLead(convert);
         Assert.isTrue(converted.isSuccess(), 'lead converted');
         Assert.isNotNull(converted.getAccountId(), 'account created');
-        Assert.areEqual('/apex/Home', Page.Home.getUrl(), 'visualforce page');
+        Assert.areEqual('/apex/home', Page.Home.getUrl(), 'visualforce page');
         Assert.areEqual('mid', 'pre[mid]post'.substringBetween('[', ']'), 'between');
         Assert.areEqual(1.50, (3.0).divide(2, 2), 'divide');
         RestContext.response = new RestResponse();

@@ -327,6 +327,7 @@ public partial class SObject
         var map = getPopulatedFieldsAsMap();
         if (HideNullFields) map = WithoutNulls(map);
         if (Columns != null) map = Wide12BColumns.Shown(Columns, map);
+        map = Arranged(map);
         if (ProjectNamespace.Prefix != null)
         {
             var named = new Map<string, object>();

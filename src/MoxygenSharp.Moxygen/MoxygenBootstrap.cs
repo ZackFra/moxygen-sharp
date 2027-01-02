@@ -1012,6 +1012,7 @@ public static class MoxygenBootstrap
             user.LocaleSidKey = "en_US";
             user.LanguageLocaleKey = "en_US";
             Wide8BCompat.StampSetup(user);
+            Wide19MCompat.SeedUser(user);
             UpsertSetupRecord(user);
         }
         else

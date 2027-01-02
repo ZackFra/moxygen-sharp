@@ -82,6 +82,7 @@ public partial class Database
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
         SObject.MarkQueried(query, rows);
+        SObject.OrderQueried(query, rows);
         foreach (var row in rows) { row?.ScaleMetadataNumbers(); row?.KeepRelatedLive(); }
         return new QueryRows(rows) { QueriedType = rows.size() == 0 ? SoqlCompat.Parse(query)?.From : null };
     }

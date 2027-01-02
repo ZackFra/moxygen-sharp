@@ -37,7 +37,7 @@ public partial class SObject
     internal string NamedType;
     private HashSet<string> nameFields;
 
-    internal Map<string, object> JsonFields() => Wide12BColumns.Shown(Columns, HideNullFields && NamedType != null ? WithoutNulls(getPopulatedFieldsAsMap()) : getPopulatedFieldsAsMap());
+    internal Map<string, object> JsonFields() => Arranged(Wide12BColumns.Shown(Columns, HideNullFields && NamedType != null ? WithoutNulls(getPopulatedFieldsAsMap()) : getPopulatedFieldsAsMap()));
 
     internal void TrackName(HashSet<string> chosen) => nameFields = chosen;
 

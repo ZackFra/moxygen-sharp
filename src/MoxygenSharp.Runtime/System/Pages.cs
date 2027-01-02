@@ -481,11 +481,12 @@ public static class Page
     {
         if (!string.IsNullOrWhiteSpace(name))
         {
-            Pages.put(name, "/apex/" + name);
+            Pages.put(name, "/apex/" + name.ToLowerInvariant());
         }
     }
 
-    public static PageReference get(string name) => new(Pages.containsKey(name) ? Pages.get(name) : "/apex/" + name);
+    // Apex lowercases the page name in the URL of a Page reference.
+    public static PageReference get(string name) => new(Pages.containsKey(name) ? Pages.get(name) : "/apex/" + name.ToLowerInvariant());
 
     public static List<string> RegisteredNames()
     {

@@ -132,6 +132,7 @@ public static partial class Formula
         {
             var errors = new List<FormulaRecalcFieldError>();
             if (record != null) FormulaRuntime.Recalculate(record, errors);
+            record?.ShowRecalculated();
             results.add(new FormulaRecalcResult(record, errors));
         }
 
