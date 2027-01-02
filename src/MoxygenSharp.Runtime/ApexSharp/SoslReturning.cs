@@ -91,7 +91,7 @@ public static partial class Sosl
             if (!spec.Success) continue;
             var target = spec.Groups["obj"].Value;
             objects?.Add(target);
-            var rows = SearchObject(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level);
+            var rows = SearchObject(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level, named != null || head.Groups["b"].Success);
             if (rows.Count > remaining) rows.RemoveRange(remaining, rows.Count - remaining);
             remaining -= rows.Count;
             results.Add(rows);
@@ -99,11 +99,12 @@ public static partial class Sosl
         return results;
     }
 
-    private static Rows SearchObject(string target, string body, string term, string scope, Map<string, object> binds, AccessLevel level)
+    private static Rows SearchObject(string target, string body, string term, string scope, Map<string, object> binds, AccessLevel level, bool dynamic = false)
     {
         var clauses = SoqlCompat.Clauses(body, SoqlCompat.Flat(DataCompatRuntime.Mask(body)), 0, out var first);
         var fields = body.Substring(0, first).Trim();
         string Get(string name) => clauses.FirstOrDefault(c => c.Name == name).Body;
+        CheckReturning(target, fields, dynamic);
         var fixedIds = Test.FixedSearchResults;
         var shaped = clauses.Count > 0;
 
@@ -114,9 +115,9 @@ public static partial class Sosl
             foreach (var id in fixedIds)
             {
                 var row = LocalDatabase.GetById(id);
-                if (row != null && SoqlCompat.Same(row.ApiName, target) && SharingRuntime.Visible(row, level)) kept.Add(row);
+                if (row != null && SoqlCompat.Same(row.ApiName, target) && !CorpusApiRuntime.IsDeleted(row.Id) && SharingRuntime.Visible(row, level)) kept.Add(row);
             }
-            return kept;
+            return ProjectFixed(target, fields, kept);
         }
 
         if (fields.Length == 0) fields = fixedIds != null ? "Id" : "Id, Name";

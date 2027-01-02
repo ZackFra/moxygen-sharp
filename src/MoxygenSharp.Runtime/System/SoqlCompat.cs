@@ -300,7 +300,7 @@ public static partial class SoqlCompat
         binds = Binds(binds);
         Wide10CCompat.FillUserTypes(soql);
         soql = ProjectNamespace.LocalPrefixFilter(soql, binds);
-        soql = Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds);
+        soql = PrepareDateFilters(Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds), binds);
         // Without translations toLabel() returns the stored value.
         if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
         {

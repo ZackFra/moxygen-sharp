@@ -1050,7 +1050,8 @@ public static partial class SchemaCatalog
         Field("Partner", "AccountFromId", DisplayType.REFERENCE, "AccountFrom", "Account"),
         Field("Partner", "AccountToId", DisplayType.REFERENCE, "AccountTo", "Account"),
         Field("Partner", "OpportunityId", DisplayType.REFERENCE, "Opportunity", "Opportunity"),
-        Field("Partner", "Role", DisplayType.PICKLIST)
+        Field("Partner", "Role", DisplayType.PICKLIST),
+        Field("Partner", "IsPrimary", DisplayType.BOOLEAN)
     }).ToArray();
 
     private static FieldDef[] TaskRelationFields() => CommonFields("TaskRelation").Concat(new[]

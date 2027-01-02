@@ -78,7 +78,7 @@ internal static class DataCompatSupport
                 }
 
                 if (c is '=' or ')' or '}' or ',') { end = masked.Length; break; }
-                if (split < 0 && char.IsWhiteSpace(c))
+                if (split < 0 && char.IsWhiteSpace(c) && !Wide11BCompat.InsideNew(masked, start, end))
                 {
                     var prev = masked[SourceScanner.PrevNonSpace(masked, end)];
                     var next = SourceScanner.NextNonSpace(masked, end);

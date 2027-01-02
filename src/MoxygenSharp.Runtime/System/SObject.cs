@@ -324,6 +324,7 @@ public partial class SObject
     public Map<string, object> UserPopulatedFields()
     {
         var map = getPopulatedFieldsAsMap();
+        if (HideNullFields) map = WithoutNulls(map);
         if (ProjectNamespace.Prefix != null)
         {
             var named = new Map<string, object>();

@@ -55,8 +55,8 @@ public static partial class Soql
     public static void delete<T>(Apex.System.List<T> records) where T : SObject => Database.delete(ToSObjects(records));
     public static void undelete<T>(T record) where T : SObject => Database.undelete(record, true);
     public static void undelete<T>(Apex.System.List<T> records) where T : SObject => Database.undelete(ToSObjects(records), true);
-    public static void upsert<T>(T record) where T : SObject => Database.upsert(Present(record));
-    public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(record, externalIdField);
+    public static void upsert<T>(T record) where T : SObject => Database.upsert(Upsertable(record));
+    public static void upsert<T>(T record, string externalIdField) where T : SObject => Database.upsert(Upsertable(record), externalIdField);
     public static void upsert<T>(Apex.System.List<T> records) where T : SObject => Database.upsert(ToSObjects(records));
     public static void upsert<T>(Apex.System.List<T> records, string externalIdField) where T : SObject
         => Database.upsert(ToSObjects(records), externalIdField, true);

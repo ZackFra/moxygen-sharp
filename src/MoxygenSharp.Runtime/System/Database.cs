@@ -68,7 +68,7 @@ public partial class Database
         query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
-        try { rows = SharingRuntime.Query(LocalDatabase.QueryHandler, query, unbound, accessLevel) ?? new List<SObject>(); }
+        try { rows = SharingRuntime.Query(Wide11BSoql.Wrap(LocalDatabase.QueryHandler), query, unbound, accessLevel) ?? new List<SObject>(); }
         catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide9CCompat.NotSelect(query) is { } token) { throw new QueryException("unexpected token: '" + token + "'"); }
         catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && (Wide4ECompat.Malformed(query) || Wide9BCompat.DoubledOperator(query))) { throw new QueryException(e.Message); }
         catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
@@ -151,7 +151,7 @@ public partial class Database
             if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
             RelationshipAccess.Resolve(ready);
             ActivityAccountRuntime.Prepare(ready);
-            return InsertRows(ready, flag);
+            return InsertMembers(ready, flag);
         });
     }
     internal static List<SaveResult> InsertChunk(List<SObject> records, bool allOrNone) => TriggerDispatcher.Insert(records, allOrNone, InsertActivities);
@@ -220,6 +220,7 @@ public partial class Database
             var field = externalIdField.Substring(externalIdField.LastIndexOf('.') + 1);
             if (!string.Equals(field, "Id", StringComparison.OrdinalIgnoreCase))
             {
+                if (UpsertByKey(records, field, allOrNone) is { } keyed) return keyed;
                 var missing = new bool[records.Count];
                 var any = false;
                 for (var i = 0; i < records.Count; i++)
@@ -329,7 +330,7 @@ public partial class Database
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckDelete(records, allOrNone);
-        return DeleteDistinct(records, allOrNone, byId);
+        return DeleteOrdered(records, allOrNone, byId);
     }
 
     public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
@@ -337,7 +338,7 @@ public partial class Database
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
-        return UndeleteRows(records, allOrNone);
+        return UndeleteChecked(records, allOrNone);
     }
     public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(new List<ID> { id }, allOrNone).get(0);
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
@@ -413,7 +414,7 @@ public partial class Database
     {
         if (master == null || duplicates == null) return new List<MergeResult>();
         // A merge counts as one DML statement on one row.
-        return Wide6ECompat.OneMerge(Limits.AsOneDml(() => MergeEach(master, duplicates, allOrNone)));
+        return Wide6ECompat.OneMerge(Limits.AsOneDml(() => MergeChecked(master, duplicates, allOrNone)));
     }
 
     private static List<MergeResult> MergeEach(SObject master, List<SObject> duplicates, bool allOrNone)
@@ -440,25 +441,13 @@ public partial class Database
                 continue;
             }
 
-            var masterFields = master.getSObjectType()?.getDescribe()?.fields?.getMap();
-            foreach (var field in duplicate.getPopulatedFieldsAsMap())
-            {
-                if (masterFields != null && masterFields.get(field.Key) == null)
-                {
-                    continue;
-                }
-
-                if (master.Peek(field.Key) == null)
-                {
-                    master.put(field.Key, field.Value);
-                }
-            }
-
+            DropSharedMemberships(master, duplicate);
             var updatedRelatedIds = ReparentMergeChildren(master, duplicate);
             StandardRecordDefaults.Lenient(() => Database.update(master));
             if (duplicate.Id != null)
             {
                 MergeTriggers.DeleteLoser(master, duplicate);
+                MarkMerged(master, duplicate);
             }
 
             var mergedRecordIds = new List<ID>();

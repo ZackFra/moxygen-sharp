@@ -86,6 +86,7 @@ internal static partial class StandardRecordDefaults
         var campaign = DataCompatRuntime.AsId(r.GetStoredField("CampaignId"));
         var statuses = campaign == null ? Array.Empty<SObject>() : CorpusApiRuntime.All("CampaignMemberStatus").Where(s => Is(s.GetStoredField("CampaignId"), campaign)).ToArray();
         var chosen = statuses.FirstOrDefault(s => GeneratedFieldAccess.Flag(s.GetStoredField("IsDefault")) == true);
+        KnownMemberStatus(r, campaign, statuses);
         Fill(r, "Status", chosen == null ? "Sent" : Str(chosen, "Label"));
         var status = Str(r, "Status");
         var match = statuses.FirstOrDefault(s => string.Equals(Str(s, "Label"), status, StringComparison.OrdinalIgnoreCase));

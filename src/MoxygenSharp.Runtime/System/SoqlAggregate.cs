@@ -17,7 +17,7 @@ public partial class AggregateResult
 
 // Evaluates aggregate SOQL, including ROLLUP, CUBE, and GROUPING(), over the
 // rows the Moxygen engine returns for the query's WHERE clause.
-public static class SoqlAggregate
+public static partial class SoqlAggregate
 {
     private static readonly HashSet<string> Aggregates = new() { "count", "count_distinct", "sum", "avg", "min", "max", "grouping" };
     private static readonly HashSet<string> DateFunctions = new()
@@ -103,7 +103,10 @@ public static class SoqlAggregate
         if (e.Arg.IsAggregate || (e.Arg.Fn != null && e.Fn != "grouping")) throw new Unsupported();
         e.Field = e.Arg.Field;
         if (e.Fn is "sum" or "avg" && e.Field.getType() is not (DisplayType.INTEGER or DisplayType.DOUBLE or DisplayType.CURRENCY or DisplayType.PERCENT or DisplayType.LONG))
+        {
+            CheckSummable(e.Fn, e.Arg);
             throw new Unsupported();
+        }
         return e;
     }
 
@@ -168,7 +171,7 @@ public static class SoqlAggregate
         if (shape.Has("WHERE")) fetch.Append(" WHERE ").Append(shape.Get("WHERE"));
         var rows = SoqlCompat.Fetch(fetch.ToString(), plan.Binds) ?? new List<SObject>();
 
-        IEnumerable<Group> groups = Build(plan, rows);
+        IEnumerable<Group> groups = Arrange(plan, Build(plan, rows));
         if (having != null) groups = groups.Where(having).ToList();
         if (order.Count > 0)
         {
@@ -215,7 +218,7 @@ public static class SoqlAggregate
             return groups;
         }
 
-        var keyed = rows.Select(r => (Row: r, Keys: plan.Keys.Select(k => Read(r, k)).ToArray())).ToList();
+        var keyed = rows.Select(r => (Row: r, Keys: plan.Keys.Select(k => GroupKey(r, k)).ToArray())).ToList();
         var masks = new List<int>();
         if (plan.Mode == "ROLLUP") for (var keep = n; keep >= 0; keep--) masks.Add((1 << keep) - 1);
         else if (plan.Mode == "CUBE")
@@ -250,7 +253,7 @@ public static class SoqlAggregate
         if (e.Fn != null)
         {
             var inner = Read(row, e.Arg);
-            return inner == null ? null : SoqlCompat.DateFunction(e.Fn, inner);
+            return inner == null ? null : Wide11BSoql.DateFunction(e.Fn, inner);
         }
         if (e.Path.Contains('.')) return SoqlCompat.Read(SoqlCompat.Stored(row.Id) ?? row, e.Path);
         return row.get(e.Name) ?? (row.isSet(e.Name) ? null : SoqlCompat.Stored(row.Id)?.get(e.Name));

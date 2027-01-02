@@ -6,7 +6,7 @@ namespace Apex.System;
 public static partial class SoqlCompat
 {
     private static readonly Regex IdBind = new(@"(?<![\w.:])(?<f>[A-Za-z_][\w.]*)\s*(?:=|!=|<>|\b(?:NOT\s+)?IN)\s*:\s*(?<b>\w+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex DescOrder = new(@"^([A-Za-z_][\w.]*)\s+DESC$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex DescOrder = new(@"^([A-Za-z_][\w.]*)\s+DESC(?:\s+NULLS\s+FIRST)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static bool ShortId(object v) => v is string { Length: 15 } s && s.All(char.IsAsciiLetterOrDigit);
 
@@ -61,7 +61,7 @@ public static partial class SoqlCompat
         {
             var m = DescOrder.Match(items[i]);
             if (!m.Success || !OrgACompat.NullsLastDescending(Describe(target, m.Groups[1].Value, out _))) continue;
-            items[i] += " NULLS LAST";
+            items[i] = m.Groups[1].Value + " DESC NULLS LAST";
             changed = true;
         }
         if (!changed) return soql;
