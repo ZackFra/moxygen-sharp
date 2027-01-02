@@ -177,6 +177,13 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - `SObject.put` rejects values of the wrong type. `TOMORROW` and `NEXT_N_FISCAL_QUARTERS` have the right bounds, and built-in picklists fall back to catalog values.
 - Remaining gaps: queueable and batch jobs share state with the caller, and lookup filters are not enforced.
 
+## Coverage-14
+
+- `cursor/moxygen-coverage-11-3b68`: async job copying and another pass over `wide5`. Local coverage NUnit: 992. 3,056 of 3,072 default tests, 6,262 of 6,562 `wide5` tests, and 5,592 of 5,911 `wide6` tests pass. `blind3` holds at 2,428 of 3,118.
+- Queueable, batch, and scheduled jobs run on a deep copy of their state. Non-stateful batches restart each phase from the submitted state. `JSON.deserialize` skips field initializers.
+- Content libraries expose root folders, memberships, and permissions. `ConnectApi.NavigationMenu` is supported, and string search, JSON depth, and time zone ids follow the org.
+- Remaining gaps: jobs accept some state the org cannot serialize, and lookup filters are not enforced.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 80% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

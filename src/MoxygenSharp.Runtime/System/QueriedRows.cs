@@ -19,7 +19,7 @@ public partial class SObject
         foreach (var item in SoqlCompat.Split(shape.Select))
         {
             var text = item.Trim();
-            if (text.StartsWith('(') && Regex.IsMatch(text, @"^\(\s*select\b", RegexOptions.IgnoreCase)) continue;
+            if (text.StartsWith('(') && Regex.IsMatch(text, @"^\(\s*select\b", RegexOptions.IgnoreCase)) { NoteChildren(names, text); continue; }
             if (!PlainPath.IsMatch(text)) return;
             var parts = text.Split('.');
             if (parts.Length > 1 && SoqlCompat.Same(parts[0], target)) { names.Add(parts[1]); continue; }

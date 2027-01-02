@@ -74,13 +74,14 @@ public static partial class DataCompatRuntime
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record));
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || StandardRecordDefaults.CheckAssignment(record, true) != null);
 
     internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting);
 
     private static Database.Error CheckCore(SObject record, bool inserting)
     {
         if (RelationshipDml.CheckMasters(record, inserting) is { } master) return master;
+        if (record != null && StandardRecordDefaults.CheckAssignment(record, inserting) is { } gone) return gone;
         if (record?.ApiName == null || !Required.ContainsKey(record.ApiName) || (inserting && record.Id != null)) return null;
         if (!inserting && (record.Id == null || Stored(record.Id) == null)) return null;
         if (inserting) RecordTypeCatalog.MarkPersonAccount(record);
@@ -136,7 +137,7 @@ public static partial class DataCompatRuntime
             stored.NullBlankFields();
             StandardRecordDefaults.Normalize(stored);
             stored.NormalizeSaved(record);
-            if (!updating) { Wide4ADefaults.Apply(stored); RecipesCompat.PermissionSetDefaults(stored); }
+            if (!updating) { Wide4ADefaults.Apply(stored); Wide6ECompat.AfterInsert(stored); RecipesCompat.PermissionSetDefaults(stored); }
             Wide4ADefaults.Derive(stored);
             RecordTypeCatalog.MarkPersonAccount(stored);
             Wide4DValues.TaskClosed(stored);

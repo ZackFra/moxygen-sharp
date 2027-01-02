@@ -78,7 +78,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         if (typeof(T).IsValueType || typeof(T) == typeof(string)) return IndexOf(item);
         for (var i = 0; i < Count; i++)
         {
-            if (ApexValues.Same(this[i], item)) return i;
+            if (Wide6ECompat.Same(this[i], item)) return i;
         }
 
         return -1;
@@ -188,8 +188,8 @@ public class QueryList<T> : List<T>
 public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
 {
     public Set() : base(ApexValues.ComparerFor<T>(null)) { }
-    public Set(IEnumerable<T> items) : base(items ?? Array.Empty<T>(), ApexValues.ComparerFor<T>(null)) { }
-    public Set(List<T> items) : base(items ?? Enumerable.Empty<T>(), ApexValues.ComparerFor<T>(null)) { }
+    public Set(IEnumerable<T> items) : base(Wide6DCompat.SetSource(items), ApexValues.ComparerFor<T>(null)) { }
+    public Set(List<T> items) : base(Wide6DCompat.SetSource(items), ApexValues.ComparerFor<T>(null)) { }
 
     public bool add(T item) => Add(ApexBoxing.UnboxItem(item));
     public bool addAll(IEnumerable<T> items)

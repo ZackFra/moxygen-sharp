@@ -3,7 +3,7 @@ using System.Xml.Linq;
 
 namespace Apex.System;
 
-public static class Wide6BCompat
+public static partial class Wide6BCompat
 {
     // Any batch converts to Database.Batchable<Object>.
     public static object asBatch(object job)

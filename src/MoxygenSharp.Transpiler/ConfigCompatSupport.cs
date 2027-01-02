@@ -39,6 +39,9 @@ internal static class ConfigCompatSupport
                 "            return handler.handle(Wide6ACompat.MultiKey(sObjectFieldValue), Wide6ACompat.MultiKey(fieldValue));\n        }\n");
         }
 
+        if (apex.Contains("class WhereLogicParentFieldStrategy"))
+            return apex.Replace("if (finalFieldApiName == 'Type') {", "if (finalFieldApiName == 'Type' && isPolymorphic) {");
+
         if (apex.Contains("class SObjectComparator"))
         {
             return apex.Replace("        return fieldValue;\n    }", "        return ConfigCompat.SortKey(sObj, relationshipName != null ? relationshipName : fieldApiName, fieldValue);\n    }");

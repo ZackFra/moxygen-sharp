@@ -101,9 +101,9 @@ public partial class SObjectType
     }
 
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
-    public bool isCreateable() => OrgACompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
-    public bool isUpdateable() => OrgACompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isDeletable() => OrgACompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isCreateable() => Wide6ECompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isUpdateable() => Wide6ECompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isDeletable() => Wide6ECompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
     public bool isQueryable() => true;
     public override string ToString() => name;
     public string getDescribeName() => name;
@@ -155,13 +155,13 @@ public partial class DescribeSObjectResult
     public string getPluralLabel() => getLabelPlural();
     public string getKeyPrefix() => keyPrefix;
     public bool isCustom() => custom;
-    public bool isDeletable() => OrgACompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
-    public bool isUpdateable() => OrgACompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isDeletable() => Wide6ECompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isUpdateable() => Wide6ECompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
     public bool isSearchable() => OrgACompat.Allows(name, OrgACompat.O.Searchable) && !Wide6CCompat.Unsearchable(name);
     public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? Org?.Plural ?? name + "s";
     public string getLocalName() => name;
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
-    public bool isCreateable() => OrgACompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isCreateable() => Wide6ECompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
     public bool isQueryable() => true;
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
@@ -315,6 +315,7 @@ public partial class DescribeFieldResult
         // Built-in picklists declared without values take them from the standard catalog.
         if (picklistValues.Length == 0 && field.Type is DisplayType.PICKLIST or DisplayType.MULTIPICKLIST && field.ObjectName != null && !field.ObjectName.Contains("__") && !isCustom())
             picklistValues = StandardCatalog.Get(field.ObjectName)?.Find(field.Name)?.Picklist ?? picklistValues;
+        if (picklistValues.Length == 0 && field.Name == "TimeZoneSidKey" && field.ObjectName is "User" or "Organization" or "BusinessHours") picklistValues = Wide6EZones.All;
         var dependent = isDependentPicklist();
         for (var i = 0; i < picklistValues.Length; i++)
         {

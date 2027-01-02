@@ -18,7 +18,7 @@ public sealed class MoxygenStubbableAttribute : Attribute
 /// Backs Test.createStub for Apex classes. Stub state lives outside the instance,
 /// so transpiled classes gain no fields and ordinary instances are unaffected.
 /// </summary>
-public static class ClassStubs
+public static partial class ClassStubs
 {
     private sealed class State
     {

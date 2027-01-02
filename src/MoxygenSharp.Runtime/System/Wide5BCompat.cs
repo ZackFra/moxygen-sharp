@@ -84,7 +84,7 @@ public partial class DmlException
         var (_, id, error) = DmlError(i);
         var list = new List<SObjectField>();
         if (string.IsNullOrEmpty(id)) return list;
-        var map = ID.valueOf(id).getSObjectType()?.getDescribe().fields.getMap();
+        var map = SchemaCatalog.TypeFromId(ID.valueOf(id))?.getDescribe().fields.getMap();
         foreach (var f in error.getFields()) if (map?.get(f) is { } token) list.add(token);
         return list;
     }

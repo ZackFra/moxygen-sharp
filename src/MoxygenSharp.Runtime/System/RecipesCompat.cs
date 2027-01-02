@@ -157,6 +157,7 @@ public static partial class RecipesCompat
     {
         SeedQueues(soql);
         SeedPublicGroups(soql);
+        SeedLibraryRights(soql);
         SeedNotificationTypes(soql);
         if (Apps.Count == 0 || soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;
@@ -209,7 +210,7 @@ public static partial class RecipesCompat
                     docId = Insert("ContentDocument", ("Title", v.GetStoredField("Title")), ("FileExtension", ext), ("FileType", type), ("ContentSize", size), ("ContentModifiedDate", modified), ("LatestPublishedVersionId", id));
                     v.put("ContentDocumentId", docId);
                     if (DataCompatRuntime.AsId(v.GetStoredField("FirstPublishLocationId")) is { } target)
-                        Insert("ContentDocumentLink", ("ContentDocumentId", docId), ("LinkedEntityId", target), ("ShareType", "V"), ("Visibility", "AllUsers"));
+                        if (CorpusApiRuntime.Stored(Insert("ContentDocumentLink", ("ContentDocumentId", docId), ("LinkedEntityId", target), ("ShareType", "V"), ("Visibility", "AllUsers"))) is { } link) FileInLibrary(link);
                     return;
                 }
                 var number = 1;

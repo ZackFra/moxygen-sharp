@@ -81,6 +81,7 @@ internal static class AsyncCompat
         // A job that reschedules itself during a test leaves the next run waiting.
         var type = job?.GetType();
         if (type != null && type == runningSchedule && Test.Running) return triggerId;
+        job = JobCopy.Of(job);
         AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Scheduled, () =>
         {
             var outer = runningSchedule;
@@ -103,6 +104,7 @@ internal static class AsyncCompat
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
         // A batch scheduled from a job that Test.stopTest() is running stays queued.
         if (Test.Running && AsyncRuntime.Draining) return triggerId;
+        batch = JobCopy.Of(batch);
         AsyncRuntime.Enqueue(jobId, () => Database.executeBatch(batch, scope));
         return triggerId;
     }
@@ -161,8 +163,8 @@ internal static class AsyncCompat
         var itemType = scopeType.IsGenericType ? scopeType.GetGenericArguments()[0] : typeof(SObject);
         var records = typeof(SObject).IsAssignableFrom(itemType);
         if (records) rows = rows.Where(r => r is SObject).ToList();
-        // Without Database.Stateful each transaction starts from the state left by start().
-        var state = batch is Database.Stateful ? null : Snapshot(batch);
+        // Without Database.Stateful each transaction starts from the submitted state.
+        var state = batch is Database.Stateful ? null : JobCopy.Of(batch);
         for (var index = 0; index < rows.Count; index += size)
         {
             var chunk = (IList)Activator.CreateInstance(scopeType);
@@ -179,31 +181,12 @@ internal static class AsyncCompat
                 chunk.Add(item);
             }
 
+            if (state == null) JobCopy.DropTransient(batch);
             Wide6BCompat.TrackBatch("EXECUTE", chunk);
             execute?.Invoke(batch, new[] { context, chunk });
-            if (state != null) foreach (var (field, value) in state) field.SetValue(batch, Copy(value));
+            if (state != null) JobCopy.Restore(batch, state);
+            else JobCopy.DropTransient(batch);
         }
-    }
-
-    private static (FieldInfo, object)[] Snapshot(object batch)
-    {
-        var fields = new global::System.Collections.Generic.List<(FieldInfo, object)>();
-        for (var t = batch.GetType(); t != null && t.Assembly != typeof(AsyncCompat).Assembly && t != typeof(object); t = t.BaseType)
-        {
-            foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-                if (!f.IsInitOnly) fields.Add((f, Copy(f.GetValue(batch))));
-        }
-
-        return fields.ToArray();
-    }
-
-    private static object Copy(object value)
-    {
-        if (value is SObject record) return record.CopyRecord();
-        var type = value?.GetType();
-        if (type is { IsGenericType: true } && type.GetGenericTypeDefinition() is var d && (d == typeof(List<>) || d == typeof(Set<>) || d == typeof(Map<,>)))
-            return type.GetMethod("clone", global::System.Type.EmptyTypes)?.Invoke(value, null) ?? value;
-        return value;
     }
 }
 

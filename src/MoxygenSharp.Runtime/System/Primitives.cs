@@ -468,6 +468,9 @@ public partial class System
         QueueableState.Check(job);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, AsyncRuntime.JobClassName(job), null);
         Limits.recordQueueable();
+        // A queueable submitted by a scheduled job during Test.stopTest() stays queued.
+        if (Test.Running && AsyncRuntime.Draining && AsyncRuntime.IsScheduled) return jobId.AsShort();
+        job = JobCopy.Of(job);
         AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => CorpusApiRuntime.RunQueueable(job, jobId)));
         return jobId.AsShort();
     }

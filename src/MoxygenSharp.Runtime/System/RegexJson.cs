@@ -35,7 +35,7 @@ public class Pattern
 
         return Compiled.GetOrAdd(text, key =>
         {
-            key = Wide5CCompat.JavaRegex(JavaRegexClasses.Translate(key));
+            key = Wide5CCompat.JavaRegex(Wide6ECompat.FoldLongS(JavaRegexClasses.Translate(key)));
             try { return new Regex(key); }
             catch (ArgumentException)
             {
@@ -444,7 +444,7 @@ public class JSONParser
     private void ReadTokens()
     {
         if (utf8.All(b => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')) return;
-        var reader = new Utf8JsonReader(utf8);
+        var reader = new Utf8JsonReader(utf8, new JsonReaderOptions { MaxDepth = Wide6ECompat.JsonDepth });
         var contexts = new List<string> { null };
         while (reader.Read())
         {
@@ -477,12 +477,12 @@ public class JSONParser
                     tokens.Add((JSONToken.END_ARRAY, "]", contexts[^1], start, end));
                     break;
                 case JsonTokenType.PropertyName:
-                    var pendingName = reader.GetString();
+                    var pendingName = Wide6ECompat.JsonText(ref reader);
                     contexts[^1] = pendingName;
                     tokens.Add((JSONToken.FIELD_NAME, pendingName, pendingName, start, end));
                     break;
                 case JsonTokenType.String:
-                    tokens.Add((JSONToken.VALUE_STRING, reader.GetString(), contexts[^1], start, end));
+                    tokens.Add((JSONToken.VALUE_STRING, Wide6ECompat.JsonText(ref reader), contexts[^1], start, end));
                     break;
                 case JsonTokenType.Number:
                     var raw = global::System.Text.Encoding.UTF8.GetString(reader.ValueSpan);
@@ -863,7 +863,7 @@ public static partial class JSON
     {
         try
         {
-            using var document = JsonDocument.Parse(json);
+            using var document = JsonDocument.Parse(json, Wide6ECompat.JsonOptions);
             return FromElement(document.RootElement);
         }
         catch (JSONException)
@@ -961,6 +961,7 @@ public static partial class JSON
     private static void Populate(object instance, Map<string, object> fields, bool strict)
     {
         JsonAccessRules.CheckDeserialize(instance?.GetType());
+        Wide6DCompat.ClearDefaults(instance);
         const BindingFlags flags =
             BindingFlags.Instance |
             BindingFlags.Public |
@@ -1467,7 +1468,7 @@ public static partial class JSON
                 var list = new List<object>();
                 foreach (var item in element.EnumerateArray()) list.add(FromElement(item));
                 return list;
-            case JsonValueKind.String: return element.GetString();
+            case JsonValueKind.String: return Wide6ECompat.JsonText(element);
             case JsonValueKind.Number:
                 if (element.TryGetInt32(out var i)) return i;
                 if (element.TryGetInt64(out var l)) return l;

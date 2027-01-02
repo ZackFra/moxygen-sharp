@@ -781,7 +781,7 @@ public static class MoxygenBootstrap
                 CronExpression = trigger.CronExpression,
                 TimeZoneSidKey = DefaultTimeZone.Id,
                 TimesTriggered = trigger.TimesTriggered,
-                OwnerId = UserInfo.getUserId()
+                OwnerId = trigger.OwnerId ?? UserInfo.getUserId()
             };
             UpsertSetupRecord(record);
         }

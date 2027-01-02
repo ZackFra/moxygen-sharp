@@ -397,7 +397,7 @@ public partial class Database
     {
         if (master == null || duplicates == null) return new List<MergeResult>();
         // A merge counts as one DML statement on one row.
-        return Limits.AsOneDml(() => MergeEach(master, duplicates, allOrNone));
+        return Wide6ECompat.OneMerge(Limits.AsOneDml(() => MergeEach(master, duplicates, allOrNone)));
     }
 
     private static List<MergeResult> MergeEach(SObject master, List<SObject> duplicates, bool allOrNone)
@@ -851,6 +851,7 @@ public partial class Database
         batch = Wide6BCompat.Unwrap(batch);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
         Limits.recordQueueable();
+        batch = JobCopy.Of(batch);
         AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));
         return jobId;
     }
@@ -876,9 +877,12 @@ public partial class Database
         {
             var context = new JobContext(jobId);
             Wide6BCompat.TrackBatch("START");
+            var submitted = batch is Stateful ? null : JobCopy.Of(batch);
             var start = AsyncCompat.BatchMethod(batch, "start")?.Invoke(batch, new object[] { context });
             var rows = AsyncCompat.BatchRows(start);
             if (start is QueryLocator && rows.Count > 0) AsyncRuntime.AddWorker(jobId);
+            if (submitted != null) JobCopy.Restore(batch, submitted);
+            else JobCopy.DropTransient(batch);
             var execute = AsyncCompat.BatchMethod(batch, "execute");
             var size = scope <= 0 ? 200 : scope;
             AsyncCompat.RunChunks(batch, context, execute, rows, size);

@@ -264,6 +264,7 @@ public sealed class TrackedCronTrigger
     public Datetime StartTime { get; init; }
     public int TimesTriggered { get; set; }
     public bool Aborted { get; set; }
+    public ID OwnerId { get; init; }
 }
 
 public static class AsyncRuntime
@@ -416,6 +417,7 @@ public static class AsyncRuntime
             State = "WAITING",
             NextFireTime = CronNextFire.After(cronExpression, Datetime.now()) ?? Datetime.now().addDays(1),
             StartTime = Datetime.now(),
+            OwnerId = UserInfo.getUserId(),
             TimesTriggered = 0
         });
         return triggerId;

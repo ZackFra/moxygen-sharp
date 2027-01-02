@@ -1190,7 +1190,7 @@ public partial class Messaging
         // TypeFromId falls back to Account for unknown prefixes. Keep that
         // fallback from treating an unrecognized id as a real Account.
         var prefix = value.Substring(0, 3);
-        var type = id.getSObjectType();
+        var type = SchemaCatalog.TypeFromId(id);
         var typeName = type?.getDescribe()?.getName();
         if (string.Equals(typeName, "Account", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(prefix, "001", StringComparison.Ordinal))

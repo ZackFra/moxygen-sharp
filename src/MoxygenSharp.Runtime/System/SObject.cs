@@ -145,7 +145,8 @@ public partial class SObject
 
     private object Coerce(string fieldName, object value)
     {
-        if (value is long or int && SoqlCompat.Field(ApiName, fieldName)?.getType() == DisplayType.DATETIME) return Wide6ACompat.EpochDatetime(value);
+        if (value is long or int && SoqlCompat.Field(ApiName, fieldName)?.getType() is var numeric and (DisplayType.DATETIME or DisplayType.TIME))
+            return numeric == DisplayType.TIME ? Time.newInstance(0, 0, 0, (int)(Convert.ToInt64(value) % 86400000)) : Wide6ACompat.EpochDatetime(value);
         if (value is not string text || string.IsNullOrWhiteSpace(text))
         {
             return value;

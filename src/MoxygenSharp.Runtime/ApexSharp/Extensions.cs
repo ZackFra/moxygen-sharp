@@ -63,21 +63,15 @@ public static partial class StringExtensions
     {
         if (value == null) throw new NullPointerException();
         if (other == null) throw new NullPointerException();
-        if (value.Length == 0) return other.Length == 0 ? 0 : -1;
-        if (start < 0) return -1;
-        if (start >= value.Length) start = value.Length - 1;
-        return value.LastIndexOf(other, start, StringComparison.Ordinal);
+        return global::Apex.System.Wide6ECompat.LastIndexOf(value, other, start, StringComparison.Ordinal);
     }
     public static int lastIndexOfIgnoreCase(this string value, string other) => lastIndexOfIgnoreCase(value, other, value?.Length ?? 0);
     public static int lastIndexOfIgnoreCase(this string value, string other, int start)
     {
         if (value == null || other == null) return -1;
-        if (value.Length == 0) return other.Length == 0 ? 0 : -1;
-        if (start < 0) return -1;
-        if (start >= value.Length) start = value.Length - 1;
-        return value.LastIndexOf(other, start, StringComparison.OrdinalIgnoreCase);
+        return global::Apex.System.Wide6ECompat.LastIndexOf(value, other, start, StringComparison.OrdinalIgnoreCase);
     }
-    public static string replace(this string value, string oldValue, string newValue) => value.Replace(oldValue, newValue);
+    public static string replace(this string value, string oldValue, string newValue) => oldValue is { Length: 0 } && newValue != null ? global::Apex.System.Wide6ECompat.ReplaceEmpty(value, newValue) : value.Replace(oldValue, newValue);
     public static string replaceAll(this string value, string pattern, string replacement) => global::System.Text.RegularExpressions.Regex.Replace(value, Apex.System.JavaRegexClasses.Translate(pattern), replacement);
     public static string replaceFirst(this string value, string pattern, string replacement)
     {
