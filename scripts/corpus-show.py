@@ -26,6 +26,9 @@ for f in files:
     r = json.loads(f.read_text())
     tests = r.get("tests") or []
     out = []
+    for x in (r.get("trimmedSupport") or [])[:a.per]:
+        if rx.search(f.stem + " [trimmed] " + x):
+            out.append(f"  [trimmed] {x}")
     for d in r.get("dropped") or []:
         if d.get("reason") == "dependency":
             continue

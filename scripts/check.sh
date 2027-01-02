@@ -31,9 +31,13 @@ run_full() {
 case "$mode" in
   coverage) run_coverage ;;
   full) run_full ;;
+  lean) # Like coverage without the second, CLI-driven run of the same suite; CI still runs it.
+    dotnet test tests/MoxygenSharp.Coverage.Tests/MoxygenSharp.Coverage.Tests.csproj --nologo
+    dotnet test tests/MoxygenSharp.Moxygen.Tests/MoxygenSharp.Moxygen.Tests.csproj --nologo
+    ;;
   golden) scripts/org-eval.py --replay apex/org-golden/*.jsonl ;;
   *)
-    echo "Usage: scripts/check.sh [coverage|full|golden]" >&2
+    echo "Usage: scripts/check.sh [coverage|lean|full|golden]" >&2
     exit 1
     ;;
 esac

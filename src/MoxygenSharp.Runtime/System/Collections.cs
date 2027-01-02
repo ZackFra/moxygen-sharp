@@ -11,11 +11,12 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 
     public static implicit operator List<T>(List<SObject> source)
     {
-        var result = new List<T>();
         if (source == null)
         {
-            return result;
+            return null;
         }
+
+        var result = new List<T>();
 
         foreach (var row in source)
         {

@@ -11,6 +11,11 @@ MOXYGEN_ORG_CACHE names a shared cache used when --cache is absent.
 --brief prints each snippet without the prefix it shares with the others and clips long lines.
 --record FILE appends matching results to FILE as JSON lines. --replay FILE... reruns recorded
 snippets locally, without an org, and prints the ones that no longer match.
+--json FILE writes every comparison as a JSON line. --since FILE keeps only the snippets that
+differed in such an earlier FILE, and --grep REGEX keeps the snippets that match.
+--record-max N records at most N evenly spaced new matches.
+With MOXYGEN_ORG_CACHE set, each comparison is appended to CACHE.gaps.jsonl; --gaps [REGEX]
+lists the cached snippets whose latest local result differed, ready to rerun with -f.
 --jobs (or MOXYGEN_GOLDEN_JOBS) sets how many replay batches run at once.
 Uses the same credentials as scripts/org-check.sh.
 """
@@ -123,6 +128,14 @@ def evaluate_cached(root, snippets, version, cached, jobs):
     return results
 
 
+def read_jsonl(name):
+    return [json.loads(l) for l in open(name) if l.strip()] if os.path.exists(name) else []
+
+
+def spread(items, n):
+    return items if n is None or len(items) <= n else [items[i * len(items) // n] for i in range(n)]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("snippets", nargs="*")
@@ -135,7 +148,19 @@ def main():
     ap.add_argument("--record")
     ap.add_argument("--replay", nargs="+")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("MOXYGEN_GOLDEN_JOBS", "3")))
+    ap.add_argument("--json")
+    ap.add_argument("--since")
+    ap.add_argument("--grep")
+    ap.add_argument("--record-max", type=int)
+    ap.add_argument("--gaps", nargs="?", const="")
     a = ap.parse_args()
+    if a.gaps is not None:
+        cache_file = a.cache or os.environ.get("MOXYGEN_ORG_CACHE") or ap.error("--gaps needs a cache")
+        latest = {c["snippet"]: c for c in read_jsonl(cache_file + ".gaps.jsonl")}
+        gaps = [k for k, c in latest.items() if c["org"] != c["local"] and re.search(a.gaps, k + "\n" + c["org"] + "\n" + c["local"], re.I)]
+        print("\n---\n".join(gaps))
+        print(f"{len(gaps)} of {len(latest)} known snippets differ", file=sys.stderr)
+        return 0
     if a.replay:
         cases = {}
         for name in a.replay:
@@ -155,6 +180,10 @@ def main():
     snippets = list(a.snippets)
     if a.file:
         snippets += [s for s in re.split(r"(?m)^---\s*$", open(a.file).read()) if s.strip()]
+    if a.since:
+        snippets += [c["snippet"] for c in read_jsonl(a.since) if c["org"] != c["local"]]
+    if a.grep:
+        snippets = [s for s in snippets if re.search(a.grep, s, re.I)]
     if not snippets:
         ap.error("no snippets given")
     root = os.path.dirname(os.path.abspath(__file__))
@@ -188,14 +217,23 @@ def main():
         with open(a.cache + f".{os.getpid()}", "w") as out:
             json.dump(cache, out, indent=0)
         os.replace(a.cache + f".{os.getpid()}", a.cache)
+    rows = [{"snippet": body(s), "org": results[i][0], "local": results[i][1]} for i, s in enumerate(snippets)]
+    lines = "".join(json.dumps(c) + "\n" for c in rows)
+    if a.json:
+        open(a.json, "w").write(lines)
+    if a.cache and a.cache == os.environ.get("MOXYGEN_ORG_CACHE") and not a.api_version:
+        with open(a.cache + ".gaps.jsonl", "a") as out:
+            out.write(lines)
     if a.record:
         seen = {json.loads(l)["snippet"] for l in open(a.record) if l.strip()} if os.path.exists(a.record) else set()
+        new = {}
+        for i, s in enumerate(snippets):
+            org, local = results[i]
+            if org == local and not failed(org) and body(s) not in seen:
+                new[body(s)] = org
         with open(a.record, "a") as out:
-            for i, s in enumerate(snippets):
-                org, local = results[i]
-                if org == local and not failed(org) and body(s) not in seen:
-                    seen.add(body(s))
-                    out.write(json.dumps({"snippet": body(s), "org": org}) + "\n")
+            for k, org in spread(list(new.items()), a.record_max):
+                out.write(json.dumps({"snippet": k, "org": org}) + "\n")
     differ = 0
     for i, s in enumerate(snippets):
         org, local = results[i]

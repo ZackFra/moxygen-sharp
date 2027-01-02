@@ -100,6 +100,12 @@ public static partial class SharingRuntime
 {
     private static readonly Dictionary<string, string> External = new(StringComparer.OrdinalIgnoreCase);
 
+    public static void RegisterExternal(string name, string model)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(model)) return;
+        External[ProjectNamespace.Local(name)] = model.Trim();
+    }
+
     internal static string ExternalModelName(string name)
     {
         var model = ModelName(name);

@@ -83,9 +83,8 @@ public static partial class SharingRuntime
         return kept;
     }
 
-    // File rights hold in system mode too.
-    private static Viewer FileViewer() =>
-        SecurityRuntime.HasRunAsUser && SecurityRuntime.Current() is { } grant ? new Viewer(SecurityRuntime.UserId, grant) : null;
+    // File rights follow the sharing mode of the calling class; SYSTEM_MODE alone does not lift them.
+    private static Viewer FileViewer() => Current(false);
 
     internal static Database.Error CheckFileInsert(SObject version, ID doc, ID target)
     {
@@ -93,8 +92,11 @@ public static partial class SharingRuntime
         if (FileViewer() is not { } viewer) return null;
         if (doc == null)
             return viewer.Library(target) < ShareLevel.Edit ? RecipesCompat.FileError(StatusCode.INVALID_ID_FIELD, "You must specify a FirstPublishLocation where you have publish permission.", "FirstPublishLocationId") : null;
-        return SecurityRuntime.Stored(doc) is { ApiName: "ContentDocument" } stored && viewer.File(stored) < ShareLevel.Edit
-            ? RecipesCompat.FileError(StatusCode.INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY, FileDenied) : null;
+        if (SecurityRuntime.Stored(doc) is not { ApiName: "ContentDocument" } stored) return null;
+        var level = viewer.File(stored);
+        if (level >= ShareLevel.Edit) return null;
+        return RecipesCompat.FileError(StatusCode.INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY,
+            level < ShareLevel.Read ? "insufficient access rights on cross-reference id: " + stored.Id.to15() : FileDenied);
     }
 
     private static List<T> FileDml<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> run) where T : Database.SaveResult, new()
