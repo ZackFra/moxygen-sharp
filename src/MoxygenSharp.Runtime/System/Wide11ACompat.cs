@@ -189,19 +189,22 @@ public partial class Set<T>
     private bool AddItem(T item)
     {
         if (Owner != null) throw new FinalException("Collection is read-only");
-        return Add(item);
+        if (!Add(item)) return false;
+        version++;
+        return true;
     }
 
     private bool RemoveItem(T item)
     {
         if (!Remove(item)) return false;
-        if (Owner != null) { version++; Owner.DropKey(item); }
+        version++;
+        if (Owner != null) Owner.DropKey(item);
         return true;
     }
 
     private void ClearItems()
     {
-        if (Owner == null) { Clear(); return; }
+        if (Owner == null) { if (Count > 0) version++; Clear(); return; }
         if (Count == 0) return;
         version++;
         Owner.DropKeys();
@@ -209,7 +212,7 @@ public partial class Set<T>
     }
 
     // foreach over a set held by user code.
-    public new IEnumerator<T> GetEnumerator() => Owner == null ? base.GetEnumerator() : Walk();
+    public new SetWalk GetEnumerator() => new(this);
 
     private Iterator<T> KeyIterator()
     {

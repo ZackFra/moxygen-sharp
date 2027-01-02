@@ -67,6 +67,7 @@ public static partial class ApexText
     {
         var m = CastError.Match(message ?? "");
         if (!m.Success) return message;
+        if (m.Groups[2].Value.StartsWith("System.Nullable`1[")) return CastMessage(message.Replace(m.Groups[2].Value, Wide16ACompat.Unnullable(m.Groups[2].Value)), error);
         if (m.Groups[1].Value.Contains('`') || m.Groups[2].Value.Contains('`'))
         {
             static bool Collection(string n) => !n.Contains('`') || global::System.Text.RegularExpressions.Regex.IsMatch(n, @"^Apex\.System\.(List|Set|Map)`");
@@ -100,7 +101,7 @@ public static partial class ApexText
             }
         }
         var dot = name.LastIndexOf('.');
-        return (dot < 0 ? name : name.Substring(dot + 1)).Replace('+', '.');
+        return Wide16ACompat.CastName(name, (dot < 0 ? name : name.Substring(dot + 1)).Replace('+', '.'));
     }
 
     public static string Format(object value) => Format(value, null);
@@ -118,7 +119,7 @@ public static partial class ApexText
             case System.AccessLevel level: return Wide11ACompat.LevelText(level);
             case Exception error:
                 var user = error.GetType().Assembly != typeof(ApexText).Assembly;
-                var message = error.getMessage();
+                var message = user ? error.StoredMessage() : error.getMessage();
                 if (message != null && message.StartsWith("Exception of type '", StringComparison.Ordinal)) message = "Script-thrown exception";
                 return (user ? error.GetType().Name : ApexExceptions.TypeName(error.GetType())) + (user ? ErrorFields(error, path) : ": ") + message;
             case AggregateResult aggregate: return "AggregateResult:{" + string.Join(", ", Entries(aggregate.UserPopulatedFields()).Select(e => Format(e.Key, path) + "=" + Format(e.Value, path))) + "}";

@@ -513,6 +513,7 @@ public static partial class ApexCovariance
         {
             if (item == null) continue;
             object o = item;
+            if (o is IApexCollection) throw new ListException(Wide11ACompat.NotComparable);
             if (o is Comparable)
             {
                 if (!Indirect.GetOrAdd(o.GetType(), c => c.IsDefined(typeof(ApexIndirectComparableAttribute), true))) continue;

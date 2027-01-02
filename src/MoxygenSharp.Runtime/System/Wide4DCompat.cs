@@ -166,9 +166,9 @@ namespace Apex.System
 {
     public static partial class Math
     {
-        public static long mod(long a, long b) => a % b;
-        public static long mod(long a, int b) => a % b;
-        public static long mod(int a, long b) => a % b;
+        public static long mod(long a, long b) => Wide16ACompat.Mod(a, b);
+        public static long mod(long a, int b) => Wide16ACompat.Mod(a, b);
+        public static long mod(int a, long b) => Wide16ACompat.Mod(a, b);
         
     }
 

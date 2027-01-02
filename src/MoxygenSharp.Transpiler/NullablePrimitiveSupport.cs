@@ -638,7 +638,7 @@ internal static class NullablePrimitiveSupport
                 bridges.Append($" {type} {iface}.{name}({parameters}) => {Wide11ACompat.Compared(name, $"this.{name}({args})")}; ");
 
             var indirect = Regex.IsMatch(masked.Substring(Math.Max(0, cls.Index - 160), Math.Min(160, cls.Index)), @"ApexIndirectComparableAttribute\][^;{}]*$");
-            if ((indirect || Regex.IsMatch(bases, @"(?<![\w])(?:System\.)?Comparable\b")) && Regex.IsMatch(body, @"\bint\??\s+compareTo\s*\(\s*object\s"))
+            if ((indirect || Regex.IsMatch(bases, @"(?<![\w])(?:System\.)?Comparable\b")) && Regex.IsMatch(body, @"\b(?:int\??|ApexInteger)\s+compareTo\s*\(\s*object\s"))
                 Bridge("Comparable", "int", "compareTo", "object other", "other");
             if (Regex.IsMatch(bases, @"\bInstallContext\b"))
             {

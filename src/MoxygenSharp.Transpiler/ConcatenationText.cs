@@ -29,6 +29,7 @@ public static class ConcatenationText
         compilation = Wide13AInit.Apply(compilation, isUser);
         compilation = Wide15AInit.Apply(compilation, isUser);
         compilation = Wide11ACompat.Apply(compilation, isUser);
+        compilation = Wide16ACompat.Apply(compilation, isUser);
         compilation = Wide15ADecimals.Apply(compilation, isUser);
         return compilation;
     }

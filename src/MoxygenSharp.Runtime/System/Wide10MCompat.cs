@@ -143,11 +143,12 @@ public partial class List<T>
     {
         private readonly List<T> list;
         private readonly int count;
+        private readonly int changes;
         private int index;
-        internal Enumerator(List<T> list) { this.list = list; count = list.Count; index = -1; }
+        internal Enumerator(List<T> list) { this.list = list; count = list.Count; changes = list.Changes; index = -1; }
         public bool MoveNext()
         {
-            if (list.Count != count) throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
+            if (list.Count != count || list.Changes != changes) throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
             return ++index < count;
         }
         public T Current => list[index];

@@ -102,7 +102,7 @@ public static partial class Math
     public static double max(double a, double b) => global::System.Math.Max(a, b);
     public static double min(double a, double b) => global::System.Math.Min(a, b);
     public static double mod(double a, double b) => a % b;
-    public static int mod(int a, int b) => a % b;
+    public static int mod(int a, int b) => Wide16ACompat.Mod(a, b);
     public static double floor(double value) => global::System.Math.Floor(value);
     public static decimal floor(decimal value) => global::System.Math.Floor(value);
     public static double ceil(double value) => global::System.Math.Ceiling(value);

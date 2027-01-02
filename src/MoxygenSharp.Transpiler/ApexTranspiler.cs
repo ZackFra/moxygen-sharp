@@ -36,6 +36,7 @@ public static class ApexTranspiler
     {
         RegisterCanonicalTypes(StandardTypeNames);
         apexCode = MultilineStringSupport.Rewrite(apexCode);
+        apexCode = Wide16ACompat.Preprocess(apexCode, ns);
         apexCode = CatalogSchemaSupport.Preprocess(Wide5BCompat.Preprocess(LanguageFormsSupport.RenameSharingMethods(Wide5ACompat.Preprocess(SourceNormalizeSupport.Apply(apexCode, ns), ns), ns), ns));
         apexCode = NameResolutionSupport.Preprocess(ClassStructureSupport.Preprocess(apexCode, ns), ns);
         apexCode = StdlibCompatSupport.Preprocess(CorpusApiSupport.Preprocess(apexCode, ns), ns);

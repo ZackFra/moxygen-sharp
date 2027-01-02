@@ -107,6 +107,7 @@ public static class ApexExceptions
         foreach (var frame in (ExceptionOrigin.Of(error) ?? new StackTrace(error, true)).GetFrames())
             if (frame.GetMethod() is { } m && UserFrame(m)) frames.Add(frame);
         Wide13ATrace.Extend(error, frames, UserFrame);
+        Wide16ACompat.Fold(error, frames);
         return frames;
     }
 
@@ -132,7 +133,8 @@ public static class ApexExceptions
         if (error.StackTrace == null && ExceptionOrigin.Of(error) == null) return "()";
         var frames = UserFrames(error);
         if (frames.Count == 0) return error.StackTrace ?? "()";
-        return Wide13ATrace.Lead(error) + string.Join("\n", frames.Select(frame =>
+        var callbacks = Wide16ACompat.Callbacks(error, frames, UserFrame);
+        return Wide13ATrace.Lead(error) + string.Join("\n", frames.Select((frame, at) =>
         {
             var method = frame.GetMethod();
             var type = method.DeclaringType;
@@ -140,7 +142,8 @@ public static class ApexExceptions
             var name = method.Name == ".ctor" ? "<init>" : method.Name == ".cctor" ? "<clinit>" : Wide13ATrace.Name(method, method.Name);
             var lambda = Clr.Text.RegularExpressions.Regex.Match(name, "^<([^>]+)>");
             if (lambda.Success && method.Name != ".ctor" && method.Name != ".cctor") name = lambda.Groups[1].Value;
-            return "Class." + QualifiedName(type) + "." + name + ": line " + ExceptionOrigin.Line(frame) + ", column " + ExceptionOrigin.Column(frame);
+            name = Wide16ACompat.FrameName(name);
+            return (callbacks?.Contains(at) == true ? "External entry point\n" : "") + "Class." + QualifiedName(type) + "." + name + ": line " + ExceptionOrigin.Line(frame) + ", column " + ExceptionOrigin.Column(frame);
         }));
     }
 

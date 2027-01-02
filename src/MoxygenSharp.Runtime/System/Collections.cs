@@ -42,15 +42,17 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         return result;
     }
 
-    public void add(T item) { item = ApexBoxing.UnboxItem(item); Store(item); Add(item); Sync(); }
-    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException("index", index, "List index out of bounds: " + index); Insert(index, item); Sync(); }
+    public void add(T item) { item = ApexBoxing.UnboxItem(item); Store(item); Add(item); Changed(); Sync(); }
+    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException("index", index, "List index out of bounds: " + index); Insert(index, item); Changed(); Sync(); }
     public void addAll(IEnumerable<T> items)
     {
         if (items != null)
         {
             views?.CheckAll(items);
             items = ApexBoxing.UnboxItems(items);
+            var before = Count;
             AddRange(items);
+            if (Count != before) Changed();
             Sync();
         }
     }
@@ -68,7 +70,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public int size() => Count;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public bool isEmpty() => Count == 0;
-    public void clear() { Clear(); Sync(); }
+    public void clear() { Clear(); Changed(); Sync(); }
     public bool contains(T item) => indexOf(item) >= 0;
     internal bool OpaqueSearch;
 
@@ -87,6 +89,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     {
         var previous = this[index];
         RemoveAt(index);
+        Changed();
         Sync();
         return previous;
     }
@@ -94,7 +97,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     public bool remove(T item) { var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
     public List<T> clone() => SameShape(new(this) { Untyped = Untyped });
     public string toString() => ApexText.Format(this);
-    public Iterator<T> iterator() => new(this);
+    public Iterator<T> iterator() => CheckedIterator();
     public T[] asArray() => ToArray();
     public bool equals(object other)
     {
@@ -412,6 +415,7 @@ public partial class Iterator<T>
 
     public virtual bool hasNext()
     {
+        Check?.Invoke();
         if (!started)
         {
             started = true;

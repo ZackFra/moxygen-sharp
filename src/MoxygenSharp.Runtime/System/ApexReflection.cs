@@ -205,6 +205,7 @@ public partial class Type
         try { return Activator.CreateInstance(clrType, true); }
         catch (TargetInvocationException e) when (e.InnerException != null && clrType.Assembly != typeof(Type).Assembly)
         {
+            Wide16ACompat.FromNewInstance(e.InnerException);
             global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
             throw;
         }

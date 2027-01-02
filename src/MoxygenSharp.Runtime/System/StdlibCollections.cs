@@ -53,6 +53,7 @@ public partial class List<T> : IApexCollection
         }
 
         Sort();
+        Changed();
         RawSync();
     }
 
@@ -75,6 +76,7 @@ public partial class List<T> : IApexCollection
         var buffer = new T[sorted.Length];
         MergeSort(sorted, buffer, 0, sorted.Length, comparison);
         for (var i = 0; i < sorted.Length; i++) RawSet(i, sorted[i]);
+        Changed();
         RawSync();
     }
 
@@ -108,7 +110,7 @@ public partial class List<T> : IApexCollection
 
 public partial class Set<T> : IApexCollection
 {
-    public Iterator<T> iterator() => Owner == null ? new(this) : KeyIterator();
+    public Iterator<T> iterator() => CheckedIterator();
 
     bool IApexCollection.ApexEquals(object other)
     {
@@ -193,7 +195,7 @@ public static partial class ApexValues
     {
         try
         {
-            return ApexBoxing.Unbox(method.Invoke(target, args));
+            return ApexBoxing.Unbox(method.Invoke(target, args)) ?? throw ApexBoxing.Npe();
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -205,6 +207,7 @@ public static partial class ApexValues
     internal static IEqualityComparer<T> ComparerFor<T>(IEqualityComparer<T> fallback)
     {
         var type = typeof(T);
+        if (Wide16ACompat.ComparerFor<T>() is { } exact) return exact;
         if (type.IsValueType || type == typeof(string) || type == typeof(ID)) return fallback;
         if (type == typeof(object)) return new ObjectComparer<T>();
         if (type == typeof(SObject) || typeof(IApexCollection).IsAssignableFrom(type) || Custom(type) != null || type.IsInterface || (type.IsClass && !type.IsSealed && type != typeof(object) && type.Assembly != typeof(ApexValues).Assembly && type.Assembly != typeof(object).Assembly))

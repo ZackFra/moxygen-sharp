@@ -3,6 +3,7 @@
 # Usage: scripts/corpus-pick.sh OUT BASE REGEX [set...]
 # BASE/<set> is an earlier round from scripts/corpus-round.sh. Sources come from MOXYGEN_CORPUS_SRC.
 # MOXYGEN_PICK_MAX caps the projects per set, keeping those with the most matches (default: all). Blind sets are refused.
+# MOXYGEN_PICK_SKIP_KNOWN=1 ignores regressions in projects listed in corpus-known.txt.
 set -u
 root="$(cd "$(dirname "$0")/.." && pwd)"
 usage="usage: corpus-pick.sh OUT BASE REGEX [set...]"
@@ -34,7 +35,7 @@ for set in "$@"; do
   echo "$set: ${#picked[@]} projects"
   [ "${#picked[@]}" -gt 0 ] || continue
   MOXYGEN_CORPUS_CACHE="$out" "$root/scripts/corpus.sh" --set "$set" --run --timeout "${MOXYGEN_ROUND_TIMEOUT:-30}" "${picked[@]}" > "$out/$set.out" 2>&1
-  "$root/scripts/corpus-diff.py" "$base/$set/$sub" "$out/$sub" --strict > "$out/$set.diff" 2>&1 || status=1
+  "$root/scripts/corpus-diff.py" "$base/$set/$sub" "$out/$sub" --strict ${MOXYGEN_PICK_SKIP_KNOWN:+--skip-known} > "$out/$set.diff" 2>&1 || status=1
   sed -n '/^ALL/,$p' "$out/$set.diff" | cut -c1-240 | head -40
 done
 exit $status

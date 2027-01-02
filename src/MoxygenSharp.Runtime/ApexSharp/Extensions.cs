@@ -529,12 +529,12 @@ public static class ApexCast
         return type.Assembly == typeof(Apex.System.ID).Assembly && Apex.System.ApexReflection.IsSchemaType(name) ? "Schema." + name : name;
     }
 
-    private static string CastSource(object value) => value is Apex.System.IApexCollection && value.GetType().IsGenericType ? CollectionName(value.GetType()) : value is Apex.System.SObject ? RuntimeTypeName(value) : value.GetType().IsNested ? UserName(value.GetType()) : RuntimeTypeName(value);
+    private static string CastSource(object value) => value is Apex.System.IApexCollection && value.GetType().IsGenericType ? CollectionName(value.GetType()) : value is Apex.System.SObject ? RuntimeTypeName(value) : value.GetType().IsNested ? UserName(value.GetType()) : Apex.System.Wide16ACompat.CastName(value.GetType(), RuntimeTypeName(value));
 
     private static string UserName(global::System.Type type) =>
         type.IsNested && type.Assembly != typeof(Apex.System.ID).Assembly ? Apex.System.ApexExceptions.QualifiedName(type) : type.Name;
 
-    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : UserName(type);
+    private static string ApexTypeName(global::System.Type type) => ApexBoxing.Underlying(type) != null ? type.Name.Substring(4) : Apex.System.Wide16ACompat.CastName(type, UserName(type));
 }
 
 public static class ApexUnbox

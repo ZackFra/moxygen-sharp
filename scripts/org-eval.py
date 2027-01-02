@@ -5,7 +5,9 @@ Usage: scripts/org-eval.py [SNIPPET ...] [-f FILE] [--api-version V] [--cache FI
 A snippet is an expression, or statements ending in `return <value>;`.
 FILE separates snippets with a line containing only `---`.
 --cache keeps org results in FILE and only reruns the local side for known snippets.
---diff prints only the mismatches.
+MOXYGEN_ORG_CACHE names a shared cache used when --cache is absent.
+--diff prints only the mismatches. --local evaluates snippets without an org.
+--brief prints each snippet without the prefix it shares with the others and clips long lines.
 --record FILE appends matching results to FILE as JSON lines. --replay FILE... reruns recorded
 snippets locally, without an org, and prints the ones that no longer match.
 --jobs (or MOXYGEN_GOLDEN_JOBS) sets how many replay batches run at once.
@@ -97,6 +99,8 @@ def main():
     ap.add_argument("--api-version")
     ap.add_argument("--cache")
     ap.add_argument("--diff", action="store_true")
+    ap.add_argument("--local", action="store_true")
+    ap.add_argument("--brief", action="store_true")
     ap.add_argument("--record")
     ap.add_argument("--replay", nargs="+")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("MOXYGEN_GOLDEN_JOBS", "3")))
@@ -133,6 +137,20 @@ def main():
     if not snippets:
         ap.error("no snippets given")
     root = os.path.dirname(os.path.abspath(__file__))
+    shown = [" ".join(s.split()) for s in snippets]
+    clip = (lambda t: t if len(t) <= 400 else t[:400] + "...") if a.brief else (lambda t: t)
+    if a.brief and len(shown) > 1:
+        prefix = os.path.commonprefix(shown)
+        cut = prefix.rfind(";") + 1
+        if cut:
+            print("prefix " + prefix[:cut])
+            shown = [s[cut:].strip() for s in shown]
+    if a.local:
+        every = dict(enumerate(snippets))
+        for i, (_, local) in evaluate(root, every, a.api_version, {i: "" for i in every}).items():
+            print(f"{clip(shown[i])}\n  local: {clip(local)}")
+        return 0
+    a.cache = a.cache or os.environ.get("MOXYGEN_ORG_CACHE")
     cache = json.load(open(a.cache)) if a.cache and os.path.exists(a.cache) else {}
     keys = [hashlib.sha1(((a.api_version or "") + "\0" + body(s)).encode()).hexdigest() for s in snippets]
     known = {i: cache[k] for i, k in enumerate(keys) if k in cache}
@@ -143,6 +161,8 @@ def main():
         for i, (org, _) in fresh.items():
             if not org.startswith("[") or org.startswith("[compile-error]"):
                 cache[keys[i]] = org
+        if os.path.exists(a.cache):  # Keep entries other processes added meanwhile.
+            cache = {**json.load(open(a.cache)), **cache}
         with open(a.cache + f".{os.getpid()}", "w") as out:
             json.dump(cache, out, indent=0)
         os.replace(a.cache + f".{os.getpid()}", a.cache)
@@ -161,10 +181,10 @@ def main():
         differ += not same
         if same and a.diff:
             continue
-        print(("same  " if same else "DIFF  ") + " ".join(s.split()))
-        print(f"  org:   {org}")
+        print(("same  " if same else "DIFF  ") + clip(shown[i]))
+        print(f"  org:   {clip(org)}")
         if not same:
-            print(f"  local: {local}")
+            print(f"  local: {clip(local)}")
     print(f"{len(snippets) - differ}/{len(snippets)} match")
     return 1 if differ else 0
 
