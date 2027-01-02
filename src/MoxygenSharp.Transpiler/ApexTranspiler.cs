@@ -112,7 +112,8 @@ public static class ApexTranspiler
 
             try
             {
-                var rewritten = TriggerSupport.Rewrite(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(file)), ns));
+                var rewritten = TriggerSupport.Rewrite(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(file)), ns),
+                    ns == "Moxygen" ? null : n => StandardSchema.IsStandard(n) || classFiles.Any(c => Path.GetFileNameWithoutExtension(c).Equals(n, StringComparison.OrdinalIgnoreCase)));
                 triggers.Add(rewritten);
                 var csharp = ConvertToCSharp(rewritten.ClassSource, ns);
                 File.WriteAllText(output, csharp);
@@ -387,6 +388,11 @@ public static class ApexTranspiler
             }
         }
 
+        var noArg = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var name in collided.Where(c => c is "name" or "ordinal"))
+            if (files.Any(file => Regex.IsMatch(File.ReadAllText(file), @"(?:public|private|protected|internal|override|virtual|abstract|static)[^;{}()=]*[\w>\]?]\s+" + name + @"\s*\(\s*\)|(?m)^\s*[\w<>.?]+\s+" + name + @"\s*\(\s*\)\s*;")))
+                noArg.Add(name);
+
         foreach (var file in files)
         {
             var code = File.ReadAllText(file);
@@ -403,6 +409,9 @@ public static class ApexTranspiler
                         var path = code.Substring(s, call.Index - 1 - s);
                         if (path.Contains('.') && ClassStructureSupport.IsRuntimePath(path)) return call.Value;
                     }
+                    // Enum.name() takes no argument and keeps its name beside a user name(value).
+                    if (ClassStructureSupport.Active && name is "name" or "ordinal" && !noArg.Contains(name)
+                        && SourceScanner.NextNonSpace(code, call.Index + call.Length) is var n && n < code.Length && code[n] == ')') return call.Value;
 
                     return name + "_m(";
                 });
@@ -2105,6 +2114,11 @@ public static class ApexTranspiler
         while (end < code.Length)
         {
             var c = code[end];
+            if (char.IsWhiteSpace(c))
+            {
+                var ahead = SourceScanner.NextNonSpace(code, end);
+                if (ahead < code.Length && (code[ahead] == '.' || code[ahead] == '?' && ahead + 1 < code.Length && code[ahead + 1] == '.')) { end = ahead; c = code[end]; }
+            }
             if (c is '(' or '[')
             {
                 masked ??= SourceScanner.Mask(code, true);
@@ -2116,7 +2130,8 @@ public static class ApexTranspiler
 
             var dot = c == '.' ? end + 1 : c == '?' && end + 1 < code.Length && code[end + 1] == '.' ? end + 2 : -1;
             if (dot < 0) return end;
-            var next = dot;
+            var next = SourceScanner.NextNonSpace(code, dot);
+            dot = next;
             while (next < code.Length && (char.IsLetterOrDigit(code[next]) || code[next] is '_' or '@')) next++;
             if (next == dot) return end;
             end = next;

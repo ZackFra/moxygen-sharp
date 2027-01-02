@@ -298,7 +298,7 @@ public static class SoqlCompat
     {
         if (string.IsNullOrWhiteSpace(soql)) return soql;
         binds = Binds(binds);
-        soql = NormalizeSpacing(soql);
+        soql = SoqlWide3.Prepare(NormalizeSpacing(soql), binds);
         // Without translations toLabel() returns the stored value.
         if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
         {

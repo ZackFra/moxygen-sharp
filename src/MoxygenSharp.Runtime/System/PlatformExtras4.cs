@@ -190,67 +190,6 @@ public static class QuickAction
     }
 }
 
-// The local runtime has no duplicate rules, so lookups succeed without matches.
-public static class Datacloud
-{
-    public static class FindDuplicates
-    {
-        public static List<FindDuplicatesResult> findDuplicates(List<SObject> sObjects) => new(sObjects.Select(_ => new FindDuplicatesResult()));
-    }
-
-    public static class FindDuplicatesByIds
-    {
-        public static List<FindDuplicatesResult> findDuplicatesByIds(List<ID> ids) => new(ids.Select(_ => new FindDuplicatesResult()));
-    }
-
-    public class FindDuplicatesResult
-    {
-        public List<DuplicateResult> getDuplicateResults() => new();
-        public List<Database.Error> getErrors() => new();
-        public bool isSuccess() => true;
-    }
-
-    public class DuplicateResult
-    {
-        public string getDuplicateRule() => null;
-        public string getDuplicateRuleEntityType() => null;
-        public string getErrorMessage() => null;
-        public List<MatchResult> getMatchResults() => new();
-        public bool isAllowSave() => true;
-    }
-
-    public class MatchResult
-    {
-        public string getEntityType() => null;
-        public List<Database.Error> getErrors() => new();
-        public string getMatchEngine() => null;
-        public List<MatchRecord> getMatchRecords() => new();
-        public string getRule() => null;
-        public int getSize() => 0;
-        public bool isSuccess() => true;
-    }
-
-    public class MatchRecord
-    {
-        public List<AdditionalInformationMap> getAdditionalInformation() => new();
-        public List<FieldDifference> getFieldDiffs() => new();
-        public double getMatchConfidence() => 0;
-        public SObject getRecord() => null;
-    }
-
-    public class AdditionalInformationMap
-    {
-        public string getName() => null;
-        public string getValue() => null;
-    }
-
-    public class FieldDifference
-    {
-        public string getDifference() => null;
-        public string getName() => null;
-    }
-}
-
 public static partial class ApexPages
 {
     public class Component

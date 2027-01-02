@@ -70,6 +70,15 @@ internal static class InlineSoqlSupport
 
             // The upstream splitter treats a '[' right after a query as another query.
             var next = SourceScanner.NextNonSpace(masked, i);
+            var safeAccess = MemberAccess.Match(masked, i);
+            // A query result list is never null, so list access needs no null check.
+            if (safeAccess.Success && safeAccess.Groups["safe"].Success && safeAccess.Groups["call"].Success)
+            {
+                var member = safeAccess.Groups["member"].Value;
+                var argAt = SourceScanner.NextNonSpace(masked, safeAccess.Index + safeAccess.Length);
+                if (ListMethods.Contains(member) || member.Equals("get", StringComparison.OrdinalIgnoreCase) && argAt < masked.Length && char.IsDigit(masked[argAt]))
+                    i = safeAccess.Groups["safe"].Index + 1;
+            }
             if (next < masked.Length && masked[next] == '[')
             {
                 var end = SourceScanner.FindClose(masked, next);

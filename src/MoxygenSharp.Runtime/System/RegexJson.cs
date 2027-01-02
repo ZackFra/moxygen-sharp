@@ -815,7 +815,7 @@ public class JSONParser
     }
 }
 
-public static class JSON
+public static partial class JSON
 {
     public static JSONGenerator createGenerator(bool pretty) => new(pretty);
     public static JSONParser createParser(string json) => new(json);
@@ -1137,6 +1137,7 @@ public static class JSON
 
     private static void PopulateSObject(SObject sobj, Map<string, object> map, bool strict = false)
     {
+        sobj.FlatFields.EnsureCapacity(map.Count);
         foreach (var given in map.keySet())
         {
             var key = ProjectNamespace.Local(given);
@@ -1259,7 +1260,7 @@ public static class JSON
             case null: return null;
             case ApexValue wrapped: return wrapped.Raw;
             case SObject sobj:
-                var dict = new Dictionary<string, object>();
+                var dict = new Dictionary<string, object>(sobj.FlatFields.Count + 1);
                 var attributes = new Dictionary<string, object> { ["type"] = sobj.ApiName };
                 if (sobj.Id != null) attributes["url"] = "/services/data/v68.0/sobjects/" + sobj.ApiName + "/" + sobj.Id;
                 if (apexOrder) dict["attributes"] = attributes;
@@ -1298,7 +1299,7 @@ public static class JSON
             case Datetime dt: return FormatJsonDateTime(dt);
             case Time t: return t.toString();
             case Map<string, object> map:
-                var m = new Dictionary<string, object>();
+                var m = new Dictionary<string, object>(map.Count);
                 foreach (var key in apexOrder ? map.keySet().Reverse() : map.keySet()) m[key ?? throw new JSONException("Unable to serialize a map with a null key.")] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
                 return m;
             case IDictionary dictionary:
@@ -1356,6 +1357,11 @@ public static class JSON
             var levels = new global::System.Collections.Generic.List<global::System.Collections.Generic.List<string>>();
             for (var type = value.GetType(); type != null && type != typeof(object); type = type.BaseType)
             {
+                // Apex serializes none of the built-in exception state.
+                if (type == typeof(global::System.Exception) || value is global::System.Exception && type.Assembly == typeof(JSON).Assembly)
+                {
+                    break;
+                }
                 var seen = ordered ? dict.Count : 0;
                 foreach (var field in type.GetFields(flags))
                 {

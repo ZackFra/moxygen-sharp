@@ -1,52 +1,48 @@
 namespace Apex.System;
 
+// Fully specified yyyy-MM-dd values parse the same way every time, so remember them.
+internal static class ParsedDates
+{
+    internal static readonly Dictionary<string, global::System.DateTime> Days = new();
+    internal static readonly Dictionary<string, global::System.DateTime> Moments = new();
+
+    internal static bool IsIso(string s) =>
+        s != null && s.Length is >= 10 and <= 40 && s[4] == '-' && s[7] == '-' &&
+        char.IsAsciiDigit(s[0]) && char.IsAsciiDigit(s[1]) && char.IsAsciiDigit(s[2]) && char.IsAsciiDigit(s[3]) &&
+        char.IsAsciiDigit(s[5]) && char.IsAsciiDigit(s[6]) && char.IsAsciiDigit(s[8]) && char.IsAsciiDigit(s[9]) &&
+        (s.Length == 10 || s[10] is 'T' or ' ') && s.IndexOf('+') < 0 && (s.Length == 10 || s.IndexOf('-', 10) < 0) &&
+        global::System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.Calendar is global::System.Globalization.GregorianCalendar;
+
+    internal static void Keep(Dictionary<string, global::System.DateTime> cache, string s, global::System.DateTime v)
+    {
+        if (cache.Count > 20000) cache.Clear();
+        cache[s] = v;
+    }
+}
+
 public sealed partial class Date : IComparable<Date>
 {
     private readonly global::System.DateTime value;
     public Date(global::System.DateTime value) { this.value = value.Date; }
 
-    public static Date today()
-    {
-        var utc = global::System.DateTime.UtcNow;
-        var zoneId = UserInfo.getTimeZone()?.getID();
-        if (!string.IsNullOrWhiteSpace(zoneId))
-        {
-            try
-            {
-                var zone = FindTimeZone(zoneId);
-                var local = global::System.TimeZoneInfo.ConvertTimeFromUtc(global::System.DateTime.SpecifyKind(utc, global::System.DateTimeKind.Utc), zone);
-                return new Date(local);
-            }
-            catch (global::System.Exception)
-            {
-            }
-        }
+    public static Date today() => new(UserClock.ToLocal(global::System.DateTime.UtcNow));
 
-        return new Date(global::System.DateTime.Today);
-    }
-
-    private static global::System.TimeZoneInfo FindTimeZone(string zoneId)
-    {
-        try
-        {
-            return global::System.TimeZoneInfo.FindSystemTimeZoneById(zoneId);
-        }
-        catch (global::System.TimeZoneNotFoundException)
-        {
-            if (global::System.TimeZoneInfo.TryConvertIanaIdToWindowsId(zoneId, out var windowsId))
-            {
-                return global::System.TimeZoneInfo.FindSystemTimeZoneById(windowsId);
-            }
-
-            throw;
-        }
-    }
     public static Date newInstance(int year, int month, int day) => 
         // Out-of-range months and days roll over, as in Apex.
         new(new global::System.DateTime(year, 1, 1).AddMonths(month - 1).AddDays(day - 1));
     public static Date valueOf(string value)
     {
-        if (value != null && value.Length >= 10 && global::System.DateTime.TryParse(value.Substring(0, 10), out var parsed)) return new Date(parsed);
+        if (value != null && value.Length >= 10)
+        {
+            var iso = ParsedDates.IsIso(value);
+            if (iso && ParsedDates.Days.TryGetValue(value, out var cached)) return new Date(cached);
+            if (global::System.DateTime.TryParse(value.Substring(0, 10), out var day))
+            {
+                if (iso) ParsedDates.Keep(ParsedDates.Days, value, day);
+                return new Date(day);
+            }
+        }
+        global::System.DateTime parsed;
         if (value != null && value.Length < 10 && value.Length >= 8 && global::System.DateTime.TryParseExact(value, "yyyy-M-d", null, global::System.Globalization.DateTimeStyles.None, out parsed)) return new Date(parsed);
         if (value == null) throw new NullPointerException("Argument cannot be null.");
         throw new TypeException("Invalid date: " + value);
@@ -186,8 +182,11 @@ public sealed partial class Datetime : IComparable<Datetime>
     public static Datetime parseGmt(string value) => valueOfGmt(value);
     public static Datetime valueOfGmt(string value)
     {
+        var iso = ParsedDates.IsIso(value);
+        if (iso && ParsedDates.Moments.TryGetValue(value, out var cached)) return new Datetime(cached);
         if (!global::System.DateTime.TryParse(value.Replace("T", " ").TrimEnd('Z'), null, global::System.Globalization.DateTimeStyles.AssumeUniversal | global::System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsed))
             throw new TypeException("Invalid date/time: " + value);
+        if (iso) ParsedDates.Keep(ParsedDates.Moments, value, parsed);
         return new Datetime(parsed);
     }
 

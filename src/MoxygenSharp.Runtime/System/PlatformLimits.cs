@@ -185,9 +185,14 @@ public partial class Database
             Limits.recordQuery(0);
             try { evaluated = Limits.RunLocator(source ?? (() => Database.query(Query))); }
             catch (LimitException) { throw; }
+            // Malformed dynamic SOQL fails where the locator is created.
+            catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && BareWhere(Query)) { throw new QueryException(e.Message); }
             catch (global::System.Exception) { evaluated = null; }
             return this;
         }
+
+        private static bool BareWhere(string query) =>
+            query != null && global::System.Text.RegularExpressions.Regex.IsMatch(query, @"\bwhere\s+(?:\w+\s*)?(?:$|\border\b|\blimit\b)", global::System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         internal List<SObject> Evaluate()
         {

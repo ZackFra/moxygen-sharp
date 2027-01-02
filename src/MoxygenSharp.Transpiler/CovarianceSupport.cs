@@ -623,9 +623,10 @@ internal static partial class CovarianceSupport
             if (!direct && w.Supers(t).Contains("Comparable") && !(chain.Count > 1 && w.Supers(chain[1]).Contains("Comparable")))
                 f.Edits.Add((t.Start, 0, "[" + Rt + "ApexIndirectComparableAttribute] "));
 
-            var iter = t.Bases.FirstOrDefault(b => Head(Strip(b)) == "Iterator");
+            bool IsIter(TypeDecl c, string b) => Head(Strip(b)) == "Iterator" && (b.Contains('<') || w.Direct(c, Strip(b)) == null);
+            var iter = t.Bases.FirstOrDefault(b => IsIter(t, b));
             var root = chain[^1];
-            var inherits = iter == null && root != t && root.Bases.Any(b => Head(Strip(b)) == "Iterator");
+            var inherits = iter == null && root != t && root.Bases.Any(b => IsIter(root, b));
             if (iter == null && !inherits) continue;
             if (iter != null && t.Bases[0] != iter)
             {
@@ -656,6 +657,9 @@ internal static partial class CovarianceSupport
     private static readonly Regex LegacyRx = new(@"(?<![\w.:])ApexLists\.(?<fn>AsObjectList|IsList)\s*\(");
     private static readonly HashSet<string> NotTypes = new() { "return", "new", "else", "case", "in", "is", "as", "throw", "goto", "out", "ref", "await", "yield", "using", "var", "const", "default", "when" };
     private static readonly HashSet<string> NotCalls = new() { "if", "while", "for", "foreach", "switch", "catch", "return", "typeof", "nameof", "sizeof", "default", "when", "using", "lock" };
+
+    // Setup objects whose ApiName field collides with SObject.ApiName.
+    private static readonly HashSet<string> ApiNameOwners = new() { "OpportunityStage", "LeadStatus", "CaseStatus", "TaskStatus", "TaskPriority", "ContractStatus", "OrderStatus", "FlowDefinitionView" };
 
     private sealed class Body
     {
@@ -802,9 +806,10 @@ internal static partial class CovarianceSupport
                 {
                     if (At(m, b - 1) == '?') continue;
                     var r = OperandStart(b);
-                    if (r < 0) continue;
-                    recv = Infer(r, b);
-                    if (recv == null) continue;
+                    var nestedNew = !coll && IsNewQualified(s);
+                    if (r < 0 && !nestedNew) continue;
+                    recv = r < 0 ? null : Infer(r, b);
+                    if (recv == null && !nestedNew) continue;
                     if (name == "addAll" && args.Count == 1 && (IsSeq(recv, "List") || IsSeq(recv, "Set")))
                     {
                         Convert(args[0].Start, args[0].End, "List<" + Args(recv)[0] + ">");
@@ -824,7 +829,16 @@ internal static partial class CovarianceSupport
                 if (!chain && !w.CallNames.Contains(name)) continue;
                 List<Member> cands;
                 if (chain) cands = (name == "base" ? w.Base(t) : t)?.Members.Where(c => c.IsCtor).ToList() ?? new();
-                else if (WordBefore(m, s) == "new" || (qualified && IsNewQualified(s))) cands = w.ByName[name].Where(c => c.IsCtor).ToList();
+                else if (WordBefore(m, s) == "new" || (qualified && IsNewQualified(s)))
+                {
+                    cands = w.ByName[name].Where(c => c.IsCtor).ToList();
+                    if (qualified)
+                    {
+                        var outerName = WordBefore(m, b);
+                        var scoped = cands.Where(c => c.Owner.Outer?.Name == outerName).ToList();
+                        if (scoped.Count > 0) cands = scoped;
+                    }
+                }
                 else if (qualified) cands = w.Types.TryGetValue(recv, out var d) ? w.Lookup(d, name, true) : new();
                 else cands = LookupHere(name, true);
                 cands = cands.Where(c => c.Params.Count == args.Count).ToList();
@@ -884,6 +898,16 @@ internal static partial class CovarianceSupport
                     }
                 }
             }
+
+            if (text.Contains("ApiName", StringComparison.Ordinal))
+                foreach (Match x in Regex.Matches(text, @"(?<=\.)ApiName\b(?!\s*(?:\(|=[^=]))"))
+                {
+                    var at = from + x.Index;
+                    if (At(m, at - 2) == '?') continue;
+                    var r = OperandStart(at - 1);
+                    if (r >= 0 && Infer(r, at - 1) is { } owner && ApiNameOwners.Contains(owner) && !w.Types.ContainsKey(owner))
+                        wraps.Add((at, at + 7, "MxApiName", 7, ""));
+                }
 
             Emit();
         }
@@ -1256,6 +1280,7 @@ internal static partial class CovarianceSupport
                     cur = fn switch
                     {
                         "query" when g != null => "List<" + w.Canon(g, t) + ">",
+                        "queryOne" or "queryOneOrNull" when g != null => w.Canon(g, t),
                         "strict" => Infer(i + 1, c),
                         "dynamicQuery" => "List<SObject>",
                         _ => null

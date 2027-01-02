@@ -398,9 +398,11 @@ internal static class MessageFormat
         return false;
     }
 
-    private static string Text(object value) => value switch
+    // MessageFormat renders numbers without trailing fractional zeros.
+    private static string Text(object value) => ApexBoxing.Unbox(value) switch
     {
         null => "null",
+        decimal d => d.ToString("0.############################", CultureInfo.InvariantCulture),
         bool b => b ? "true" : "false",
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)
     };

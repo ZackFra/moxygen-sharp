@@ -54,6 +54,8 @@ public static class MoxygenBootstrap
         Limits.ResetTransaction();
         TriggerDispatcher.ResetContext();
         AsyncRuntime.Reset();
+        RestContext.request = null;
+        RestContext.response = null;
         Cache.Reset();
         Test.CalloutMock = null;
         Messaging.reset();
@@ -764,7 +766,7 @@ public static class MoxygenBootstrap
                 PreviousFireTime = trigger.PreviousFireTime,
                 StartTime = trigger.StartTime,
                 CronExpression = trigger.CronExpression,
-                TimeZoneSidKey = "America/Los_Angeles",
+                TimeZoneSidKey = DefaultTimeZone.Id,
                 TimesTriggered = trigger.TimesTriggered,
                 OwnerId = UserInfo.getUserId()
             };
@@ -881,7 +883,7 @@ public static class MoxygenBootstrap
         organization.put("InstanceName", "NA1");
         organization.put("OrganizationType", "Developer Edition");
         organization.put("LanguageLocaleKey", "en_US");
-        organization.put("TimeZoneSidKey", "America/Los_Angeles");
+        organization.put("TimeZoneSidKey", DefaultTimeZone.Id);
         organization.put("DefaultLocaleSidKey", "en_US");
         UpsertSetupRecord(organization);
         organizationLoaded = true;
@@ -986,7 +988,7 @@ public static class MoxygenBootstrap
             user.IsActive = true;
             user.ProfileId = SecurityRuntime.AdminProfileId;
             user.UserRoleId = SecurityRuntime.DefaultRoleId;
-            user.TimeZoneSidKey = "America/Los_Angeles";
+            user.TimeZoneSidKey = DefaultTimeZone.Id;
             user.LocaleSidKey = "en_US";
             user.LanguageLocaleKey = "en_US";
             UpsertSetupRecord(user);
@@ -1175,7 +1177,7 @@ internal static class DataCompatBridge
 
     private static T Run<T>(string soql, Action<string> prepare, Func<string, T> handler)
     {
-        soql = DataCompatRuntime.StripAllRows(soql, out var allRows);
+        soql = SoqlWide3.Space(DataCompatRuntime.StripAllRows(soql, out var allRows));
         if (soql != null && (soql.Contains("CreatedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("LastModifiedBy.", StringComparison.OrdinalIgnoreCase) || soql.Contains("Owner.", StringComparison.OrdinalIgnoreCase)))
         {
             prepare("User");

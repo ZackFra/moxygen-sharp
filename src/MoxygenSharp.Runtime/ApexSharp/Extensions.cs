@@ -83,7 +83,12 @@ public static class StringExtensions
         if (value == null) throw new NullPointerException();
         return new global::System.Text.RegularExpressions.Regex(Apex.System.JavaRegexClasses.Translate(pattern)).Replace(value, replacement ?? string.Empty, 1);
     }
-    public static Apex.System.List<string> split(this string value, string pattern) => new(global::System.Text.RegularExpressions.Regex.Split(value, Apex.System.JavaRegexClasses.Translate(pattern)));
+    public static Apex.System.List<string> split(this string value, string pattern)
+    {
+        if (value != null && pattern is { Length: 1 } && (pattern[0] is ':' or ',' or ';' or ' ' or '_' or '/' or '-' or '=' or '@' || char.IsAsciiLetterOrDigit(pattern[0])))
+            return new(value.Split(pattern[0]));
+        return new(global::System.Text.RegularExpressions.Regex.Split(value, Apex.System.JavaRegexClasses.Translate(pattern)));
+    }
     public static Apex.System.List<string> split(this string value, string pattern, int limit)
     {
         if (value == null) throw new NullPointerException();
@@ -567,7 +572,14 @@ public static class ApexCast
         return value.GetType().Name;
     }
 
-    private static string CastSource(object value) => value is Apex.System.SObject ? RuntimeTypeName(value) : value.GetType().IsNested ? UserName(value.GetType()) : RuntimeTypeName(value);
+    private static string CollectionName(global::System.Type type)
+    {
+        if (type.IsGenericType && type.Name.Contains('`')) return type.Name[..type.Name.IndexOf('`')] + "<" + string.Join(",", type.GetGenericArguments().Select(CollectionName)) + ">";
+        var name = Apex.System.ApexCovariance.Name(type);
+        return type.Assembly == typeof(Apex.System.ID).Assembly && Apex.System.ApexReflection.IsSchemaType(name) ? "Schema." + name : name;
+    }
+
+    private static string CastSource(object value) => value is Apex.System.IApexCollection && value.GetType().IsGenericType ? CollectionName(value.GetType()) : value is Apex.System.SObject ? RuntimeTypeName(value) : value.GetType().IsNested ? UserName(value.GetType()) : RuntimeTypeName(value);
 
     private static string UserName(global::System.Type type) =>
         type.IsNested && type.Assembly != typeof(Apex.System.ID).Assembly ? Apex.System.ApexExceptions.QualifiedName(type) : type.Name;

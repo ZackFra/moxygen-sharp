@@ -30,7 +30,7 @@ public static partial class Soql
 
     public static QueryRows dynamicQuery(string soql, AccessLevel level, object scope, params object[] locals)
     {
-        soql = SecurityEnforcement.Prepare(soql, level);
+        soql = SecurityEnforcement.Prepare(SoqlWide3.Space(soql), level);
         SoqlCompat.ValidateCustomFields(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
         return dynamicQueryWithBinds(soql, binds, level);

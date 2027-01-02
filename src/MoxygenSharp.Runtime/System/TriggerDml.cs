@@ -25,6 +25,7 @@ public static partial class TriggerDispatcher
 
         var relevant = operation == "upsert" ? HasRelevant(records, "insert") || HasRelevant(records, "update") : HasRelevant(records, operation);
         relevant = relevant || HasRollupTriggers(records);
+        relevant = relevant || (operation is "insert" or "update" or "upsert" && DuplicateRuleRuntime.HasRules(records));
         if (!relevant) return Save(records, allOrNone, operation, handler);
 
         var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
@@ -93,6 +94,15 @@ public static partial class TriggerDispatcher
             for (var i = 0; i < ready.Length; i++) ready[i].Result = saved[i];
 
             var succeeded = ready.Where(r => r.Record != null && r.Result != null && r.Result.isSuccess()).ToArray();
+            if (operation is "insert" or "update" or "upsert" && CheckDuplicates(succeeded, allOrNone, operation))
+            {
+                Rollback(savepoint);
+                for (var i = 0; i < rows.Length; i++)
+                {
+                    if (rows[i].Record != null) rows[i].Record.RestoreFields(originals[i]);
+                }
+                continue;
+            }
             var rollups = RecalculateRollups(succeeded);
             FirePhase(succeeded, "after");
             var rejected = CollectErrors(succeeded, allOrNone, operation);
@@ -111,6 +121,38 @@ public static partial class TriggerDispatcher
                 if (rows[i].Record != null) rows[i].Record.RestoreFields(originals[i]);
             }
         }
+    }
+
+    // Duplicate rules run after validation and before after-save triggers.
+    private static bool CheckDuplicates(Row[] rows, bool allOrNone, string operation)
+    {
+        if (!DuplicateRuleRuntime.HasRules(rows.Select(r => r.Record))) return false;
+        var pending = rows.Select(r => new DuplicateRuleRuntime.Pending
+        {
+            Record = r.Record, Old = r.Old, Id = r.Record.Id ?? r.Result.getId(), Update = r.Operation == "update"
+        }).ToArray();
+        if (!DuplicateRuleRuntime.Enforce(pending))
+        {
+            DuplicateRuleRuntime.Report(pending);
+            return false;
+        }
+
+        DmlException exception = null;
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var error = pending[i].Error;
+            if (error == null) continue;
+            var row = rows[i];
+            if (allOrNone)
+            {
+                exception ??= new DmlException(DmlMessage(operation, row.Index, ErrorId(row), error));
+                exception.AddDmlError(row.Index, ErrorId(row), error);
+                continue;
+            }
+            row.Errors = new List<Database.Error> { error };
+        }
+        if (exception != null) throw exception;
+        return true;
     }
 
     private static bool CollectErrors(Row[] rows, bool allOrNone, string operation)

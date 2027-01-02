@@ -9,6 +9,8 @@ public partial class Messaging
     {
         private string title;
         private string body;
+        public CustomNotification() { }
+        public CustomNotification(string typeId, string title, string body, string targetId) { this.title = title; this.body = body; }
         public void setTitle(string value) => title = value;
         public void setBody(string value) => body = value;
         public string getTitle() => title;

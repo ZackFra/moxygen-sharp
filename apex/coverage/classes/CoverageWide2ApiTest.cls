@@ -43,8 +43,8 @@ private class CoverageWide2ApiTest {
         List<Schema.DescribeTabSetResult> tabs = Schema.describeTabs();
         System.assertEquals(0, tabs.size());
         System.assertEquals(0, QuickAction.describeQuickActions(new List<String>{'X'}).size());
-        List<Datacloud.FindDuplicatesResult> d = Datacloud.FindDuplicates.findDuplicates(new List<SObject>{new Account()});
-        System.assertEquals(0, d[0].getDuplicateResults().size());
+        List<Datacloud.FindDuplicatesResult> d = Datacloud.FindDuplicates.findDuplicates(new List<SObject>{new DupItem__c(Name = 'x')});
+        System.assertEquals(0, d[0].getDuplicateResults()[0].getMatchResults()[0].getSize());
         StatusCode sc = StatusCode.DUPLICATE_VALUE;
         System.assertEquals(StatusCode.DUPLICATE_VALUE, sc);
         Component.Apex.OutputPanel p = new Component.Apex.OutputPanel();

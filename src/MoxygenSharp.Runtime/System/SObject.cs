@@ -292,6 +292,7 @@ public partial class SObject
     public Map<string, object> getPopulatedFieldsAsMap()
     {
         var map = new Map<string, object>();
+        map.EnsureCapacity(fields.Count);
         Map<string, SObjectField> schema = null;
         foreach (var pair in fields)
         {

@@ -55,7 +55,7 @@ public static partial class String
     public static string format(string pattern, List<ApexBoolean> args) => format<ApexBoolean>(pattern, args);
     public static string join<T>(IEnumerable<T> values, string separator) =>
         string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => v == null ? "" : Convert.ToString(ApexBoxing.Unbox(v), CultureInfo.InvariantCulture)));
-    public static string valueOfGmt(object value) => value is Datetime dt ? dt.format() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
+    public static string valueOfGmt(object value) => value is Datetime dt ? dt.GmtText() : value == null ? null : Convert.ToString(ApexBoxing.Unbox(value), CultureInfo.InvariantCulture);
     public static string format<T>(string pattern, List<T> args) => format(pattern, args == null ? null : new List<object>(args.Cast<object>().Select(ApexBoxing.Unbox)));
 }
 

@@ -63,7 +63,7 @@ public partial class Database
     {
         if (query == null) throw new NullPointerException("Argument 1 cannot be null");
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
-        query = SecurityEnforcement.Prepare(query, accessLevel);
+        query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
         try { rows = LocalDatabase.QueryHandler(query, unbound) ?? new List<SObject>(); }
@@ -597,6 +597,7 @@ public partial class Database
 
         public ApexBoolean allowFieldTruncation { get => AllowFieldTruncation; set => AllowFieldTruncation = value; }
         public string localeOptions { get => LocaleOptions; set => LocaleOptions = value; }
+        public DuplicateRuleHeader DuplicateRuleHeader { get => duplicateRuleHeader; set => duplicateRuleHeader = value; }
         public ApexBoolean optAllOrNone { get => OptAllOrNone; set => OptAllOrNone = value; }
 
         public bool getAllowFieldTruncation() => AllowFieldTruncation ?? false;
@@ -618,6 +619,12 @@ public partial class Database
     {
         public bool allowSave { get; set; }
         public bool runAsCurrentUser { get; set; }
+        public bool AllowSave { get => allowSave; set => allowSave = value; }
+        public bool RunAsCurrentUser { get => runAsCurrentUser; set => runAsCurrentUser = value; }
+        public bool getAllowSave() => allowSave;
+        public void setAllowSave(bool value) => allowSave = value;
+        public bool getRunAsCurrentUser() => runAsCurrentUser;
+        public void setRunAsCurrentUser(bool value) => runAsCurrentUser = value;
     }
 
     public class EmailHeader

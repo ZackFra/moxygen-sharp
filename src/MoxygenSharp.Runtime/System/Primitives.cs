@@ -65,7 +65,7 @@ public static class Boolean
 public static partial class String
 {
     public static string valueOf(object value) => Convert.ToString(value);
-    public static string valueOfGmt(Datetime value) => value?.format();
+    public static string valueOfGmt(Datetime value) => value?.GmtText();
     public static string valueOf(Date value) => value?.format();
     public static string format(string pattern, List<string> args) => MessageFormat.Format(pattern, args);
 
@@ -138,7 +138,7 @@ public static partial class UserInfo
     public static string getName() => SecurityRuntime.UserName();
     public static ID getProfileId() => SecurityRuntime.ProfileId;
     public static string getLocale() => SecurityRuntime.UserText("LocaleSidKey", "en_US", "en_US");
-    public static TimeZone getTimeZone() => TimeZone.getTimeZone(SecurityRuntime.UserText("TimeZoneSidKey", "America/Los_Angeles", "America/Los_Angeles"));
+    public static TimeZone getTimeZone() => TimeZone.getTimeZone(SecurityRuntime.IsAutomatedProcess ? DefaultTimeZone.Id : SecurityRuntime.UserText("TimeZoneSidKey", DefaultTimeZone.Id, DefaultTimeZone.Id));
     public static ID getOrganizationId() => ID.valueOf("00D000000000001");
     public static string getOrganizationName() => "Moxygen Sharp";
     public static string getFirstName() => SecurityRuntime.UserText("FirstName", "Local");
@@ -326,6 +326,8 @@ public partial class Type
     private static readonly object TypeIndexGate = new();
     private static global::System.Collections.Generic.Dictionary<string, global::System.Type> typeIndex;
     private static int indexedAssemblies = -1;
+    private static volatile bool assemblyLoaded = true;
+    static Type() { AppDomain.CurrentDomain.AssemblyLoad += (_, _) => assemblyLoaded = true; }
 
     public static Type forName(string name)
     {
@@ -358,6 +360,8 @@ public partial class Type
     // and rebuild only when another assembly has been loaded.
     private static global::System.Collections.Generic.Dictionary<string, global::System.Type> TypeIndex()
     {
+        if (typeIndex != null && !assemblyLoaded) return typeIndex;
+        assemblyLoaded = false;
         var assemblies = AppDomain.CurrentDomain.GetAssemblies();
         lock (TypeIndexGate)
         {

@@ -16,6 +16,9 @@ internal static class TypeWideningSupport
     private static readonly Regex ParseDatetime = new(@"(?<![\w.:])(?:(?:global::)?Apex\.System\.)?Datetime\.valueOf(?<gmt>Gmt)?(?=\s*\()", RegexOptions.Compiled);
     private static readonly Regex Ident = new(@"\G(?:global::)?@?[A-Za-z_]\w*", RegexOptions.Compiled);
 
+    private static readonly Regex DoubleMethod = new(@"(?<![\w.<])ApexDouble\s+@?\w+\s*\([^()]*\)\s*\{", RegexOptions.Compiled);
+    private static readonly Regex DecimalSource = new(@"ApexParse\.Decimal\(|Decimal\.valueOf\(|ApexBoxing\.ToDecimal\(|\.setScale\(|\.divide\(|\d[mM]\b", RegexOptions.Compiled);
+
     public static void Apply(IEnumerable<TranspileResult> results, string ns)
     {
         if (ns == "Moxygen") return;
@@ -59,6 +62,23 @@ internal static class TypeWideningSupport
             if (end < 0) continue;
             edits.Add((m.Index, m.Length, 1, "ApexCast.ToString("));
             edits.Add((end, 0, -1 - m.Index, ")"));
+        }
+        // Apex assigns Decimal values to Double targets.
+        foreach (Match m in DoubleMethod.Matches(masked))
+        {
+            var open = m.Index + m.Length - 1;
+            var close = SourceScanner.FindClose(masked, open);
+            if (close < 0) continue;
+            foreach (Match r in Regex.Matches(masked.Substring(open, close - open), @"(?<=[;{}):]\s*)return\s+(?=[^;\s])"))
+            {
+                var start = open + r.Index + r.Length;
+                var end = masked.IndexOf(';', start);
+                if (end < 0 || end > close) continue;
+                var expr = masked.Substring(start, end - start);
+                if (!DecimalSource.IsMatch(expr) || expr.Contains("=>") || expr.Contains('{')) continue;
+                edits.Add((start, 0, 1, "ApexBoxing.ToDouble("));
+                edits.Add((end, 0, -1 - start, ")"));
+            }
         }
         // String.valueOf((cond ? a : b)) arrives as (cond ? a : b).ToString().
         foreach (Match m in GroupToString.Matches(masked))

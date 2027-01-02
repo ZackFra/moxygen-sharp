@@ -481,6 +481,7 @@ public static class CorpusApiRuntime
         if (soql == null || LocalDatabase.StoreHandler == null) return;
         RecipesCompat.Prepare(soql);
         SetupMetadata.Prepare(soql);
+        StatusRows.Prepare(soql);
         if (soql.IndexOf("Definition", StringComparison.OrdinalIgnoreCase) < 0 && soql.IndexOf("UserRecordAccess", StringComparison.OrdinalIgnoreCase) < 0) return;
         switch (DataCompatRuntime.FromObject(soql)?.ToLowerInvariant())
         {

@@ -1302,6 +1302,23 @@ internal static partial class NameResolutionSupport
                 if (shadowed == null) { Put(i, field.For(s)); vals[i] = Result(fo, field, default, false); return i + 1; }
             }
 
+            // Inner classes see static fields of the enclosing class before a type of the same name.
+            if (field == null && self.Outer != null && T(i + 1) == "." && w.Lookup(s, self) is { } clash)
+            {
+                for (var o = self.Outer; o != null; o = o.Outer)
+                {
+                    var outerStatic = w.Member(o, s, false, out var holder);
+                    if (outerStatic == null) continue;
+                    if (outerStatic.Static && holder.User && clash.Name != s && !PrefersType(s, outerStatic.Name, Result(holder, outerStatic, default, false).Type, i))
+                    {
+                        Put(i, outerStatic.For(s));
+                        vals[i] = Result(holder, outerStatic, default, false);
+                        return i + 1;
+                    }
+                    break;
+                }
+            }
+
             if (T(i + 1) == ".") return TypeHeadUse(i);
             return i + 1;
         }
@@ -1436,6 +1453,11 @@ internal static partial class NameResolutionSupport
             if (Eq(s, "System") && Id(i + 2) && !(w.Top.TryGetValue("System", out var us) && us.User))
             {
                 Put(i, "System");
+                if (!call && Is(i + 2, "System") && T(i + 3) == "." && T(i + 5) == "(" && w.SystemClass.Methods.ContainsKey(T(i + 4)))
+                {
+                    Put(t[i].At, t[i + 2].At, "");
+                    return TypeHeadUse(i + 2);
+                }
                 if (call)
                 {
                     if (w.SystemClass.Methods.TryGetValue(member, out var sm)) { Put(i + 2, sm.For(member)); vals[i + 3] = Result(w.SystemClass, sm, default, true); return i + 4; }

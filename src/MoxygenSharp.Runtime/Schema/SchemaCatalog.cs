@@ -132,12 +132,24 @@ public static partial class SchemaCatalog
         return Types[apiName];
     }
 
+    private static readonly Dictionary<string, string> CanonicalNames = new(StringComparer.OrdinalIgnoreCase);
+
+    // Types is append-only and keeps its first spelling of each key.
+    private static string CanonicalName(string apiName)
+    {
+        if (apiName == null || !Types.ContainsKey(apiName)) return apiName;
+        if (CanonicalNames.TryGetValue(apiName, out var known)) return known;
+        if (CanonicalNames.Count < Types.Count)
+            foreach (var key in Types.Keys) CanonicalNames.TryAdd(key, key);
+        return CanonicalNames.TryGetValue(apiName, out known) ? known : apiName;
+    }
+
     public static SObject NewSObject(string apiName)
     {
         if (ProjectNamespace.Prefix != null) apiName = ProjectNamespace.Local(apiName);
         if (Aliases.Count > 0 && apiName != null && Aliases.TryGetValue(apiName, out var aliased)) apiName = aliased;
         if (apiName != null && !Types.ContainsKey(apiName)) Materialize(apiName);
-        var canonical = Types.Keys.FirstOrDefault(k => string.Equals(k, apiName, StringComparison.OrdinalIgnoreCase)) ?? apiName;
+        var canonical = CanonicalName(apiName);
         if (Factories.TryGetValue(canonical, out var factory))
         {
             return factory();

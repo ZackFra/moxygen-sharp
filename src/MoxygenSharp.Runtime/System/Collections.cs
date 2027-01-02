@@ -66,8 +66,8 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         return previous;
     }
 
-    public int size() => Count;
-    public bool isEmpty() => Count == 0;
+    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public int size() => Count;
+    [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public bool isEmpty() => Count == 0;
     public void clear() { Clear(); Sync(); }
     public bool contains(T item) => indexOf(item) >= 0;
     internal bool OpaqueSearch;

@@ -479,6 +479,7 @@ internal static partial class LanguageCompatSupport
     // A type named like the property, as in Example.class inside property example.
     private static bool InTypePosition(string m, int before, int after)
     {
+        if (m[before] == '<' && m[after] == '>' && before >= 6 && m.Substring(before - 6, 6).EndsWith(".query")) return true;
         if (m[before] != '(') return false;
         if (before >= 6 && m.Substring(before - 6, 6) == "typeof") return true;
         if (m[after] != ')') return false;

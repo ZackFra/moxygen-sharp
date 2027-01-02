@@ -1749,7 +1749,7 @@ internal static class ClassStructureSupport
                     if (req.Has("static") || req.Body >= 0 || impls.Any(x => x.Name == req.Name && x.Params.Count == req.Params.Count)) continue;
                     if (!done.Add(Sig(w, req))) continue;
                     var hits = subs.SelectMany(Methods).Where(x => x.Name == req.Name && x.Params.Count == req.Params.Count && !x.Has("static") && x.Body >= 0).ToList();
-                    if (hits.Count == 0 || hits.Any(x => Sig(w, x) != Sig(w, req))) continue;
+                    if (hits.Count == 0 && subs.Count > 0 || hits.Any(x => Sig(w, x) != Sig(w, req))) continue;
                     var ret = w.Qualify(req.Type, iface);
                     var decl = string.Join(", ", req.Params.Select((p, i) => $"{w.Qualify(p.Type, iface)} __a{i}"));
                     sb.Append($"\npublic abstract {ret} {req.Name}({decl});");

@@ -45,7 +45,7 @@ public static partial class SecurityRuntime
             UserType = "AutomatedProcess",
             IsActive = true,
             ProfileId = AutomatedProcessProfileId,
-            TimeZoneSidKey = "America/Los_Angeles",
+            TimeZoneSidKey = DefaultTimeZone.Id,
             LocaleSidKey = "en_US",
             LanguageLocaleKey = "en_US",
             EmailEncodingKey = "UTF-8"

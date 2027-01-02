@@ -387,7 +387,7 @@ internal static class NullablePrimitiveSupport
 
         // The same name often has another type in this file; boxing there would not compile.
         var typed = new HashSet<string>();
-        foreach (Match m in Regex.Matches(masked, @"(?<![\w@])([A-Za-z_][\w\.]*(?:<[\w\.<>,\? ]+>)?\??)\s+(@?[A-Za-z_]\w*)\s*(?=[=;,)]|\bin\b)"))
+        foreach (Match m in Regex.Matches(masked, @"(?<![\w@])([A-Za-z_][\w\.]*(?:<[\w\.<>,\? ]+>)?\??)\s+(@?[A-Za-z_]\w*)\s*(?=[=;,)]|\{\s*(?:private\s+)?[gs]et|\bin\b)"))
         {
             var type = m.Groups[1].Value;
             if (type is "object" or "return" or "else" or "in" or "is" or "as" or "new" or "case" || Modifiers.Contains(type)) continue;
@@ -500,6 +500,7 @@ internal static class NullablePrimitiveSupport
         code = Wrap(code, spans, "ApexBoxing.Switch(");
         masked = SourceScanner.Mask(code, true);
         spans.Clear();
+        var conditional = new List<(int, int)>();
         foreach (Match m in Regex.Matches(masked, @"\.(writeNumber|writeNumberField)\s*\("))
         {
             var open = m.Index + m.Length - 1;
@@ -509,6 +510,21 @@ internal static class NullablePrimitiveSupport
             if (args.Count == (m.Groups[1].Value == "writeNumber" ? 1 : 2)) spans.Add(args[^1]);
         }
 
+        foreach (Match m in Regex.Matches(masked, @"(?<![\w\.])(?:System\.)?Math\.(?:min|max|mod)\s*\("))
+        {
+            var open = m.Index + m.Length - 1;
+            var close = SourceScanner.FindClose(masked, open);
+            if (close < 0) continue;
+            foreach (var (a, b) in Split(masked, open + 1, close))
+            {
+                var arg = masked.Substring(a, b - a);
+                if (Regex.IsMatch(arg, @"(?<!\?)\?(?![?.\[])") && !Regex.IsMatch(arg, @"[?:]\s*null\b|\bis\b|=>"))
+                    conditional.Add((a, b));
+            }
+        }
+
+        code = Wrap(code, conditional, "ApexMath.Arg(");
+        masked = SourceScanner.Mask(code, true);
         foreach (Match m in Regex.Matches(masked, @"((?:@?\w+\.)*)(@?\w+)\s+is\s+" + Prim + @"\b"))
         {
             var start = m.Index;
@@ -540,6 +556,16 @@ internal static class NullablePrimitiveSupport
         return sb.ToString();
     }
 
+    // An override of a user-declared hasNext keeps the boxed return type of its base method.
+    private static bool UserHasNext(string masked, int at)
+    {
+        var decl = Regex.Matches(masked.Substring(0, at), @"\bclass\s+@?\w+\s*:\s*([^{]+)").LastOrDefault();
+        if (decl == null) return false;
+        var first = decl.Groups[1].Value.Split(',')[0].Trim();
+        if (first.Contains('<') || first.Contains('.')) return false;
+        return Regex.IsMatch(masked, @"\bclass\s+" + Regex.Escape(first) + @"\b[^{]*\{") && Regex.IsMatch(masked, @"\b(?:virtual|abstract)\s+bool\??\s+hasNext\s*\(");
+    }
+
     private static string MapTypes(string code, Context context)
     {
         var masked = SourceScanner.Mask(code, true);
@@ -552,7 +578,7 @@ internal static class NullablePrimitiveSupport
             if (next < masked.Length && masked[next] == '.') continue;
             var before = WordBefore(masked, m.Index);
             // Iterator<T>.hasNext is a virtual runtime method and keeps its plain return type.
-            if (m.Groups[1].Value == "bool" && before == "override" && Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(40, masked.Length - m.Index - m.Length)), @"^\s+hasNext\s*\(")) continue;
+            if (m.Groups[1].Value == "bool" && before == "override" && !UserHasNext(masked, m.Index) && Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(40, masked.Length - m.Index - m.Length)), @"^\s+hasNext\s*\(")) continue;
             if (m.Groups[1].Value == "bool" && AsyncCompatSupport.IteratorInterfaces is { Count: > 0 } iterIfaces && Regex.IsMatch(masked.Substring(m.Index + m.Length, Math.Min(40, masked.Length - m.Index - m.Length)), @"^\s+hasNext\s*\(\s*\)\s*;"))
             {
                 var decl = Regex.Matches(masked.Substring(0, m.Index), @"\binterface\s+(\w+)").LastOrDefault();

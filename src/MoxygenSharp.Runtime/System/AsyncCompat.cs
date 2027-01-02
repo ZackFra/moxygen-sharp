@@ -67,6 +67,8 @@ internal static class AsyncCompat
         return id;
     }
 
+    private static global::System.Type runningSchedule;
+
     internal static ID Schedule(string jobName, string cron, Schedulable job)
     {
         var next = CronSchedule.Next(cron, Datetime.now());
@@ -74,7 +76,16 @@ internal static class AsyncCompat
         if (next != null) AsyncRuntime.TrackedCronTriggers.Last().NextFireTime = next;
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
         Limits.recordQueueable();
-        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Scheduled, () => job.execute(new JobContext(jobId, triggerId))));
+        // A job that reschedules itself during a test leaves the next run waiting.
+        var type = job?.GetType();
+        if (type != null && type == runningSchedule && Test.Running) return triggerId;
+        AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Scheduled, () =>
+        {
+            var outer = runningSchedule;
+            runningSchedule = type;
+            try { job.execute(new JobContext(jobId, triggerId)); }
+            finally { runningSchedule = outer; }
+        }));
         return triggerId;
     }
 

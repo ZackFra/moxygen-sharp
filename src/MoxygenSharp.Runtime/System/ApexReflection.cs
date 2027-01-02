@@ -80,6 +80,8 @@ public static class ApexReflection
         return new Type(t, ApexExceptions.QualifiedName(t));
     }
 
+    internal static bool IsSchemaType(string name) => SchemaTypes.Contains(name);
+
     private static Type Schema(string name)
     {
         if (!SchemaTypes.Contains(name)) return null;

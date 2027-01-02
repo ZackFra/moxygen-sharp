@@ -6,17 +6,45 @@ using DT = global::System.DateTime;
 
 namespace Apex.System;
 
-// Local time of the user inside System.runAs. The default user keeps UTC arithmetic.
+// Time zone of the default user, shared by Date.today(), local Datetime members,
+// SOQL date literals, formula TODAY() and UserInfo.getTimeZone().
+// MOXYGEN_TIMEZONE selects it (an IANA id such as America/Los_Angeles); the default is GMT.
+public static class DefaultTimeZone
+{
+    public const string Variable = "MOXYGEN_TIMEZONE";
+    private static TimeZone zone = Parse(Environment.GetEnvironmentVariable(Variable));
+
+    public static string Id => zone.getID();
+    internal static TimeZone Zone => zone;
+
+    // Overrides the configured zone for this process; null restores the environment value.
+    public static void Configure(string zoneId)
+    {
+        zone = Parse(zoneId ?? Environment.GetEnvironmentVariable(Variable));
+        UserClock.Use(null);
+    }
+
+    private static TimeZone Parse(string zoneId)
+    {
+        zoneId = zoneId?.Trim();
+        if (string.IsNullOrEmpty(zoneId)) return TimeZone.getTimeZone("GMT");
+        var parsed = TimeZone.getTimeZone(zoneId);
+        if (parsed.getID() == "GMT" && zoneId != "GMT")
+            throw new ArgumentException("Unknown time zone for " + Variable + ": " + zoneId);
+        return parsed;
+    }
+}
+
+// Local time of the current user. Zone is null when that time equals GMT.
 internal static class UserClock
 {
-    internal static TimeZone Zone;
-    internal static bool Active => Zone != null;
+    internal static TimeZone Zone = Active(DefaultTimeZone.Zone);
 
-    internal static void Use(string zoneId)
-    {
-        var zone = string.IsNullOrWhiteSpace(zoneId) ? null : TimeZone.getTimeZone(zoneId);
-        Zone = zone == null || zone.getID() is "GMT" or "UTC" ? null : zone;
-    }
+    private static TimeZone Active(TimeZone zone) => zone.getID() is "GMT" or "UTC" ? null : zone;
+
+    // A missing id selects the default user's zone.
+    internal static void Use(string zoneId) =>
+        Zone = Active(string.IsNullOrWhiteSpace(zoneId) ? DefaultTimeZone.Zone : TimeZone.getTimeZone(zoneId));
 
     internal static DT ToLocal(DT utc) => Zone == null ? utc : DT.SpecifyKind(utc + Zone.OffsetAt(utc), DateTimeKind.Utc);
 
