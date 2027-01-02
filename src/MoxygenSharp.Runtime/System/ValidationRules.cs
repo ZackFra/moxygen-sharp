@@ -38,7 +38,7 @@ public static class ValidationRuleRuntime
     }
 
     internal static bool HasRules(List<SObject> records) =>
-        records != null && records.Any(record => For(record) != null || FieldConstraints.Applies(record) || DataCompatRuntime.HasRequired(record));
+        records != null && records.Any(record => For(record) != null || Wide7BCompat.HasFilters(record) || FieldConstraints.Applies(record) || DataCompatRuntime.HasRequired(record));
 
     private static List<Rule> For(SObject record) =>
         record?.ApiName != null && Rules.TryGetValue(record.ApiName, out var rules) && rules.Count > 0 ? rules : null;
@@ -64,7 +64,7 @@ public static class ValidationRuleRuntime
             {
                 var record = records[i];
                 inserting[i] = operation == "insert" || (operation == "upsert" && record?.Id == null);
-                if (!inserting[i] && record?.Id != null && (For(record) != null || FieldConstraints.Applies(record)))
+                if (!inserting[i] && record?.Id != null && (For(record) != null || Wide7BCompat.HasFilters(record) || FieldConstraints.Applies(record)))
                 {
                     SObject stored = null;
                     try
@@ -151,7 +151,8 @@ public static class ValidationRuleRuntime
                 return errors;
             }
 
-            if (DataCompatRuntime.CheckRequired(record, inserting[index]) is { } missing) { errors.add(missing); return errors; }
+            if ((DataCompatRuntime.CheckRequired(record, inserting[index]) ?? (inserting[index] ? DuplicateRuleRuntime.CheckBatch(record, records, index) : null)) is { } missing) { errors.add(missing); return errors; }
+            if ((inserting[index] || prior[index] != null) && Wide7BCompat.CheckFilters(record, prior[index]) is { } filtered) return filtered;
             if (FieldConstraints.Applies(record) && (inserting[index] ? record.Id == null : prior[index] != null))
             {
                 errors = constraints.Check(record, prior[index]);

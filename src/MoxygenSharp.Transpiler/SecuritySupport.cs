@@ -43,7 +43,9 @@ public static class SecuritySupport
             {
                 var kw = m.Groups["kw"];
                 var verb = kw.Value.ToLowerInvariant();
-                if (m.Groups["mode"].Value.Equals("system", StringComparison.OrdinalIgnoreCase))
+                var system = m.Groups["mode"].Value.Equals("system", StringComparison.OrdinalIgnoreCase);
+                var marked = system ? Wide7ACompat.SystemDml(verb) : "{ " + Marker + "(); " + verb + " ";
+                if (marked == null)
                 {
                     edits.Add((kw.Index, m.Index + m.Length - kw.Index, verb + " "));
                     continue;
@@ -61,8 +63,12 @@ public static class SecuritySupport
                     end++;
                 }
 
-                if (end < 0 || end >= masked.Length) continue;
-                edits.Add((kw.Index, m.Index + m.Length - kw.Index, "{ " + Marker + "(); " + verb + " "));
+                if (end < 0 || end >= masked.Length)
+                {
+                    if (system) edits.Add((kw.Index, m.Index + m.Length - kw.Index, verb + " "));
+                    continue;
+                }
+                edits.Add((kw.Index, m.Index + m.Length - kw.Index, marked));
                 edits.Add((end + 1, 0, " }"));
             }
         }
@@ -91,7 +97,7 @@ public static class SecuritySupport
                 var root = MetadataXml.Load(file).Root;
                 if (root == null || root.Name.LocalName != element) continue;
                 // Keep only the elements the security runtime reads.
-                root.Elements().Where(e => e.Name.LocalName is not ("label" or "description" or "objectPermissions" or "fieldPermissions" or "userPermissions" or "customPermissions" or "externalCredentialPrincipalAccesses" or "classAccesses")).Remove();
+                root.Elements().Where(e => e.Name.LocalName is not ("label" or "description" or "objectPermissions" or "fieldPermissions" or "userPermissions" or "customPermissions" or "externalCredentialPrincipalAccesses" or "classAccesses" or "customMetadataTypeAccesses")).Remove();
                 calls.AppendLine($"        SecurityRuntime.Register({Quote(name)}, {(isProfile ? "true" : "false")}, {Quote(root.ToString(SaveOptions.DisableFormatting))});");
             }
         }
@@ -115,6 +121,9 @@ public static class SecuritySupport
             XElement root;
             try { root = XDocument.Parse(text).Root; }
             catch (System.Xml.XmlException) { continue; }
+            var external = root?.Elements().FirstOrDefault(e => e.Name.LocalName == "externalSharingModel")?.Value.Trim();
+            if (!string.IsNullOrEmpty(external) && seen.Add("external:" + name))
+                calls.AppendLine($"        SharingRuntime.RegisterExternal({Quote(name)}, {Quote(external)});");
             var model = root?.Elements().FirstOrDefault(e => e.Name.LocalName == "sharingModel")?.Value.Trim();
             if (!string.IsNullOrEmpty(model) && seen.Add("sharing:" + name))
                 calls.AppendLine($"        SharingRuntime.Register({Quote(name)}, {Quote(model)});");

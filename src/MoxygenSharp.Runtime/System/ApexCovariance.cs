@@ -166,7 +166,8 @@ public static partial class ApexCovariance
     internal static IApexView RootOf(IApexView view) => view.Group?.Root ?? view;
 
     internal static bool SameCollection(object left, object right) =>
-        left is IApexView a && right is IApexView b && a.Group != null && ReferenceEquals(a.Group, b.Group);
+        left is IApexView a && right is IApexView b && a.Group != null && ReferenceEquals(a.Group, b.Group)
+        || left != null && right != null && ReferenceEquals(IterableOrigin.Of(left), IterableOrigin.Of(right));
 
     // Implicit conversion at an assignment, argument or return.
     public static T Up<T>(object value) where T : class
@@ -193,7 +194,7 @@ public static partial class ApexCovariance
         if (value is IApexView) return Up<List<T>>(value);
         var list = new List<T>();
         foreach (var item in Enumerate(value)) list.add((T)Loose(item, typeof(T)));
-        return list;
+        return IterableOrigin.Track(list, value);
     }
 
     // Iterator<X> viewed as Iterator<Y>.
@@ -223,6 +224,7 @@ public static partial class ApexCovariance
     {
         if (value == null) return null;
         var target = typeof(T);
+        if (value is not T) value = IterableOrigin.Of(value);
         if (value is not IApexView view)
         {
             if (value is T exact) return exact;
@@ -262,6 +264,7 @@ public static partial class ApexCovariance
     public static bool Is<T>(object value) where T : class
     {
         if (value == null) return false;
+        if (value is not IApexView && IterableOrigin.Of(value) is var origin && !ReferenceEquals(origin, value)) return Is<T>(origin);
         if (value is not IApexView view) return value is T;
         var root = RootOf(view);
         var target = typeof(T);

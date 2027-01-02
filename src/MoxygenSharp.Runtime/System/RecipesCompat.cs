@@ -173,7 +173,7 @@ public static partial class RecipesCompat
     {
         null or "" => "UNKNOWN",
         "docx" => "WORD_X", "doc" => "WORD", "xlsx" => "EXCEL_X", "xls" => "EXCEL", "pptx" => "POWER_POINT_X", "ppt" => "POWER_POINT",
-        "txt" => "TEXT", "mov" => "MOV", var e => e.ToUpperInvariant()
+        "txt" => "TEXT", "md" => "MARKDOWN", "eml" => "UNKNOWN", "mov" => "MOV", var e => e.ToUpperInvariant()
     };
 
     private static ID Insert(string type, params (string Field, object Value)[] values)
@@ -198,9 +198,10 @@ public static partial class RecipesCompat
                 var type = FileType(ext);
                 v.put("IsLatest", true);
                 v.put("VersionNumber", "1");
-                v.put("FileType", type);
                 if (ext != null) v.put("FileExtension", ext);
                 int? size = (v.GetStoredField("VersionData") as Blob)?.size();
+                PrepareVersion(v, id, ref type, ref size);
+                v.put("FileType", type);
                 if (size != null) v.put("ContentSize", size);
                 var modified = v.GetStoredField("ContentModifiedDate") ?? Datetime.now();
                 v.put("ContentModifiedDate", modified);
@@ -209,8 +210,7 @@ public static partial class RecipesCompat
                 {
                     docId = Insert("ContentDocument", ("Title", v.GetStoredField("Title")), ("FileExtension", ext), ("FileType", type), ("ContentSize", size), ("ContentModifiedDate", modified), ("LatestPublishedVersionId", id));
                     v.put("ContentDocumentId", docId);
-                    if (DataCompatRuntime.AsId(v.GetStoredField("FirstPublishLocationId")) is { } target)
-                        if (CorpusApiRuntime.Stored(Insert("ContentDocumentLink", ("ContentDocumentId", docId), ("LinkedEntityId", target), ("ShareType", "V"), ("Visibility", "AllUsers"))) is { } link) FileInLibrary(link);
+                    PublishVersion(v, docId, DataCompatRuntime.AsId(v.GetStoredField("FirstPublishLocationId")), true);
                     return;
                 }
                 var number = 1;
@@ -224,6 +224,7 @@ public static partial class RecipesCompat
                 doc?.put("FileType", type);
                 doc?.put("ContentModifiedDate", modified);
                 if (size != null) doc?.put("ContentSize", size);
+                PublishVersion(v, docId, null, false);
                 return;
             }
             case "User":

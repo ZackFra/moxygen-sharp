@@ -184,6 +184,15 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Content libraries expose root folders, memberships, and permissions. `ConnectApi.NavigationMenu` is supported, and string search, JSON depth, and time zone ids follow the org.
 - Remaining gaps: jobs accept some state the org cannot serialize, and lookup filters are not enforced.
 
+## Coverage-15
+
+- `cursor/moxygen-coverage-11-3b68`: permissions, lookup filters, duplicate rules, and Salesforce Files. Local coverage NUnit: 1,017. 3,056 of 3,072 default tests, 6,282 of 6,562 `wide5` tests, and 5,633 of 5,911 `wide6` tests pass. `blind3` moves to 2,430 of 3,118.
+- Classes on API 67 and later run plain SOQL and DML in user mode. Access refusals use the org's errors, and custom metadata access follows permission sets.
+- Required lookup filters are enforced. Standard duplicate rules back `FindDuplicates`, and dynamic SOQL rejects unknown objects and columns.
+- Files get owner links, publish status, checksums, and feed sharing. `Integer.valueOf` and `Double.valueOf` keep null objects, and widened `Iterable` values keep their original type.
+- `scripts/literal-audit.py` finds string literals that transpilation altered.
+- Remaining gaps: `Datetime.now()` has whole-second precision, and lookup filters with date criteria are skipped.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 80% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

@@ -900,6 +900,7 @@ public static class MoxygenBootstrap
         organization.put("LanguageLocaleKey", "en_US");
         organization.put("TimeZoneSidKey", DefaultTimeZone.Id);
         organization.put("DefaultLocaleSidKey", "en_US");
+        SharingRuntime.FillOrganization(organization);
         UpsertSetupRecord(organization);
         organizationLoaded = true;
     }

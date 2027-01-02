@@ -145,7 +145,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
             return null;
         }
 
-        var result = new List<SObject>();
+        var result = new List<SObject> { Converted = true };
         foreach (var item in source)
         {
             result.add(item is AggregateResult aggregate ? (SObject)aggregate : item as SObject);

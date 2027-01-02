@@ -416,7 +416,6 @@ public static partial class SharingRuntime
             return run(records, allOrNone);
         }
 
-        if (operation == "undelete") return run(records, allOrNone);
         var viewer = nested > 0 ? null : Current(false);
         List<(ID Id, Model Model)> moved = null;
         if (operation is "update" or "upsert")
@@ -469,10 +468,10 @@ public static partial class SharingRuntime
         for (var i = 0; i < records.Count; i++)
         {
             var id = records[i]?.Id;
-            if (id == null || SecurityRuntime.Stored(id) is not { } stored || CorpusApiRuntime.IsDeleted(id)) continue;
+            if (id == null || SecurityRuntime.Stored(id) is not { } stored || CorpusApiRuntime.IsDeleted(id) != (operation == "undelete")) continue;
             var level = viewer.Of(stored);
             Database.Error error = null;
-            if (operation == "delete")
+            if (operation is "delete" or "undelete")
             {
                 if (level < ShareLevel.Delete) error = new Database.Error { statusCode = StatusCode.INSUFFICIENT_ACCESS_OR_READONLY, message = "insufficient access rights on object id" };
             }

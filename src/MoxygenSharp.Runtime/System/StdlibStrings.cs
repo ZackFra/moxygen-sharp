@@ -252,6 +252,8 @@ public static class ApexStdlib
     {
         left = ApexBoxing.Unbox(left);
         right = ApexBoxing.Unbox(right);
+        if (left is not IApexCollection) left = IterableOrigin.Of(left);
+        if (right is not IApexCollection) right = IterableOrigin.Of(right);
         if (left != null && right != null && !ReferenceEquals(left, right) && left is not string && !left.GetType().IsValueType &&
             (left is IApexCollection || left.GetType().Assembly != typeof(ApexStdlib).Assembly))
         {

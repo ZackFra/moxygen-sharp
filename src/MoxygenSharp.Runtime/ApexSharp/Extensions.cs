@@ -526,6 +526,7 @@ public static class ApexCast
         {
             return default;
         }
+        if (value is not T) value = Apex.System.IterableOrigin.Of(value);
 
         if (ApexBoxing.Underlying(typeof(T)) is { } raw && raw.IsInstanceOfType(value)) return (T)ApexBoxing.Wrap(value, typeof(T));
         if (value is T typed)

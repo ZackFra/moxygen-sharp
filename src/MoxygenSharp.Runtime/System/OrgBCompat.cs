@@ -108,7 +108,7 @@ internal static partial class StandardRecordDefaults
     {
         var alias = Str(r, "Alias");
         if (inserting && string.IsNullOrWhiteSpace(alias)) return Missing("Alias");
-        return TooLong(r);
+        return TooLong(r) ?? Wide7CCompat.CheckUser(r, inserting);
     }
 
     internal static void AfterOrgSave(SObject r, bool updating)

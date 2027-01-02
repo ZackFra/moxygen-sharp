@@ -214,7 +214,7 @@ namespace Apex.System
 {
     public static class StandardDescribe
     {
-        public static bool ReadOnly(string o, string f) => f == "Name" && o is "Contact" or "Lead" or "User";
+        public static bool ReadOnly(string o, string f) => f == "Name" && o is "Contact" or "Lead" or "User" || Wide7CCompat.DerivedLineField(o, f);
         public static bool Required(string o, string f) => (o, f) is ("Lead", "Status") or ("Opportunity", "StageName") or ("Opportunity", "CloseDate");
         public static int Length(string o, string f) => (o, f) switch
         {

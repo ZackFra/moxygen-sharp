@@ -18,7 +18,7 @@ internal static class OrgCCompat
         {
             var text = tree.GetText();
             var source = text.ToString();
-            if (!source.Contains("format(") && !source.Contains("oString(") && !source.Contains(" is ") && !source.Contains("\"is") &&
+            if (!source.Contains("format(") && !source.Contains("oString(") && !source.Contains(" is ") && !source.Contains("\"is") && !source.Contains(")is ") && !source.Contains("]is ") &&
                 !source.Contains("ApexBoxing.ToInteger(") && !source.Contains("ApexBoxing.ToLong(")) return;
             SemanticModel model = null;
             var spans = new List<(int At, int Len, int Order, string Text)>();
@@ -44,7 +44,7 @@ internal static class OrgCCompat
                     };
                     if (fn == null) continue;
                     model ??= compilation.GetSemanticModel(tree);
-                    if (model.GetTypeInfo(b.Left).Type?.SpecialType == SpecialType.System_Object) Wrap(b, b.Left, "ApexInstanceOf." + fn);
+                    if (model.GetTypeInfo(b.Left).Type is var left && (left?.SpecialType == SpecialType.System_Object || Wide7CCompat.TextTestedAsId(fn, left))) Wrap(b, b.Left, "ApexInstanceOf." + fn);
                     continue;
                 }
                 if (node is not InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call) continue;

@@ -38,7 +38,7 @@ public static partial class Soql
     public static int countQuery(string soql, params object[] parameters)
     {
         using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
-        soql = StripAccessClauses(soql);
+        soql = SecurityEnforcement.Prepare(soql, Apex.System.System.AccessLevel.SYSTEM_MODE, true);
         var binds = BuildBinds(ref soql, parameters);
         return binds.size() == 0
             ? Database.countQuery(soql)

@@ -33,6 +33,7 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(SoqlWide3.Space(soql), level);
         SoqlCompat.ValidateCustomFields(soql);
+        Wide7BCompat.CheckQuery(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
         return RunDynamic(soql, binds, level);
     }
@@ -43,6 +44,7 @@ public static partial class Soql
     public static QueryRows dynamicQueryWithBinds(string soql, Map<string, object> binds, AccessLevel level)
     {
         SoqlCompat.ValidateCustomFields(soql);
+        Wide7BCompat.CheckQuery(soql);
         return RunDynamic(soql, binds, level);
     }
 
@@ -55,6 +57,7 @@ public static partial class Soql
             return found;
         }
         using var sharing = SharingRuntime.Enter(soql, level);
+        soql = SecurityEnforcement.Prepare(soql, level);
         var rows = new QueryRows();
         foreach (var aggregate in Database.aggregateQueryWithBinds(soql, binds))
         {
@@ -72,8 +75,15 @@ public static partial class Soql
     public static int dynamicCount(string soql, AccessLevel level, object scope, params object[] locals)
     {
         using var sharing = SharingRuntime.Enter(soql, level);
-        soql = SecurityEnforcement.Prepare(soql, level);
+        soql = SecurityEnforcement.Prepare(soql, level, true);
+        Wide7BCompat.CheckQuery(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
+        return Database.countQueryWithBinds(soql, binds, level);
+    }
+
+    public static int dynamicCountWithBinds(string soql, Map<string, object> binds, AccessLevel? level)
+    {
+        Wide7BCompat.CheckQuery(soql);
         return Database.countQueryWithBinds(soql, binds, level);
     }
 
@@ -85,6 +95,7 @@ public static partial class Soql
         var original = soql;
         using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(soql, level);
+        Wide7BCompat.CheckQuery(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
         return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, level)).Counted();
     }

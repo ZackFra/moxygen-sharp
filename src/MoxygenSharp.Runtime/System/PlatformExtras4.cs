@@ -39,11 +39,38 @@ public class DescribeTabSetResult
 public class DescribeTabResult
 {
     internal string Name;
-    public List<DescribeColorResult> getColors() => new();
-    public string getIconUrl() => null;
-    public List<DescribeIconResult> getIcons() => new();
+    private static readonly Dictionary<string, (string Classic, string Modern, string Color, string ClassicColor)> Styles = new()
+    {
+        ["Account"] = ("accounts", "account", "5867E8", "236FBD"), ["Contact"] = ("contacts", "contact", "9602C7", "56458C"),
+        ["Lead"] = ("leads", "lead", "06A59A", "E39321"), ["Opportunity"] = ("opportunities", "opportunity", "FF5D2D", "E5C130"),
+        ["Case"] = ("cases", "case", "FF538A", "B7A752"), ["Campaign"] = ("campaigns", "campaign", "9050E9", "CC9933"),
+        ["Task"] = ("tasks", "task", "3BA755", "4BC076"), ["Product2"] = ("products", "product", "5A1BA9", "317992"),
+        ["Contract"] = ("contracts", "contract", "396547", "66895F"), ["Order"] = ("orderBell", "orders", "0B5CAB", "00655A"),
+    };
+    private bool Styled => Name != null && Styles.ContainsKey(Name);
+    private static string Icon(string path) => Url.getOrgDomainUrl().toExternalForm() + "/img/icon/" + path;
+
+    public List<DescribeColorResult> getColors() => !Styled ? new() : new()
+    {
+        new DescribeColorResult { Color = Styles[Name].Color, Theme = "theme4" },
+        new DescribeColorResult { Color = Styles[Name].ClassicColor, Theme = "theme3" },
+    };
+    public string getIconUrl() => Styled ? Icon(Styles[Name].Classic + "32.png") : null;
+    public List<DescribeIconResult> getIcons()
+    {
+        if (!Styled) return new();
+        var modern = Icon("t4v35/standard/" + Styles[Name].Modern);
+        return new()
+        {
+            new DescribeIconResult { Type = "image/png", Theme = "theme3", Size = 32, Link = getIconUrl() },
+            new DescribeIconResult { Type = "image/png", Theme = "theme3", Size = 16, Link = getMiniIconUrl() },
+            new DescribeIconResult { Type = "image/svg+xml", Theme = "theme4", Link = modern + ".svg" },
+            new DescribeIconResult { Type = "image/png", Theme = "theme4", Size = 60, Link = modern + "_60.png" },
+            new DescribeIconResult { Type = "image/png", Theme = "theme4", Size = 120, Link = modern + "_120.png" },
+        };
+    }
     public string getLabel() => Name == null ? null : SchemaCatalog.GetType(Name).getDescribe().getLabelPlural();
-    public string getMiniIconUrl() => null;
+    public string getMiniIconUrl() => Styled ? Icon(Styles[Name].Classic + "16.png") : null;
     public string getSobjectName() => Name;
     public string getTabEnumOrId() => Name;
     public string getUrl() => Name == null ? null : "/" + SchemaCatalog.GetType(Name).getKeyPrefix() + "/o";
@@ -53,18 +80,21 @@ public class DescribeTabResult
 
 public class DescribeIconResult
 {
-    public string getContentType() => null;
-    public int getHeight() => 0;
-    public string getTheme() => null;
-    public string getUrl() => null;
-    public int getWidth() => 0;
+    internal string Type, Theme, Link;
+    internal int Size;
+    public string getContentType() => Type;
+    public int getHeight() => Size;
+    public string getTheme() => Theme;
+    public string getUrl() => Link;
+    public int getWidth() => Size;
 }
 
 public class DescribeColorResult
 {
-    public string getColor() => null;
-    public string getContext() => null;
-    public string getTheme() => null;
+    internal string Color, Theme;
+    public string getColor() => Color;
+    public string getContext() => Color == null ? null : "primary";
+    public string getTheme() => Theme;
 }
 
 public static class QuickAction

@@ -1710,7 +1710,7 @@ internal static partial class ClassStructureSupport
 
     private static string Convert(World w, string expr, string from, string to, string toText)
     {
-        if (from == to || to == "object") return expr;
+        if (from == to || to == "object" || Wide7CCompat.IterableServesList(to, from)) return expr;
         if (w.Types.TryGetValue(from, out var a) && w.Types.TryGetValue(to, out var b))
         {
             if (Derives(w, a, b)) return expr;
@@ -1818,8 +1818,8 @@ internal static partial class ClassStructureSupport
                     if (impl == null)
                     {
                         var fits = same.Where(x => !x.Has("static") && x.Params.Select((p, i) => Related(w, w.Canon(p.Type, x.Owner), w.Canon(req.Params[i].Type, iface))).All(v => v)).ToList();
-                        if (fits.Count == 0) continue;
-                        impl = fits[0];
+                        if (fits.Count == 0 && !(!iface.Runtime && req.Params.Count == 1 && same.Any(x => !x.Has("static") && Wide7CCompat.IterableServesList(w.Canon(x.Params[0].Type, x.Owner), w.Canon(req.Params[0].Type, iface))))) continue;
+                        impl = (iface.Runtime || req.Params.Count != 1 ? null : same.FirstOrDefault(x => !x.Has("static") && Wide7CCompat.IterableServesList(w.Canon(x.Params[0].Type, x.Owner), w.Canon(req.Params[0].Type, iface)))) ?? fits[0];
                     }
 
                     var have = w.Canon(impl.Type, impl.Owner);

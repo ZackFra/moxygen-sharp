@@ -74,9 +74,9 @@ public static partial class DataCompatRuntime
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || StandardRecordDefaults.CheckAssignment(record, true) != null);
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null);
 
-    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting);
+    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? DuplicateRuleRuntime.CheckSetData(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting) ?? RecipesCompat.CheckFile(record, inserting);
 
     private static Database.Error CheckCore(SObject record, bool inserting)
     {
@@ -137,9 +137,10 @@ public static partial class DataCompatRuntime
             stored.NullBlankFields();
             StandardRecordDefaults.Normalize(stored);
             stored.NormalizeSaved(record);
-            if (!updating) { Wide4ADefaults.Apply(stored); Wide6ECompat.AfterInsert(stored); RecipesCompat.PermissionSetDefaults(stored); }
+            if (!updating) { Wide4ADefaults.Apply(stored); Wide6ECompat.AfterInsert(stored); DuplicateRuleRuntime.AfterInsert(stored); RecipesCompat.PermissionSetDefaults(stored); }
             Wide4ADefaults.Derive(stored);
             RecordTypeCatalog.MarkPersonAccount(stored);
+            RecipesCompat.AfterFileSave(record, stored, updating);
             Wide4DValues.TaskClosed(stored);
             if (!updating) Wide4DValues.CaseAccount(stored);
             StandardRecordDefaults.AfterSave(record, stored, updating);
@@ -177,6 +178,7 @@ public static partial class DataCompatRuntime
         ["TaskRelation"] = new[] { "TaskId", "RelationId" },
         ["EventRelation"] = new[] { "EventId", "RelationId" },
         ["Note"] = new[] { "ParentId" },
+        ["DuplicateRecordItem"] = new[] { "DuplicateRecordSetId" },
         ["Attachment"] = new[] { "ParentId" },
         ["FeedItem"] = new[] { "ParentId" },
         ["FeedComment"] = new[] { "FeedItemId" },
@@ -230,7 +232,9 @@ public static partial class DataCompatRuntime
     {
         var orders = OrderDerived.Parents(records);
         var parents = StandardRecordDefaults.Parents(records);
+        var sets = DuplicateRuleRuntime.SetsOf(records);
         var results = RelationshipDml.Delete(records, allOrNone, DeleteCascade);
+        DuplicateRuleRuntime.Recount(sets);
         if (results != null && results.Any(x => x != null && x.isSuccess())) StandardRecordDefaults.Refresh(parents);
         OrderDerived.Refresh(orders);
         return results;

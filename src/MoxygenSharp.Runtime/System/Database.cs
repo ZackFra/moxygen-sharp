@@ -112,11 +112,11 @@ public partial class Database
     public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel)
     {
         using var sharing = SharingRuntime.Enter(query, accessLevel);
-        return countQuery(SecurityEnforcement.Prepare(query, accessLevel));
+        return countQuery(SecurityEnforcement.Prepare(query, accessLevel, true));
     }
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
-        query = SecurityEnforcement.Prepare(query, accessLevel);
+        query = SecurityEnforcement.Prepare(query, accessLevel, true);
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), accessLevel) : Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {

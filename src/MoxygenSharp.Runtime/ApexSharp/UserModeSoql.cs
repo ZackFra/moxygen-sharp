@@ -27,8 +27,8 @@ public static partial class Soql
     public static void deleteAsUser<T>(T record) where T : SObject { var checkedRows = Checked(Dml.Delete, record); using var sharing = SharingRuntime.EnterUser(); delete(checkedRows); }
     public static void deleteAsUser<T>(Apex.System.List<T> records) where T : SObject { var checkedRows = Checked(Dml.Delete, records); using var sharing = SharingRuntime.EnterUser(); delete(checkedRows); }
     public static void deleteAsUser<T>(QueryList<T> records) where T : SObject => deleteAsUser((Apex.System.List<T>)records);
-    public static void undeleteAsUser<T>(T record) where T : SObject => undelete(Checked(Dml.Undelete, record));
-    public static void undeleteAsUser<T>(Apex.System.List<T> records) where T : SObject => undelete(Checked(Dml.Undelete, records));
+    public static void undeleteAsUser<T>(T record) where T : SObject { var checkedRows = Checked(Dml.Undelete, record); using var sharing = SharingRuntime.EnterUser(); undelete(checkedRows); }
+    public static void undeleteAsUser<T>(Apex.System.List<T> records) where T : SObject { var checkedRows = Checked(Dml.Undelete, records); using var sharing = SharingRuntime.EnterUser(); undelete(checkedRows); }
     public static void undeleteAsUser<T>(QueryList<T> records) where T : SObject => undeleteAsUser((Apex.System.List<T>)records);
     public static void upsertAsUser<T>(T record) where T : SObject { var checkedRows = Checked(Dml.Upsert, record); using var sharing = SharingRuntime.EnterUser(); upsert(checkedRows); }
     public static void upsertAsUser<T>(Apex.System.List<T> records) where T : SObject { var checkedRows = Checked(Dml.Upsert, records); using var sharing = SharingRuntime.EnterUser(); upsert(checkedRows); }

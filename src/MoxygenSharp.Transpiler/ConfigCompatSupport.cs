@@ -5,7 +5,7 @@ namespace MoxygenSharp.Transpiler;
 internal static class ConfigCompatSupport
 {
     private static readonly Regex Upsert = new(@"(?<=^|[;{}):]|\belse|\bdo)\s*upsert\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex Keyed = new(@"__moxygenUpsert_(\w+)__\s*\(\s*\)\s*;\s*Soql\.(upsert(?:AsUser)?)\(", RegexOptions.Compiled);
+    private static readonly Regex Keyed = new(@"__moxygenUpsert_(\w+)__\s*\(\s*\)\s*;\s*Soql\.(upsert(?:AsUser|AsSystem)?)\(", RegexOptions.Compiled);
     private static readonly Regex Key = new(@"^[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*$", RegexOptions.Compiled);
     private static readonly Regex Recalc = new(@"(?<![\w.])(?:System\s*\.\s*)?Formula\s*\.\s*recalculateFormulas\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -24,6 +24,7 @@ internal static class ConfigCompatSupport
 
     private static string PatchEngine(string apex)
     {
+        apex = Wide7BCompat.PatchEngine(apex);
         if (apex.Contains("class IncludesHandler"))
         {
             return apex.Replace("values.add(((Node) obj).id.toLowerCase() + ';');", "values.add(((Node) obj).id);")

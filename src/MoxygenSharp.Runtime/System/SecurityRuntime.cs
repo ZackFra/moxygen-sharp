@@ -22,7 +22,7 @@ public static partial class SecurityRuntime
     internal const string MarketingProfile = "Marketing User";
     internal const string MinimumProfile = "Minimum Access - Salesforce";
 
-    private sealed class Definition
+    private sealed partial class Definition
     {
         public string Name;
         public string Label;
@@ -37,7 +37,7 @@ public static partial class SecurityRuntime
         public readonly HashSet<string> UserPermissions = new(StringComparer.OrdinalIgnoreCase);
     }
 
-    internal sealed class Grant
+    internal sealed partial class Grant
     {
         public bool Full;
         public bool ViewAllData;
@@ -107,6 +107,7 @@ public static partial class SecurityRuntime
 
         ReadPrincipalAccess(definition.Name, isProfile, root);
         ReadClassAccess(definition.Name, isProfile, root);
+        ReadWide7Access(definition, root);
         Definitions[(isProfile ? "P:" : "S:") + definition.Name] = definition;
         sentinel = null;
     }
@@ -270,7 +271,7 @@ public static partial class SecurityRuntime
         };
         profiles.Add(Find("P:" + MarketingProfile) ?? StandardDefinition(MarketingProfile));
         profiles.AddRange(Definitions.Values.Where(d => d.IsProfile && !profiles.Any(p => Same(p.Name, d.Name))).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase));
-        if (Find("P:Read Only") == null) profiles.Add(new Definition { Name = "Read Only", Label = "Read Only", IsProfile = true });
+        if (Find("P:Read Only") == null) profiles.Add(ReadOnlyDefinition());
         var sets = Definitions.Values.Where(d => !d.IsProfile).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
         var ids = new Dictionary<string, int>();
@@ -445,6 +446,7 @@ public static partial class SecurityRuntime
             if (IsTrue(set, "PermissionsModifyAllData")) { grant.Full = true; return grant; }
             if (IsTrue(set, "PermissionsViewAllData")) grant.ViewAllData = true;
             if (BySet.TryGetValue(id, out var d) && d.Standard) { standard = true; standardDefinition = d; }
+            AddWide7Access(grant, set, d);
         }
 
         foreach (var row in All("ObjectPermissions"))
@@ -531,6 +533,7 @@ public static partial class SecurityRuntime
         }
 
         if (Governed(name)) return grant.ViewAllData ? Crud.Read | Crud.ViewAll : Crud.None;
+        if (ExtraAccess(grant, name) is { } extra) return extra;
         return ReadOnlySetup.Contains(name) ? Crud.Read : Crud.All;
     }
 
@@ -595,6 +598,7 @@ public static partial class SecurityRuntime
     internal static bool HasFieldGrant(Grant grant, string target, DescribeFieldResult field, AccessOp op)
     {
         if (grant == null || !IsPermissionable(target, field)) return true;
+        if (op == AccessOp.Read && grant.ViewAllFields.Count > 0 && grant.ViewAllFields.Contains(target)) return true;
         if (!grant.Fields.TryGetValue(target + "." + field.getName(), out var crud))
         {
             grant.Fields.TryGetValue(target + "." + PermissionName(field.getName()), out crud);

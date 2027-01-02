@@ -72,7 +72,7 @@ public static partial class TriggerDispatcher
         SharingRuntime.Dml(records, allOrNone, "delete", (r, a) => Execute(r, a, "delete", handler));
 
     public static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UndeleteResult>> handler) =>
-        Execute(records, allOrNone, "undelete", handler);
+        SharingRuntime.Dml(records, allOrNone, "undelete", (r, a) => Execute(r, a, "undelete", handler));
 
     private static bool HasRelevant(List<SObject> records, string operation)
     {

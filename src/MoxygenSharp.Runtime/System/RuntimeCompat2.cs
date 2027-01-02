@@ -211,6 +211,9 @@ public static class ApexIterable
         private readonly object source;
         public View(object source) => this.source = source;
         public Iterator<object> iterator() => new(ApexCovariance.Enumerate(source).Cast<object>());
+        public override string ToString() => source.ToString();
+        public override bool Equals(object o) => source.Equals(IterableOrigin.Of(o));
+        public override int GetHashCode() => source.GetHashCode();
     }
 
     private sealed class UserView : Iterable<object>
@@ -218,6 +221,9 @@ public static class ApexIterable
         private readonly object source;
         public UserView(object source) => this.source = source;
         public Iterator<object> iterator() => ApexCovariance.UpIterator<object>(Invoke(source, "iterator"));
+        public override string ToString() => source.ToString();
+        public override bool Equals(object o) => source.Equals(IterableOrigin.Of(o));
+        public override int GetHashCode() => source.GetHashCode();
     }
 
     private static global::System.Type Generic(object value, global::System.Type definition)
@@ -252,7 +258,7 @@ public static class ApexIterable
 
     public static bool Is(object value) => value is Iterable<object> || IsCollection(value) || (value is not IApexCollection && Generic(value, typeof(Iterable<>)) != null);
 
-    public static Iterable<object> Of(object value) => value == null ? null : value as Iterable<object> ?? (IsCollection(value) ? new View(value) : Is(value) ? new UserView(value) : (Iterable<object>)value);
+    public static Iterable<object> Of(object value) => value == null ? null : value as Iterable<object> ?? (IsCollection(value) ? IterableOrigin.Track(new View(value), value) : Is(value) ? IterableOrigin.Track(new UserView(value), value) : (Iterable<object>)value);
 
     // Concatenating null with a string yields the text "null".
     public static string Concat(object value) => ApexInstanceOf.Text(value);

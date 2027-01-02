@@ -213,6 +213,8 @@ internal static class InlineSoqlSupport
         if (code.Contains(Wide4ACompat.Colon, StringComparison.Ordinal)) code = code.Replace(Wide4ACompat.Colon, ":");
         if (user && code.Contains("Database.queryWithBinds(", StringComparison.Ordinal))
             code = Rewrite(code, new Regex(@"(?<![\w.])(?:System\.)?Database\.queryWithBinds\("), (text, masked, m) => (m.Index + m.Length, "Soql.dynamicQueryWithBinds("));
+        if (user && code.Contains("Database.countQueryWithBinds(", StringComparison.Ordinal))
+            code = Rewrite(code, new Regex(@"(?<![\w.])(?:System\.)?Database\.countQueryWithBinds\("), (text, masked, m) => (m.Index + m.Length, "Soql.dynamicCountWithBinds("));
         if (code.Contains("Database.query", StringComparison.Ordinal) || code.Contains("Soql.dynamicQueryWithBinds", StringComparison.Ordinal))
         {
             code = RewriteDynamicSingle(code);

@@ -73,6 +73,7 @@ public static class ApexTranspiler
         NameResolutionSupport.Begin(apexSources.Select(s => ClassStructureSupport.Preprocess(CatalogSchemaSupport.Preprocess(s), ns)).ToList(), customObjects, ns);
         if (ns != "Moxygen") NameResolutionSupport.ExtendProject(customObjects, DataWeaveSupport.Names);
         var results = new List<TranspileResult>();
+        Wide7ACompat.Begin();
         foreach (var file in classFiles)
         {
             var name = Path.GetFileNameWithoutExtension(file);
@@ -84,6 +85,7 @@ public static class ApexTranspiler
             var output = Path.Combine(csharpDir, name + ".cs");
             try
             {
+                Wide7ACompat.Enter(file, ns);
                 var csharp = ConvertToCSharp(File.ReadAllText(file), ns);
                 File.WriteAllText(output, csharp);
                 results.Add(new TranspileResult { SourcePath = file, OutputPath = output, Success = true });
@@ -100,6 +102,7 @@ public static class ApexTranspiler
             }
         }
 
+        Wide7ACompat.Leave();
         var triggers = new List<TriggerSource>();
         foreach (var file in triggerFiles)
         {
@@ -177,6 +180,7 @@ public static class ApexTranspiler
         Wide5ACompat.Apply(results, ns);
         Wide5BCompat.Apply(results, ns);
         Wide6BCompat.Apply(results, ns);
+        Wide7ACompat.Apply(results);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
@@ -406,8 +410,10 @@ public static class ApexTranspiler
             {
                 if (ClassStructureSupport.Active && ClassStructureSupport.IsRuntimeMethod(name)) continue;
 
+                var masked = SourceScanner.Mask(code, true);
                 code = Regex.Replace(code, $@"\b{Regex.Escape(name)}\s*\(", call =>
                 {
+                    if (masked[call.Index] == '\u0001') return call.Value;
                     if (Wide5CCompat.IsPlatformCall(code, call.Index, name)) return call.Value;
                     if (ClassStructureSupport.Active && call.Index > 0 && code[call.Index - 1] == '.')
                     {
@@ -435,7 +441,7 @@ public static class ApexTranspiler
             code = FixStringComparisons(code);
             code = RewriteApexEquality(code);
             code = RenameShadowedDuplicateLocals(code);
-            code = Regex.Replace(code, @"(?<![\w\.])AccessLevel\.", "Apex.System.System.AccessLevel.");
+            code = OutsideLiterals(code, @"(?<![\w\.])AccessLevel\.", "Apex.System.System.AccessLevel.");
             if (code.Contains("Trigger.new"))
                 code = SourceScanner.Apply(code, Regex.Matches(SourceScanner.Mask(code, true), @"\bTrigger\.new\b").Select(m => (m.Index, m.Length, "Trigger.@new")).ToList());
             if (code.Contains("Database.Batchable<"))
@@ -707,12 +713,20 @@ public static class ApexTranspiler
 
     private static string MakeMembersVisibleToTests(string code)
     {
-        code = Regex.Replace(code, @"\bprivate\b", "public");
-        code = Regex.Replace(code, @"\b(?:public|protected|internal)(?:\s+internal)?\s+(get|set)\b(?=\s*[;{])", "$1");
-        code = Regex.Replace(code, @"\b(readonly|static) public\b", "public $1");
-        code = Regex.Replace(code, @"(?m)^        (?!public\b)(?!static\s+\w+\s*\()(static|readonly|const) ", "        public $1 ");
-        code = Regex.Replace(code, @"(?m)^        (enum|class|interface) ", "        public $1 ");
+        code = OutsideLiterals(code, @"\bprivate\b", "public");
+        code = OutsideLiterals(code, @"\b(?:public|protected|internal)(?:\s+internal)?\s+(get|set)\b(?=\s*[;{])", "$1");
+        code = OutsideLiterals(code, @"\b(readonly|static) public\b", "public $1");
+        code = OutsideLiterals(code, @"(?m)^        (?!public\b)(?!static\s+\w+\s*\()(static|readonly|const) ", "        public $1 ");
+        code = OutsideLiterals(code, @"(?m)^        (enum|class|interface) ", "        public $1 ");
         return code;
+    }
+
+    // String literals may contain words such as "private" and must keep them.
+    private static string OutsideLiterals(string code, string pattern, string replacement)
+    {
+        if (!Regex.IsMatch(code, pattern)) return code;
+        var masked = SourceScanner.Mask(code, true);
+        return Regex.Replace(code, pattern, m => masked[m.Index] == '\u0001' ? m.Value : m.Result(replacement));
     }
 
     private static string RewriteForeachAssignments(string code)

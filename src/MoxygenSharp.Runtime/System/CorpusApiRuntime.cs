@@ -402,7 +402,7 @@ public static partial class CorpusApiRuntime
                 ("MasterLabel", d.getLabel()), ("Label", d.getLabel()), ("PluralLabel", d.getLabelPlural()), ("KeyPrefix", d.getKeyPrefix()),
                 ("IsCustomizable", true), ("IsCustomSetting", d.isCustomSetting()), ("IsQueryable", true), ("IsSearchable", true),
                 ("IsTriggerable", true), ("IsApexTriggerable", true), ("IsIdEnabled", true), ("IsRetrieveable", true),
-                ("InternalSharingModel", SharingRuntime.ModelName(name)), ("IsEverCreatable", true), ("IsEverUpdatable", true), ("IsEverDeletable", true), ("IsDeprecatedAndHidden", false)).Id;
+                ("InternalSharingModel", SharingRuntime.ModelName(name)), ("ExternalSharingModel", SharingRuntime.ExternalModelName(name)), ("IsEverCreatable", true), ("IsEverUpdatable", true), ("IsEverDeletable", true), ("IsDeprecatedAndHidden", false)).Id;
         }
     }
 
@@ -486,6 +486,7 @@ public static partial class CorpusApiRuntime
     {
         if (soql == null || LocalDatabase.StoreHandler == null) return;
         RecipesCompat.Prepare(soql);
+        DuplicateRuleRuntime.Prepare(soql);
         SetupMetadata.Prepare(soql);
         SharingRuntime.Prepare(soql);
         StatusRows.Prepare(soql);
@@ -538,6 +539,8 @@ public static partial class CorpusApiRuntime
                             delete &= shared >= ShareLevel.Delete;
                             all |= shared == ShareLevel.All && read && edit && delete;
                             transfer = all || (edit && shared is ShareLevel.Transfer or ShareLevel.All);
+                            // UserRecordAccess reports transfer access with HasDeleteAccess set.
+                            delete |= transfer && crud.HasFlag(Crud.Delete);
                         }
                         var level = all ? "All" : transfer ? "Transfer" : delete ? "Delete" : edit ? "Edit" : read ? "Read" : "None";
                         var values = new (string, object)[] { ("UserId", user), ("RecordId", id.ToString()), ("HasReadAccess", read), ("HasEditAccess", edit),
