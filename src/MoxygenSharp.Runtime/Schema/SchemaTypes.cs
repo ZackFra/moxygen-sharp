@@ -13,7 +13,7 @@ public enum SoapType
 {
     STRING, String = STRING, BOOLEAN, Boolean = BOOLEAN, INTEGER, Integer = INTEGER, DOUBLE, Double = DOUBLE,
     DATE, Date = DATE, DATETIME, DateTime = DATETIME, Datetime = DATETIME, TIME, Time = TIME, ID, Id = ID, ANYTYPE,
-    LONG, Long = LONG, BASE64BINARY, ADDRESS, LOCATION
+    LONG, Long = LONG, BASE64BINARY, ADDRESS, LOCATION, DECIMAL, Decimal = DECIMAL
 }
 
 public partial class Schema
@@ -259,7 +259,7 @@ public partial class DescribeFieldResult
     }
 
     public string getName() => field.Name;
-    public DisplayType getType() => field.Type;
+    public DisplayType getType() => field.Type == DisplayType.STRING && field.Name == "Subject" && field.ObjectName is "Task" or "Event" ? DisplayType.COMBOBOX : field.Type;
     public bool isMasterDetail() => field.MasterDetail;
     public bool isAccessible() => SecurityRuntime.CanField(this, AccessOp.Read);
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
@@ -280,7 +280,7 @@ public partial class DescribeFieldResult
     internal string MetadataReferenceTo() => field.ReferenceTo;
     public SObjectType getSObjectType() => objectType;
     public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
-    public int getScale() => field.Scale;
+    public int getScale() => field.Scale == 0 && field.Type == DisplayType.CURRENCY && !isCalculated() && Metadata == null && objectType?.ToString() is { } owner && !owner.Contains("__") && !field.Name.Contains("__") ? Standard?.Scale ?? 2 : field.Scale;
     public bool isCalculated() => !string.IsNullOrWhiteSpace(field.Formula) || IsRollup();
     public bool IsRollup() => !string.IsNullOrWhiteSpace(field.SummaryOperation);
     public string getCalculatedFormula() => field.Formula;
@@ -292,7 +292,8 @@ public partial class DescribeFieldResult
     public string getSummaryFilterValue() => field.SummaryFilterValue;
     public string getSummaryFilters() => field.SummaryFilters;
     public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
-    public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);
+    public bool isNameField() => IsPlainName || (field.ObjectName, field.Name) is ("Task" or "Event", "Subject") or ("Case", "CaseNumber") or ("Contract", "ContractNumber");
+    private bool IsPlainName => string.Equals(this.field.Name, "Name", StringComparison.OrdinalIgnoreCase);
     public bool isDependentPicklist() => !string.IsNullOrWhiteSpace(field.ControllingField) || AddressKind == 2;
     public SObjectField getController()
     {

@@ -16,7 +16,8 @@ public class Pattern
     private Pattern(string source)
     {
         this.source = source ?? string.Empty;
-        regex = Build(this.source);
+        try { regex = Build(this.source); }
+        catch (ArgumentException e) when (Wide5AObject.RegexError(this.source, e) != null) { throw Wide5AObject.RegexError(this.source, e); }
     }
 
     internal Regex Regex => regex;
@@ -34,13 +35,14 @@ public class Pattern
 
         return Compiled.GetOrAdd(text, key =>
         {
-            key = JavaRegexClasses.Translate(key);
+            key = Wide5CCompat.JavaRegex(JavaRegexClasses.Translate(key));
             try { return new Regex(key); }
             catch (ArgumentException)
             {
                 // Java accepts a backslash before any punctuation mark.
                 var relaxed = Regex.Replace(key, @"\\([^A-Za-z0-9\s])", m => "_@%!=,;:/~'<>&`\"".Contains(m.Groups[1].Value) ? m.Groups[1].Value : m.Value);
-                return new Regex(relaxed);
+                try { return new Regex(relaxed); }
+                catch (ArgumentException e) { throw Wide5AObject.RegexError(text, e) ?? new StringException("Invalid regex: " + e.Message); }
             }
         });
     }
@@ -51,7 +53,7 @@ public class Pattern
         {
             return Build(text);
         }
-        catch (ArgumentException)
+        catch (global::System.Exception e) when (e is ArgumentException or StringException)
         {
             return regex;
         }
@@ -917,7 +919,7 @@ public static partial class JSON
         var instance = CreateDeserializeInstance(apexType);
         if (instance is SObject sobj && untyped is Map<string, object> map)
         {
-            PopulateSObject(sobj, map, strict);
+            PopulateSObject(sobj, map, strict); sobj.FromJson = true;
             return sobj;
         }
 
@@ -953,6 +955,7 @@ public static partial class JSON
             BindingFlags.Public |
             BindingFlags.NonPublic |
             BindingFlags.DeclaredOnly;
+        CheckRepeatedKeys(instance?.GetType(), fields, flags);
         foreach (var jsonKey in fields.keySet())
         {
             if (string.IsNullOrEmpty(jsonKey)) continue;
@@ -1121,7 +1124,7 @@ public static partial class JSON
                 : CreateInstance(underlying);
             if (child is SObject sobj)
             {
-                PopulateSObject(sobj, nested, strict);
+                PopulateSObject(sobj, nested, strict); sobj.FromJson = true;
                 return sobj;
             }
 
@@ -1294,6 +1297,8 @@ public static partial class JSON
 
                 dict["attributes"] = attributes;
                 return dict;
+            case JSONParser when apexOrder:
+                throw new JSONException("Type unsupported in JSON: common.apex.json.ApexJsonParser");
             case SObjectField or SObjectType:
                 throw new JSONException("Apex Type unsupported in JSON: Schema." + value.GetType().Name);
             case DescribeSObjectResult described:
@@ -1423,7 +1428,11 @@ public static partial class JSON
         {
             case JsonValueKind.Object:
                 var map = new Map<string, object>();
-                foreach (var prop in element.EnumerateObject()) map.put(prop.Name, FromElement(prop.Value));
+                foreach (var prop in element.EnumerateObject())
+                {
+                    if (map.Count > 0 && map.containsKey(prop.Name)) NoteRepeatedKey(map, prop.Name);
+                    map.put(prop.Name, FromElement(prop.Value));
+                }
                 return map;
             case JsonValueKind.Array:
                 var list = new List<object>();

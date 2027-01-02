@@ -4,7 +4,7 @@ using System.Xml.Linq;
 namespace Apex.System;
 
 // Tabular reports evaluated from project report metadata.
-public static class Reports
+public static partial class Reports
 {
     public enum ColumnDataType { BOOLEAN_DATA, COMBOBOX_DATA, CURRENCY_DATA, DATETIME_DATA, DATE_DATA, DOUBLE_DATA, EMAIL_DATA, HTML_DATA, ID_DATA, INT_DATA, MULTIPICKLIST_DATA, PERCENT_DATA, PHONE_DATA, PICKLIST_DATA, REFERENCE_DATA, STRING_DATA, TEXTAREA_DATA, TIME_DATA, URL_DATA }
     public enum ColumnSortOrder { ASCENDING, DESCENDING }
@@ -64,7 +64,7 @@ public static class Reports
         public void setValue(string value) => vValue = value;
     }
 
-    public class ReportMetadata
+    public partial class ReportMetadata
     {
         private ID vId;
         public ID getId() => vId;
@@ -170,7 +170,7 @@ public static class Reports
             md.setName(SetupMetadata.Text(x, "name"));
             md.setDeveloperName(entry.Name);
             md.setDescription(SetupMetadata.Text(x, "description"));
-            md.setScope(SetupMetadata.Text(x, "scope"));
+            md.setScope(SetupMetadata.Text(x, "scope")); md.ReadTypeAndDates(x, type);
             md.setReportFormat(Enum.TryParse<ReportFormat>(SetupMetadata.Text(x, "format"), true, out var fmt) ? fmt : ReportFormat.TABULAR);
             md.setDetailColumns(new List<string>(SetupMetadata.All(x, "columns").Select(c => SetupMetadata.Text(c, "field"))));
             var filter = SetupMetadata.All(x, "filter").FirstOrDefault();

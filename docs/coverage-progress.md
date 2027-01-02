@@ -143,6 +143,20 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - `Auth.SessionManagement.getCurrentSession()` throws an uncatchable `UnexpectedException` in tests, as in an org. This fails 35 tests in one `wide4` project that expects to catch it.
 - `wide5` adds 100 projects. Its baseline passed 3,461 of 6,562 tests.
 
+## Coverage-11
+
+- `cursor/moxygen-coverage-11-3b68`: fixes from the `wide5` corpus and from comparisons with an org. Local coverage NUnit: 923.
+- `wide5` passed 6,170 of 6,562 tests on the integrated code, up from 3,461, with 6,539 runnable. The default corpus passed 3,044 of 3,072. `blind3`, which guides no fixes, passed 2,103 of 3,118, up from 2,038.
+- Two batches of org comparisons rose from 49 to 64 of 73 and from 22 to 51 of 62.
+- Saved text is trimmed, emails are lowercased, and picklist values take their declared casing. `ORDER BY` ignores case.
+- Line items roll up into `Opportunity.Amount` and `TotalOpportunityQuantity`. Campaign members, contact roles, cases, events, email messages, assets, and `LastActivityDate` derive their fields.
+- Lead conversion copies fields, moves activities and campaign memberships, adds a primary contact role, and rejects invalid statuses.
+- Duplicate price book entries and campaign members, circular account hierarchies, out-of-range numbers, overlong standard names, and updates of deleted or unknown rows are rejected.
+- `third_party/salesforce-schema/describe.tsv` holds labels, lengths, and scales for fields of 31 common standard objects.
+- Workflow field updates, custom `__History` objects, `CustomNotificationType` metadata, `System.Label.get`, and `Messaging.sendEmailMessage` are supported.
+- The transpiler handles more covariant collections, inherited `toString`/`equals` for interfaces, shadowed `AccessLevel`, and overridable `DmlException` methods. Regex follows Java flags and reports `StringException`.
+- Remaining gaps: dangling and mistyped lookup ids are accepted, the `Industry` picklist is abbreviated, and queried currency values and aggregates omit trailing decimals.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 75% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

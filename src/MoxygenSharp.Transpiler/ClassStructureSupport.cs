@@ -12,7 +12,7 @@ namespace MoxygenSharp.Transpiler;
 // Syntax and class-structure rules for real-world Apex: nested SObject constructors, map
 // initializers, equality operands, keyword identifiers, properties, constructors, overrides
 // and interface implementations. Moxygen's own sources keep their legacy behavior.
-internal static class ClassStructureSupport
+internal static partial class ClassStructureSupport
 {
     private const string Rt = "global::Apex.System.";
     private const string EnumPrefix = "mxenum_";
@@ -673,7 +673,7 @@ internal static class ClassStructureSupport
     {
         "iterator", "hasNext", "next", "newInstance", "size", "isEmpty", "clone", "add", "addAll", "remove", "clear", "contains",
         "containsKey", "keySet", "values", "put", "putAll", "sort", "indexOf", "equals", "hashCode", "toString", "valueOf",
-        "getName", "getLabel", "getDescribe", "getType", "getValue", "getMessage", "format", "split", "trim", "substring",
+        "debug", "replaceAll", "replaceFirst", "capitalize", "uncapitalize", "startsWith", "endsWith", "lastIndexOf", "toUpperCase", "toLowerCase", "toLower", "toUpper", "charAt", "repeat", "reverse", "left", "right", "mid", "countMatches", "deleteWhitespace", "normalizeSpace", "escapeHtml4", "unescapeHtml4", "difference", "getName", "getLabel", "getDescribe", "getType", "getValue", "getMessage", "format", "split", "trim", "substring",
         "length", "replace", "execute", "start", "finish", "call", "compareTo", "getSObjectType", "getSObject", "putSObject"
     };
 
@@ -1426,6 +1426,7 @@ internal static class ClassStructureSupport
         QualifyInheritedNested(w);
         UnshadowRuntimeTypes(w);
         FixExceptions(w);
+        InheritObjectMethods(w);
         DeclareMissingAbstracts(w);
         foreach (var f in files) f.Flush();
         w = Rebuild(w, files);
@@ -1560,7 +1561,7 @@ internal static class ClassStructureSupport
             if (chain.Count < 2) continue;
             var root = chain[^1];
             if (root.Bases.Count == 0 || World.Strip(root.Bases[0]) != "Exception") continue;
-            if (chain.Skip(1).Any(c => !HasStandardCtors(c))) continue;
+            if (!HasStandardCtors(root)) continue;
             var ctors = t.Members.Where(c => c.IsCtor && !c.Has("static")).ToList();
             var sb = new StringBuilder();
             void Add(string[] types, string decl, string args)
@@ -1754,6 +1755,7 @@ internal static class ClassStructureSupport
                 foreach (var req in Methods(iface))
                 {
                     if (req.Has("static") || req.Body >= 0 || impls.Any(x => x.Name == req.Name && x.Params.Count == req.Params.Count)) continue;
+                    if (req.Params.Count == 0 && req.Name is "toString" or "hashCode" && !subs.Any(d => Methods(d).Any(x => x.Name == req.Name && x.Params.Count == 0))) continue;
                     if (!done.Add(Sig(w, req))) continue;
                     var hits = subs.SelectMany(Methods).Where(x => x.Name == req.Name && x.Params.Count == req.Params.Count && !x.Has("static") && x.Body >= 0).ToList();
                     if (hits.Count == 0 && subs.Count > 0 || hits.Any(x => Sig(w, x) != Sig(w, req))) continue;

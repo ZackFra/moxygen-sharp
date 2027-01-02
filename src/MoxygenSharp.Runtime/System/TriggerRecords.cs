@@ -98,7 +98,11 @@ public static class TriggerErrors
 
         var target = property != null ? property.GetValue(owner) : field.GetValue(owner);
         if (target == null) throw new NullPointerException(ApexExceptions.NullMessage);
-        if (target is not SObject held) throw new SObjectException("addError is not available on " + target.GetType().Name);
+        if (target is not SObject held)
+        {
+            if (Wide5AObject.UserAddError(target, first, second, third)) return;
+            throw new SObjectException("addError is not available on " + target.GetType().Name);
+        }
         if (second == null || second is bool) held.addError(Text(first));
         else held.addError(first is SObjectField token ? token.getDescribe().getName() : Text(first), Text(second));
     }

@@ -66,8 +66,8 @@ public partial class HttpRequest
     public int timeout { get; set; } = 10000;
     public bool compressed { get; set; }
 
-    public void setMethod(string value) => method = value;
-    public string getMethod() => method;
+    public void setMethod(string value) { method = value; methodSet = true; }
+    public string getMethod() => methodSet || method != "GET" ? method : null;
     public void setEndpoint(string value) => endpointValue = value;
     public string getEndpoint() => endpointValue;
     private Blob binary;

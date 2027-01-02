@@ -35,6 +35,8 @@ public static class Flow
 
         public static Interview createInterview(string name, Map<string, object> inputs) => new(name, inputs);
         public static Interview createInterview(string namespaceName, string name, Map<string, object> inputs) => new(name, inputs);
+        public static Interview createInterview<T>(string name, Map<string, T> inputs) where T : class => new(name, ApexCovariance.Up<Map<string, object>>(inputs));
+        public static Interview createInterview<T>(string namespaceName, string name, Map<string, T> inputs) where T : class => new(name, ApexCovariance.Up<Map<string, object>>(inputs));
 
         public void start()
         {

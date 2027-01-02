@@ -14,7 +14,7 @@ namespace MoxygenSharp.Transpiler;
 public static class NumericConversionRepair
 {
     private const string Rt = "global::Apex.System.";
-    private static readonly HashSet<string> Codes = new() { "CS0029", "CS0266", "CS1503", "CS0019", "CS0034", "CS0121", "CS0172", "CS0173", "CS0023" };
+    private static readonly HashSet<string> Codes = new() { "CS0029", "CS0266", "CS1503", "CS0019", "CS0034", "CS0121", "CS0172", "CS0173", "CS0023", "CS9342", "CS1061", "CS0117" };
     private static readonly Regex Quoted = new(@"'([^']*)'", RegexOptions.Compiled);
     private static readonly HashSet<string> MathCalls = new() { "min", "max", "mod", "round", "roundToLong", "abs", "pow", "atan2", "floor", "ceil", "rint" };
 
@@ -93,21 +93,30 @@ public static class NumericConversionRepair
                 var model = compilation.GetSemanticModel(g.Key);
                 var root = g.Key.GetRoot();
                 var wraps = new Dictionary<TextSpan, string>();
+                var renames = new Dictionary<int, TextChange>();
                 foreach (var d in g)
                 {
+                    if (d.Id is "CS1061" or "CS0117")
+                    {
+                        if (Wide5CCompat.Unrename(root, d.Location.SourceSpan) is { } r) renames[r.Span.Start] = r;
+                        continue;
+                    }
                     try { Fix(d, root, model, wraps); }
                     catch (Exception) { }
                 }
-                if (wraps.Count == 0) continue;
+                if (wraps.Count == 0 && renames.Count == 0) continue;
                 var text = g.Key.GetText();
                 var edits = new List<(int At, int Order, string Text)>();
+                var changesDrop = new List<TextChange>();
                 foreach (var (span, prefix) in wraps)
                 {
+                    if (prefix == Wide5BCompat.DropPlus) { changesDrop.Add(new TextChange(span, "")); continue; }
                     edits.Add((span.Start, 1_000_000_000 - span.Length, prefix));
                     edits.Add((span.End, -1_000_000_000 + span.Length, ")"));
                 }
                 var changes = edits.GroupBy(e => e.At).OrderBy(e => e.Key)
-                    .Select(e => new TextChange(new TextSpan(e.Key, 0), string.Concat(e.OrderBy(x => x.Order).Select(x => x.Text))));
+                    .Select(e => new TextChange(new TextSpan(e.Key, 0), string.Concat(e.OrderBy(x => x.Order).Select(x => x.Text))))
+                    .Concat(renames.Values).Concat(changesDrop).OrderBy(c => c.Span.Start).ThenBy(c => c.Span.Length);
                 var tree = g.Key.WithChangedText(text.WithChanges(changes));
                 next = next.ReplaceSyntaxTree(g.Key, tree);
                 replaced.Add((g.Key, tree));
@@ -183,17 +192,25 @@ public static class NumericConversionRepair
                 var from = Parse(q[0]);
                 var to = Parse(q[1]);
                 var prefix = Conversion(from, to);
-                if (prefix == null) return;
                 var expr = Expression(node);
                 if (expr == null) return;
                 if (d.Id == "CS1503" && expr.AncestorsAndSelf().OfType<ArgumentSyntax>().FirstOrDefault() is { } arg && arg.Span.Contains(node.Span))
                     expr = arg.Expression;
                 if (expr is AssignmentExpressionSyntax a && a.IsKind(SyntaxKind.SimpleAssignmentExpression)) expr = a.Right;
+                prefix ??= Wide5CCompat.Conversion(q[0], q[1], expr) ?? Wide5BCompat.Widen(q[0], q[1]);
+                if (prefix == null) return;
                 wraps.TryAdd(expr.Span, prefix);
                 return;
             }
             case "CS0023":
             {
+                // Apex accepts a unary plus on a String.
+                if (node.FirstAncestorOrSelf<PrefixUnaryExpressionSyntax>() is { } plus && plus.IsKind(SyntaxKind.UnaryPlusExpression)
+                    && model.GetTypeInfo(plus.Operand).Type?.SpecialType == SpecialType.System_String)
+                {
+                    wraps.TryAdd(plus.OperatorToken.Span, Wide5BCompat.DropPlus);
+                    return;
+                }
                 if (node.FirstAncestorOrSelf<PrefixUnaryExpressionSyntax>() is { } u && u.IsKind(SyntaxKind.LogicalNotExpression) && TypeOf(model, u.Operand).Kind == Kind.Bool)
                     wraps.TryAdd(u.Operand.Span, Rt + "ApexBoxing.Truth(");
                 return;
@@ -222,9 +239,9 @@ public static class NumericConversionRepair
                 else wraps.TryAdd(bin.Left.Span, (l.Kind >= r.Kind ? l : r).Wrapper);
                 return;
             }
-            case "CS0172" or "CS0173":
+            case "CS0172" or "CS0173" or "CS9342":
             {
-                var c = node.FirstAncestorOrSelf<ConditionalExpressionSyntax>();
+                var c = d.Id == "CS9342" ? Wide5CCompat.AmbiguousConditional(node) : node.FirstAncestorOrSelf<ConditionalExpressionSyntax>();
                 if (c == null) return;
                 var l = TypeOf(model, c.WhenTrue);
                 var r = TypeOf(model, c.WhenFalse);
@@ -237,10 +254,17 @@ public static class NumericConversionRepair
                 if (!l.Number || !r.Number) return;
                 var target = TypeOf(model, c);
                 var outer = Of(model.GetTypeInfo(c).ConvertedType);
+                if (d.Id == "CS9342" && c.Parent is AssignmentExpressionSyntax assign) outer = TypeOf(model, assign.Left);
                 if (outer.Number && outer.Kind >= (l.Kind > r.Kind ? l.Kind : r.Kind) || outer.Kind is Kind.Double or Kind.Decimal) target = outer;
                 else target = l.Kind > r.Kind ? l : r;
                 wraps.TryAdd(c.WhenTrue.Span, target.Wrapper);
                 wraps.TryAdd(c.WhenFalse.Span, target.Wrapper);
+                return;
+            }
+            case "CS0121" when q.Length > 0 && q[0].Contains("ApexBoxing.To"):
+            {
+                var call = node.FirstAncestorOrSelf<InvocationExpressionSyntax>();
+                if (call?.ArgumentList.Arguments.Count == 1) wraps.TryAdd(call.ArgumentList.Arguments[0].Expression.Span, "((object)");
                 return;
             }
             case "CS0121" when q.Length > 0 && q[0].Contains("Math."):

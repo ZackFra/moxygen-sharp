@@ -163,7 +163,7 @@ public static class ClassStubs
             }
         }
 
-        throw new TypeException($"Invalid conversion from runtime type {ApexName(source)} to {ApexName(type)}");
+        throw new TypeException($"Invalid conversion from runtime type {ApexName(source)} to {(type.IsGenericType ? ApexCovariance.Name(type) : ApexName(type))}");
     }
 
     private static bool IsNumber(ClrType type) =>

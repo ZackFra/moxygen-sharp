@@ -1381,9 +1381,9 @@ public static partial class ApexMath
     public static double mod(double a, double b) => Math.mod(a, b);
     public static int mod(int a, int b) => Math.mod(a, b);
     public static double floor(double value) => Math.floor(value);
-    public static double floor(decimal value) => Math.floor(value);
+    public static decimal floor(decimal value) => Math.floor(value);
     public static double ceil(double value) => Math.ceil(value);
-    public static double ceil(decimal value) => Math.ceil(value);
+    public static decimal ceil(decimal value) => Math.ceil(value);
     public static int round(double value) => (int)Math.round(value);
     public static int round(decimal value) => Math.round(value);
     public static double random() => Math.random();
@@ -1622,11 +1622,11 @@ public static partial class ApexMath
     public static double floor(ApexInteger a) => Math.floor((double)ApexInteger.V(a));
     public static double floor(ApexLong a) => Math.floor((double)ApexLong.V(a));
     public static double floor(ApexDouble a) => Math.floor((double)ApexDouble.V(a));
-    public static double floor(ApexDecimal a) => Math.floor((decimal)ApexDecimal.V(a));
+    public static decimal floor(ApexDecimal a) => Math.floor((decimal)ApexDecimal.V(a));
     public static double ceil(ApexInteger a) => Math.ceil((double)ApexInteger.V(a));
     public static double ceil(ApexLong a) => Math.ceil((double)ApexLong.V(a));
     public static double ceil(ApexDouble a) => Math.ceil((double)ApexDouble.V(a));
-    public static double ceil(ApexDecimal a) => Math.ceil((decimal)ApexDecimal.V(a));
+    public static decimal ceil(ApexDecimal a) => Math.ceil((decimal)ApexDecimal.V(a));
     public static int round(ApexInteger a) => (int)Math.round((double)ApexInteger.V(a));
     public static int round(ApexLong a) => (int)Math.round((double)ApexLong.V(a));
     public static int round(ApexDouble a) => (int)Math.round((double)ApexDouble.V(a));

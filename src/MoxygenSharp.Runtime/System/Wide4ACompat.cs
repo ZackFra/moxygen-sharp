@@ -162,7 +162,7 @@ namespace Apex.System
                 if (!ok) continue;
                 var name = "mxinlist" + edits.Count;
                 binds[name] = values.All(v => v is ID) ? new List<ID>(values.Cast<ID>()) : new List<string>(values.Select(v => v?.ToString()));
-                edits.Add((m.Index, m.Length, m.Groups["op"].Value + " :" + name));
+                edits.Add((m.Index, m.Length, m.Groups["op"].Value + " :" + name + " "));
             }
             return SoqlCompat.Apply(soql, edits);
         }

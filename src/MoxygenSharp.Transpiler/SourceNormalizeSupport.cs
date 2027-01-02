@@ -92,7 +92,7 @@ internal static class SourceNormalizeSupport
     private static readonly Regex DoublePlus = new(@"(?<=(?<![+])\+)\s+\+(?![+=])", I);
     private static readonly Regex SettingCall = new(@"(?<=__(?:c|mdt)\s*\.\s*)(getAll|getInstance|getValues|getOrgDefaults)(?=\s*\()", I);
     private static readonly Regex BareToString = new(@"(?<![\w.@])toString(?=\s*\(\s*\))", I);
-    private static readonly Regex StatusType = new(@"(?<![\w.@])(?:System\s*\.\s*)?StatusCode(?=\s*,\s*[\w.<>]+\s*>|\s*(?:>(?!=)|\[\s*\]|[A-Za-z_]\w*\s*(?:=(?!=)|[;,):{])))", I);
+    private static readonly Regex StatusType = new(@"(?<![\w.@])(?:System\s*\.\s*)?StatusCode(?!\w)(?=\s*,\s*[\w.<>]+\s*>|\s*(?:>(?!=)|\[\s*\]|[A-Za-z_]\w*\s*(?:=(?!=)|[;,):{(])))", I);
     private static readonly Regex SoqlName = new(@"(?<![\w.@])Soql\b", I);
     private static readonly Regex JsonCast = new(@"\(\s*(?:System\s*\.\s*)?JSON\s*\)\s*([A-Za-z_][\w.]*)(?=\s*[;,)])", I);
     private static readonly Regex StaticCast = new(@"\(\s*(?:System\s*\.\s*)?(?:JSON|Math|Limits|Crypto|UserInfo|Database)\s*\)\s*(?=[A-Za-z_][\w.]*\s*[;,)])", I);
@@ -108,7 +108,7 @@ internal static class SourceNormalizeSupport
     {
         if (ns == "Moxygen" || string.IsNullOrEmpty(apex)) return apex;
         if (prefix != null) apex = StripNamespace(apex);
-        apex = SourceCasingSupport.Apply(ComponentSupport.Rewrite(apex));
+        apex = SourceCasingSupport.Apply(ComponentSupport.Rewrite(Wide5CCompat.Source(apex)));
 
         var masked = SourceScanner.Mask(apex, false);
         var queries = new List<(int S, int E)>();

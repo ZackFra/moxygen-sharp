@@ -1,7 +1,7 @@
 namespace Apex.System;
 
 // Defaults and derived fields Salesforce fills in when standard records are saved.
-internal static class StandardRecordDefaults
+internal static partial class StandardRecordDefaults
 {
     private static readonly Dictionary<string, string> Stages = new();
 
@@ -13,7 +13,7 @@ internal static class StandardRecordDefaults
         ["Id. Decision Makers"] = 60, ["Perception Analysis"] = 70, ["Proposal/Price Quote"] = 75, ["Negotiation/Review"] = 90,
     };
 
-    internal static bool Handles(SObject r) => r?.ApiName is "Opportunity" or "Lead" or "Case" or "Task" or "Event" or "Campaign" or "Product2" or "Pricebook2" or "Contract";
+    internal static bool Handles(SObject r) => r?.ApiName is "Opportunity" or "Lead" or "Case" or "Task" or "Event" or "Campaign" or "Product2" or "Pricebook2" or "Contract" or "CampaignMember" or "Asset" or "Note" or "Attachment";
 
     private static void Put(SObject r, string f, object v)
     {
@@ -59,7 +59,7 @@ internal static class StandardRecordDefaults
             case "Case":
                 Pick(r, "Status", "New");
                 Pick(r, "Priority", "Medium");
-                Flags(r, "IsEscalated");
+                Flags(r, "IsEscalated", "IsStopped");
                 break;
             case "Task":
                 Pick(r, "Status", "Not Started");
@@ -70,7 +70,7 @@ internal static class StandardRecordDefaults
             case "Event":
                 Fill(r, "EventSubtype", "Event");
                 Fill(r, "ShowAs", "Busy");
-                Flags(r, "IsAllDayEvent", "IsPrivate", "IsReminderSet", "IsRecurrence", "IsArchived");
+                Flags(r, "IsGroupEvent", "IsChild", "IsAllDayEvent", "IsPrivate", "IsReminderSet", "IsRecurrence", "IsArchived");
                 break;
             case "Opportunity":
                 Flags(r, "IsPrivate", "HasOpportunityLineItem", "HasOpenActivity", "HasOverdueTask");
@@ -78,6 +78,7 @@ internal static class StandardRecordDefaults
             case "Campaign":
                 Pick(r, "Status", "Planned");
                 Flags(r, "IsActive");
+                Fill(r, "NumberOfContacts", 0); Fill(r, "NumberOfLeads", 0); Fill(r, "NumberOfResponses", 0);
                 break;
             case "Product2":
                 Flags(r, "IsActive", "IsArchived");
@@ -85,6 +86,8 @@ internal static class StandardRecordDefaults
             case "Pricebook2":
                 Flags(r, "IsActive", "IsStandard");
                 break;
+            case "Asset": Flags(r, "IsCompetitorProduct", "IsInternal"); break;
+            case "Note": case "Attachment": Flags(r, "IsPrivate"); break;
             case "Contract":
                 Pick(r, "Status", "Draft");
                 break;
@@ -93,9 +96,10 @@ internal static class StandardRecordDefaults
 
     internal static void AfterSave(SObject record, SObject stored, bool updating)
     {
+        SideEffects(record, stored, updating);
         if (stored.ApiName == "OpportunityLineItem")
         {
-            if (CorpusApiRuntime.Stored(DataCompatRuntime.AsId(stored.GetStoredField("OpportunityId"))) is { } parent) Put(parent, "HasOpportunityLineItem", true);
+            Line(stored);
             return;
         }
         if (!Handles(stored)) return;
@@ -120,12 +124,20 @@ internal static class StandardRecordDefaults
                 else Put(r, "CompletedDateTime", null);
                 break;
             case "Case":
+                var contact = Ref(r, "ContactId");
+                foreach (var (a, b) in new[] { ("Email", "ContactEmail"), ("Phone", "ContactPhone"), ("MobilePhone", "ContactMobile"), ("Fax", "ContactFax") })
+                    Put(r, b, contact?.GetStoredField(a));
                 if (Declared("Case", "Status", Str(r, "Status"), "closed") is { } shut)
                 {
                     Put(r, "IsClosed", shut);
                     if (shut) Fill(r, "ClosedDate", Datetime.now());
                 }
                 if (GeneratedFieldAccess.Flag(r.GetStoredField("IsClosed")) == false) Put(r, "ClosedDate", null);
+                break;
+            case "Event": EventTimes(r); break;
+            case "CampaignMember": Member(r); break;
+            case "Asset":
+                if (r.Id != null) Put(r, "RootAssetId", Ref(r, "ParentId") is { } up ? up.GetStoredField("RootAssetId") ?? up.Id : r.Id);
                 break;
             case "Contract":
                 if (Str(r, "Status") is { Length: > 0 } status)

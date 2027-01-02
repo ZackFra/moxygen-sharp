@@ -241,7 +241,10 @@ public partial class SObject
         CheckWritable();
         if (ProjectNamespace.Prefix != null) fieldName = ProjectNamespace.Local(fieldName);
         value = ApexBoxing.Unbox(value);
-        fields.TryGetValue(fieldName, out var previous);
+        var existed = fields.TryGetValue(fieldName, out var previous);
+        // No API name contains whitespace.
+        if (!existed && fieldName != null && fieldName.Contains(' ') && KnownFor() is { } known && !known.Fields.Contains(fieldName) && CalledByUser())
+            throw new SObjectException($"Invalid field {fieldName} for {ApiName}");
         if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName))
         {
             value = ID.valueOf(s);

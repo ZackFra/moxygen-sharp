@@ -103,7 +103,7 @@ public with sharing class ObjectComparator implements Comparator<Object> {
         if (obj1 instanceof Id) {
             return ((String) obj1).compareTo((String) obj2);
         } else if (obj1 instanceof String) {
-            return ((String) obj1).compareTo((String) obj2);
+            return ((String) obj1).toLowerCase().compareTo(((String) obj2).toLowerCase());
         } else if (obj1 instanceof Integer) {
             return (Integer) obj1 - (Integer) obj2;
         } else if (obj1 instanceof Decimal) {

@@ -374,10 +374,13 @@ public static class SoqlCompat
             if (!quoted && char.IsWhiteSpace(c))
             {
                 while (i + 1 < soql.Length && char.IsWhiteSpace(masked[i + 1])) i++;
+                // The engine rejects whitespace between a FROM object and a closing parenthesis.
+                if (i + 1 < soql.Length && masked[i + 1] == ')' && Wide5CCompat.EndsFrom(sb.ToString())) continue;
                 if (sb.Length > 0 && i + 1 < soql.Length) sb.Append(' ');
                 continue;
             }
             sb.Append(soql[i]);
+            if (!quoted && c == ')' && i + 1 < soql.Length && char.IsLetter(masked[i + 1])) sb.Append(' ');
             if (c != '\'') continue;
             quoted = !quoted;
             if (!quoted && i + 1 < soql.Length && char.IsLetter(masked[i + 1])) sb.Append(' ');

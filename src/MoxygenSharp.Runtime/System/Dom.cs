@@ -335,7 +335,10 @@ public static class Dom
             var parsed = new X.XmlDocument { XmlResolver = null, PreserveWhitespace = true };
             try
             {
-                using var reader = X.XmlReader.Create(new StringReader(xml.TrimStart('\uFEFF', ' ', '\t', '\r', '\n')), ApexXml.Settings());
+                var text = xml.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+                // Salesforce's parser tolerates a lone '<' at the end of the input.
+                if (text.EndsWith('<') && text.Length > 1 && text[..^1].TrimEnd().EndsWith('>')) text = text[..^1];
+                using var reader = X.XmlReader.Create(new StringReader(text), ApexXml.Settings());
                 parsed.Load(reader);
             }
             catch (X.XmlException e)

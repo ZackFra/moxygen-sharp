@@ -102,6 +102,6 @@ public static class MetadataSupport
 
         builder.AppendLine("    }");
         builder.AppendLine("}");
-        return builder.ToString();
+        return builder.Append(Wide5ACompat.LabelRegistration(labels.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))).ToString();
     }
 }

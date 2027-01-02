@@ -235,7 +235,7 @@ public static partial class ApexEnums
 {
     public static T ValueOf<T>(string name) where T : struct, Enum
     {
-        if (name == null) throw new NullPointerException("Argument cannot be null.");
+        if (name == null) throw new NoSuchElementException("No enum value found called null");
         foreach (var value in Enum.GetValues<T>())
         {
             if (string.Equals(value.ToString(), name, StringComparison.OrdinalIgnoreCase)) return value;

@@ -147,7 +147,7 @@ public partial class DescribeFieldResult
         {
             if (!metadataLoaded)
             {
-                metadata = @field.Metadata ?? (isNameField() ? ObjectMetadata.For(objectType?.ToString())?.NameField : null);
+                metadata = @field.Metadata ?? (IsPlainName ? ObjectMetadata.For(objectType?.ToString())?.NameField : null);
                 metadataLoaded = true;
             }
 
@@ -159,7 +159,8 @@ public partial class DescribeFieldResult
     private bool IsLongText => Metadata != null && (Metadata.Is("LongTextArea") || Metadata.Is("Html"));
     private bool IsId => string.Equals(@field.Name, "Id", StringComparison.OrdinalIgnoreCase);
 
-    public string getLabel() => Metadata?.Label ?? (@field.Name == "Name" && objectType?.ToString() is "Contact" or "Lead" or "User" ? "Full Name" : @field.Name);
+    public string getLabel() => Metadata?.Label ?? (@field.Name == "Name" && objectType?.ToString() is "Contact" or "Lead" or "User" ? "Full Name" : Metadata != null ? @field.Name : StandardFieldDescribe.Label(objectType?.ToString(), @field.Name));
+    private StandardFieldDescribe.Entry Standard => Metadata == null ? StandardFieldDescribe.Find(objectType?.ToString(), @field.Name) : null;
     public string getLocalName() => @field.Name;
     public SObjectField getSObjectField() => objectType?.getDescribe().fields.getMap().get(@field.Name) ?? new SObjectField(this);
 
@@ -181,7 +182,7 @@ public partial class DescribeFieldResult
     private bool IsSystemManaged => StandardDescribe.ReadOnly(objectType?.ToString(), @field.Name) || @field.Type == DisplayType.ADDRESS || @field.Name is "CreatedDate" or "CreatedById" or "LastModifiedDate" or "LastModifiedById" or "SystemModstamp" or "IsDeleted" or "LastActivityDate" or "LastViewedDate" or "LastReferencedDate";
     public bool isCreateable() => SchemaCreateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Create);
     public bool isUpdateable() => SchemaUpdateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Edit);
-    public bool isFilterable() => !IsLongText;
+    public bool isFilterable() => !IsLongText && !(field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event");
     public bool isSortable() => !IsLongText && !(Metadata != null && field.Type == DisplayType.MULTIPICKLIST);
     public bool isAggregatable() => !IsLongText && field.Type is not (DisplayType.BASE64 or DisplayType.ENCRYPTEDSTRING);
 
@@ -201,6 +202,7 @@ public partial class DescribeFieldResult
             if (IsLongText) return 32768;
         }
 
+        if (Standard is { Length: > 0 } known && field.Type.ToString().Equals(known.Type, StringComparison.OrdinalIgnoreCase)) return known.Length;
         if (field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event") return 32000;
         if (StandardDescribe.Length(objectType?.ToString(), field.Name) is > 0 and var standardLength) return standardLength;
 
@@ -232,7 +234,7 @@ public partial class DescribeFieldResult
 
     public int getDigits() => field.Type switch
     {
-        DisplayType.INTEGER => 8,
+        DisplayType.INTEGER => Standard is { Digits: > 0 } known ? known.Digits : 8,
         DisplayType.LONG => 18,
         _ => 0
     };
@@ -258,7 +260,7 @@ public partial class DescribeFieldResult
     public bool isUnique() => IsId || Metadata?.Unique == true;
     public bool isCaseSensitive() => IsId || Metadata?.CaseSensitive == true;
     public bool isExternalID() => Metadata?.ExternalId == true;
-    public bool isIdLookup() => IsId || isExternalID() || isAutoNumber() || (isNameField() && Metadata != null) || IsStandardIdLookup();
+    public bool isIdLookup() => IsId || isExternalID() || isAutoNumber() || (IsPlainName && Metadata != null) || IsStandardIdLookup();
     public bool isRestrictedPicklist() => Metadata?.Restricted == true || AddressKind > 0;
     public string getInlineHelpText() => Metadata?.InlineHelpText;
 

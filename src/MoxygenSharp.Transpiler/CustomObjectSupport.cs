@@ -269,6 +269,7 @@ public static partial class CustomObjectSupport
             builder.AppendLine("    public " + custom.Name + "() : base(\"" + custom.Name + "\") { }");
             builder.AppendLine("    public static SObjectType SObjectType => SchemaCatalog.GetType(\"" + custom.Name + "\");");
             builder.Append(ShareMembers(custom, objects));
+            builder.Append(HistoryMembers(custom, objects));
             builder.Append(ChangeEventMembers(custom));
             if (metadata)
             {
@@ -329,7 +330,7 @@ public static partial class CustomObjectSupport
             {
                 foreach (var field in child.Fields)
                 {
-                    if (string.IsNullOrWhiteSpace(field.ReferenceTo) || string.IsNullOrWhiteSpace(field.RelationshipName) || IsShare(child.Name))
+                    if (string.IsNullOrWhiteSpace(field.ReferenceTo) || string.IsNullOrWhiteSpace(field.RelationshipName) || IsShare(child.Name) || IsHistory(child.Name))
                     {
                         continue;
                     }

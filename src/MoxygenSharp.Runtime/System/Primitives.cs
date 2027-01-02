@@ -43,8 +43,9 @@ public static class Long
 
 public static class Double
 {
-    public static double valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToDouble(ApexBoxing.Unbox(value)), "double", value);
-    public static double valueOf(string value) => DecimalMath.ParseNumber(() => double.Parse(value), "double", value);
+    public static double valueOf(object value) => value is string text && Infinity(text) is { } inf ? inf : DecimalMath.ParseNumber(() => Convert.ToDouble(ApexBoxing.Unbox(value)), "double", value);
+    public static double valueOf(string value) => Infinity(value) ?? DecimalMath.ParseNumber(() => double.Parse(value), "double", value);
+    private static double? Infinity(string value) => value switch { "Infinity" or "+Infinity" => double.PositiveInfinity, "-Infinity" => double.NegativeInfinity, _ => null };
 }
 
 public static class Decimal
@@ -103,9 +104,9 @@ public static partial class Math
     public static double mod(double a, double b) => a % b;
     public static int mod(int a, int b) => a % b;
     public static double floor(double value) => global::System.Math.Floor(value);
-    public static double floor(decimal value) => global::System.Math.Floor((double)value);
+    public static decimal floor(decimal value) => global::System.Math.Floor(value);
     public static double ceil(double value) => global::System.Math.Ceiling(value);
-    public static double ceil(decimal value) => global::System.Math.Ceiling((double)value);
+    public static decimal ceil(decimal value) => global::System.Math.Ceiling(value);
     public static double round(double value) => DecimalMath.Round(value);
     public static int round(decimal value) => (int)DecimalMath.Round(value);
     public static double random() => global::System.Random.Shared.NextDouble();

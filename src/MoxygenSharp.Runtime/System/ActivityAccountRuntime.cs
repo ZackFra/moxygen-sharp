@@ -47,6 +47,7 @@ internal static class ActivityAccountRuntime
             }
 
             Persist(record);
+            StandardRecordDefaults.TouchActivity(CorpusApiRuntime.Stored(record.Id ?? (results != null && index < results.size() ? results.get(index)?.getId() : null)));
         }
     }
 

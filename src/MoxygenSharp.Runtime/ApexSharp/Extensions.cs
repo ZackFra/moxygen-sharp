@@ -118,8 +118,8 @@ public static partial class StringExtensions
         parts.add(value.Substring(start));
         return parts;
     }
-    public static string left(this string value, int length) => value == null ? null : value.Substring(0, global::System.Math.Min(length, value.Length));
-    public static string right(this string value, int length) => value == null ? null : value.Substring(global::System.Math.Max(0, value.Length - length));
+    public static string left(this string value, int length) => value == null ? null : value.Substring(0, global::System.Math.Clamp(length, 0, value.Length));
+    public static string right(this string value, int length) => value == null ? null : value.Substring(value.Length - global::System.Math.Clamp(length, 0, value.Length));
     public static string substringAfter(this string value, string token)
     {
         var idx = value.IndexOf(token);

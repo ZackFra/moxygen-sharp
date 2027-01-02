@@ -255,5 +255,5 @@ public static class ApexIterable
     public static Iterable<object> Of(object value) => value == null ? null : value as Iterable<object> ?? (IsCollection(value) ? new View(value) : Is(value) ? new UserView(value) : (Iterable<object>)value);
 
     // Concatenating null with a string yields the text "null".
-    public static string Concat(object value) => value == null ? "null" : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : value.ToString();
+    public static string Concat(object value) => ApexInstanceOf.Text(value);
 }

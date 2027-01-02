@@ -18,7 +18,7 @@ public static partial class FormulaEval
         private bool template, nullAsZero;
 
         public FormulaBuilder withType(SObjectType contextType) { objectName = contextType?.getDescribe().getName(); this.contextType = null; return this; }
-        public FormulaBuilder withReturnType(FormulaReturnType type) { returnType = type; return this; }
+        public FormulaBuilder withReturnType(FormulaReturnType? type) { returnType = type; return this; }
         public FormulaBuilder withFormula(string formulaText) { formula = formulaText; return this; }
         public FormulaBuilder parseAsTemplate(bool isTemplate) { template = isTemplate; return this; }
         public FormulaBuilder treatNumericNullAsZero(bool treatNullNumberAsZero) { nullAsZero = treatNullNumberAsZero; return this; }
@@ -105,7 +105,7 @@ public static partial class FormulaRuntime
         var formula = NormalizeFormula(text, objectName);
         var inputTypes = BuildInputTypes(objectName, formula);
         if (!SformulaHost.TryCompile(formula, inputTypes, nullAsZero, ReturnType(type), null, out var fields))
-            throw new FormulaValidationException("Invalid formula: " + text);
+            throw InvalidFormula(text, formula, inputTypes, nullAsZero, type);
         return new FormulaDefinition
         {
             ObjectName = objectName,

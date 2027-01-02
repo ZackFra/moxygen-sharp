@@ -44,6 +44,7 @@ internal static class DmlErrors
         if (!allOrNone || records == null || CorpusApiRuntime.IsDeletedHandler == null) return;
         for (var i = 0; i < records.Count; i++)
             if (records[i] != null && records[i].Id == null) throw Fail("Update", i, null, StatusCode.MISSING_ARGUMENT, "Id not specified in an update call");
+            else if (records[i]?.Id is { } id && CorpusApiRuntime.IsDeletedHandler(id)) throw Fail("Update", i, id, StatusCode.ENTITY_IS_DELETED, "entity is deleted");
     }
 
     public static T Run<T>(string op, List<SObject> records, Func<T> run)
@@ -155,6 +156,7 @@ public static partial class RecipesCompat
     internal static void Prepare(string soql)
     {
         SeedQueues(soql);
+        SeedNotificationTypes(soql);
         if (Apps.Count == 0 || soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;
         foreach (var (name, label) in Apps.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
@@ -215,6 +217,8 @@ public static partial class RecipesCompat
                 v.put("VersionNumber", number.ToString());
                 var doc = CorpusApiRuntime.Stored(docId);
                 doc?.put("LatestPublishedVersionId", id);
+                if (v.GetStoredField("Title") is { } title) doc?.put("Title", title);
+                if (ext != null) doc?.put("FileExtension", ext);
                 doc?.put("FileType", type);
                 doc?.put("ContentModifiedDate", modified);
                 if (size != null) doc?.put("ContentSize", size);

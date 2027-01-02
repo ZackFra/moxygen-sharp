@@ -66,7 +66,13 @@ public static class ApexText
     internal static string CastMessage(string message, global::System.Exception error = null)
     {
         var m = CastError.Match(message ?? "");
-        if (!m.Success || m.Groups[1].Value.Contains('`') || m.Groups[2].Value.Contains('`')) return message;
+        if (!m.Success) return message;
+        if (m.Groups[1].Value.Contains('`') || m.Groups[2].Value.Contains('`'))
+        {
+            static bool Collection(string n) => !n.Contains('`') || global::System.Text.RegularExpressions.Regex.IsMatch(n, @"^Apex\.System\.(List|Set|Map)`");
+            if (!Collection(m.Groups[1].Value) || !Collection(m.Groups[2].Value)) return message;
+            return $"Invalid conversion from runtime type {Wide5AObject.ClrName(m.Groups[1].Value, n => CastName(n, null))} to {Wide5AObject.ClrName(m.Groups[2].Value, n => CastName(n, null))}";
+        }
         var frame = error == null ? null : new global::System.Diagnostics.StackTrace(error, false).GetFrames()
             .Select(f => f.GetMethod()?.DeclaringType)
             .FirstOrDefault(t => t != null && t.Namespace != "Moxygen" && !t.Assembly.IsDynamic && t.Assembly != typeof(ApexText).Assembly && References(t.Assembly));

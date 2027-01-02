@@ -12,6 +12,14 @@ public partial class Exception : global::System.Exception
     public override string Message => _apexMessage ?? base.Message;
     public virtual string getMessage() => _apexMessage == null && InnerException == null && base.Message.StartsWith("Exception of type '", StringComparison.Ordinal) ? "Script-thrown exception" : Message;
     public void setMessage(string message) { _apexMessage = message; }
+    public virtual List<SObjectField> getDmlFields(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
+    public virtual int getNumDml() => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
+    public virtual string getDmlMessage(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
+    public virtual string getDmlType(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
+    public virtual string getDmlStatusCode(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
+    public virtual List<string> getDmlFieldNames(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
+    public virtual int getDmlIndex(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
+    public virtual string getDmlId(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
 }
 
 public partial class DmlException : Exception
@@ -35,13 +43,13 @@ public partial class DmlException : Exception
         return dmlErrors.Count > 0 ? dmlErrors[i] : (0, null, new Database.Error { message = getMessage() });
     }
 
-    public int getNumDml() => dmlErrors.Count > 0 ? dmlErrors.Count : 1;
-    public string getDmlMessage(int i) => DmlError(i).Error.message;
-    public string getDmlType(int i) => DmlError(i).Error.statusCode;
-    public string getDmlStatusCode(int i) => DmlError(i).Error.statusCode;
-    public List<string> getDmlFieldNames(int i) => DmlError(i).Error.getFields();
-    public int getDmlIndex(int i) => DmlError(i).Index;
-    public string getDmlId(int i) => DmlError(i).Id;
+    public override int getNumDml() => dmlErrors.Count > 0 ? dmlErrors.Count : 1;
+    public override string getDmlMessage(int i) => DmlError(i).Error.message;
+    public override string getDmlType(int i) => DmlError(i).Error.statusCode;
+    public override string getDmlStatusCode(int i) => DmlError(i).Error.statusCode;
+    public override List<string> getDmlFieldNames(int i) => DmlError(i).Error.getFields();
+    public override int getDmlIndex(int i) => DmlError(i).Index;
+    public override string getDmlId(int i) => DmlError(i).Id;
 }
 
 // Status codes are plain strings in this runtime.

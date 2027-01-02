@@ -155,6 +155,7 @@ public partial class Messaging
 
     public static List<SendEmailResult> sendEmail(SingleEmailMessage[] messages, bool allOrNothing)
     {
+        if (messages == null) throw new IllegalArgumentException("null is not a valid list.");
         var list = new List<SingleEmailMessage>();
         if (messages != null)
         {
@@ -169,6 +170,7 @@ public partial class Messaging
 
     public static List<SendEmailResult> sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
     {
+        if (messages == null) throw new IllegalArgumentException("null is not a valid list.");
         Limits.recordEmailInvocation();
         EnsureSingleEmailDay();
         var results = new List<SendEmailResult>();

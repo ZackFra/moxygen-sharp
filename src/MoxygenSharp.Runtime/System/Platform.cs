@@ -173,6 +173,7 @@ public static class EncodingUtil
         var text = string.Concat((input ?? string.Empty).Where(c => !char.IsWhiteSpace(c)));
         // Apex ignores padding wherever it appears, accepts unpadded input and drops a dangling final character.
         text = text.Replace("=", "");
+        if (text.Length % 4 == 1 && text[^1] is var last && !(char.IsAsciiLetterOrDigit(last) || last is '+' or '/')) throw new StringException("Unrecognized base64 character: " + last);
         if (text.Length % 4 != 0)
             text = text.Length % 4 == 1 ? text.Substring(0, text.Length - 1) : text.PadRight(text.Length + 4 - text.Length % 4, '=');
         return new(Convert.FromBase64String(text));

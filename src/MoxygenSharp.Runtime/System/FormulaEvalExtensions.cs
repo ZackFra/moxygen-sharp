@@ -103,7 +103,7 @@ public static partial class FormulaRuntime
         {
             var rewritten = Token.Replace(expression, m => m.Groups["path"].Success ? Bind(Regex.Replace(m.Value, @"\s+", "")) : m.Value);
             if (!SformulaHost.TryCompile(rewritten, types, zero, ReturnType(display), null, out _))
-                throw new FormulaValidationException("Invalid formula: " + expression);
+                throw InvalidFormula(expression, rewritten, types, zero, display);
             return rewritten;
         }
 

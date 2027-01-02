@@ -319,6 +319,13 @@ public static class StubFactory
 
 public class StubDispatchProxy : DispatchProxy
 {
+    // An interface that declares toString routes implicit conversions to the provider too.
+    public override string ToString()
+    {
+        var declared = Provider == null ? null : StubType?.GetInterfaces().Prepend(StubType).Select(i => i.GetMethod("toString", global::System.Type.EmptyTypes)).FirstOrDefault(x => x?.ReturnType == typeof(string));
+        return declared == null ? base.ToString() : (string)Invoke(declared, global::System.Array.Empty<object>());
+    }
+
     public StubProvider Provider { get; set; }
     public global::System.Type StubType { get; set; }
 

@@ -176,6 +176,7 @@ public static partial class ApexCovariance
         if (value is IApexView view && IsCollection(typeof(T)))
         {
             var root = RootOf(view);
+            CheckIds(root, typeof(T));
             var strict = view.Group?.Strict ?? (root.CollectionType == typeof(T) || CanUpcast(root.CollectionType, typeof(T)));
             if (view.Group == null && !strict) return (T)Copy(view, typeof(T));
             return (T)Link(view, typeof(T), strict);
@@ -225,7 +226,7 @@ public static partial class ApexCovariance
         if (value is not IApexView view)
         {
             if (value is T exact) return exact;
-            if (value is IEnumerable items && value is not string && value is not IDictionary && Definition(target) == typeof(List<>))
+            if (value is IEnumerable items && value is not string && value is not IDictionary && value is not IApexCollection && Definition(target) == typeof(List<>))
             {
                 var list = (IList)Activator.CreateInstance(target);
                 var element = target.GetGenericArguments()[0];
@@ -238,6 +239,7 @@ public static partial class ApexCovariance
 
         var root = RootOf(view);
         if (root.CollectionType == target) return (T)root;
+        CheckIds(root, target);
         var existing = view.Group?.Find(target);
         if (existing != null) return (T)existing;
         if (target == typeof(List<AggregateResult>) && root is IList records && root.CollectionType == typeof(List<SObject>) &&

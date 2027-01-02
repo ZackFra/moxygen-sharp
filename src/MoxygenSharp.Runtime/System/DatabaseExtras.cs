@@ -49,6 +49,7 @@ public partial class Database
     public static void releaseSavepoint(Savepoint savepoint)
     {
         if (savepoint == null) throw new NullPointerException("Argument cannot be null.");
+        Limits.recordDml(0);
         savepoint.State = null;
     }
 
@@ -94,9 +95,9 @@ public partial class Database
 
     public partial class LeadConvert
     {
-        private ID accountId, contactId, ownerId, opportunityId, relatedPersonAccountId;
-        private string opportunityName;
-        private bool overwriteLeadSource, sendNotificationEmail, bypassAccountDedupe, bypassContactDedupe;
+        public ID accountId, contactId, ownerId, opportunityId, relatedPersonAccountId;
+        public string opportunityName;
+        public bool overwriteLeadSource, sendNotificationEmail, bypassAccountDedupe, bypassContactDedupe;
 
         public ID getAccountId() => accountId;
         public ID getContactId() => contactId;

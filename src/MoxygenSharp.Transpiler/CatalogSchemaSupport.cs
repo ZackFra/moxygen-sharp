@@ -619,6 +619,7 @@ internal static partial class CatalogSchemaSupport
                 body.AppendLine($"    public {o.Clr}() : base({Q(o.Name)}) {{ }}");
                 body.AppendLine($"    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType({Q(o.Name)});");
                 body.AppendLine("    public static Apex.System.SObjectType getSObjectType() => SObjectType;");
+                if (o.Entry?.Find("SobjectType") != null) body.AppendLine("    public string SobjectType { get => (string)get(\"SobjectType\"); set => put(\"SobjectType\", value); }");
                 foreach (var m in o.Members.Values) body.AppendLine(Accessor(m, null));
                 body.AppendLine("}").AppendLine();
                 if (o.SelfNamed != null)

@@ -13,7 +13,9 @@ public static class ConcatenationText
     private const string Prefix = "global::Apex.System.ApexInstanceOf.Text(";
     private static readonly HashSet<string> Wrappers = new() { "ApexInteger", "ApexLong", "ApexDouble", "ApexDecimal", "ApexBoolean" };
 
-    public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser)
+    public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser) => Text(Wide5BCompat.Coalesce(compilation, isUser), isUser);
+
+    private static CSharpCompilation Text(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser)
     {
         var edits = new ConcurrentBag<(SyntaxTree Old, SyntaxTree New)>();
         Parallel.ForEach(compilation.SyntaxTrees.Where(isUser), tree =>

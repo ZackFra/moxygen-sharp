@@ -76,7 +76,7 @@ public static partial class TriggerDispatcher
 
     private static bool HasRelevant(List<SObject> records, string operation)
     {
-        if (FlowRuntime.HasTriggers(records, operation)) return true;
+        if (FlowRuntime.HasTriggers(records, operation) || ApprovalRuntime.HasWorkflow(records, operation)) return true;
         if (!HasTriggers || records == null)
         {
             return false;

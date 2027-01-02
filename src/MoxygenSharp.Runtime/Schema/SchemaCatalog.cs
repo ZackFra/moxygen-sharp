@@ -318,6 +318,7 @@ public static partial class SchemaCatalog
                 var describe = Types[apiName].getDescribe();
                 describe.AddChildRelationship(new ChildRelationshipDef("Attachments", "Attachment", "ParentId"));
                 describe.AddChildRelationship(new ChildRelationshipDef("Notes", "Note", "ParentId"));
+                describe.AddChildRelationship(new ChildRelationshipDef("ContentDocumentLinks", "ContentDocumentLink", "LinkedEntityId"));
             }
         }
     }

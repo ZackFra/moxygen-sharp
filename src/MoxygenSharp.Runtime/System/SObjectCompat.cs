@@ -29,6 +29,7 @@ public partial class SObject
 
     private User AuditUser(string relationship)
     {
+        if (FromJson && !parents.ContainsKey(relationship)) return null;
         var user = getSObject(relationship);
         if (user == null && DataCompatRuntime.AsId(get(relationship + "Id")) is { } id && id == UserInfo.getUserId())
         {

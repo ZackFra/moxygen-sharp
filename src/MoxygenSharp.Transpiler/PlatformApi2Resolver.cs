@@ -43,7 +43,8 @@ internal static partial class NameResolutionSupport
                 if (w.Top.ContainsKey(o.Clr)) continue;
                 t = new TypeSym { Name = o.Clr, IsSObject = true };
                 t.Bases.Add("SObject");
-                t.Add(false, "SObjectType", "SObjectType", true);
+                var sot = t.Add(false, "SObjectType", "SObjectType", true);
+                if (o.Entry?.Find("SobjectType") != null) sot.Exact.Add("SobjectType");
                 t.Add(true, "getSObjectType", "SObjectType", true);
             }
             foreach (var m in o.Members.Values)

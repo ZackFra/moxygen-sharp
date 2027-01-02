@@ -36,7 +36,7 @@ public static class ApexTranspiler
     {
         RegisterCanonicalTypes(StandardTypeNames);
         apexCode = MultilineStringSupport.Rewrite(apexCode);
-        apexCode = CatalogSchemaSupport.Preprocess(LanguageFormsSupport.RenameSharingMethods(SourceNormalizeSupport.Apply(apexCode, ns), ns));
+        apexCode = CatalogSchemaSupport.Preprocess(Wide5BCompat.Preprocess(LanguageFormsSupport.RenameSharingMethods(Wide5ACompat.Preprocess(SourceNormalizeSupport.Apply(apexCode, ns), ns), ns), ns));
         apexCode = NameResolutionSupport.Preprocess(ClassStructureSupport.Preprocess(apexCode, ns), ns);
         apexCode = StdlibCompatSupport.Preprocess(CorpusApiSupport.Preprocess(apexCode, ns), ns);
         apexCode = AsyncCompatSupport.Preprocess(apexCode, ns);
@@ -62,10 +62,10 @@ public static class ApexTranspiler
         if (legacy?.Root != null) roots.Add(legacy.Root);
         SourceNormalizeSupport.Begin(apexDir, classFiles, roots, ns);
         ComponentSupport.Begin(roots, ns);
-        var apexSources = classFiles.Concat(triggerFiles).Select(f => LanguageFormsSupport.RenameSharingMethods(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(f)), ns), ns)).ToList();
+        var apexSources = classFiles.Concat(triggerFiles).Select(f => Wide5BCompat.Preprocess(LanguageFormsSupport.RenameSharingMethods(Wide5ACompat.Preprocess(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(f)), ns), ns), ns), ns)).ToList();
         CatalogSchemaSupport.Begin(roots, apexSources, ns);
         var customObjects = CustomObjectSupport.Discover(roots, apexSources);
-        if (ns != "Moxygen") { CustomObjectSupport.AddShares(customObjects, roots, apexSources); CustomObjectSupport.AddChangeEvents(customObjects, apexSources); DataWeaveSupport.Begin(roots, apexSources); NameResolutionSupport.ExtendRuntime(); }
+        if (ns != "Moxygen") { CustomObjectSupport.AddShares(customObjects, roots, apexSources); CustomObjectSupport.AddChangeEvents(customObjects, apexSources); CustomObjectSupport.AddHistories(customObjects, apexSources); DataWeaveSupport.Begin(roots, apexSources); NameResolutionSupport.ExtendRuntime(); }
         ClassStructureSupport.Begin(apexSources, ns);
         RegisterCanonicalTypes(StandardTypeNames);
         RegisterCanonicalTypes(classFiles.Select(Path.GetFileNameWithoutExtension));
@@ -112,7 +112,7 @@ public static class ApexTranspiler
 
             try
             {
-                var rewritten = TriggerSupport.Rewrite(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(file)), ns),
+                var rewritten = TriggerSupport.Rewrite(Wide5ACompat.Preprocess(SourceNormalizeSupport.Apply(MultilineStringSupport.Rewrite(File.ReadAllText(file)), ns), ns),
                     ns == "Moxygen" ? null : n => StandardSchema.IsStandard(n) || classFiles.Any(c => Path.GetFileNameWithoutExtension(c).Equals(n, StringComparison.OrdinalIgnoreCase)));
                 triggers.Add(rewritten);
                 var csharp = ConvertToCSharp(rewritten.ClassSource, ns);
@@ -174,6 +174,8 @@ public static class ApexTranspiler
         ApexSemanticsSupport.Apply(results, ns);
         Wide4ACompat.Apply(results, ns);
         Wide4ECompat.Apply(results, ns);
+        Wide5ACompat.Apply(results, ns);
+        Wide5BCompat.Apply(results, ns);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
@@ -395,6 +397,7 @@ public static class ApexTranspiler
             if (files.Any(file => Regex.IsMatch(File.ReadAllText(file), @"(?:public|private|protected|internal|override|virtual|abstract|static)[^;{}()=]*[\w>\]?]\s+" + name + @"\s*\(\s*\)|(?m)^\s*[\w<>.?]+\s+" + name + @"\s*\(\s*\)\s*;")))
                 noArg.Add(name);
 
+        var collisions = ClassStructureSupport.Active && collided.Count > 0 ? Wide5ACompat.Scan(files.Select(File.ReadAllText).ToList(), collided) : null;
         foreach (var file in files)
         {
             var code = File.ReadAllText(file);
@@ -404,6 +407,7 @@ public static class ApexTranspiler
 
                 code = Regex.Replace(code, $@"\b{Regex.Escape(name)}\s*\(", call =>
                 {
+                    if (Wide5CCompat.IsPlatformCall(code, call.Index, name)) return call.Value;
                     if (ClassStructureSupport.Active && call.Index > 0 && code[call.Index - 1] == '.')
                     {
                         var s = call.Index - 1;
@@ -411,6 +415,7 @@ public static class ApexTranspiler
                         var path = code.Substring(s, call.Index - 1 - s);
                         if (path.Contains('.') && ClassStructureSupport.IsRuntimePath(path)) return call.Value;
                     }
+                    if (Wide5ACompat.KeepsRuntimeName(collisions, name, code, call.Index, call.Index + call.Length - 1)) return call.Value;
                     // Enum.name() takes no argument and keeps its name beside a user name(value).
                     if (ClassStructureSupport.Active && name is "name" or "ordinal" && !noArg.Contains(name)
                         && SourceScanner.NextNonSpace(code, call.Index + call.Length) is var n && n < code.Length && code[n] == ')') return call.Value;
@@ -716,6 +721,8 @@ public static class ApexTranspiler
             @"foreach \((\w+(?:<[^>]+>)?) (\w+) in ([^)]+)\)\s*\{",
             match =>
             {
+                // A ')' inside a string literal of the source does not end the header.
+                if (match.Groups[3].Value.Count(ch => ch == '"') % 2 == 1) return match.Value;
                 var type = match.Groups[1].Value;
                 var name = match.Groups[2].Value;
                 var source = match.Groups[3].Value;
@@ -2147,7 +2154,7 @@ public static class ApexTranspiler
 
     private static string RewriteObjectReferenceCasts(string code)
     {
-        return Regex.Replace(code, @"\((Name|StringParser|NumberParser|DateParser|BooleanParser|NullParser)\)(\w+)", "ApexCast.To<$1>($2)");
+        return Regex.Replace(code, @"(?<![\w>])\((Name|StringParser|NumberParser|DateParser|BooleanParser|NullParser)\)(?!(?:is|as|instanceof)\b)(\w+)", "ApexCast.To<$1>($2)");
     }
 
     private static string RewriteMismatchedSObjectListCasts(string code)

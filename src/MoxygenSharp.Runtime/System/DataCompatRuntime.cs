@@ -93,7 +93,7 @@ public static partial class DataCompatRuntime
             missing.add(name);
         }
 
-        if (missing.Count == 0) return FieldConstraints.InvalidStandardEmail(record, inserting);
+        if (missing.Count == 0) return FieldConstraints.InvalidStandardEmail(record, inserting) ?? StandardRecordDefaults.Check(record, inserting);
         var error = new Database.Error
         {
             statusCode = StatusCode.REQUIRED_FIELD_MISSING,
@@ -118,6 +118,7 @@ public static partial class DataCompatRuntime
 
     internal static List<T> AfterSave<T>(List<SObject> records, List<T> results, bool updating) where T : Database.SaveResult
     {
+        if (!updating) StandardRecordDefaults.FixInsertErrors(results);
         if (records == null || results == null || results.Count != records.Count) return results;
         for (var i = 0; i < records.Count; i++)
         {
@@ -130,7 +131,9 @@ public static partial class DataCompatRuntime
             var stored = Stored(record.Id ?? results[i].getId());
             if (stored == null) continue;
             stored.NullBlankFields();
-            if (!updating) Wide4ADefaults.Apply(stored);
+            StandardRecordDefaults.Normalize(stored);
+            stored.NormalizeSaved(record);
+            if (!updating) { Wide4ADefaults.Apply(stored); RecipesCompat.PermissionSetDefaults(stored); }
             Wide4ADefaults.Derive(stored);
             Wide4DValues.TaskClosed(stored);
             if (!updating) Wide4DValues.CaseAccount(stored);
@@ -149,6 +152,7 @@ public static partial class DataCompatRuntime
         }
 
         OrderDerived.AfterSave(records, results, updating);
+        StandardRecordDefaults.Refresh(StandardRecordDefaults.Parents(records));
         return results;
     }
 
@@ -219,7 +223,9 @@ public static partial class DataCompatRuntime
     internal static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone)
     {
         var orders = OrderDerived.Parents(records);
+        var parents = StandardRecordDefaults.Parents(records);
         var results = RelationshipDml.Delete(records, allOrNone, DeleteCascade);
+        if (results != null && results.Any(x => x != null && x.isSuccess())) StandardRecordDefaults.Refresh(parents);
         OrderDerived.Refresh(orders);
         return results;
     }

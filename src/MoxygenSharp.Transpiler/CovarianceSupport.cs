@@ -962,7 +962,21 @@ internal static partial class CovarianceSupport
             var seen = new HashSet<(int, int)>();
             foreach (var x in wraps)
             {
-                if (!seen.Add((x.Start, x.End))) continue;
+                if (!seen.Add((x.Start, x.End)))
+                {
+                    // An upcast around an explicit cast of the same span goes outside it.
+                    var k = edits.FindIndex(e => e.At == x.Start && e.Order == -(x.End - x.Start));
+                    if (k >= 0 && x.Cut == 0 && x.Close == ")" && x.Open.StartsWith(Cov + "Up", StringComparison.Ordinal) && edits[k].Len > 0 && edits[k].Text.StartsWith(Cov + "Cast<", StringComparison.Ordinal))
+                    {
+                        var j = edits.FindIndex(e => e.At == x.End && e.Order == int.MinValue + (x.End - x.Start));
+                        if (j >= 0)
+                        {
+                            edits[k] = (x.Start, edits[k].Order, edits[k].Len, x.Open + edits[k].Text);
+                            edits[j] = (x.End, edits[j].Order, 0, edits[j].Text + ")");
+                        }
+                    }
+                    continue;
+                }
                 var span = x.End - x.Start;
                 edits.Add((x.Start, -span, x.Cut, x.Open));
                 if (x.Close.Length > 0) edits.Add((x.End, int.MinValue + span, 0, x.Close));
