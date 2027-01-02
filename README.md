@@ -6,7 +6,7 @@ User Apex and Moxygen's Apex sources are transpiled to C#. SOQL and DML run agai
 
 ## How it works
 
-1. ApexSharp's Apex parser and Apex-to-C# transpiler are upgraded to .NET 8 and vendored under `third_party/apexparser`.
+1. ApexSharp's Apex parser and Apex-to-C# transpiler are upgraded to .NET 10 and vendored under `third_party/apexparser`.
 2. Moxygen's Apex classes are transpiled into C# and compiled against a local Apex runtime.
 3. At startup, `MoxygenBootstrap` puts Moxygen in unit-test mode and registers that mock database as the local `Database` implementation.
 4. Your Apex is transpiled with the same ApexSharp pipeline. `insert`, `update`, `delete`, and `[SELECT ...]` calls execute against the in-memory store.
@@ -14,7 +14,7 @@ User Apex and Moxygen's Apex sources are transpiled to C#. SOQL and DML run agai
 
 ## Requirements
 
-- .NET SDK 8
+- .NET SDK 10
 
 ## Build and test
 

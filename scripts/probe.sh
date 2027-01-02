@@ -19,4 +19,4 @@ if ! log="$(dotnet build "$root/src/MoxygenSharp.Cli" --nologo -v quiet -clp:Err
   echo "$log" >&2
   exit 2
 fi
-exec dotnet "$root/src/MoxygenSharp.Cli/bin/Debug/net8.0/moxygen-sharp.dll" probe "$@"
+exec dotnet "$root/src/MoxygenSharp.Cli/bin/Debug/net10.0/moxygen-sharp.dll" probe "$@"

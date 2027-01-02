@@ -147,7 +147,7 @@ public partial class DescribeFieldResult
         {
             if (!metadataLoaded)
             {
-                metadata = field.Metadata ?? (isNameField() ? ObjectMetadata.For(objectType?.ToString())?.NameField : null);
+                metadata = @field.Metadata ?? (isNameField() ? ObjectMetadata.For(objectType?.ToString())?.NameField : null);
                 metadataLoaded = true;
             }
 
@@ -155,30 +155,30 @@ public partial class DescribeFieldResult
         }
     }
 
-    private bool IsNumeric => field.Type is DisplayType.DOUBLE or DisplayType.CURRENCY or DisplayType.PERCENT;
+    private bool IsNumeric => @field.Type is DisplayType.DOUBLE or DisplayType.CURRENCY or DisplayType.PERCENT;
     private bool IsLongText => Metadata != null && (Metadata.Is("LongTextArea") || Metadata.Is("Html"));
-    private bool IsId => string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
+    private bool IsId => string.Equals(@field.Name, "Id", StringComparison.OrdinalIgnoreCase);
 
-    public string getLabel() => Metadata?.Label ?? (field.Name == "Name" && objectType?.ToString() is "Contact" or "Lead" or "User" ? "Full Name" : field.Name);
-    public string getLocalName() => field.Name;
-    public SObjectField getSObjectField() => objectType?.getDescribe().fields.getMap().get(field.Name) ?? new SObjectField(this);
+    public string getLabel() => Metadata?.Label ?? (@field.Name == "Name" && objectType?.ToString() is "Contact" or "Lead" or "User" ? "Full Name" : @field.Name);
+    public string getLocalName() => @field.Name;
+    public SObjectField getSObjectField() => objectType?.getDescribe().fields.getMap().get(@field.Name) ?? new SObjectField(this);
 
     public bool isNillable()
     {
         var meta = Metadata;
         if (meta == null || meta.IsNameField)
         {
-            return field.Nillable;
+            return @field.Nillable;
         }
 
-        return field.Nillable && !meta.Required && !field.MasterDetail && !meta.AutoNumber && field.Type != DisplayType.BOOLEAN;
+        return @field.Nillable && !meta.Required && !field.MasterDetail && !meta.AutoNumber && @field.Type != DisplayType.BOOLEAN;
     }
 
-    internal bool SchemaCreateable => field.Createable && !isCalculated() && !isAutoNumber() && !IsId && field.Name is not ("ReplayId" or "EventUuid");
-    internal bool SchemaUpdateable => field.Updateable && SchemaCreateable;
+    internal bool SchemaCreateable => @field.Createable && !isCalculated() && !isAutoNumber() && !IsId && @field.Name is not ("ReplayId" or "EventUuid");
+    internal bool SchemaUpdateable => @field.Updateable && SchemaCreateable;
     internal bool InternalCreateable => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
     internal bool InternalUpdateable => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
-    private bool IsSystemManaged => field.Type == DisplayType.ADDRESS || field.Name is "CreatedDate" or "CreatedById" or "LastModifiedDate" or "LastModifiedById" or "SystemModstamp" or "IsDeleted" or "LastActivityDate" or "LastViewedDate" or "LastReferencedDate";
+    private bool IsSystemManaged => @field.Type == DisplayType.ADDRESS || @field.Name is "CreatedDate" or "CreatedById" or "LastModifiedDate" or "LastModifiedById" or "SystemModstamp" or "IsDeleted" or "LastActivityDate" or "LastViewedDate" or "LastReferencedDate";
     public bool isCreateable() => SchemaCreateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Create);
     public bool isUpdateable() => SchemaUpdateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Edit);
     public bool isFilterable() => !IsLongText;

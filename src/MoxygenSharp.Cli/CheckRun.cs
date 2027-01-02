@@ -24,7 +24,8 @@ internal static class CheckRun
     private const string Usage = "moxygen-sharp check-run <dir> [--report out.json] [--timeout seconds] [--transpile-timeout seconds] [--top N] [--isolate] [--strict]\n       moxygen-sharp check-run --summarize <report.json>... [--report out.json] [--top N]";
     private const string Pass = "pass", Fail = "fail", Timeout = "timeout", Crash = "crash", Blocked = "blocked", Missing = "not-discovered";
     private const string Marker = "@@check-run ";
-    private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.CSharp12);
+    // C# 14 rebinds a member named "field" inside property accessors, a common Apex name.
+    private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.CSharp13);
     private static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,

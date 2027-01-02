@@ -22,5 +22,5 @@ SOFTWARE.
 
 This repository also vendors:
 - Salesforce Moxygen (MIT), Copyright (c) 2024 Zackary Frazier, under apex/moxygen
-- ApexSharp apexparser (see third_party/apexparser), upgraded to .NET 8 for this project
+- ApexSharp apexparser (see third_party/apexparser), upgraded to .NET 10 for this project
 - sformula 5.0.1 (MIT as declared in package.json), under third_party/sformula

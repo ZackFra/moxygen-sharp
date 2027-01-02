@@ -168,7 +168,7 @@ internal static class Check
             });
         }
 
-        var options = new CSharpParseOptions(LanguageVersion.CSharp12);
+        var options = new CSharpParseOptions(LanguageVersion.CSharp13);
         var maps = new Dictionary<string, CheckSourceMap>();
         var generated = new Dictionary<string, string[]>();
         var removedIn = new Dictionary<string, HashSet<string>>();
@@ -378,11 +378,11 @@ internal static class Check
         var runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location);
         var packs = Path.GetFullPath(Path.Combine(runtimeDir, "..", "..", "..", "packs", "Microsoft.NETCore.App.Ref"));
         var pack = Directory.Exists(packs)
-            ? Directory.GetDirectories(packs).Where(d => Directory.Exists(Path.Combine(d, "ref", "net8.0")))
+            ? Directory.GetDirectories(packs).Where(d => Directory.Exists(Path.Combine(d, "ref", "net10.0")))
                 .OrderByDescending(d => Version.TryParse(Path.GetFileName(d).Split('-')[0], out var v) ? v : new Version()).FirstOrDefault()
             : null;
         var framework = pack != null
-            ? Directory.GetFiles(Path.Combine(pack, "ref", "net8.0"), "*.dll")
+            ? Directory.GetFiles(Path.Combine(pack, "ref", "net10.0"), "*.dll")
             : ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")).Split(Path.PathSeparator).Where(f => Path.GetDirectoryName(f) == runtimeDir).ToArray();
         var libraries = new[] { typeof(Apex.System.SObject), typeof(MoxygenBootstrap), typeof(NUnit.Framework.TestAttribute) }.Select(t => t.Assembly.Location);
         return framework.Concat(libraries).Select(f => (MetadataReference)MetadataReference.CreateFromFile(f)).ToList();

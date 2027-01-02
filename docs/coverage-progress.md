@@ -119,6 +119,10 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Profiles carry `UserType`, administrators have `ObjectPermissions` rows, and restrictive user permissions stay off. Queues load from metadata. `DomainCreator`, `Messaging.CustomNotification` setters, HTML entity decoding, and the flow email action are supported.
 - `check-run` reports include assertion values, source lines, and failing generated code. `scripts/corpus-show.py` prints them.
 
+## .NET 10
+
+- `cursor/moxygen-dotnet10-3b68`: the build moves from .NET 8, whose support ended in November 2026, to .NET 10 LTS with Roslyn 5.12. Generated code compiles as C# 13 because C# 14 rebinds a member named `field` inside property accessors. ApexSharp stays at upstream `4eb5983`, its last commit.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 75% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
