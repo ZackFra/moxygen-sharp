@@ -235,6 +235,7 @@ public static class EventBusRuntime
             {
                 foreach (var chunk in group.Chunk(BatchSize)) Run(trigger, chunk, requeued);
             }
+            if (group.Key.Trigger == null) FlowRuntime.DeliverEvents(group.Select(p => p.Event).ToArray());
         }
 
         queue.InsertRange(0, requeued);

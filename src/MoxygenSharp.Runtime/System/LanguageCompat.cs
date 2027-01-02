@@ -62,6 +62,7 @@ public static class ApexExceptions
         var message = error.Message;
         Exception result = error switch
         {
+            Clr.ArgumentOutOfRangeException { ParamName: "index", ActualValue: int at } => new ListException("List index out of bounds: " + at),
             Clr.IndexOutOfRangeException or Clr.ArgumentOutOfRangeException => new ListException(message),
             Clr.DivideByZeroException => new MathException("Divide by 0"),
             Clr.OverflowException => new MathException(message),

@@ -193,10 +193,14 @@ public static class RecipesCompat
                 v.put("IsLatest", true);
                 v.put("FileType", type);
                 if (ext != null) v.put("FileExtension", ext);
+                int? size = (v.GetStoredField("VersionData") as Blob)?.size();
+                if (size != null) v.put("ContentSize", size);
+                var modified = v.GetStoredField("ContentModifiedDate") ?? Datetime.now();
+                v.put("ContentModifiedDate", modified);
                 var docId = DataCompatRuntime.AsId(v.GetStoredField("ContentDocumentId"));
                 if (docId == null)
                 {
-                    docId = Insert("ContentDocument", ("Title", v.GetStoredField("Title")), ("FileExtension", ext), ("FileType", type), ("LatestPublishedVersionId", id));
+                    docId = Insert("ContentDocument", ("Title", v.GetStoredField("Title")), ("FileExtension", ext), ("FileType", type), ("ContentSize", size), ("ContentModifiedDate", modified), ("LatestPublishedVersionId", id));
                     v.put("ContentDocumentId", docId);
                     if (DataCompatRuntime.AsId(v.GetStoredField("FirstPublishLocationId")) is { } target)
                         Insert("ContentDocumentLink", ("ContentDocumentId", docId), ("LinkedEntityId", target), ("ShareType", "V"), ("Visibility", "AllUsers"));
@@ -207,6 +211,21 @@ public static class RecipesCompat
                 var doc = CorpusApiRuntime.Stored(docId);
                 doc?.put("LatestPublishedVersionId", id);
                 doc?.put("FileType", type);
+                doc?.put("ContentModifiedDate", modified);
+                if (size != null) doc?.put("ContentSize", size);
+                return;
+            }
+            case "User":
+            {
+                var user = CorpusApiRuntime.Stored(id);
+                if (user != null && user.GetStoredField("IsActive") == null) user.put("IsActive", true);
+                return;
+            }
+            case "Attachment":
+            case "Document":
+            {
+                var file = CorpusApiRuntime.Stored(id);
+                if (file?.GetStoredField("Body") is Blob body) file.put("BodyLength", body.size());
                 return;
             }
             case "ContentDistribution":

@@ -994,7 +994,7 @@ public static class ApexTranspiler
         rewritten = FixPropertySetterAssignments(rewritten);
         rewritten = FixMapInitializers(rewritten);
         rewritten = FixBaseConstructorCalls(rewritten);
-        rewritten = Regex.Replace(rewritten, @"\b(object|string|bool|int|decimal|Datetime|Date|ID|SObject|Intermediary|ParentRecordData|Exception)\s+(\w+)\s*;", "$1 $2 = default;");
+        rewritten = Regex.Replace(rewritten, @"\b(object|string|bool|int|decimal|Datetime|Date|ID|SObject|Intermediary|ParentRecordData|Exception)[ \t]+(?!(?:break|continue|return)\b)(\w+)\s*;", "$1 $2 = default;");
         rewritten = Regex.Replace(rewritten, @"Soql\.upsert\((\w+)\s+([A-Za-z_][\w\.]*)\)", "Soql.upsert($1, \"$2\")");
         rewritten = Regex.Replace(rewritten, @"(?m)^(\s*)undelete\s+(.+);", "$1Soql.undelete($2);");
         rewritten = RewriteNamedSObjectConstructors(rewritten);

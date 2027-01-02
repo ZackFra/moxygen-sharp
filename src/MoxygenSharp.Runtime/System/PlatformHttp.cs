@@ -106,7 +106,7 @@ namespace Apex.System
         private readonly Dictionary<string, string> resources = new(StringComparer.Ordinal);
         public void setStaticResource(string endpoint, string resourceName) => resources[NamedCredentials.Resolve(endpoint) ?? ""] = resourceName;
         internal override string ResourceFor(HttpRequest request) =>
-            resources.TryGetValue(request?.getEndpoint() ?? "", out var name) ? name
+            resources.TryGetValue(NamedCredentials.Resolve(request?.getEndpoint()) ?? "", out var name) ? name
                 : throw new CalloutException("Static Resource not found for endpoint: " + request?.getEndpoint());
     }
 }

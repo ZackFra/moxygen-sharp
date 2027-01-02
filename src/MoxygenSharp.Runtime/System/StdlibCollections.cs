@@ -224,8 +224,8 @@ public static class ApexValues
     // Keys of type object match whether they arrive wrapped or plain.
     private sealed class ObjectComparer<T> : IEqualityComparer<T>
     {
-        public bool Equals(T x, T y) => global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
-        public int GetHashCode(T obj) => ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
+        public bool Equals(T x, T y) => x is SObject record ? record.SameRecord(y as SObject) : global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
+        public int GetHashCode(T obj) => obj is SObject ? Hash(obj) : ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
     }
 
     private static bool Unhashed(object value) =>
@@ -254,6 +254,24 @@ public static class ApexValues
         var custom = Custom(value.GetType());
         if (custom == null) return value.GetHashCode();
         return custom.Hash == null ? 0 : Call(custom.Hash, value) as int? ?? 0;
+    }
+
+    private static readonly global::System.Collections.Concurrent.ConcurrentDictionary<global::System.Type, MethodInfo> LoneHashes = new();
+
+    // An explicit hashCode() call reaches a user method even when the class declares no equals().
+    internal static int InstanceHash(object value)
+    {
+        var type = value.GetType();
+        if (!type.IsValueType && type != typeof(string) && type.Assembly != typeof(ApexValues).Assembly && type.Assembly != typeof(object).Assembly && Custom(type) == null)
+        {
+            var hash = LoneHashes.GetOrAdd(type, t =>
+            {
+                var m = t.GetMethod("hashCode", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.IgnoreCase, null, global::System.Type.EmptyTypes, null);
+                return m != null && ApexBoxing.Clr(m.ReturnType) == typeof(int) ? m : null;
+            });
+            if (hash != null) return Call(hash, value) as int? ?? 0;
+        }
+        return Hash(value);
     }
 
     internal static int Compare(object left, object right)

@@ -13,6 +13,8 @@ public static class ApexInstanceOf
     public static bool IsDatetime(object value) => value is Datetime or Date;
     public static bool IsId(object value) => value is ID || (value is string text && LooksLikeId(text));
 
+    public static bool IsString(object value) => value is string or ID;
+
     public static Datetime ToDatetime(object value) => value is Date date ? (Datetime)date : (Datetime)value;
     public static ID ToId(object value) => value is string text ? (ID)text : (ID)value;
 
@@ -24,6 +26,7 @@ public static class ApexInstanceOf
     {
         bool b => b ? "true" : "false",
         string s => s,
+        SObject or Exception or AggregateResult => ApexText.Format(value),
         _ => value.ToString()
     };
 }

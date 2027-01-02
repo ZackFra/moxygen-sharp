@@ -23,6 +23,7 @@ internal static class ClassStructureSupport
     private static bool Enabled(string ns) => !string.Equals(ns, "Moxygen", StringComparison.OrdinalIgnoreCase);
 
     [ThreadStatic] private static Project current;
+    [ThreadStatic] private static HashSet<string> privateVirtuals;
     [ThreadStatic] private static bool active;
 
     public static bool Active => active;
@@ -400,6 +401,7 @@ internal static class ClassStructureSupport
 
     private sealed class Project
     {
+        public HashSet<string> PrivateVirtuals = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> KeywordFields = new(StringComparer.Ordinal);
         public HashSet<string> KeywordMethods = new(StringComparer.Ordinal);
         public List<Collision> Collisions = new();
@@ -418,6 +420,8 @@ internal static class ClassStructureSupport
         current = active ? Analyze(sources) : null;
     }
 
+    private static readonly Regex PrivateVirtualRx = new(@"\b(?:private\s+(?:virtual|abstract)|(?:virtual|abstract)\s+private)\s+[\w.<>,\s\[\]]+?\s+(\w+)\s*\(", I);
+
     private static Project Analyze(IEnumerable<string> sources)
     {
         var p = new Project();
@@ -433,6 +437,7 @@ internal static class ClassStructureSupport
                     p.ExternalAssigned.Add(a.Groups["n"].Value);
             }
 
+            foreach (Match v in PrivateVirtualRx.Matches(f.Mask)) p.PrivateVirtuals.Add(v.Groups[1].Value);
             all.AddRange(f.Types);
         }
 
@@ -1390,6 +1395,7 @@ internal static class ClassStructureSupport
 
     public static void Postprocess(IEnumerable<TranspileResult> results, string dir, string ns)
     {
+        privateVirtuals = current?.PrivateVirtuals;
         current = null;
         active = false;
         if (!Enabled(ns)) return;
@@ -1584,7 +1590,9 @@ internal static class ClassStructureSupport
         string S(Member x) => sigs.TryGetValue(x, out var s) ? s : sigs[x] = Sig(w, x);
         var families = new Dictionary<Member, List<Member>>();
 
-        foreach (var t in w.All.Where(t => t.Kind == "class"))
+        var ordered = w.All.Where(t => t.Kind == "class");
+        if (privateVirtuals is { Count: > 0 }) ordered = ordered.OrderBy(t => w.Chain(t).Count).ToList();
+        foreach (var t in ordered)
         {
             var chain = w.Chain(t);
             if (chain.Count < 2) continue;
@@ -1593,7 +1601,10 @@ internal static class ClassStructureSupport
                 if (mem.Has("static")) continue;
                 // Older Apex implements abstract methods without the override keyword.
                 if (!mem.Has("override") && !mem.Has("virtual") && mem.Body >= 0 && mem.Name != "toString" &&
-                    chain.Skip(1).SelectMany(Methods).FirstOrDefault(x => x.Name == mem.Name && x.Params.Count == mem.Params.Count && S(x) == S(mem)) is { } abs && abs.Has("abstract") && !abs.Has("override"))
+                    chain.Skip(1).SelectMany(Methods).FirstOrDefault(x => x.Name == mem.Name && x.Params.Count == mem.Params.Count && S(x) == S(mem)) is { } abs && ((abs.Has("abstract") && !abs.Has("override")) ||
+                        // Private virtual and abstract methods are overridden implicitly at any depth.
+                        ((abs.Has("virtual") || abs.Has("override") || abs.Has("abstract")) && privateVirtuals?.Contains(mem.Name) == true &&
+                            chain.Skip(1).SelectMany(Methods).Any(x => x.Name == mem.Name && S(x) == S(mem) && (x.Has("virtual") || x.Has("abstract"))))))
                 {
                     mem.Owner.File.Edits.Add((mem.TypeAt, 0, "override "));
                     mem.Mods.Add(("override", -1));

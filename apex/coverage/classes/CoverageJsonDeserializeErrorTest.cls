@@ -15,8 +15,8 @@ private class CoverageJsonDeserializeErrorTest {
         assertUntypedThrows('{"label":}', 'missing value');
         assertUntypedThrows('', 'empty input');
         assertUntypedThrows('{"label":"Summer",}', 'trailing comma');
-        // Official Apex docs do not document trailing-text leniency, so leftover text stays invalid.
-        assertUntypedThrows('{"label":"Summer"} extra', 'trailing text');
+        // The org parser reads the first value and ignores trailing text.
+        Assert.areEqual('Summer', ((Map<String, Object>) JSON.deserializeUntyped('{"label":"Summer"} extra')).get('label'));
         assertUntypedThrows(null, 'null input');
     }
 
@@ -37,7 +37,7 @@ private class CoverageJsonDeserializeErrorTest {
         assertDeserializeThrows('{"title":}', 'missing value');
         assertDeserializeThrows('', 'empty input');
         assertDeserializeThrows('{"title":"Spring",}', 'trailing comma');
-        assertDeserializeThrows('{"title":"Spring"} extra', 'trailing text');
+        Assert.areEqual('Spring', ((JsonErrorOrder) JSON.deserialize('{"title":"Spring"} extra', JsonErrorOrder.class)).title);
         assertNullInput(false);
     }
 
@@ -49,7 +49,7 @@ private class CoverageJsonDeserializeErrorTest {
         assertStrictThrows('{"title":}', 'missing value');
         assertStrictThrows('', 'empty input');
         assertStrictThrows('{"title":"Spring",}', 'trailing comma');
-        assertStrictThrows('{"title":"Spring"} extra', 'trailing text');
+        Assert.areEqual('Spring', ((JsonErrorOrder) JSON.deserializeStrict('{"title":"Spring"} extra', JsonErrorOrder.class)).title);
         assertNullInput(true);
     }
 

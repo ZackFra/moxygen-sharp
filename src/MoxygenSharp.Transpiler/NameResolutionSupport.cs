@@ -1287,6 +1287,14 @@ internal static partial class NameResolutionSupport
             if (local != null) { Put(i, local.Name); vals[i] = Of(local.Type); return i + 1; }
 
             var field = w.Member(self, s, false, out var fo);
+            if (field != null && field.Static && fo != self && field.Name != s && self.Outer != null
+                && self.Outer.Fields.TryGetValue(s, out var enclosing) && enclosing.Static && enclosing.Name == s)
+            {
+                Put(i, self.Outer.Path + "." + enclosing.For(s));
+                vals[i] = Result(self.Outer, enclosing, default, false);
+                return i + 1;
+            }
+
             if (field != null)
             {
                 // A static use of an instance field's name can only mean the type of that name.

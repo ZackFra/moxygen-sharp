@@ -94,7 +94,7 @@ internal sealed partial class StandardFieldRewriter
 
         foreach (var owner in customObjects.Concat(extended))
         {
-            var fields = new HashSet<string>(StringComparer.Ordinal);
+            var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             rewriter.customFields[owner.Name] = fields;
             foreach (var field in owner.Fields)
             {
@@ -193,6 +193,12 @@ internal sealed partial class StandardFieldRewriter
             var type = InferRel(receiver, scope, match.Index);
             var rel = FindRel(type, name.Value);
             if (rel == null) continue;
+            if (!rel.Children && next.Success && !next.Groups[2].Success && customFields.TryGetValue(rel.Target, out var targetFields)
+                && targetFields.TryGetValue(next.Groups[1].Value, out var spelled) && spelled != next.Groups[1].Value && !BaseMembers.Contains(next.Groups[1].Value))
+            {
+                closes.Add((next.Groups[1].Index, next.Groups[1].Index, spelled));
+                removed.Add((next.Groups[1].Index, next.Groups[1].Index + next.Groups[1].Length));
+            }
             var safe = match.Groups[1].Length > 0;
             var custom = rel.Name.EndsWith("__r", StringComparison.OrdinalIgnoreCase);
             var standardOwner = !customTypes.ContainsKey(type);
@@ -251,7 +257,7 @@ internal sealed partial class StandardFieldRewriter
             removed.Add((end + 1, after));
         }
 
-        if (opens.Count == 0) return code;
+        if (opens.Count == 0 && closes.Count == 0) return code;
         var sb = new StringBuilder(code.Length + 64);
         var skipUntil = -1;
         for (var i = 0; i <= code.Length; i++)

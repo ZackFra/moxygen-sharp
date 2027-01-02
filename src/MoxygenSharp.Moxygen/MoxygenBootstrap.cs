@@ -270,7 +270,7 @@ public static class MoxygenBootstrap
 
     private static void PrepareQuery(string query)
     {
-        if (SecurityRuntime.PrepareQuery(query)) LoadProfile();
+        if (SecurityRuntime.PrepareQuery(query)) { LoadProfile(); SecurityRuntime.FillUserPermissions(query); }
         if (query != null && query.Contains("Process", StringComparison.OrdinalIgnoreCase))
         {
             ApprovalRuntime.Seed();
@@ -333,6 +333,7 @@ public static class MoxygenBootstrap
         if (query != null && query.Contains("UserLicense", StringComparison.OrdinalIgnoreCase))
         {
             SeedUserLicense();
+            SecurityRuntime.FillLicenses(ID.valueOf("100000000000001"));
         }
 
         if (query != null && query.Contains("BusinessHours", StringComparison.OrdinalIgnoreCase))
@@ -471,6 +472,7 @@ public static class MoxygenBootstrap
             }
         }
 
+        if (ApexClassSources.Bodies.Count > 0) names.RemoveWhere(n => !ApexClassSources.Bodies.ContainsKey(n));
         names.UnionWith(ApexClassSources.Bodies.Keys);
         var index = 1;
         foreach (var name in names)
@@ -738,6 +740,13 @@ public static class MoxygenBootstrap
     {
         foreach (var trigger in AsyncRuntime.TrackedCronTriggers)
         {
+            if (trigger.Aborted)
+            {
+                DataStore.getAllBySot(SchemaCatalog.TypeFromId(trigger.Id))?.remove(trigger.Id);
+                DataStore.getAllBySot(SchemaCatalog.TypeFromId(trigger.CronJobDetailId))?.remove(trigger.CronJobDetailId);
+                continue;
+            }
+
             var detail = new CronJobDetail
             {
                 Id = trigger.CronJobDetailId,
@@ -1159,7 +1168,7 @@ internal static class DataCompatBridge
         SoqlCompat.Fetch = query;
         SoqlCompat.Seed = prepare;
         SoqlCompat.DateFunction = DateFuncs.execute;
-        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return SoqlFormat.Run(s, b, query); });
+        LocalDatabase.QueryHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return SoqlDistance.Run(s, b, (x, y) => SoqlFormat.Run(x, y, query)); });
         LocalDatabase.CountHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return count(s, b); });
         LocalDatabase.AggregateHandler = (q, b) => Run(q, prepare, s => { s = SoqlCompat.Prepare(s, ref b); return SoqlAggregate.Run(s, b) ?? DataCompatRuntime.FillEmptyAggregate(s, aggregate(s, b)); });
     }

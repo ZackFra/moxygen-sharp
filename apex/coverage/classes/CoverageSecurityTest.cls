@@ -276,8 +276,14 @@ private class CoverageSecurityTest {
     @IsTest
     static void userModeDatabaseDml() {
         CoverageVault__c existing = vault('1');
+        List<Contact> pair = new List<Contact>{ new Contact(LastName = 'One'), new Contact(LastName = 'Two') };
+        insert pair;
         User u = clerk();
         System.runAs(u) {
+            Boolean mergeDenied = false;
+            try { Database.merge(pair[0], pair[1], AccessLevel.USER_MODE); } catch (SecurityException e) { mergeDenied = true; }
+            Assert.isTrue(mergeDenied, 'merge');
+            Assert.isFalse(Database.merge(pair[0], pair[1], false, AccessLevel.USER_MODE).isSuccess());
             CoverageVault__c v = new CoverageVault__c(Name = 'Mine', Needed__c = 'n');
             Assert.isTrue(Database.insert(v, AccessLevel.USER_MODE).isSuccess());
             v.Open__c = 'x';
@@ -298,7 +304,12 @@ private class CoverageSecurityTest {
             Assert.isFalse(results[0].isSuccess());
             Assert.areEqual('Locked__c', results[0].getErrors()[0].getFields()[0]);
             Assert.isTrue(results[1].isSuccess());
-            Assert.isFalse(Database.delete(v.Id, false, AccessLevel.USER_MODE).isSuccess());
+            Database.DeleteResult denied = Database.delete(v.Id, false, AccessLevel.USER_MODE);
+            Assert.isFalse(denied.isSuccess());
+            Assert.areEqual(StatusCode.DELETE_FAILED, denied.getErrors()[0].getStatusCode());
+            Assert.areEqual('Access to entity \'CoverageVault__c\' denied', denied.getErrors()[0].getMessage());
+            Database.SaveResult blocked = Database.insert(new Contact(LastName = 'No'), false, AccessLevel.USER_MODE);
+            Assert.areEqual(StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY, blocked.getErrors()[0].getStatusCode());
             Assert.isTrue(Database.update(new CoverageVault__c(Id = existing.Id, Hidden__c = 'sys'), AccessLevel.SYSTEM_MODE).isSuccess());
         }
         Assert.areEqual('sys', [SELECT Hidden__c FROM CoverageVault__c WHERE Id = :existing.Id].Hidden__c);

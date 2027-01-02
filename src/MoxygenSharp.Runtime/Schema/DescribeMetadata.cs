@@ -159,7 +159,7 @@ public partial class DescribeFieldResult
     private bool IsLongText => Metadata != null && (Metadata.Is("LongTextArea") || Metadata.Is("Html"));
     private bool IsId => string.Equals(field.Name, "Id", StringComparison.OrdinalIgnoreCase);
 
-    public string getLabel() => Metadata?.Label ?? field.Name;
+    public string getLabel() => Metadata?.Label ?? (field.Name == "Name" && objectType?.ToString() is "Contact" or "Lead" or "User" ? "Full Name" : field.Name);
     public string getLocalName() => field.Name;
     public SObjectField getSObjectField() => objectType?.getDescribe().fields.getMap().get(field.Name) ?? new SObjectField(this);
 

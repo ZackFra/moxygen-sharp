@@ -297,7 +297,16 @@ public static partial class SchemaCatalog
 
         Register(apiName, prefix, fields.GroupBy(field => field.Name, StringComparer.OrdinalIgnoreCase).Select(group => group.Last()).ToArray(), Array.Empty<ChildRelationshipDef>(), isCustom: true);
         LinkCustomChildRelationships();
-        if (apiName.EndsWith("__c", StringComparison.OrdinalIgnoreCase)) LinkApprovalChildren(apiName);
+        if (apiName.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+        {
+            LinkApprovalChildren(apiName);
+            if (string.IsNullOrEmpty(customSettingsType))
+            {
+                var describe = Types[apiName].getDescribe();
+                describe.AddChildRelationship(new ChildRelationshipDef("Attachments", "Attachment", "ParentId"));
+                describe.AddChildRelationship(new ChildRelationshipDef("Notes", "Note", "ParentId"));
+            }
+        }
     }
 
     // Custom lookup and master-detail fields declare the child relationship name

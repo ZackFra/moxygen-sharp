@@ -17,6 +17,7 @@ public static class ApexStructure
             case null: throw new NullPointerException(ApexExceptions.NullMessage);
             case SObject record: return record.getSObjectType();
             case ID id: return id.getSObjectType();
+            case SObjectType token: return token;
             case DescribeSObjectResult describe: return describe.getSObjectType();
             case DescribeFieldResult field: return field.getSObjectType();
         }

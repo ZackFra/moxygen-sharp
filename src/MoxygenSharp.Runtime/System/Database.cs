@@ -61,6 +61,7 @@ public partial class Database
     public static QueryRows query(string query, Apex.System.System.AccessLevel accessLevel) => queryWithBinds(query, new Map<string, object>(), accessLevel);
     public static QueryRows queryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
+        if (query == null) throw new NullPointerException("Argument 1 cannot be null");
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         query = SecurityEnforcement.Prepare(query, accessLevel);
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
@@ -155,6 +156,21 @@ public partial class Database
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckUpdate(records, allOrNone);
+        if (!allOrNone && records != null && CorpusApiRuntime.IsDeletedHandler != null && records.Any(r => r != null && r.Id == null))
+        {
+            var kept = new List<SObject>(records.Where(r => r == null || r.Id != null));
+            var saved = kept.Count == 0 ? new List<SaveResult>() : DmlErrors.Run("Update", kept, () => UpdateWithoutLimits(kept, false));
+            var merged = new List<SaveResult>();
+            var cursor = 0;
+            foreach (var record in records)
+            {
+                if (record == null || record.Id != null) { merged.add(saved.get(cursor++)); continue; }
+                var failed = new SaveResult { success = false };
+                failed.errors.add(new Error { statusCode = StatusCode.MISSING_ARGUMENT, message = "Id not specified in an update call" });
+                merged.add(failed);
+            }
+            return merged;
+        }
         return DmlErrors.Run("Update", records, () => UpdateWithoutLimits(records, allOrNone));
     }
     internal static List<SaveResult> UpdateWithoutLimits(List<SObject> records, bool allOrNone)

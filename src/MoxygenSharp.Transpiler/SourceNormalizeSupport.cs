@@ -19,6 +19,7 @@ internal static class SourceNormalizeSupport
         End();
         if (ns == "Moxygen") return;
         var names = classFiles.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        SourceCasingSupport.Begin(classFiles);
         userSoql = names.Contains("Soql");
         userStatusCode = names.Contains("StatusCode");
         var found = FindNamespace(dir);
@@ -38,6 +39,7 @@ internal static class SourceNormalizeSupport
 
     public static void End()
     {
+        SourceCasingSupport.End();
         prefix = null;
         userSoql = userStatusCode = false;
         ownTypes = null;
@@ -81,17 +83,21 @@ internal static class SourceNormalizeSupport
     private static readonly Regex BareToString = new(@"(?<![\w.@])toString(?=\s*\(\s*\))", I);
     private static readonly Regex StatusType = new(@"(?<![\w.@])(?:System\s*\.\s*)?StatusCode(?=\s*,\s*[\w.<>]+\s*>|\s*(?:>(?!=)|\[\s*\]|[A-Za-z_]\w*\s*(?:=(?!=)|[;,):{])))", I);
     private static readonly Regex SoqlName = new(@"(?<![\w.@])Soql\b", I);
+    private static readonly Regex JsonCast = new(@"\(\s*(?:System\s*\.\s*)?JSON\s*\)\s*([A-Za-z_][\w.]*)(?=\s*[;,)])", I);
     private static readonly Regex StaticCast = new(@"\(\s*(?:System\s*\.\s*)?(?:JSON|Math|Limits|Crypto|UserInfo|Database)\s*\)\s*(?=[A-Za-z_][\w.]*\s*[;,)])", I);
 
     private static readonly Regex QualifiedArray = new(@"(?<![\w.])(?<t>[A-Za-z_]\w*\.\w+)\s*\[\s*\](?=\s+[A-Za-z_]\w*\s*[=;,):{])", I);
 
     private static readonly Regex EmptyArgs = new(@"(?<=\()\s*\n\s*\)", I);
 
+    private static readonly Regex ModifierRun = new(@"(?<=[;{}\])]\s*)(?:(?:public|private|protected|global|static|final|virtual|abstract|override|transient|webservice|testmethod)\s+)+(?=[A-Za-z_])", I);
+    private static readonly Regex ModifierWord = new(@"[A-Za-z]+", I);
+
     public static string Apply(string apex, string ns)
     {
         if (ns == "Moxygen" || string.IsNullOrEmpty(apex)) return apex;
         if (prefix != null) apex = StripNamespace(apex);
-        apex = ComponentSupport.Rewrite(apex);
+        apex = SourceCasingSupport.Apply(ComponentSupport.Rewrite(apex));
 
         var masked = SourceScanner.Mask(apex, false);
         var queries = new List<(int S, int E)>();
@@ -113,6 +119,10 @@ internal static class SourceNormalizeSupport
             }
         }
 
+        foreach (Match run in ModifierRun.Matches(masked))
+            foreach (Match w in ModifierWord.Matches(run.Value))
+                if (w.Value != w.Value.ToLowerInvariant() && !(w.Value.Equals("final", StringComparison.OrdinalIgnoreCase) && FinalParamSpaced.IsMatch(masked.Substring(Math.Max(0, run.Index - 1), Math.Min(masked.Length - run.Index + 1, 30)))))
+                    edits.Add((run.Index + w.Index, w.Length, w.Value.ToLowerInvariant()));
         Each(FinalParamSpaced, _ => "");
         char Before(Match m) { var b = SourceScanner.PrevNonSpace(masked, m.Index - 1); return b < 0 ? ';' : masked[b]; }
         Each(DeclKeyword, m => Before(m) == '.' ? null : m.Value.ToLowerInvariant());
@@ -187,6 +197,11 @@ internal static class SourceNormalizeSupport
             return type ? "Soql_user" : null;
         });
         Each(StaticCast, m => Before(m) is '=' or '(' or ',' or '?' or ':' ? "(ApexStaticCast)" : null);
+        if (apex.Contains("JSON", StringComparison.OrdinalIgnoreCase))
+        {
+            edits.RemoveAll(e => e.Item3 == "(ApexStaticCast)" && JsonCast.Match(masked, e.Item1) is { Success: true } j && j.Index == e.Item1);
+            Each(JsonCast, m => Before(m) is '=' or '(' or ',' or '?' or ':' ? "ApexJsonCast.Cast(" + m.Groups[1].Value + ")" : null);
+        }
         if (edits.Count == 0) return apex;
         return SourceScanner.Apply(apex, edits.DistinctBy(e => e.Item1).ToList());
     }

@@ -14,6 +14,13 @@ public partial class SObject
 // No value is an instance of a static utility class such as System.JSON.
 public sealed class ApexStaticCast { }
 
+// `(System.JSON)value` always fails for a non-null value; code reads the type from the message.
+public static class ApexJsonCast
+{
+    public static object Cast(object value) =>
+        value == null ? null : throw new TypeException("Invalid conversion from runtime type " + ApexCovariance.RuntimeName(ApexBoxing.Unbox(value)) + " to System.JSON");
+}
+
 public partial class Schema
 {
     public static List<DescribeTabSetResult> describeTabs() => new();

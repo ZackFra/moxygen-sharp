@@ -13,7 +13,7 @@ public static class ApexDatetimeParse
 
     private static Datetime Parse(object value, bool local)
     {
-        value = ApexBoxing.Unbox(value);
+        value = ApexBoxing.Unbox(value) ?? throw new NullPointerException("Argument cannot be null.");
         if (value is not string text) return Datetime.valueOf(value);
         var m = Shape.Match(text);
         if (!m.Success) throw new TypeException("Invalid date/time: " + text);

@@ -8,9 +8,11 @@ internal static class ApexSemanticsSupport
     private const string Rt = "global::Apex.System.ApexInstanceOf.";
     private const string Path = @"(?:this\.)?@?[A-Za-z_]\w*(?:\.@?[A-Za-z_]\w*)*";
     private static readonly Regex NumberTest = new(@"(?<![\w.])ApexBoxing\.Plain\((?<v>[^()]*)\)\s+is\s+(?<t>long|decimal|double)\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
+    private static readonly Regex TextTest = new(@"(?<![\w.@)\]?:])(?<!new\s)(?<v>" + Path + @")\s+is\s+string\b(?!\s*(?:(?:[\[?@]|(?!or\b)[A-Za-z_])))", RegexOptions.Compiled);
+    private static readonly Regex ParseCall = new(@"(?<![\w.@])(?:(?:global::)?Apex\.System\.)?(Decimal|Integer|Long|Double|Boolean|Date|Datetime)\.valueOf(?=\s*\()", RegexOptions.Compiled);
     private static readonly Regex ValueTest = new(@"(?<![\w.@)\]?:])(?<!new\s)(?<v>" + Path + @")\s+is\s+(?<t>ID|Datetime)\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
     private static readonly Regex Concat = new("(?<=\\u0001)\\s*\\+\\s*(?<v>" + Path + @")(?=\s*[;)+,])", RegexOptions.Compiled);
-    private static readonly Regex Decl = new(@"(?<![\w.<>?])(?<t>[A-Za-z_][\w.]*(?:<[\w.<>,?\s]*>)?\??)\s+(?<n>@?[A-Za-z_]\w*)\s*[=;,)]", RegexOptions.Compiled);
+    private static readonly Regex Decl = new(@"(?<![\w.<>?])(?<t>[A-Za-z_][\w.]*(?:<[\w.<>,?\s]*>)?\??)\s+(?<n>@?[A-Za-z_]\w*)\s*(?:[=;,)]|(?=\{\s*(?:(?:private|protected|internal|public)\s+)*(?:get|set)\b))", RegexOptions.Compiled);
     private static readonly Regex EnumDecl = new(@"\benum\s+@?(\w+)", RegexOptions.Compiled);
 
     public static void Apply(IEnumerable<TranspileResult> results, string ns)
@@ -18,8 +20,10 @@ internal static class ApexSemanticsSupport
         if (ns == "Moxygen") return;
         var files = results.Where(r => r.Success && File.Exists(r.OutputPath)).Select(r => (r.OutputPath, Code: File.ReadAllText(r.OutputPath))).ToList();
         var enums = new HashSet<string>(files.Where(f => f.Code.Contains("enum")).SelectMany(f => EnumDecl.Matches(f.Code).Select(m => m.Groups[1].Value)));
-        foreach (var (file, code) in files)
+        foreach (var (file, original) in files)
         {
+            var code = ForwardConstantSupport.Apply(original);
+            if (!ReferenceEquals(code, original)) File.WriteAllText(file, code);
             var masked = SourceScanner.Mask(code, true);
             var edits = new List<(int, int, string)>();
             var tested = new HashSet<(string, string)>();
@@ -28,6 +32,18 @@ internal static class ApexSemanticsSupport
                 var kind = m.Groups["t"].Value;
                 edits.Add((m.Index, m.Length, Rt + "Is" + char.ToUpperInvariant(kind[0]) + kind[1..] + "(" + m.Groups["v"].Value + ")"));
             }
+
+            if (code.Contains(".valueOf"))
+                foreach (Match m in ParseCall.Matches(masked))
+                    edits.Add((m.Index, m.Length, "global::Apex.System.ApexParse." + m.Groups[1].Value));
+
+            if (code.Contains("BooleanValueOf"))
+                foreach (Match m in Regex.Matches(masked, @"(?<![\w.@])(?:(?:global::)?Apex\.System\.)?ApexStdlib\.BooleanValueOf(?=\s*\()"))
+                    edits.Add((m.Index, m.Length, "global::Apex.System.ApexParse.Boolean"));
+
+            if (code.Contains("is string"))
+                foreach (Match m in TextTest.Matches(masked))
+                    edits.Add((m.Index, m.Length, Rt + "IsString(" + m.Groups["v"].Value + ")"));
 
             foreach (Match m in ValueTest.Matches(masked))
             {
@@ -82,6 +98,31 @@ internal static class ApexSemanticsSupport
                     if (edits.Any(e => e.Item1 < close + 1 && e.Item1 + e.Item2 > m.Index)) continue;
                     edits.Add((m.Index, m.Length, Rt + "ToId("));
                     edits.Add((close + 1, 0, ")"));
+                }
+
+            if (code.Contains("(ID)") && code.Contains("object "))
+                foreach (Match m in Regex.Matches(masked, @"(?<![\w)\]])\(ID\)\s*(?<v>@?[A-Za-z_]\w*)(?=\s*[;,)])"))
+                {
+                    var v = m.Groups["v"].Value;
+                    var name = Regex.Escape(v);
+                    if (!Regex.IsMatch(masked, @"(?<![\w.<,])object\s+" + name + @"\s*[=;,)]")) continue;
+                    var declared = Decl.Matches(masked).Where(d => d.Index < m.Index && d.Groups["n"].Value == v && d.Groups["t"].Value is not ("return" or "new" or "else" or "in" or "is" or "as" or "case" or "throw" or "out" or "ref" or "await" or "yield")).LastOrDefault();
+                    if (declared?.Groups["t"].Value != "object") continue;
+                    if (edits.Any(e => e.Item1 < m.Index + m.Length && e.Item1 + e.Item2 > m.Index)) continue;
+                    edits.Add((m.Index, m.Length, Rt + "ToId(" + v + ")"));
+                }
+
+            if (code.Contains(".remove(") && code.Contains("List<"))
+                foreach (Match m in Regex.Matches(masked, @"(?<![\w.])(?:this\.)?(?<r>@?[A-Za-z_]\w*)\.(?<f>remove)\("))
+                {
+                    var r = m.Groups["r"].Value;
+                    var types = Decl.Matches(masked).Where(d => d.Groups["n"].Value == r && d.Groups["t"].Value is not ("return" or "new" or "else" or "in" or "is" or "as" or "case" or "throw" or "out" or "ref" or "await" or "yield"))
+                        .Select(d => d.Groups["t"].Value).ToList();
+                    if (types.Count == 0 || !types.All(t => Regex.IsMatch(t, @"^(?:global::)?(?:Apex\.System\.)?List<"))) continue;
+                    if (Regex.IsMatch(masked, @"\bvar\s+" + Regex.Escape(r) + @"\b")) continue;
+                    var f = m.Groups["f"];
+                    if (edits.Any(e => e.Item1 < f.Index + f.Length && e.Item1 + e.Item2 > f.Index)) continue;
+                    edits.Add((f.Index, f.Length, "RemoveAtIndex"));
                 }
 
             if (code.Contains("operationType"))

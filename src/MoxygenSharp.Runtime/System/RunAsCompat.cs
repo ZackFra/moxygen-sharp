@@ -95,6 +95,10 @@ public static partial class StaticDataLoader
 
     public static void Register(string name, string content) => Embedded[name] = content;
 
+    // CSV rows may use arbitrary Id values that later files refer to.
+    private static readonly Dictionary<string, ID> Keys = new(StringComparer.OrdinalIgnoreCase);
+    private static ID Loaded(string type, string key) => Keys.TryGetValue(type + ":" + key, out var id) && SoqlCompat.Stored(id) != null ? id : null;
+
     private static string[] Lines(string name)
     {
         if (name != null && Embedded.TryGetValue(name, out var content)) return content.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();

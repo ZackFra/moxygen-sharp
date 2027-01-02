@@ -74,7 +74,7 @@ public static class TriggerSupport
         foreach (var trigger in triggers)
         {
             var events = string.Join(", ", trigger.Events.Select(item => "\"" + item + "\""));
-            builder.AppendLine("        TriggerDispatcher.Register(\"" + trigger.Name + "\", \"" + trigger.SObjectName + "\", new[] { " + events + " }, " + trigger.Name + ".run);");
+            builder.AppendLine("        global::Apex.System.TriggerDispatcher.Register(\"" + trigger.Name + "\", \"" + trigger.SObjectName + "\", new[] { " + events + " }, " + trigger.Name + ".run);");
         }
 
         builder.AppendLine("    }");

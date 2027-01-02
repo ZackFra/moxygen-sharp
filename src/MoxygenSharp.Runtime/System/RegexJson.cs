@@ -32,7 +32,17 @@ public class Pattern
             Compiled.Clear();
         }
 
-        return Compiled.GetOrAdd(text, key => new Regex(key));
+        return Compiled.GetOrAdd(text, key =>
+        {
+            key = JavaRegexClasses.Translate(key);
+            try { return new Regex(key); }
+            catch (ArgumentException)
+            {
+                // Java accepts a backslash before any punctuation mark.
+                var relaxed = Regex.Replace(key, @"\\([^A-Za-z0-9\s])", m => "_@%!=,;:/~'<>&`\"".Contains(m.Groups[1].Value) ? m.Groups[1].Value : m.Value);
+                return new Regex(relaxed);
+            }
+        });
     }
 
     private Regex Wrap(string text)
@@ -854,6 +864,11 @@ public static class JSON
         }
         catch (global::System.Exception ex)
         {
+            if (ex is JsonException && JsonLeadingValue.TryRead(json, out var leading))
+            {
+                using var first = JsonDocument.Parse(leading);
+                return FromElement(first.RootElement);
+            }
             if (ex is JsonException && JsonEndOfInput.Describe(json) is { } truncated) throw new JSONException(truncated, ex);
             throw new JSONException(ex.Message, ex);
         }
@@ -1007,6 +1022,12 @@ public static class JSON
         if (underlying == typeof(double)) return Convert.ToDouble(value, CultureInfo.InvariantCulture);
         if (underlying == typeof(float)) return Convert.ToSingle(value, CultureInfo.InvariantCulture);
         if (underlying == typeof(ID)) return value is ID id ? id : ID.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (value is int year && year is > 0 and < 10000 && (underlying == typeof(Datetime) || underlying == typeof(Date)))
+        {
+            // A bare number is read as a year.
+            var moment = Datetime.newInstanceGmt(year, 1, 1, 0, 0, 0);
+            return underlying == typeof(Date) ? moment.dateGmt() : moment;
+        }
         if (underlying == typeof(Date)) return value is Date date ? date : Date.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (underlying == typeof(Datetime)) return value is Datetime datetime ? datetime : Datetime.valueOfGmt(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (underlying == typeof(Time)) return value is Time time ? time : ParseTime(Convert.ToString(value, CultureInfo.InvariantCulture));
@@ -1748,7 +1769,7 @@ public class JSONGenerator
         }
     }
 
-    private static string Quote(string value) => JsonSerializer.Serialize(value);
+    private static string Quote(string value) => JsonSerializer.Serialize(value, DoubleFormat.Options);
 
     private static string FormatDouble(double value)
     {
@@ -1796,7 +1817,7 @@ public class JSONGenerator
 
         public string Render(bool pretty, int indent)
         {
-            if (Fields.Count == 0) return "{}";
+            if (Fields.Count == 0) return pretty ? "{ }" : "{}";
             var builder = new global::System.Text.StringBuilder();
             builder.Append('{');
             for (var i = 0; i < Fields.Count; i++)
@@ -1831,7 +1852,7 @@ public class JSONGenerator
 
         public string Render(bool pretty, int indent)
         {
-            if (Items.Count == 0) return "[]";
+            if (Items.Count == 0) return pretty ? "[ ]" : "[]";
             var scalarsOnly = pretty && Items.TrueForAll(item => item.IsScalar);
             var builder = new global::System.Text.StringBuilder();
             builder.Append('[');

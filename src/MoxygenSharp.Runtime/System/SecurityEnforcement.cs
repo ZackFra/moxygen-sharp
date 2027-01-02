@@ -298,11 +298,15 @@ internal static class SecurityEnforcement
         if (!SecurityRuntime.Can(grant, target, op) || (dml == Dml.Merge && !SecurityRuntime.Can(grant, target, AccessOp.Delete)))
         {
             objectDenied = true;
-            var verb = op switch { AccessOp.Create => "create", AccessOp.Edit => "update", _ => dml == Dml.Undelete ? "undelete" : "delete" };
             return new Database.Error
             {
-                statusCode = StatusCode.INSUFFICIENT_ACCESS_OR_READONLY,
-                message = $"Access to entity '{target}' denied. The current user cannot {verb} {target} records."
+                statusCode = dml switch
+                {
+                    Dml.Delete => StatusCode.DELETE_FAILED,
+                    Dml.Undelete => StatusCode.UNDELETE_FAILED,
+                    _ => StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY
+                },
+                message = $"Access to entity '{target}' denied"
             };
         }
 
@@ -384,10 +388,14 @@ internal static class SecurityEnforcement
         return results;
     }
 
-    public static void Merge(SObject master, AccessLevel level)
+    // Returns the error to report for a partial merge.
+    public static Database.Error Merge(SObject master, AccessLevel level, bool allOrNone = true)
     {
-        if (level != AccessLevel.USER_MODE || SecurityRuntime.Current() is not { } grant) return;
-        var error = Check(grant, Dml.Merge, master, null, out _);
+        if (level != AccessLevel.USER_MODE || SecurityRuntime.Current() is not { } grant) return null;
+        var error = Check(grant, Dml.Merge, master, null, out var objectDenied);
+        if (objectDenied && !allOrNone) return error;
+        if (objectDenied) throw new SecurityException($"Access to entity '{SecurityRuntime.Canonical(master.ApiName)}' denied");
         if (error != null) throw Failure(Dml.Merge, 0, master, error);
+        return null;
     }
 }

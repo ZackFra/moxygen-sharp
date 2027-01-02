@@ -334,7 +334,31 @@ public static class SoqlCompat
         // NEXT_90_DAYS starts tomorrow, like NEXT_N_DAYS:90.
         foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
         soql = Apply(soql, edits);
-        return Rewrite(soql, null, false);
+        return SoqlDistance.Rewrite(ResolveNestedJoins(Rewrite(soql, null, false), binds), binds);
+    }
+
+    private static readonly Regex JoinHead = new(@"\bIN\s*$", I);
+
+    // The engine's semi-join parser stops at the first closing parenthesis.
+    private static string ResolveNestedJoins(string soql, Map<string, object> binds)
+    {
+        if (Fetch == null || soql.IndexOf('(') < 0) return soql;
+        var masked = DataCompatRuntime.Mask(soql);
+        var edits = new List<(int, int, string)>();
+        foreach (var (start, end) in Subqueries(masked))
+        {
+            if (masked.IndexOf('(', start + 1, end - start - 1) < 0 || !JoinHead.IsMatch(masked.Substring(start > 10 ? start - 10 : 0, start > 10 ? 10 : start))) continue;
+            var body = soql.Substring(start + 1, end - start - 1).Trim();
+            var shape = Parse(body);
+            if (shape == null || !Regex.IsMatch(shape.Select, @"^\w+$")) continue;
+            var ids = new List<ID>();
+            foreach (var row in Fetch(body, binds) ?? new List<SObject>())
+                if (DataCompatRuntime.AsId(row.Peek(shape.Select)) is { } id) ids.Add(id);
+            var name = "mxjoin" + edits.Count;
+            binds[name] = ids;
+            edits.Add((start, end - start + 1, " :" + name));
+        }
+        return Apply(soql, edits);
     }
 
     // The engine expects single spaces between tokens; the transpiler can also
@@ -402,6 +426,27 @@ public static class SoqlCompat
         foreach (Match m in Next90.Matches(masked)) edits.Add((m.Index, m.Length, "NEXT_N_DAYS:90"));
         soql = Apply(soql, edits);
             shape = Parse(soql);
+        }
+
+        // `SELECT Id FROM Product2 WHERE Product2.Name = 'x'` qualifies a field with its own object.
+        if (target != null && soql.Contains(target + ".", StringComparison.OrdinalIgnoreCase) && FieldsOf(target) != null && Relationship(target, target) == null)
+        {
+            var masked = DataCompatRuntime.Mask(soql);
+            var inner = Subqueries(masked);
+            var edits = new List<(int, int, string)>();
+            foreach (Match m in Path.Matches(masked))
+            {
+                if (!Same(m.Groups[1].Value, target) || (m.Index < shape.FromEnd && m.Index >= shape.FromEnd - shape.From.Length)) continue;
+                if (inner.Any(s => m.Index > s.Start && m.Index < s.End)) continue;
+                var next = m.Groups[2].Value.Split('.')[0];
+                if (Field(target, next) == null && Relationship(target, next) == null) continue;
+                edits.Add((m.Index, m.Groups[1].Length + 1, ""));
+            }
+            if (edits.Count > 0)
+            {
+                soql = Apply(soql, edits);
+                shape = Parse(soql);
+            }
         }
 
         var subs = Subqueries(DataCompatRuntime.Mask(soql));

@@ -34,6 +34,7 @@ public static partial class SecurityRuntime
         public readonly Dictionary<string, Crud> Objects = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, Crud> Fields = new(StringComparer.OrdinalIgnoreCase);
         public readonly List<string> CustomPermissions = new();
+        public readonly HashSet<string> UserPermissions = new(StringComparer.OrdinalIgnoreCase);
     }
 
     internal sealed class Grant
@@ -94,6 +95,7 @@ public static partial class SecurityRuntime
                 case "userPermissions":
                     if (!Flag(node, "enabled")) break;
                     var permission = Text(node, "name");
+                    if (permission != null) definition.UserPermissions.Add(permission);
                     if (string.Equals(permission, "ModifyAllData", StringComparison.OrdinalIgnoreCase)) definition.ModifyAllData = true;
                     if (string.Equals(permission, "ViewAllData", StringComparison.OrdinalIgnoreCase)) definition.ViewAllData = true;
                     break;
@@ -154,6 +156,13 @@ public static partial class SecurityRuntime
     {
         var previous = current;
         if (user == null) throw new NullPointerException("Argument 1 cannot be null");
+        // The platform saves a user that runAs receives without an Id.
+        if (user.Id == null && user.ApiName == "User" && user.Peek("ProfileId") != null && LocalDatabase.InsertHandler != null)
+        {
+            try { current = null; Database.insert(user); }
+            catch (global::System.Exception) { }
+            finally { current = previous; }
+        }
         if (user.Id != null)
         {
             if (user.Id == DefaultUserId) current = null;

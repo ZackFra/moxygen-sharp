@@ -26,6 +26,10 @@ internal static class SoqlCompatSupport
 
     private static string Hook(string apex)
     {
+        if (apex.Contains("class LikeHandler"))
+            apex = apex.Replace("if (sObjectFieldValue == null) {", "if (fieldValue == null && SoqlCompat.Active) { return sObjectFieldValue == null; }\n        if (sObjectFieldValue == null) {");
+        if (apex.Contains("class ParentSubQuerySelectHandler"))
+            apex = apex.Replace("Map<Id, sObject> mockRecords = DataStore.getAllBySot(", "DataCompatRuntime.LoadParent(parentRecord.Id);\n            Map<Id, sObject> mockRecords = DataStore.getAllBySot(");
         if (apex.Contains("class WhereLogicParentFieldStrategy"))
         {
             apex = apex.Replace("SObject parentRecord = record;",

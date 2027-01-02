@@ -105,15 +105,33 @@ public static partial class StaticDataLoader
         }
 
         var headers = SplitCsv(lines[0]);
+        var keys = new List<string>();
+        var links = new List<(SObject Row, string Field, string Key)>();
+        var owner = type.ToString();
         for (var i = 1; i < lines.Count; i++)
         {
             var values = SplitCsv(lines[i]);
             var record = type.newSObject();
+            string key = null;
             for (var column = 0; column < headers.Count && column < values.Count; column++)
             {
+                var header = headers[column].Trim();
+                var text = values[column].Trim();
+                if (text.Length > 0 && string.Equals(header, "Id", StringComparison.OrdinalIgnoreCase)) { key = text; continue; }
+                if (text.Length > 0 && SoqlCompat.Field(owner, header) is { } field && field.getType() == DisplayType.REFERENCE)
+                {
+                    var known = field.getReferenceTo().Select(t => Loaded(t.ToString(), text)).FirstOrDefault(x => x != null);
+                    if (known != null) { record.put(field.getName(), known); continue; }
+                    if (text.Length is not (15 or 18))
+                    {
+                        if (field.getReferenceTo().Any(t => t.ToString() == owner)) links.Add((record, field.getName(), text));
+                        continue;
+                    }
+                }
                 Put(record, type, headers[column], values[column]);
             }
 
+            keys.Add(key);
             rows.add(record);
         }
 
@@ -121,6 +139,12 @@ public static partial class StaticDataLoader
         {
             Database.insert(rows);
         }
+
+        for (var i = 0; i < rows.Count; i++) if (keys[i] != null && rows[i].Id != null) Keys[owner + ":" + keys[i]] = rows[i].Id;
+        var relinked = new List<SObject>();
+        foreach (var (row, field, key) in links)
+            if (Loaded(owner, key) is { } target) { row.put(field, target); if (!relinked.Contains(row)) relinked.Add(row); }
+        if (relinked.Count > 0) Database.update(relinked);
 
         return rows;
     }

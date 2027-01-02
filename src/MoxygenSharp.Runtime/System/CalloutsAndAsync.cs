@@ -131,10 +131,7 @@ public class Http
         }
 
         CalloutGuard.Check();
-        if (request != null)
-        {
-            request.setEndpoint(NamedCredentials.Resolve(request.getEndpoint()));
-        }
+        // Mocks see the endpoint as given, including the callout: form.
 
         Limits.recordCallout();
         return mock.respond(request);
@@ -265,6 +262,7 @@ public sealed class TrackedCronTrigger
     public Datetime PreviousFireTime { get; set; }
     public Datetime StartTime { get; init; }
     public int TimesTriggered { get; set; }
+    public bool Aborted { get; set; }
 }
 
 public static class AsyncRuntime
@@ -441,7 +439,8 @@ public static class AsyncRuntime
 
         if (matchedTrigger != null)
         {
-            matchedTrigger.State = "ABORTED";
+            if (matchedTrigger.Aborted) throw new StringException("Job does not exist or is already aborted.");
+            matchedTrigger.Aborted = true;
             matchedTrigger.NextFireTime = null;
             AbortJob(matchedTrigger.AsyncJobId);
             return;
@@ -530,6 +529,8 @@ public static class AsyncRuntime
                 continue;
             }
 
+            // A scheduled job that aborts itself stays aborted.
+            if (job.CronTriggerId != null && job.Status == "Aborted") return;
             job.Status = status;
             if (status == "Completed" || status == "Failed")
             {

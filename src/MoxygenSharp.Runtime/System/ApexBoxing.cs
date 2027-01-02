@@ -1576,6 +1576,8 @@ public static partial class ApexMath
     public static int mod(int? a, ApexInteger b) => Math.mod((int)ApexBoxing.V(a), (int)ApexInteger.V(b));
     public static double mod(ApexInteger a, ApexLong b) => Math.mod((double)ApexInteger.V(a), (double)ApexLong.V(b));
     public static double mod(ApexInteger a, long b) => Math.mod((double)ApexInteger.V(a), (double)b);
+    public static long mod(long a, int b) => a % b;
+    public static long mod(int a, long b) => a % b;
     public static double mod(long a, ApexInteger b) => Math.mod((double)a, (double)ApexInteger.V(b));
     public static double mod(ApexInteger a, long? b) => Math.mod((double)ApexInteger.V(a), (double)ApexBoxing.V(b));
     public static double mod(long? a, ApexInteger b) => Math.mod((double)ApexBoxing.V(a), (double)ApexInteger.V(b));

@@ -132,7 +132,7 @@ public partial class Type
         return nested == null ? null : new Type(nested, nested.DeclaringType.Name + "." + nested.Name);
     }
 
-    public bool isAssignableFrom(Type sourceType) => sourceType != null && clrType != null && sourceType.clrType != null && clrType.IsAssignableFrom(sourceType.clrType);
+    public bool isAssignableFrom(Type sourceType) => sourceType != null && clrType != null && sourceType.clrType != null && (clrType.IsAssignableFrom(sourceType.clrType) || ApexCovariance.Assignable(sourceType.clrType, clrType));
     public override string ToString() => name;
     public string toString() => name;
 }
@@ -413,6 +413,28 @@ public static class CorpusApiRuntime
         }
     }
 
+    // Ids named by one filter of a UserRecordAccess query.
+    private static HashSet<ID> AccessTargets(string soql, Map<string, object> binds, string field = "RecordId")
+    {
+        var found = new HashSet<ID>();
+        var m = Regex.Match(soql, @"\b" + field + @"\s*(?:=|\bIN\b)\s*(:\s*[\w.]+|\([^)]*\)|'[^']*')", RegexOptions.IgnoreCase);
+        if (!m.Success) return found;
+        var operand = m.Groups[1].Value;
+        Map<string, object> only = null;
+        if (operand.StartsWith(':') && binds != null)
+        {
+            var key = operand.Substring(1).Trim();
+            only = new Map<string, object>();
+            foreach (var pair in binds) if (string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase)) only.put(pair.Key, pair.Value);
+        }
+        foreach (var literal in Literals(operand, only))
+        {
+            try { if (DataCompatRuntime.AsId(literal) is { } id) found.Add(id); }
+            catch (global::System.Exception) { }
+        }
+        return found;
+    }
+
     private static readonly Regex FieldsSubquery = new(@"\bFROM\s+Fields\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex CalculatedOnly = new(@"\bIsCalculated\s*=\s*true\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly HashSet<string> SeededCalculated = new(StringComparer.OrdinalIgnoreCase);
@@ -478,19 +500,23 @@ public static class CorpusApiRuntime
                 break;
             case "userrecordaccess":
                 var ids = Literals(soql, binds).Select(l => DataCompatRuntime.AsId(l)).Where(i => i != null).Distinct().ToArray();
-                var users = ids.Where(i => i.to15().StartsWith("005", StringComparison.Ordinal)).ToArray();
+                var targets = AccessTargets(soql, binds);
+                var users = ids.Where(i => i.to15().StartsWith("005", StringComparison.Ordinal) && (!targets.Contains(i) || AccessTargets(soql, binds, "UserId").Contains(i))).ToArray();
                 if (users.Length == 0) users = new[] { UserInfo.getUserId() };
                 foreach (var user in users)
                 {
                     var grant = SecurityRuntime.ForUser(user);
-                    foreach (var id in ids.Where(i => !users.Contains(i)))
+                    foreach (var id in ids.Where(i => !users.Contains(i) || targets.Contains(i)))
                     {
                         if (Stored(id) is not { } record) continue;
                         var crud = SecurityRuntime.ObjectAccess(grant, record.ApiName);
-                        var read = crud.HasFlag(Crud.Read);
+                        // Every user can read their own User record.
+                        var read = crud.HasFlag(Crud.Read) || id == user;
                         var edit = crud.HasFlag(Crud.Edit);
-                        var delete = crud.HasFlag(Crud.Delete);
-                        var all = grant == null || crud.HasFlag(Crud.ModifyAll);
+                        // User records can only be deactivated, never deleted or transferred.
+                        var userRecord = id.to15().StartsWith("005", StringComparison.Ordinal);
+                        var delete = !userRecord && crud.HasFlag(Crud.Delete);
+                        var all = !userRecord && (grant == null || crud.HasFlag(Crud.ModifyAll));
                         var level = all ? "All" : delete ? "Delete" : edit ? "Edit" : read ? "Read" : "None";
                         var values = new (string, object)[] { ("UserId", user), ("RecordId", id.ToString()), ("HasReadAccess", read), ("HasEditAccess", edit),
                             ("HasDeleteAccess", delete), ("HasTransferAccess", all), ("HasAllAccess", all), ("MaxAccessLevel", level) };

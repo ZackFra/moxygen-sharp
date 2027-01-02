@@ -7,7 +7,7 @@ namespace Apex.System;
 // JSON.serialize writes doubles the way Java's Double.toString does.
 internal sealed class DoubleFormat : JsonConverter<double>
 {
-    internal static readonly JsonSerializerOptions Options = new() { Converters = { new DoubleFormat() } };
+    internal static readonly JsonSerializerOptions Options = new() { Converters = { new DoubleFormat() }, Encoder = global::System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public override double Read(ref Utf8JsonReader reader, global::System.Type type, JsonSerializerOptions options) => reader.GetDouble();
 

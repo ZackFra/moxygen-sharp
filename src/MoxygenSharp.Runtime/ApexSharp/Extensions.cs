@@ -77,13 +77,13 @@ public static class StringExtensions
         return value.LastIndexOf(other, start, StringComparison.OrdinalIgnoreCase);
     }
     public static string replace(this string value, string oldValue, string newValue) => value.Replace(oldValue, newValue);
-    public static string replaceAll(this string value, string pattern, string replacement) => global::System.Text.RegularExpressions.Regex.Replace(value, pattern, replacement);
+    public static string replaceAll(this string value, string pattern, string replacement) => global::System.Text.RegularExpressions.Regex.Replace(value, Apex.System.JavaRegexClasses.Translate(pattern), replacement);
     public static string replaceFirst(this string value, string pattern, string replacement)
     {
         if (value == null) throw new NullPointerException();
-        return new global::System.Text.RegularExpressions.Regex(pattern).Replace(value, replacement ?? string.Empty, 1);
+        return new global::System.Text.RegularExpressions.Regex(Apex.System.JavaRegexClasses.Translate(pattern)).Replace(value, replacement ?? string.Empty, 1);
     }
-    public static Apex.System.List<string> split(this string value, string pattern) => new(global::System.Text.RegularExpressions.Regex.Split(value, pattern));
+    public static Apex.System.List<string> split(this string value, string pattern) => new(global::System.Text.RegularExpressions.Regex.Split(value, Apex.System.JavaRegexClasses.Translate(pattern)));
     public static Apex.System.List<string> split(this string value, string pattern, int limit)
     {
         if (value == null) throw new NullPointerException();
@@ -92,7 +92,7 @@ public static class StringExtensions
             return split(value, pattern);
         }
 
-        var regex = new global::System.Text.RegularExpressions.Regex(pattern);
+        var regex = new global::System.Text.RegularExpressions.Regex(Apex.System.JavaRegexClasses.Translate(pattern));
         var parts = new Apex.System.List<string>();
         var start = 0;
         var matches = regex.Matches(value);
@@ -406,8 +406,14 @@ public static class PrimitiveExtensions
     public static decimal round(this decimal value) => decimal.Round(value, 0, MidpointRounding.ToEven);
     public static decimal? round(this decimal? value) => value == null ? null : round(value.Value);
     public static decimal round(this decimal value, RoundingMode mode) => setScale(value, 0, mode);
-    public static int intValue(this decimal value) => (int)value;
-    public static int? intValue(this decimal? value) => value == null ? null : (int)value.Value;
+    // Out-of-range values keep their low 32 bits, as java.math.BigDecimal.intValue does.
+    public static int intValue(this decimal value)
+    {
+        var whole = decimal.Truncate(value);
+        if (whole >= int.MinValue && whole <= int.MaxValue) return (int)whole;
+        return unchecked((int)(uint)((whole % 4294967296m + 4294967296m) % 4294967296m));
+    }
+    public static int? intValue(this decimal? value) => value == null ? null : intValue(value.Value);
     public static long longValue(this decimal value) => (long)value;
     public static long? longValue(this decimal? value) => value == null ? null : (long)value.Value;
     public static double doubleValue(this decimal value) => (double)value;

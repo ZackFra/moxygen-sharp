@@ -6,7 +6,9 @@ public static class Integer
     {
         try
         {
-            return Convert.ToInt32(ApexBoxing.Unbox(value));
+            var raw = ApexBoxing.Unbox(value);
+            if (raw is string text && WholeText(text) is { } whole) return int.Parse(whole);
+            return Convert.ToInt32(raw);
         }
         catch (global::System.Exception ex) when (ex is FormatException or InvalidCastException or OverflowException)
         {
@@ -16,7 +18,7 @@ public static class Integer
 
     public static int valueOf(string value)
     {
-        if (int.TryParse(value, out var parsed))
+        if (int.TryParse(value, out var parsed) || (WholeText(value) is { } whole && int.TryParse(whole, out parsed)))
         {
             return parsed;
         }
@@ -24,12 +26,19 @@ public static class Integer
         throw new TypeException("Invalid integer: " + value);
     }
 
+    // The org accepts an all-zero fraction such as "2.0".
+    internal static string WholeText(string value)
+    {
+        var m = value == null ? null : global::System.Text.RegularExpressions.Regex.Match(value, @"^\s*([+-]?\d+)\.0+\s*$");
+        return m is { Success: true } ? m.Groups[1].Value : null;
+    }
+
     public static string format(int value) => value.ToString();
 }
 
 public static class Long
 {
-    public static long valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToInt64(ApexBoxing.Unbox(value)), "long", value);
+    public static long valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToInt64(ApexBoxing.Unbox(value) is string text ? Integer.WholeText(text) ?? text : ApexBoxing.Unbox(value)), "long", value);
 }
 
 public static class Double

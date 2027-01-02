@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|wide|wide2] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
+# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|blind2|wide|wide2|wide3] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
 # Fetches pinned, permissively licensed Apex projects into a cache outside the repository,
 # runs `moxygen-sharp check` on each, and prints a table plus the top error clusters.
 # --run executes each project's tests with `moxygen-sharp check-run`, after dropping files
@@ -11,7 +11,10 @@
 # --set wide uses the larger set listed in scripts/corpus-wide.txt and writes its reports
 # under <cache>/wide.
 # --set wide2 uses a second, disjoint set listed in scripts/corpus-wide2.txt and writes its
-# reports under <cache>/wide2.
+# reports under <cache>/wide2. --set wide3 works the same way with scripts/corpus-wide3.txt.
+# --set blind2 uses the larger blind set in scripts/corpus-blind2.txt. It prints and stores
+# only totals plus the mean per-project pass rate (clean-file rate without --run). A project
+# that produces no report counts as 0 in that mean. Its reports go under <cache>/blind2.
 # Not part of CI.
 #
 # Environment:
@@ -67,7 +70,7 @@ blind_projects=(
   "open-force/jsonparse|69da320c172da34d4112835509184a31ce500f80|MIT|."
 )
 
-usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|wide|wide2] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
+usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|blind2|wide|wide2|wide3] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
 
 top=25
 list=0
@@ -95,7 +98,7 @@ case "$corpus_set" in
   default) ;;
   validation) projects=("${validation_projects[@]}"); out_dir=/validation ;;
   blind) projects=("${blind_projects[@]}"); out_dir=/blind; top=0 ;;
-  wide|wide2)
+  blind2|wide|wide2|wide3)
     projects=()
     while IFS= read -r entry; do
       case "$entry" in ''|'#'*) ;; *) projects+=("$entry") ;; esac
@@ -103,6 +106,8 @@ case "$corpus_set" in
     out_dir="/$corpus_set" ;;
   *) usage ;;
 esac
+blind=0
+case "$corpus_set" in blind|blind2) blind=1; top=0 ;; esac
 
 if [ "$command" = check ] && [ ${#extra[@]} -gt 0 ]; then usage; fi
 
@@ -172,9 +177,9 @@ run_check() {
   local log="$cache$out_dir/$report_dir/$name.log"
   local code=0
   "${cmd[@]}" > "$log" 2>&1 || code=$?
-  if [ "$corpus_set" = blind ]; then
+  if [ "$blind" = 1 ]; then
     rm -f "$log"
-    [ "$code" = 0 ] || echo "$command failed for $name (exit $code)" >&2
+    [ "$code" = 0 ] || [ "$corpus_set" = blind2 ] || echo "$command failed for $name (exit $code)" >&2
   elif [ "$code" != 0 ]; then
     echo "$command failed for $name (exit $code): $log" >&2
   fi
@@ -190,7 +195,7 @@ redact() {
 }
 
 status=0
-[ "$corpus_set" != blind ] || rm -f "$cache$out_dir/revision" "$cache$out_dir/run-summary.json"
+[ "$blind" = 0 ] || rm -f "$cache$out_dir/revision" "$cache$out_dir/run-summary.json"
 names=()
 running=0
 for entry in "${selected[@]}"; do
@@ -223,13 +228,50 @@ for name in ${names[@]+"${names[@]}"}; do
 done
 [ ${#reports[@]} -gt 0 ] || { echo "No reports were produced" >&2; exit 1; }
 
-if [ "$corpus_set" = blind ]; then
+if [ "$blind" = 1 ]; then
   # Record which build produced these totals so that stale results are recognizable.
   revision="$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)"
   [ -z "$(git -C "$root" status --porcelain --untracked-files=no 2>/dev/null)" ] || revision="$revision-dirty"
   echo "$revision" > "$cache$out_dir/revision"
   echo "Revision: $revision"
   for report in "${reports[@]}"; do redact "$report"; done
+fi
+
+# Prints the mean of passed/total (or cleanFiles/files) over all projects.
+mean_rate() {
+  awk -v num="$1" -v den="$2" -v missing="$3" '
+    function value() { gsub(/[^0-9]/, "", $2); return $2 + 0 }
+    $1 == "\"" num "\":" { n = value() }
+    $1 == "\"" den "\":" { d = value() }
+    /^  \}/ { if (d > 0) { sum += n / d; count++ } n = 0; d = 0 }
+    END { count += missing; printf "%.1f%% over %d projects", count ? 100 * sum / count : 0, count }
+  ' "${reports[@]}"
+}
+
+if [ "$corpus_set" = blind2 ]; then
+  missing=$(( ${#selected[@]} - ${#reports[@]} ))
+  echo "Projects: ${#selected[@]} ($missing without a report)"
+  if [ "$command" = check-run ]; then
+    summary="$cache$out_dir/run-summary.json"
+    dotnet "$cli" check-run --summarize "${reports[@]}" --top 0 --report "$summary" | awk 'NR == 1 || $1 == "ALL"'
+    rate="$(mean_rate passed total "$missing")"
+    awk -v rate="${rate%% *}" '
+      /^  "projects": \{$/ { skip = 1; next }
+      skip { if (/^  \}/) skip = 0; next }
+      /^\{$/ { print; print "  \"meanProjectPassRate\": \"" rate "\","; print "  \"projectsWithoutReport\": " m ","; next }
+      { print }
+    ' m="$missing" "$summary" > "$summary.tmp" && mv "$summary.tmp" "$summary"
+    rm -f "${reports[@]}"
+    rmdir "$cache$out_dir/$report_dir" 2>/dev/null || true
+    echo "Mean per-project pass rate: $rate"
+    echo "Summary: $summary"
+  else
+    dotnet "$cli" check --summarize "${reports[@]}" --top 0 | awk 'NR == 1 || $1 == "ALL"'
+    echo "Mean per-project clean rate: $(mean_rate cleanFiles files "$missing")"
+    rm -f "${reports[@]}"
+    rmdir "$cache$out_dir/$report_dir" 2>/dev/null || true
+  fi
+  exit "$status"
 fi
 
 if [ "$command" = check-run ]; then

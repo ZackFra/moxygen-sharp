@@ -66,7 +66,13 @@ public partial class Database
     public static List<MergeResult> merge(SObject master, List<ID> duplicateIds, bool allOrNone, AccessLevel accessLevel) => merge(master, ById(duplicateIds), allOrNone, accessLevel);
     public static List<MergeResult> merge(SObject master, List<SObject> duplicates, bool allOrNone, AccessLevel accessLevel)
     {
-        SecurityEnforcement.Merge(master, accessLevel);
+        if (SecurityEnforcement.Merge(master, accessLevel, allOrNone) is { } denied)
+        {
+            var failed = new MergeResult { success = false, mergedId = master.Id };
+            failed.errors.add(denied);
+            return new List<MergeResult> { failed };
+        }
+
         return merge(master, duplicates, allOrNone);
     }
 

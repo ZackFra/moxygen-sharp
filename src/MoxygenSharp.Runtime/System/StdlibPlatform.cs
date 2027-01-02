@@ -276,6 +276,11 @@ public class Location
 
     public static Location newInstance(double latitude, double longitude) => new(latitude, longitude);
     public static Location newInstance(int latitude, int longitude) => new(latitude, longitude);
+    public static Location newInstance(decimal? latitude, decimal? longitude) => new((double)ApexBoxing.V(latitude), (double)ApexBoxing.V(longitude));
+    public static Location newInstance(decimal? latitude, decimal longitude) => new((double)ApexBoxing.V(latitude), (double)longitude);
+    public static Location newInstance(decimal latitude, decimal? longitude) => new((double)latitude, (double)ApexBoxing.V(longitude));
+    public static Location newInstance(decimal? latitude, double longitude) => new((double)ApexBoxing.V(latitude), longitude);
+    public static Location newInstance(double latitude, decimal? longitude) => new(latitude, (double)ApexBoxing.V(longitude));
     public static Location newInstance(decimal latitude, decimal longitude) => new((double)latitude, (double)longitude);
 
     public double latitude => lat ?? 0;

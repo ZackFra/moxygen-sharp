@@ -111,7 +111,8 @@ public partial class SObject
 
     internal void RequireOwnField(SObjectField field)
     {
-        var describe = field?.getDescribe();
+        if (field == null) throw new NullPointerException("Argument cannot be null.");
+        var describe = field.getDescribe();
         var owner = describe?.getSObjectType()?.ToString();
         if (owner == null || string.Equals(owner, ApiName, StringComparison.OrdinalIgnoreCase)) return;
         if (ApiName == "SObject" || !SchemaCatalog.Contains(ApiName)) return;

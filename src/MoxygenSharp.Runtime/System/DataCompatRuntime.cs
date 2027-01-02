@@ -124,10 +124,13 @@ public static partial class DataCompatRuntime
             var record = records[i];
             if (record == null || results[i] == null || !results[i].isSuccess()) continue;
             CorpusApiRuntime.AfterSave(record, results[i].getId());
+            if (record.ApiName is "OpportunityLineItem" or "QuoteLineItem" or "OrderItem" && Stored(record.Id ?? results[i].getId()) is { } line)
+                DeriveLinePrices(record, line, updating);
             var person = PersonObjects.Contains(record.ApiName);
-            if (!person && !updating) continue;
             var stored = Stored(record.Id ?? results[i].getId());
             if (stored == null) continue;
+            stored.NullBlankFields();
+            if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;
             var touched = record.isSet("FirstName") || record.isSet("LastName") || record.isSet("MiddleName") || record.isSet("Suffix");

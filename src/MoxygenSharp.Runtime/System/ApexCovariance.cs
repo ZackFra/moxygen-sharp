@@ -80,15 +80,18 @@ public partial class List<T> : IApexView, Iterable<T>
 
     public new T this[int index]
     {
-        get => base[index];
+        get => (uint)index < (uint)Count ? base[index] : throw OutOfBounds(index);
         set
         {
+            if ((uint)index >= (uint)Count) throw OutOfBounds(index);
             if (views == null) { base[index] = value; return; }
             Store(value);
             base[index] = value;
             Sync();
         }
     }
+
+    private static ArgumentOutOfRangeException OutOfBounds(int index) => new("index", index, "Index was out of range. Must be non-negative and less than the size of the collection.");
 
     internal void RawSet(int index, T item) => base[index] = item;
     internal void RawSync() => Sync();
@@ -396,6 +399,17 @@ public static partial class ApexCovariance
             if (a.Length == 2 && Bare(a[0]) != Bare(b[0])) return false;
             return Widens(a[^1], b[^1]);
         });
+    }
+
+    internal static bool Assignable(ClrType from, ClrType to)
+    {
+        var a = Bare(from);
+        var b = Bare(to);
+        if (a == b || b == typeof(object)) return true;
+        if (IsNumber(a) && IsNumber(b)) return Widens(a, b);
+        if (IsText(a) && IsText(b)) return true;
+        if (a == typeof(Date) && b == typeof(Datetime)) return true;
+        return IsCollection(from) && IsCollection(to) && CanUpcast(from, to);
     }
 
     private static bool Widens(ClrType from, ClrType to)
