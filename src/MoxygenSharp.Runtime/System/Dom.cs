@@ -443,17 +443,10 @@ public static class XmlEnumExtensions
 
 public static class XmlHttpExtensions
 {
-    public static Dom.Document getBodyDocument(this HttpResponse response) => Parse(response.getBody());
-    public static Dom.Document getBodyDocument(this HttpRequest request) => Parse(request.getBody());
-    public static void setBodyDocument(this HttpRequest request, Dom.Document doc) => request.setBody(doc.toXmlString());
-    public static XmlStreamReader getXmlStreamReader(this HttpResponse response) => new(response.getBody());
-
-    private static Dom.Document Parse(string body)
-    {
-        var doc = new Dom.Document();
-        doc.load(body);
-        return doc;
-    }
+    public static Dom.Document getBodyDocument(this HttpResponse response) => response.XmlDocument();
+    public static Dom.Document getBodyDocument(this HttpRequest request) => request.Document;
+    public static void setBodyDocument(this HttpRequest request, Dom.Document doc) => request.SetDocument(doc);
+    public static XmlStreamReader getXmlStreamReader(this HttpResponse response) => new(response.XmlBody());
 }
 
 public class XmlStreamReader

@@ -63,11 +63,14 @@ public partial class SObject
         var copy = SchemaCatalog.NewSObject(ApiName);
         copy.cloned = true;
         copy.selected = selected;
+        copy.Wide23DaccessorFields = Wide23DaccessorFields; copy.Wide23DaccessorLists = Wide23DaccessorLists;
         copy.FieldOrder = FieldOrder;
         copy.related = related;
+        copy.W23BCopyNamedParents(this);
         copy.LiveFormulas = LiveFormulas;
         copy.dmlOptions = dmlOptions;
         copy.CopyQueriedInputs(this);
+        CopyJsonShown(copy);
         var describe = preserveAutonumber || !SchemaCatalog.Contains(ApiName) ? null : SchemaCatalog.GetType(ApiName).getDescribe().fields.getMap();
         foreach (var pair in fields)
         {

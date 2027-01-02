@@ -309,7 +309,7 @@ namespace Apex.System
         internal static Database.Error InvalidStandardEmail(SObject record, bool inserting)
         {
             if (record.ApiName is not ("Contact" or "Lead" or "User") || record.GetStoredField("Email") is not string text || string.IsNullOrWhiteSpace(text)) return null;
-            if (EmailShape.IsMatch(text.Trim())) return null;
+            if (EmailShape.IsMatch(text.Trim()) || Wide23BDml.WasCut(text)) return null;
             if (!inserting && Equals(CorpusApiRuntime.Stored(record.Id)?.GetStoredField("Email"), text)) return null;
             return Error(StatusCode.INVALID_EMAIL_ADDRESS, "Email: invalid email address: " + text, "Email");
         }
@@ -317,7 +317,7 @@ namespace Apex.System
         // Email fields reject values that are not addresses.
         private static Database.Error InvalidEmail(DescribeFieldResult field, object value, SObject prior)
         {
-            if (value is not string text || field.getType() != DisplayType.EMAIL || EmailShape.IsMatch(text.Trim())) return null;
+            if (value is not string text || field.getType() != DisplayType.EMAIL || EmailShape.IsMatch(text.Trim()) || Wide23BDml.WasCut(text)) return null;
             if (prior != null && Equals(prior.GetStoredField(field.getName()), text)) return null;
             return Error(StatusCode.INVALID_EMAIL_ADDRESS, field.getLabel() + ": invalid email address: " + text, field.getName());
         }

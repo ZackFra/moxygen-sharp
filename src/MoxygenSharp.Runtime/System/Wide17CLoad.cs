@@ -12,6 +12,8 @@ public static partial class StaticDataLoader
     private static void CheckHeaders(string owner, List<string> headers)
     {
         // The local catalog of standard fields is incomplete, so only custom objects reject unknown columns.
+        foreach (var h in headers.Select(h => h.Trim()))
+            if (h.Contains('.') && !h.Contains(':')) throw new StringException("Unknown field: " + h);
         if (!owner.EndsWith("__c", StringComparison.OrdinalIgnoreCase)) return;
         foreach (var h in headers.Select(h => h.Trim()))
             if (h.Length > 0 && !h.Contains('.') && !h.Contains(':') && SoqlCompat.Field(owner, h) == null) throw new StringException("Unknown field: " + h);
@@ -43,8 +45,10 @@ public static partial class StaticDataLoader
 
     private static void Insert(List<SObject> rows)
     {
+        Wide23DLoading = true;
         try { StandardRecordDefaults.Lenient(() => Database.insert(rows)); }
         catch (DmlException e) when (e.Rows().Count > 0) { throw LoadFailure(e); }
+        finally { Wide23DLoading = false; }
     }
 
     // Loaded rows carry the audit fields and owner assigned on insert.
@@ -56,6 +60,10 @@ public static partial class StaticDataLoader
             foreach (var name in SecurityRuntime.AuditFields.Append("OwnerId"))
                 if (!row.isSet(name) && stored.GetStoredField(name) is { } v) row.FlatFields[name] = v;
             FillComputed(row, stored);
+            if (Wide16CSettings.IsSetting(row))
+                foreach (var name in new[] { "SetupOwnerId", "Name" })
+                    if (stored.GetStoredField(name) is { } v) row.FlatFields[name] = v;
+            row.Wide23DScaleAccessorNumbers();
         }
     }
 }

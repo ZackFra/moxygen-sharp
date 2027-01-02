@@ -294,7 +294,7 @@ public static class Wide6DCompat
     // new Set<T>(null) fails in Apex.
     internal static IEnumerable<T> SetSource<T>(IEnumerable<T> items)
     {
-        if (items != null) return items;
+        if (items != null) return typeof(T) == typeof(ID) && items is List<T> ids ? Wide23CCompat.Copied(ids) : items;
         foreach (var frame in new global::System.Diagnostics.StackTrace(1, false).GetFrames())
         {
             var method = frame.GetMethod();

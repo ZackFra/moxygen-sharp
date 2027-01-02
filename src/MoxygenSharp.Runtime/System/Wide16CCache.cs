@@ -8,20 +8,15 @@ public static partial class Cache
         private bool IsSession => this is SessionPartition;
         private string Kind => IsSession ? "Session" : "Org";
 
-        private protected static CacheException Missing(string partitionName) =>
-            new OrgCacheException("Invalid partition - partition '" + partitionName + "' does not exist.");
-
         private void CheckKey(string key, object value)
         {
-            if (string.IsNullOrEmpty(key)) throw new InvalidParamException("Invalid Key, Key cannot be null or empty and must be alphanumeric");
-            if (IsRoot && key.Contains('.') && key.Split('.').Length != 3)
-                throw new InvalidParamException("Invalid Key, Key is not properly qualified with partition and namespace. Valid key format is <namespace>.<partition>.<key>");
+            CheckShape(key);
             if (ApexBoxing.Unbox(value) == null) throw new InvalidParamException("Value cannot be null");
         }
 
-        private void CheckPut(string key, int? ttl)
+        private void CheckPut(string key, int? ttl, string given = null)
         {
-            var prefix = "Failed Cache." + Kind + " operation for key '" + key + "': Invalid key: ";
+            var prefix = "Failed Cache." + Kind + " operation for key '" + (given ?? key) + "': Invalid key: ";
             if (key.Length > MAX_KEY_SIZE) throw new InvalidParamException(prefix + "max key length is " + MAX_KEY_SIZE);
             if (!key.All(char.IsAsciiLetterOrDigit)) throw new InvalidParamException(prefix + "key must be alphanumeric.");
             if (ttl is not { } secs) return;

@@ -98,6 +98,7 @@ public partial class SObject
 
         if (fieldName.Contains('.'))
         {
+            W23BRefuseDotted(fieldName);
             if (fieldName[0] == '.' || fieldName[^1] == '.' || fieldName.Contains("..")) RequireKnownField(fieldName);
             return getSObject(fieldName.Substring(0, fieldName.IndexOf('.')))
                 ?.get(fieldName.Substring(fieldName.IndexOf('.') + 1));
@@ -106,6 +107,7 @@ public partial class SObject
         if (stripped != null) CheckStripped(fieldName);
         if (selected != null) CheckSelected(fieldName);
         else if (related != null) CheckRelated(fieldName);
+        else if (nameFields != null) W23BCheckNamedField(fieldName);
         if (formattedFields != null && formattedFields.TryGetValue(fieldName, out var formatted)) return formatted;
 
         if (FormulaRuntime.IsCalculated(ApiName, fieldName))
@@ -114,7 +116,7 @@ public partial class SObject
             return FormulaRuntime.Read(this, fieldName);
         }
 
-        if (fields.TryGetValue(fieldName, out var value)) return Coerce(fieldName, value);
+        if (fields.TryGetValue(fieldName, out var value)) return W23BStoredValue(fieldName, value);
         RequireKnownField(fieldName);
         // Unset custom metadata checkboxes read as false without being populated.
         if (ApiName != null && ApiName.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase))
@@ -248,6 +250,7 @@ public partial class SObject
         CheckWritable();
         if (ProjectNamespace.Prefix != null) fieldName = ProjectNamespace.Local(fieldName);
         value = ApexBoxing.Unbox(value);
+        if (related != null) W23BNoteLinkWrite(fieldName);
         var existed = fields.TryGetValue(fieldName, out var previous);
         // No API name contains whitespace.
         if (!existed && fieldName != null && fieldName.Contains(' ') && KnownFor() is { } known && !known.Fields.Contains(fieldName) && CalledByUser())
@@ -273,7 +276,7 @@ public partial class SObject
             return parent;
         }
 
-        if (selected != null || related != null) CheckParentSelected(relationshipName);
+        if (selected != null || related != null || w23bNamedParents != null) CheckParentSelected(relationshipName);
         var fieldName = relationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase)
             ? relationshipName.Substring(0, relationshipName.Length - 3) + "__c"
             : relationshipName + "Id";
@@ -330,6 +333,7 @@ public partial class SObject
         if (HideNullFields) map = WithoutNulls(map);
         if (Columns != null) map = Wide12BColumns.Shown(Columns, map);
         map = Arranged(map);
+        Wide23DListAccessorFields(map);
         if (ProjectNamespace.Prefix != null)
         {
             var named = new Map<string, object>();

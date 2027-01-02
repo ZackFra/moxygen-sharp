@@ -340,11 +340,11 @@ internal static class Wide5ACompat
         return -1;
     }
 
-    public static string LabelRegistration(IEnumerable<KeyValuePair<string, string>> labels)
+    public static string LabelRegistration(IEnumerable<KeyValuePair<string, string>> labels, string more = "")
     {
         var sb = new StringBuilder("internal static class MoxygenLabelRegistration\n{\n    [global::System.Runtime.CompilerServices.ModuleInitializer]\n    internal static void Register()\n    {\n");
         foreach (var l in labels) sb.Append("        Wide5ALabels.Register(").Append(DescribeMetadataSupport.Literal(l.Key)).Append(", ").Append(DescribeMetadataSupport.Literal(l.Value ?? "")).Append(");\n");
-        return sb.Append("    }\n}\n").ToString();
+        return sb.Append(more).Append("    }\n}\n").ToString();
     }
 }
 

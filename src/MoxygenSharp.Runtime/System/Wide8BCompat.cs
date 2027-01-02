@@ -34,7 +34,7 @@ public partial class AggregateResult
     public object UserGet(string field)
     {
         var value = Find(field);
-        if (value == null && Complete && field != null && !values.ContainsKey(field) && !values.Keys.Any(k => SoqlCompat.Same(k, field))) throw Wide8BCompat.UnknownColumn(field);
+        if (value == null && Complete && field != null && !SoqlCompat.Same(field, "Id") && !values.ContainsKey(field) && !values.Keys.Any(k => SoqlCompat.Same(k, field))) throw Wide8BCompat.UnknownColumn(field);
         return value;
     }
 }
@@ -45,7 +45,7 @@ public partial class SObject
 
     public object UserGet(string field)
     {
-        if (CompleteAggregate && field != null && !fields.ContainsKey(ProjectNamespace.Local(field))) throw Wide8BCompat.UnknownColumn(field);
+        if (CompleteAggregate && field != null && !SoqlCompat.Same(field, "Id") && !fields.ContainsKey(ProjectNamespace.Local(field))) throw Wide8BCompat.UnknownColumn(field);
         CheckNameField(field);
         return UserRead(field);
     }

@@ -73,6 +73,7 @@ public partial class Messaging
         }
 
         singleEmailReserved += global::System.Math.Max(0, amountReserved);
+        Limits.MarkPendingWork();
     }
 
     public static void reserveMassEmailCapacity(int amountReserved)
@@ -166,6 +167,7 @@ public partial class Messaging
         if (messages == null) throw new IllegalArgumentException("null is not a valid list.");
         NoNulls(messages ?? throw new IllegalArgumentException("null is not a valid list."));
         Limits.recordEmailInvocation();
+        if (messages.Count > 0) Limits.MarkPendingWork();
         EnsureSingleEmailDay();
         var results = new List<SendEmailResult>();
         var deliveries = new List<(SingleEmailMessage Message, int Billable)>();
@@ -242,6 +244,7 @@ public partial class Messaging
     {
         NoNulls(messages ?? throw new IllegalArgumentException("null is not a valid list."));
         Limits.recordEmailInvocation();
+        if (messages.Count > 0) Limits.MarkPendingWork();
         EnsureMassEmailDay();
         var results = new List<SendEmailResult>();
         var deliveries = new List<(MassEmailMessage Message, int Billable)>();

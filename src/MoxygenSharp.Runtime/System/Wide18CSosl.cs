@@ -44,6 +44,7 @@ public static partial class Sosl
             var m = Spec.Match(spec);
             if (!m.Success) continue;
             var body = m.Groups["body"].Value;
+            W23BCheckSearchBody(body);
             if (Regex.IsMatch(body, @"\bCOUNT\s*\(\s*\)", RegexOptions.IgnoreCase)) throw new QueryException("unexpected token: ')'");
             var swapped = Regex.Match(body, @"\bOFFSET\s+\S+\s+(LIMIT)\b", RegexOptions.IgnoreCase);
             if (swapped.Success) throw new QueryException($"expecting a right parentheses, found '{swapped.Groups[1].Value}'");
@@ -71,7 +72,13 @@ public static partial class Sosl
     private static void Distinct(Apex.System.List<string> specs)
     {
         if (specs.Count < 2) return;
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        specs.RemoveAll(s => Spec.Match(s) is { Success: true } m && !seen.Add(m.Groups["obj"].Value));
+        // The last clause for an object wins, in the place of the first.
+        var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < specs.Count; i++)
+        {
+            if (Spec.Match(specs[i]) is not { Success: true } m) continue;
+            if (seen.TryGetValue(m.Groups["obj"].Value, out var at)) { specs[at] = specs[i]; specs.RemoveAt(i--); }
+            else seen[m.Groups["obj"].Value] = i;
+        }
     }
 }

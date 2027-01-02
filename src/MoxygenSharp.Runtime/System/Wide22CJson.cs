@@ -219,7 +219,7 @@ public static partial class JSON
                 return Bad();
             case "time":
                 if (number && Whole()) return value;
-                if (value is string clock && IsoTime.IsMatch(clock)) return ReadTime(clock);
+                if (value is string clock && IsoTime.Match(clock) is { Success: true } cm) return Part(cm, 1, 0) > 23 || Part(cm, 2, 0) > 59 || Part(cm, 3, 0) > 59 ? Bad() : ReadTime(clock);
                 return Bad();
             default:
                 if (value is string) return value;

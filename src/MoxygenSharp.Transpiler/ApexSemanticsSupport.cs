@@ -7,10 +7,10 @@ internal static class ApexSemanticsSupport
 {
     private const string Rt = "global::Apex.System.ApexInstanceOf.";
     private const string Path = @"(?:this\.)?@?[A-Za-z_]\w*(?:\.@?[A-Za-z_]\w*)*";
-    private static readonly Regex NumberTest = new(@"(?<![\w.])ApexBoxing\.Plain\((?<v>[^()]*)\)\s+is\s+(?<t>long|decimal|double)\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
-    private static readonly Regex TextTest = new(@"(?<![\w.@)\]?:])(?<!new\s)(?<v>" + Path + @")\s+is\s+string\b(?!\s*(?:(?:[\[?@]|(?!or\b)[A-Za-z_])))", RegexOptions.Compiled);
+    private static readonly Regex NumberTest = new(@"(?<![\w.])ApexBoxing\.Plain\((?<v>[^()]*)\)\s+is\s+(?<t>long|decimal|double)\b(?!\s*(?:[\[@A-Za-z_]|\?(?:\s*[)\]>,;.]|\??\s*$)))", RegexOptions.Compiled);
+    private static readonly Regex TextTest = new(@"(?<![\w.@)\]?:])(?<!new\s)(?<v>" + Path + @")\s+is\s+string\b(?!\s*(?:(?:[\[@]|\?(?:\s*[)\]>,;.]|\??\s*$)|(?!or\b)[A-Za-z_])))", RegexOptions.Compiled);
     private static readonly Regex ParseCall = new(@"(?<![\w.@])(?:(?:global::)?Apex\.System\.)?(Decimal|Integer|Long|Double|Boolean|Date|Datetime)\.valueOf(?=\s*\()", RegexOptions.Compiled);
-    private static readonly Regex ValueTest = new(@"(?<![\w.@)\]?:])(?<!new\s)(?<v>" + Path + @")\s+is\s+(?<t>ID|Datetime)\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
+    private static readonly Regex ValueTest = new(@"(?<![\w.@)\]?:])(?<!new\s)(?<v>" + Path + @")\s+is\s+(?<t>ID|Datetime)\b(?!\s*(?:[\[@A-Za-z_]|\?(?:\s*[)\]>,;.]|\??\s*$)))", RegexOptions.Compiled);
     private static readonly Regex Concat = new("(?<=\\u0001)\\s*\\+\\s*(?<v>" + Path + @")(?=\s*[;)+,])", RegexOptions.Compiled);
     private static readonly Regex Decl = new(@"(?<![\w.<>?])(?<t>[A-Za-z_][\w.]*(?:<[\w.<>,?\s]*>)?\??)\s+(?<n>@?[A-Za-z_]\w*)\s*(?:[=;,)]|(?=\{\s*(?:(?:private|protected|internal|public)\s+)*(?:get|set)\b))", RegexOptions.Compiled);
     private static readonly Regex MethodDecl = new(@"(?m)^[ \t]*(?:\[[^\]\n]*\][ \t]*)*(?:(?:public|private|protected|internal|static|virtual|override|abstract|new|sealed)[ \t]+)+(?<t>[\w.<>?,\[\] ]+?)[ \t]+(?<n>@?[A-Za-z_]\w*)[ \t]*\(", RegexOptions.Compiled);
@@ -74,7 +74,7 @@ internal static class ApexSemanticsSupport
             }
 
             if (code.Contains("Iterator<object>"))
-                foreach (Match m in Regex.Matches(masked, @"(?<![\w.@)\]?:])(?<v>" + Path + @")\s+is\s+(?:(?:global::)?Apex\.System\.)?Iterator<object>(?!\s*(?:[\[?@A-Za-z_]))"))
+                foreach (Match m in Regex.Matches(masked, @"(?<![\w.@)\]?:])(?<v>" + Path + @")\s+is\s+(?:(?:global::)?Apex\.System\.)?Iterator<object>(?!\s*(?:[\[@A-Za-z_]|\?(?:\s*[)\]>,;.]|\??\s*$)))"))
                     edits.Add((m.Index, m.Length, "global::Apex.System.ApexIterable.IsIterator(" + m.Groups["v"].Value + ")"));
 
             if (code.Contains("SObject = "))

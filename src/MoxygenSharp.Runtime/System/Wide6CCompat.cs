@@ -424,7 +424,7 @@ namespace Apex.System
 {
     public static partial class String
     {
-        public static string join(List<ID> values, string separator) => join<ID>(values, separator);
+        public static string join(List<ID> values, string separator) => Wide23CCompat.Shown(values) is List<string> raw ? join(raw, separator) : join<ID>(values, separator);
         public static string join(Set<ID> values, string separator) => join<ID>(values, separator);
         public static string join(Iterable<ID> values, string separator) =>
             string.Join(separator, values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<object>().Select(v => v?.ToString() ?? ""));

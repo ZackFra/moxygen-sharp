@@ -1,0 +1,80 @@
+{"snippet": "Object o; Double d=5.5; o=d; return ((Integer)o);", "org": "throws System.TypeException: Invalid conversion from runtime type Double to Integer"}
+{"snippet": "Object o; Decimal d=5.5; o=d; return ((Long)o);", "org": "throws System.TypeException: Invalid conversion from runtime type Decimal to Long"}
+{"snippet": "Double d=5.5; Map<String,Object> m=new Map<String,Object>{'a'=>d}; return ((Integer)m.get('a'));", "org": "throws System.TypeException: Invalid conversion from runtime type Double to Integer"}
+{"snippet": "Object o=(Double)5.5; return ((Integer)o);", "org": "throws System.TypeException: Invalid conversion from runtime type Double to Integer"}
+{"snippet": "Object o=JSON.deserializeUntyped('5.5'); return ((Integer)o);", "org": "throws System.TypeException: Invalid conversion from runtime type Decimal to Integer"}
+{"snippet": "return ((Id)(String)(Id)'001000000000001');", "org": "001000000000001AAA"}
+{"snippet": "return ((String)(Object)(Id)'001000000000001');", "org": "001000000000001AAA"}
+{"snippet": "return ((Integer)(Object)(Long)5);", "org": "throws System.TypeException: Invalid conversion from runtime type Long to Integer"}
+{"snippet": "return ((Integer)(Decimal)-5.7);", "org": "-5"}
+{"snippet": "return ((Date)(Datetime)Date.newInstance(2020,1,1));", "org": "throws System.TypeException: Invalid conversion from runtime type Datetime to Date"}
+{"snippet": "return ((Datetime)(Object)Date.newInstance(2020,1,1));", "org": "2020-01-01 00:00:00"}
+{"snippet": "return (String)(Id)'001000000000001'+'x';", "org": "001000000000001AAAx"}
+{"snippet": "return ((String)(Object)'a').length();", "org": "1"}
+{"snippet": "String x='001000000000001'; return (String)(Id)x.trim();", "org": "001000000000001AAA"}
+{"snippet": "Datetime x; return (Date)x;", "org": "null"}
+{"snippet": "Object o=new List<Integer>{1,2}; List<Double> l=(List<Double>)o; return l;", "org": "(1, 2)"}
+{"snippet": "Object o=new List<Decimal>{1,2.50}; List<Double> l=(List<Double>)o; return l;", "org": "(1, 2.50)"}
+{"snippet": "Object o=new List<Double>{1,2.5}; List<Decimal> l=(List<Decimal>)o; return (l[0]);", "org": "1.0"}
+{"snippet": "Object o=new List<String>{'001000000000001','x'}; List<Id> l=(List<Id>)o; return l;", "org": "(001000000000001, x)"}
+{"snippet": "Object o=new List<String>{'001000000000001','x'}; return o instanceof List<Id>;", "org": "throws System.StringException: Invalid id: x"}
+{"snippet": "Object o=new List<Date>{Date.newInstance(2020,1,1)}; List<Datetime> l=(List<Datetime>)o; return JSON.serialize(l);", "org": "[\"2020-01-01\"]"}
+{"snippet": "List<Integer> a=new List<Integer>{1,2}; Object o=a; List<Decimal> l=(List<Decimal>)o; return l==a;", "org": "true"}
+{"snippet": "List<String> a=new List<String>{'001000000000001','x'}; Object o=a; List<Id> l=(List<Id>)o; l.add(null); return a;", "org": "(001000000000001, x, null)"}
+{"snippet": "List<String> a=new List<String>{'001000000000001','x'}; Object o=a; List<Id> l=(List<Id>)o; return l.clone();", "org": "(001000000000001, x)"}
+{"snippet": "List<Date> a=new List<Date>{Date.newInstance(2020,1,1)}; Object o=a; List<Datetime> l=(List<Datetime>)o; return l==a;", "org": "true"}
+{"snippet": "Object o=new List<Integer>{1}; List<Decimal> l=(List<Decimal>)o; return l.contains(1);", "org": "true"}
+{"snippet": "Object o=new List<SObject>{new Contact()}; List<Account> l=(List<Account>)o; return l[0];", "org": "throws System.TypeException: Invalid conversion from runtime type Contact to Account"}
+{"snippet": "Id a; String u=''; return a==u;", "org": "throws System.StringException: Invalid id: "}
+{"snippet": "Id a='001000000000001'; String u='001000000000001 '; return a==u;", "org": "throws System.StringException: Invalid id: 001000000000001 "}
+{"snippet": "Id a='001000000000001'; String u='00100000000000!'; return a==u;", "org": "throws System.StringException: Invalid id: 00100000000000!"}
+{"snippet": "List<String> a=new List<String>{'001000000000001','x'}; Object o=a; List<Id> l=(List<Id>)o; l.remove(1); return a;", "org": "(001000000000001)"}
+{"snippet": "Object o=new List<String>{''}; List<Id> l=(List<Id>)o; return l[0];", "org": "throws System.StringException: Invalid id: "}
+{"snippet": "Object o=new List<SObject>{new Contact(),new Account()}; List<Account> l=(List<Account>)o; return JSON.serialize(l);", "org": "[{\"attributes\":{\"type\":\"Contact\"}},{\"attributes\":{\"type\":\"Account\"}}]"}
+{"snippet": "Object o=new List<SObject>{new Contact(),new Account()}; List<Account> l=(List<Account>)o; return l.clone();", "org": "(Contact:{}, Account:{})"}
+{"snippet": "Time t0=Time.newInstance(1,0,0,0); return t0+1000;", "org": "01:00:01.000Z"}
+{"snippet": "Time t0=Time.newInstance(1,0,0,0); return t0-1000;", "org": "00:59:59.000Z"}
+{"snippet": "Time t0=Time.newInstance(1,0,0,0); return t0+99999999999L;", "org": "02:42:32.191Z"}
+{"snippet": "Time t0; return t0+1;", "org": "throws System.NullPointerException: Attempt to de-reference a null object"}
+{"snippet": "return 7L/0;", "org": "throws System.MathException: Divide by 0"}
+{"snippet": "return 'a'+(null);", "org": "anull"}
+{"snippet": "Integer i=null??5; return i;", "org": "5"}
+{"snippet": "return null??null??5;", "org": "5"}
+{"snippet": "List<Integer> l; return -l?.size();", "org": "throws System.NullPointerException: Attempt to de-reference a null object"}
+{"snippet": "Account c=new Account(); return c.NumberOfEmployees+1;", "org": "throws System.NullPointerException: Attempt to de-reference a null object"}
+{"snippet": "List<Integer> l=new List<Integer>{1}; Integer i; l[i]+=2; return l;", "org": "throws System.ListException: Null list index"}
+{"snippet": "List<Integer> a=new List<Integer>{1}; Object o=a; List<Decimal> l=(List<Decimal>)o; l[0]=3; return a;", "org": "(3)"}
+{"snippet": "List<Integer> a=new List<Integer>{1}; Object o=a; List<Decimal> l=(List<Decimal>)o; l.set(0,3); return a;", "org": "(3)"}
+{"snippet": "List<Integer> a=new List<Integer>{1}; Object o=a; List<Decimal> l=(List<Decimal>)o; l.add(3L); return a;", "org": "throws System.TypeException: Collection store exception adding Long to List<Integer>"}
+{"snippet": "return (Integer)(Decimal)-5;", "org": "-5"}
+{"snippet": "Object o=1; o=5.5; return (Integer)o;", "org": "throws System.TypeException: Invalid conversion from runtime type Decimal to Integer"}
+{"snippet": "Map<String,Object> m=(Map<String,Object>)JSON.deserializeUntyped('{\"a\":5.5}'); return (Integer)m.get('a');", "org": "throws System.TypeException: Invalid conversion from runtime type Decimal to Integer"}
+{"snippet": "Map<String,Object> m=new Map<String,Object>{'a'=>5.5}; Integer i=(Integer)m.get('a'); return i;", "org": "throws System.TypeException: Invalid conversion from runtime type Decimal to Integer"}
+{"snippet": "return (null+'a');", "org": "nulla"}
+{"snippet": "enum E{A,B} /*body*/ return E.valueOf(' a');", "org": "throws System.NoSuchElementException: No enum value found called a"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Id\":\"001000000000001\"}',Account.class));", "org": "{\"attributes\":{\"type\":\"Account\",\"url\":\"/services/data/v68.0/sobjects/Account/001000000000001\"},\"Id\":\"001000000000001\"}"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"ParentId\":\"001000000000001\"}',Account.class));", "org": "{\"attributes\":{\"type\":\"Account\"},\"ParentId\":\"001000000000001\"}"}
+{"snippet": "Account a=(Account)JSON.deserialize('{\"Id\":\"bad\"}',Account.class); return a.Id;", "org": "bad"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Id\":\"\"}',Account.class));", "org": "{\"attributes\":{\"type\":\"Account\",\"url\":\"/services/data/v68.0/sobjects/Account/\"},\"Id\":\"\"}"}
+{"snippet": "Account a=(Account)JSON.deserialize('{\"Id\":\"\"}',Account.class); return a.Id;", "org": ""}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Id\":5}',Account.class));", "org": "{\"attributes\":{\"type\":\"Account\",\"url\":\"/services/data/v68.0/sobjects/Account/5\"},\"Id\":\"5\"}"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Id\":{}}',Account.class));", "org": "throws System.JSONException: Cannot deserialize instance of id from START_OBJECT value { or request may be missing a required field at [line:1, column:2]"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Id\":[]}',Account.class));", "org": "throws System.JSONException: Cannot deserialize instance of id from START_ARRAY value [line:1, column:2]"}
+{"snippet": "Account a=(Account)JSON.deserialize('{\"Id\":\"bad\"}',Account.class); return JSON.serialize(a.clone(true));", "org": "{\"attributes\":{\"type\":\"Account\",\"url\":\"/services/data/v68.0/sobjects/Account/bad\"},\"Id\":\"bad\"}"}
+{"snippet": "Account a=(Account)JSON.deserialize('{\"ParentId\":\"bad\"}',Account.class); a.Name='x'; insert a; return 1;", "org": "throws System.DmlException: Insert failed. First exception on row 0; first error: MALFORMED_ID, Parent Account ID: id value of incorrect type: bad: [ParentId]"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Contacts\":{}}',Account.class));", "org": "{\"attributes\":{\"type\":\"Account\"},\"Contacts\":{\"totalSize\":0,\"done\":false,\"records\":[]}}"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Contacts\":{\"records\":[{\"LastName\":\"a\"}]}}',Account.class));", "org": "{\"attributes\":{\"type\":\"Account\"},\"Contacts\":{\"totalSize\":0,\"done\":false,\"records\":[{\"attributes\":{\"type\":\"Contact\"},\"LastName\":\"a\"}]}}"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Contacts\":{\"records\":\"x\"}}',Account.class));", "org": "throws System.JSONException: Records must start with '['"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Contacts\":{\"foo\":1,\"records\":[]}}',Account.class));", "org": "throws System.JSONException: Invalid field in QueryResult: 'foo'"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"attributes\":{\"type\":\"Account\"},\"Name\":\"a\",\"NumberOfEmployees\":\"x\"}',SObject.class));", "org": "throws System.JSONException: Cannot deserialize instance of int from VALUE_STRING value x or request may be missing a required field at [Source: N/A; line: -1, column: -1][line:-1, column:-1]"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"attributes\":{\"type\":\"Account\"},\"NumberOfEmployees\":[]}',SObject.class));", "org": "throws System.JSONException: Cannot deserialize instance of int from START_ARRAY value [ or request may be missing a required field at [Source: N/A; line: -1, column: -1][line:-1, column:-1]"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"attributes\":{\"type\":\"Account\"},\"Parent\":{\"NumberOfEmployees\":\"x\"}}',SObject.class));", "org": "throws System.JSONException: Cannot deserialize instance of <unknown> from VALUE_STRING value x or request may be missing a required field at [Source: N/A; line: -1, column: -1][line:-1, column:-1]"}
+{"snippet": "Account a=(Account)JSON.deserialize('{\"AnnualRevenue\":12345678.5}',Account.class); return a;", "org": "Account:{AnnualRevenue=1.23456785E7}"}
+{"snippet": "Account a=(Account)JSON.deserialize('{\"AnnualRevenue\":12345678}',Account.class); return a.clone();", "org": "Account:{AnnualRevenue=1.2345678E7}"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"BillingAddress\":{\"city\":\"c\",\"latitude\":1.5,\"foo\":1}}',Account.class));", "org": "throws System.JSONException: Cannot deserialize instance of BillingAddress from VALUE_NUMBER_INT value 1 or request may be missing a required field at [line:1, column:53]"}
+{"snippet": "Account a=(Account)JSON.deserialize('{\"BillingAddress\":{\"city\":\"c\"}}',Account.class); return a;", "org": "Account:{BillingAddress=API address [ null, c, null, null, null, null, null, null, null, null]}"}
+{"snippet": "return JSON.serialize(JSON.deserialize('{\"Body\":\"YWJj\"}',Attachment.class));", "org": "throws System.JSONException: Cannot deserialize instance of base64 from VALUE_STRING value YWJj or request may be missing a required field at [line:1, column:2]"}
+{"snippet": "return JSON.serialize(new ContentVersion(VersionData=Blob.valueOf('abc')));", "org": "{\"attributes\":{\"type\":\"ContentVersion\"},\"VersionData\":{\"asByteArray\":\"YWJj\",\"inputStream\":{},\"length\":3,\"maxToKeep\":4}}"}
+{"snippet": "return EncodingUtil.convertToHex(Blob.valueOf(JSON.serialize('\\u007f')));", "org": "227f22"}
+{"snippet": "return EncodingUtil.convertToHex(Blob.valueOf(JSON.serialize(new Map<String,String>{'\\u007f'=>'a'})));", "org": "7b227f223a2261227d"}
+{"snippet": "Object x=Date.newInstance(2020,1,1); return x instanceof Datetime?'t':'f';", "org": "t"}

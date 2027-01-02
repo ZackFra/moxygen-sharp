@@ -323,12 +323,14 @@ internal static partial class Wide16BSoql
                 var arg = m.Groups[2].Value;
                 if (Name.IsMatch(arg) && Describe(target, arg) is { } f && (f.Long || fn is "SUM" or "AVG" && f.Type is not ("integer" or "double")))
                     throw new QueryException($"field {arg} does not support aggregate operator {fn}");
+                W23BCheckAggregated(target, fn, arg, keys);
                 continue;
             }
             if ((m = DateCall.Match(item)).Success) { CheckDateCall(target, m); aliases.Add(m.Groups[3].Success ? m.Groups[3].Value : "expr" + index++); continue; }
             if ((m = Regex.Match(item, @"^GROUPING\s*\(\s*\w+\s*\)\s*(\w*)$", RegexOptions.IgnoreCase)).Success) { aggregated = true; aliases.Add(m.Groups[1].Length > 0 ? m.Groups[1].Value : "expr" + index++); continue; }
             simple = false;
         }
+        W23BCheckHavingAggregates(target, shape, keys);
         if (!simple || !grouped && !aggregated) return;
 
         string Ungrouped(string path)

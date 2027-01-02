@@ -127,6 +127,8 @@ internal static class Wide11BSoql
     internal static object DateFunction(string fn, object value)
     {
         var result = SoqlCompat.DateFunction(fn, value);
+        if (result != null && SoqlCompat.Same(fn, "week_in_month"))
+            return SoqlCompat.DateFunction("day_in_month", value) is { } d && SoqlCompat.IsNumber(d) ? ((int)SoqlCompat.Number(d) - 1) / 7 + 1 : result;
         if (result == null || !SoqlCompat.Same(fn, "week_in_year")) return result;
         return SoqlCompat.DateFunction("day_in_year", value) is { } day && SoqlCompat.IsNumber(day) ? ((int)SoqlCompat.Number(day) - 1) / 7 + 1 : result;
     }

@@ -94,7 +94,7 @@ public static partial class Sosl
             if (!spec.Success) continue;
             var target = spec.Groups["obj"].Value;
             objects?.Add(target);
-            var rows = Limits.Unmetered(() => SearchObject(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level, named != null || head.Groups["b"].Success));
+            var rows = Limits.Unmetered(() => W23BSearchTracked(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level, named != null || head.Groups["b"].Success));
             if (total != null) caps.Add(Cap(spec.Groups["body"].Value, binds));
             results.Add(rows);
         }
@@ -107,7 +107,7 @@ public static partial class Sosl
         var clauses = SoqlCompat.Clauses(body, SoqlCompat.Flat(DataCompatRuntime.Mask(body)), 0, out var first);
         var fields = ListView.Replace(body.Substring(0, first), "").Trim();
         string Get(string name) => clauses.FirstOrDefault(c => c.Name == name).Body;
-        CheckReturning(target, fields, dynamic);
+        W23BCheckSearch(target, fields, Get("WHERE"), Get("ORDER BY"), dynamic);
         var fixedIds = Test.FixedIds;
         var shaped = clauses.Count > 0;
 
@@ -157,8 +157,7 @@ public static partial class Sosl
             && int.TryParse(limit?.Trim() ?? "2147483647", out _) && int.TryParse(offset?.Trim() ?? "0", out _);
         if (limit != null && !paged) soql.Append(" LIMIT ").Append(limit);
         if (offset != null && !paged) soql.Append(" OFFSET ").Append(offset);
-        var found = Database.queryWithBinds(soql.ToString(), local, level);
-
+        var found = W23BSearchRows(soql.ToString(), local, level, dynamic);
         if (!shaped) return new Rows(found.Where(row => Matches(row, term, scope)));
         if (fixedIds != null && order == null)
         {

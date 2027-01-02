@@ -98,6 +98,7 @@ public partial class List<T> : IApexCollection
     bool IApexCollection.ApexEquals(object other)
     {
         if (ReferenceEquals(this, other)) return true;
+        if ((views != null || other is IApexView { Group: not null }) && Wide23CCompat.Same(this, other) is { } same) return same;
         if (other is not IApexCollection || other is not IList list || list.Count != Count) return false;
         for (var i = 0; i < Count; i++)
         {

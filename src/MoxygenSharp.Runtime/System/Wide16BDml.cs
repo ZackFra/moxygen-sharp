@@ -18,7 +18,7 @@ internal static class Wide16BDml
                 if (r?.TruncateForSave() is { } c) (cut ??= new()).Add((r, c));
         if (cut == null) return Hold(records, run);
         try { return Hold(records, run); }
-        finally { foreach (var (r, c) in cut) r.RestoreTruncated(c); }
+        finally { Wide23BDml.Done(); foreach (var (r, c) in cut) r.RestoreTruncated(c); }
     }
 
     private static T Hold<T>(List<SObject> records, Func<T> run)

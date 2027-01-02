@@ -121,7 +121,7 @@ public static partial class JSON
     {
         var outer = keepShadowed;
         keepShadowed = true;
-        try { return JsonSerializer.Serialize(ToPlain(value, suppress), DoubleFormat.Options); }
+        try { return Unescaped(JsonSerializer.Serialize(ToPlain(value, suppress), DoubleFormat.Options)); }
         finally { keepShadowed = outer; }
     }
 
@@ -459,6 +459,7 @@ public static partial class JSON
             throw BadFormat(text, lead.Length > 0 ? text[lead.Length..] : null);
         }
         int Part(int g) => m.Groups[g].Success ? int.Parse(m.Groups[g].Value, CultureInfo.InvariantCulture) : 0;
+        CheckClock(text, m);
         var ms = m.Groups[4].Success ? int.Parse(m.Groups[4].Value.PadRight(3, '0')[..3], CultureInfo.InvariantCulture) : 0;
         var time = Time.newInstance(Part(1), Part(2), Part(3), ms);
         var zone = m.Groups[5].Value;

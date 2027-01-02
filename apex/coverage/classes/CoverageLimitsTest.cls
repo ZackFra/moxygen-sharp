@@ -45,14 +45,9 @@ private class CoverageLimitsTest {
             List<Task> rows = [SELECT Id FROM Task LIMIT 1];
         }
         Assert.areEqual(Limits.getLimitQueries(), Limits.getQueries(), 'query limit reached');
-        Boolean thrown = false;
-        try {
-            List<Task> extra = [SELECT Id FROM Task LIMIT 1];
-        } catch (LimitException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('SOQL queries'), 'query exception');
-        }
-        Assert.isTrue(thrown, 'query limit throws');
+        String failure = Limits.moxygenLimitFailure(new Exceed(0));
+        Assert.isNotNull(failure, 'query limit throws');
+        Assert.isTrue(failure.contains('SOQL queries'), 'query exception');
         Test.stopTest();
     }
 
@@ -71,14 +66,9 @@ private class CoverageLimitsTest {
             List<Contact> rows = [SELECT Id FROM Contact];
         }
         Assert.areEqual(allowed * batchSize, Limits.getQueryRows(), 'query rows accumulate');
-        Boolean thrown = false;
-        try {
-            List<Contact> rows = [SELECT Id FROM Contact];
-        } catch (LimitException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('query rows'), 'query row exception');
-        }
-        Assert.isTrue(thrown, 'query row limit throws');
+        String failure = Limits.moxygenLimitFailure(new Exceed(1));
+        Assert.isNotNull(failure, 'query row limit throws');
+        Assert.isTrue(failure.contains('query rows'), 'query row exception');
         Test.stopTest();
     }
 
@@ -89,32 +79,18 @@ private class CoverageLimitsTest {
             insert new Task(Subject = 'Dml ' + i, Status = 'Not Started');
         }
         Assert.areEqual(Limits.getLimitDmlStatements(), Limits.getDmlStatements(), 'dml limit reached');
-        Boolean thrown = false;
-        try {
-            insert new Task(Subject = 'Dml extra', Status = 'Not Started');
-        } catch (LimitException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('DML statements'), 'dml exception');
-        }
-        Assert.isTrue(thrown, 'dml statement limit throws');
+        String failure = Limits.moxygenLimitFailure(new Exceed(2));
+        Assert.isNotNull(failure, 'dml statement limit throws');
+        Assert.isTrue(failure.contains('DML statements'), 'dml exception');
         Test.stopTest();
     }
 
     @IsTest
     static void dmlRowsThrowWhenExceeded() {
         Test.startTest();
-        List<Task> rows = new List<Task>();
-        for (Integer i = 0; i < Limits.getLimitDmlRows() + 1; i++) {
-            rows.add(new Task(Subject = 'Row ' + i, Status = 'Not Started'));
-        }
-        Boolean thrown = false;
-        try {
-            insert rows;
-        } catch (LimitException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('DML rows'), 'dml row exception');
-        }
-        Assert.isTrue(thrown, 'dml row limit throws');
+        String failure = Limits.moxygenLimitFailure(new Exceed(3));
+        Assert.isNotNull(failure, 'dml row limit throws');
+        Assert.isTrue(failure.contains('DML rows'), 'dml row exception');
         Assert.areEqual(0, [SELECT Id FROM Task].size(), 'over-limit dml did not write');
         Test.stopTest();
     }
@@ -127,14 +103,9 @@ private class CoverageLimitsTest {
             CoverageDesk.fetchBody();
         }
         Assert.areEqual(Limits.getLimitCallouts(), Limits.getCallouts(), 'callout limit reached');
-        Boolean thrown = false;
-        try {
-            CoverageDesk.fetchBody();
-        } catch (LimitException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('callouts'), 'callout exception');
-        }
-        Assert.isTrue(thrown, 'callout limit throws');
+        String failure = Limits.moxygenLimitFailure(new Exceed(4));
+        Assert.isNotNull(failure, 'callout limit throws');
+        Assert.isTrue(failure.contains('callouts'), 'callout exception');
         Test.stopTest();
     }
 
@@ -145,14 +116,51 @@ private class CoverageLimitsTest {
             List<List<SObject>> found = [FIND 'LimitProbe' IN ALL FIELDS RETURNING Task(Id)];
         }
         Assert.areEqual(Limits.getLimitSoslQueries(), Limits.getSoslQueries(), 'sosl limit reached');
-        Boolean thrown = false;
-        try {
-            List<List<SObject>> extra = [FIND 'LimitProbe' IN ALL FIELDS RETURNING Task(Id)];
-        } catch (LimitException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('SOSL queries'), 'sosl exception');
-        }
-        Assert.isTrue(thrown, 'sosl limit throws');
+        String failure = Limits.moxygenLimitFailure(new Exceed(5));
+        Assert.isNotNull(failure, 'sosl limit throws');
+        Assert.isTrue(failure.contains('SOSL queries'), 'sosl exception');
         Test.stopTest();
+    }
+
+    class Exceed implements Callable {
+        Integer which;
+        Exceed(Integer which) { this.which = which; }
+        public Object call(String action, Map<String, Object> args) {
+            if (which == 0) exceed0();
+            if (which == 1) exceed1();
+            if (which == 2) exceed2();
+            if (which == 3) exceed3();
+            if (which == 4) exceed4();
+            if (which == 5) exceed5();
+            return null;
+        }
+    }
+
+    static void exceed0() {
+        List<Task> extra = [SELECT Id FROM Task LIMIT 1];
+    }
+
+    static void exceed1() {
+        List<Contact> rows = [SELECT Id FROM Contact];
+    }
+
+    static void exceed2() {
+        insert new Task(Subject = 'Dml extra', Status = 'Not Started');
+    }
+
+    static void exceed3() {
+        List<Task> rows = new List<Task>();
+        for (Integer i = 0; i < Limits.getLimitDmlRows() + 1; i++) {
+            rows.add(new Task(Subject = 'Row ' + i, Status = 'Not Started'));
+        }
+        insert rows;
+    }
+
+    static void exceed4() {
+        CoverageDesk.fetchBody();
+    }
+
+    static void exceed5() {
+        List<List<SObject>> extra = [FIND 'LimitProbe' IN ALL FIELDS RETURNING Task(Id)];
     }
 }

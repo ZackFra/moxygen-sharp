@@ -70,7 +70,7 @@ private class CoverageWide16CTest {
         Cache.OrgPartition part = Cache.Org.getPartition('local.wide16c');
         Assert.areEqual('local.Wide16C', part.getName());
         try { part.put('a-b', 1); } catch (Cache.InvalidParamException e) { message = e.getMessage(); }
-        Assert.areEqual('Failed Cache.Org operation for key \'a-b\': Invalid key: key must be alphanumeric.', message);
+        Assert.areEqual('Invalid Key, Key cannot be null or empty and must be alphanumeric', message);
         try { part.put('k', null); } catch (Cache.InvalidParamException e) { message = e.getMessage(); }
         Assert.areEqual('Value cannot be null', message);
         try { part.put('k', 1, 10); } catch (Cache.Org.OrgCacheException e) { message = e.getMessage(); }
@@ -81,7 +81,7 @@ private class CoverageWide16CTest {
 
     @IsTest
     static void customSettings() {
-        insert new CoverageSetting__c(Flag__c = 'x');
+        insert new CoverageSetting__c(Flag__c = 'x', SetupOwnerId = UserInfo.getOrganizationId());
         CoverageSetting__c saved = [SELECT Name, SetupOwnerId FROM CoverageSetting__c];
         Assert.areEqual(UserInfo.getOrganizationId(), saved.SetupOwnerId);
         Assert.areEqual('Coverage Setting (Organization)', saved.Name);

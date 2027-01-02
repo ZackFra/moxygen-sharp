@@ -214,7 +214,7 @@ public static partial class Metadata
             var stem = parts[0].EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) ? parts[0][..^5] : parts[0];
             var type = stem + "__mdt";
             if (!SchemaCatalog.Contains(type)) return null;
-            var row = ConfigCompat.FindMetadata<SObject>(type, parts[1]);
+            var row = ConfigCompat.RetrieveMetadata(type, parts[1]);
             if (row == null) return null;
             Notes.TryGetValue(stem + "." + parts[1], out var note);
             var md = new CustomMetadata { fullName = name, label = row.get("MasterLabel") as string, description = note.Description, protected_x = note.Protected };

@@ -8,11 +8,11 @@ namespace MoxygenSharp.Transpiler;
 internal static class TypeWideningSupport
 {
     private const string Dt = @"(?:(?:global::)?Apex\.System\.)?Datetime";
-    private static readonly Regex IsDatetime = new(@"(?<=(?:\w\s+|[)\]]\s*)is\s+)" + Dt + @"\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
+    private static readonly Regex IsDatetime = new(@"(?<=(?:\w\s+|[)\]]\s*)is\s+)" + Dt + @"\b(?!\s*(?:[\[@A-Za-z_]|\?(?:\s*[)\]>,;.]|\??\s*$)))", RegexOptions.Compiled);
     private static readonly Regex CastDatetime = new(@"\(\s*" + Dt + @"\s*\)\s*(?=[(@A-Za-z_])", RegexOptions.Compiled);
     private static readonly Regex CastString = new(@"(?<!\btypeof\s*)\(string\)\s*(?=[(@A-Za-z_])", RegexOptions.Compiled);
     private static readonly Regex GroupToString = new(@"\)\.ToString\(\)", RegexOptions.Compiled);
-    private static readonly Regex IsNumber = new(@"\bApexBoxing\.Plain\((?:[^()]|\([^()]*\))*\)\s*is\s+(long|decimal|double)\b(?!\s*(?:[\[?@A-Za-z_]))", RegexOptions.Compiled);
+    private static readonly Regex IsNumber = new(@"\bApexBoxing\.Plain\((?:[^()]|\([^()]*\))*\)\s*is\s+(long|decimal|double)\b(?!\s*(?:[\[@A-Za-z_]|\?(?:\s*[)\]>,;.]|\??\s*$)))", RegexOptions.Compiled);
     private static readonly Regex ParseDatetime = new(@"(?<![\w.:])(?:(?:global::)?Apex\.System\.)?Datetime\.valueOf(?<gmt>Gmt)?(?=\s*\()", RegexOptions.Compiled);
     private static readonly Regex Ident = new(@"\G(?:global::)?@?[A-Za-z_]\w*", RegexOptions.Compiled);
 
@@ -156,7 +156,12 @@ internal static class TypeWideningSupport
     private static int OperandEnd(string s, int i)
     {
         int end;
-        if (s[i] == '(') end = SourceScanner.FindClose(s, i) + 1;
+        if (s[i] == '(')
+        {
+            end = SourceScanner.FindClose(s, i) + 1;
+            if (end > 0 && Wide23CCompat.InnerCast(s, i, end) is var inner and > 0)
+                return s[inner] == '\u0001' ? Wide23CCompat.LiteralEnd(s, inner) : OperandEnd(s, inner);
+        }
         else
         {
             var m = Ident.Match(s, i);

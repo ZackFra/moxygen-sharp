@@ -81,8 +81,8 @@ public static partial class Cache
 
         public OrgPartition getPartition(string partitionName)
         {
-            var key = Normalize(partitionName);
-            return named.TryGetValue(key, out var p) ? p : throw Missing(key);
+            var key = PartitionName(partitionName);
+            return named.TryGetValue(key, out var p) ? p : throw NoSuchPartition(key);
         }
     }
 
@@ -106,8 +106,8 @@ public static partial class Cache
 
         public SessionPartition getPartition(string partitionName)
         {
-            var key = Normalize(partitionName);
-            return named.TryGetValue(key, out var p) ? p : throw Missing(key);
+            var key = PartitionName(partitionName);
+            return named.TryGetValue(key, out var p) ? p : throw NoSuchPartition(key);
         }
     }
 
@@ -137,16 +137,10 @@ public static partial class Cache
             {
                 var owner = parts[0] + "." + parts[1];
                 key = parts[2];
-                return Named(owner) ?? throw Error("Invalid partition - partition '" + owner + "' does not exist.");
+                return Named(owner) ?? throw NoSuchPartition(owner);
             }
 
             return Default();
-        }
-
-        internal static string Normalize(string partitionName)
-        {
-            if (string.IsNullOrWhiteSpace(partitionName)) throw new InvalidParamException("Partition name cannot be null or empty and must be alphanumeric");
-            return partitionName.Contains('.') ? partitionName : "local." + partitionName;
         }
 
         private static string Key(Type builder, string key) => builder.getName().Replace(".", "") + "_" + key;
@@ -167,23 +161,25 @@ public static partial class Cache
         private void Store(string key, object value, int? ttl, bool immutable)
         {
             CheckKey(key, value);
+            var given = key;
             var target = Route(ref key);
-            if (target != this) { target.Store(key, value, ttl, immutable); return; }
+            if (target != this) { target.CheckPut(key, ttl, given); target.Store(key, value, ttl, immutable); return; }
             CheckPut(key, ttl);
-            if (Live(key) && values[key].Immutable) return;
+            if (Disabled) return;
             values[key] = (ApexBoxing.Unbox(value), ttl == null ? null : DateTime.UtcNow.AddSeconds(ttl.Value), immutable);
         }
 
-        public object get(string key) { var t = Route(ref key); return t.Live(key) ? t.values[key].Value : null; }
+        public object get(string key) { var t = Lookup(ref key); return t.Live(key) ? t.values[key].Value : null; }
 
         public object get(Type cacheBuilder, string key)
         {
+            CheckBuilder(cacheBuilder);
             var target = Route(ref key);
             if (target != this) return target.get(cacheBuilder, key);
             var slot = Key(cacheBuilder, key);
             if (Live(slot)) return values[slot].Value;
             var loaded = ApexBoxing.Unbox((cacheBuilder.newInstance() as CacheBuilder ?? throw new InvalidCacheBuilderException(cacheBuilder.getName() + " does not implement CacheBuilder")).doLoad(key));
-            values[slot] = (loaded, null, false);
+            if (!Disabled) values[slot] = (loaded, null, false);
             return loaded;
         }
 
@@ -195,7 +191,7 @@ public static partial class Cache
             return map;
         }
 
-        public bool contains(string key) => Route(ref key).Live(key);
+        public bool contains(string key) => Lookup(ref key).Live(key);
         public bool contains(Type cacheBuilder, string key) => Route(ref key).Live(Key(cacheBuilder, key));
 
         public Map<string, bool> contains(IEnumerable<string> keys)
@@ -206,17 +202,17 @@ public static partial class Cache
             return map;
         }
 
-        public bool remove(string key) { var t = Route(ref key); return t.Live(key) && t.values.Remove(key); }
-        public bool remove(Type cacheBuilder, string key) => Route(ref key).remove(Key(cacheBuilder, key));
+        public bool remove(string key) { var t = Lookup(ref key); return t.Live(key) && t.values.Remove(key); }
+        public bool remove(Type cacheBuilder, string key) { CheckBuilder(cacheBuilder); var t = Route(ref key); var slot = Key(cacheBuilder, key); return t.Live(slot) && t.values.Remove(slot); }
 
         public Set<string> getKeys() { var t = Default(); return new(t.values.Keys.ToArray().Where(t.Live)); }
         public long getNumKeys() => getKeys().Count;
         public string getName() => Default().name;
         public string MxName() => getName();
         public bool isAvailable() => true;
-        public decimal getCapacity() => 0m;
+        public decimal getCapacity() { Default(); return 0.0m; }
         public long getMaxSizeInKB() => 5120;
-        public decimal getMissRate() => 0m;
+        public decimal getMissRate() { Default(); return 0m; }
         public long getAvgGetTime() => 0;
         public long getMaxGetTime() => 0;
         public long getAvgValueSize() => 0;

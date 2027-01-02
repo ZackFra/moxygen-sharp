@@ -140,7 +140,7 @@ public static partial class Limits
 {
     // Only enqueueJob calls count toward the one-job limit of asynchronous contexts.
     internal static int EnqueuedJobs;
-    internal static void RecordEnqueued() { EnqueuedJobs++; queueableJobs++; asyncCalls++; }
+    internal static void RecordEnqueued() { EnqueuedJobs++; queueableJobs++; asyncCalls++; pendingWork = true; }
     internal static void ForgetEnqueued() => EnqueuedJobs = 0;
     internal static void NextPhase() => reset();
 }

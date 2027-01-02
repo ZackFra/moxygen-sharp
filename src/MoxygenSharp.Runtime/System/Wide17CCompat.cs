@@ -97,7 +97,7 @@ public static class Wide17CCompat
 
     // ---------- REST ----------
 
-    private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase) { "Content-Length", "Set-Cookie", "Set-Cookie2" };
+    private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase) { "Content-Length", "Set-Cookie", "Set-Cookie2", "Cookie", "Authorization" };
 
     internal static void Header(Map<string, string> headers, string name, string value)
     {

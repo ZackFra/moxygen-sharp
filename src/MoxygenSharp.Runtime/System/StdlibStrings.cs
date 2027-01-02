@@ -248,7 +248,7 @@ public static partial class ApexEnums
             if (string.Equals(value.ToString(), name, StringComparison.OrdinalIgnoreCase)) return value;
         }
 
-        throw new NoSuchElementException("No enum value found called " + name);
+        throw new NoSuchElementException("No enum value found called " + name.TrimStart());
     }
 }
 
@@ -289,6 +289,7 @@ public static class ApexStdlib
 
     public static void apexSort<T>(this List<T> list)
     {
+        if (list != null && list.SortOrigins()) return;
         if (list != null) ApexCovariance.CheckSortable(list);
         if (Wide11ACompat.Sort(list)) return;
         if (typeof(T) == typeof(string) || typeof(T) == typeof(object) || ApexBoxing.Underlying(typeof(T)) != null) list.StableSort((a, b) => ApexValues.Compare(a, b));

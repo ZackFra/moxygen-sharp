@@ -6,7 +6,7 @@ internal static partial class StandardRecordDefaults
 {
     internal static Database.Error Ranked(SObject r, bool inserting, Database.Error first)
     {
-        if (first == null || r?.ApiName is not ("Account" or "Contact" or "Opportunity" or "Case" or "Task" or "Event" or "Lead")) return first;
+        if (first == null || first.statusCode == StatusCode.MALFORMED_ID || r?.ApiName is not ("Account" or "Contact" or "Opportunity" or "Case" or "Task" or "Event" or "Lead")) return first;
         if (lenient > 0 || CorpusApiRuntime.IsDeletedHandler == null) return first;
         SObject prior = null;
         if (inserting) { if (r.Id != null) return first; }

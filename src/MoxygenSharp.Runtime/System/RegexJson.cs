@@ -1162,7 +1162,7 @@ public static partial class JSON
                 : CreateInstance(underlying);
             if (child is SObject sobj)
             {
-                PopulateSObject(sobj, nested, strict); sobj.FromJson = true;
+                PopulateTop(sobj, nested, strict, underlying); sobj.FromJson = true;
                 return sobj;
             }
 
@@ -1197,6 +1197,7 @@ public static partial class JSON
                 continue;
             }
 
+            if (userRead && ReadMember(sobj, map, given, key, strict)) continue;
             if (strict && !IsKnownSObjectJsonName(sobj, key))
             {
                 throw new JSONException("No such column '" + key + "' on sobject of type " + sobj.ApiName);
@@ -1256,7 +1257,9 @@ public static partial class JSON
             }
 
             if (Wide15ADecimal.ShiftOf(value) > 0) value = (decimal)value;
-            sobj.put(key, RecordField(sobj, map, given, key, value));
+            var read = RecordField(sobj, map, given, key, value);
+            sobj.put(key, read);
+            if (userRead && read is decimal && value is not null && RecordKind(sobj, key, out _) is "double" or "currency" or "percent") NoteReal(sobj, key, read);
         }
         if (userRead) sobj.NoteJsonOrder(map.keySet().Any(k => string.Equals(k, "attributes", StringComparison.OrdinalIgnoreCase)));
     }
@@ -1325,11 +1328,11 @@ public static partial class JSON
             case SObject sobj:
                 var dict = new Dictionary<string, object>(sobj.FlatFields.Count + 1);
                 var attributes = new Dictionary<string, object> { ["type"] = sobj.ApiName };
-                if (sobj.Id != null) attributes["url"] = "/services/data/v68.0/sobjects/" + (sobj.NamedType ?? sobj.ApiName) + "/" + sobj.Id;
+                if ((apexOrder ? sobj.JsonUrlId() : sobj.Id?.ToString()) is { } urlId) attributes["url"] = "/services/data/v68.0/sobjects/" + (sobj.NamedType ?? sobj.ApiName) + "/" + urlId;
                 if (apexOrder) dict["attributes"] = attributes;
                 foreach (var pair in sobj.JsonFields())
                 {
-                    dict[pair.Key] = RecordFieldOut(pair.Value, visiting, suppressApexObjectNulls);
+                    dict[pair.Key] = ShownOut(sobj, pair.Key, pair.Value, visiting, suppressApexObjectNulls);
                 }
                 foreach (var parent in sobj.GetParents())
                 {
@@ -1342,8 +1345,8 @@ public static partial class JSON
                     if (apexOrder && sobj.OmitsInJson(child.Key, child.Value)) continue;
                     dict[child.Key] = apexOrder ? new Dictionary<string, object>
                     {
-                        ["totalSize"] = child.Value?.size() ?? 0,
-                        ["done"] = true,
+                        ["totalSize"] = PageSize(child.Value),
+                        ["done"] = PageDone(child.Value),
                         ["records"] = ToPlain(child.Value, visiting, suppressApexObjectNulls)
                     } : new Dictionary<string, object>
                     {
@@ -1405,7 +1408,7 @@ public static partial class JSON
                 return mapped;
             case IEnumerable enumerable when value is not string:
                 if (!visiting.Add(enumerable)) throw Cycle();
-                var items = enumerable.Cast<object>().Select(item => ToPlain(item, visiting, suppressApexObjectNulls)).ToList();
+                var items = ((IEnumerable)Wide23CCompat.Shown(enumerable)).Cast<object>().Select(item => ToPlain(item, visiting, suppressApexObjectNulls)).ToList();
                 visiting.Remove(enumerable);
                 return items;
             default:

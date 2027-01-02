@@ -111,17 +111,16 @@ public static partial class StaticDataLoader
         if (type == null) throw new NullPointerException("sObject type token cannot be null");
         if (resourceName == null) throw new NullPointerException("staticResourceName cannot be null");
 
-        var lines = Lines(resourceName).Where(line => !string.IsNullOrWhiteSpace(line)).ToList();
-        if (lines.Count < 2) throw new StringException("Static Resource has no content: " + resourceName);
-
-        var headers = SplitCsv(lines[0]);
+        var lines = Wide23DRecords(resourceName);
+        var headers = lines[0];
         var keys = new List<string>();
         var links = new List<(SObject Row, string Field, string Key)>();
         var owner = type.ToString();
         CheckHeaders(owner, headers);
         for (var i = 1; i < lines.Count; i++)
         {
-            var values = SplitCsv(lines[i]);
+            var values = lines[i];
+            Wide23DCheckWidth(resourceName, i + 1, headers, values);
             var record = type.newSObject();
             string key = null;
             for (var column = 0; column < headers.Count && column < values.Count; column++)
@@ -221,41 +220,6 @@ public static partial class StaticDataLoader
                 yield return nested;
             }
         }
-    }
-
-    private static List<string> SplitCsv(string line)
-    {
-        var values = new List<string>();
-        var current = new global::System.Text.StringBuilder();
-        var quoted = false;
-        for (var i = 0; i < line.Length; i++)
-        {
-            var ch = line[i];
-            if (ch == '"')
-            {
-                if (quoted && i + 1 < line.Length && line[i + 1] == '"')
-                {
-                    current.Append('"');
-                    i++;
-                }
-                else
-                {
-                    quoted = !quoted;
-                }
-            }
-            else if (ch == ',' && !quoted)
-            {
-                values.add(current.ToString());
-                current.Clear();
-            }
-            else
-            {
-                current.Append(ch);
-            }
-        }
-
-        values.add(current.ToString());
-        return values;
     }
 }
 

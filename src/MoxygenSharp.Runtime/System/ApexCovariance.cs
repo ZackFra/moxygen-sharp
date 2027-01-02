@@ -25,6 +25,7 @@ internal sealed class ApexViewGroup
 {
     public IApexView Root;
     public bool Strict;
+    public bool LazyIds;
     public readonly global::System.Collections.Generic.List<IApexView> Views = new();
 
     public IApexView Find(ClrType type)
@@ -35,6 +36,7 @@ internal sealed class ApexViewGroup
 
     public void Sync(IApexView source)
     {
+        if (source is IViewOrigins { Origins: not null } && Strict) { Root.CopyFrom(source); source = Root; }
         foreach (var v in Views) if (!ReferenceEquals(v, source)) v.CopyFrom(source);
     }
 
@@ -70,9 +72,7 @@ public partial class List<T> : IApexView, Iterable<T>
 
     void IApexView.CopyFrom(IApexView source)
     {
-        var items = (IList)source;
-        base.Clear();
-        for (var i = 0; i < items.Count; i++) base.Add(ApexCovariance.Mirror<T>(items[i]));
+        if (!Restore(source)) Mirror(source);
     }
 
     private void Store(T item) { Mutable(); if (Frozen) throw new FinalException("Collection is read-only"); views?.Check(item, "adding", "to"); }
@@ -80,7 +80,7 @@ public partial class List<T> : IApexView, Iterable<T>
 
     public new T this[int index]
     {
-        get => (uint)index < (uint)Count ? base[index] : throw OutOfBounds(index);
+        get => (uint)index < (uint)Count ? (origins == null ? base[index] : Read(index)) : throw OutOfBounds(index);
         set
         {
             Mutable();
@@ -103,8 +103,11 @@ public partial class List<T> : IApexView, Iterable<T>
         copy.Declared = Declared;
         if (views == null || !views.Strict || ReferenceEquals(views.Root, this)) return copy;
         var root = views.Root.NewEmpty();
-        root.CopyFrom(copy);
-        return (List<T>)ApexCovariance.Link(root, typeof(List<T>), true);
+        root.CopyFrom(origins != null ? views.Root : copy);
+        var linked = (List<T>)ApexCovariance.Link(root, typeof(List<T>), true);
+        linked.views.LazyIds = views.LazyIds;
+        if (root is List<SObject> made && views.Root is List<SObject> was) made.Untyped = was.Untyped;
+        return linked;
     }
 }
 
@@ -253,7 +256,6 @@ public static partial class ApexCovariance
             return (T)(object)(List<AggregateResult>)new QueryRows(records.Cast<SObject>());
         if (view.Group == null && value is T same) return same;
 
-        if (target == typeof(List<Datetime>) && root.CollectionType == typeof(List<Date>)) return (T)Copy(view, target);
         switch (Classify(root, target))
         {
             case Fit.Up: return (T)Link(root, target, true);
@@ -274,6 +276,7 @@ public static partial class ApexCovariance
         var root = RootOf(view);
         var target = typeof(T);
         if (root.CollectionType == target) return true;
+        CheckIds(root, target);
         if (Definition(target) == typeof(List<>) && root.KeyType == null && Bare(root.ElementType) == typeof(Date) && Bare(target.GetGenericArguments()[0]) == typeof(Datetime)) return true;
         if (target == typeof(List<SObject>) && root.CollectionType == typeof(List<AggregateResult>)) return true;
         var fit = Classify(root, target);
@@ -430,6 +433,7 @@ public static partial class ApexCovariance
         if (to.IsAssignableFrom(from)) return true;
         if (Bare(from) == Bare(to)) return true;
         if (IsText(from) && IsText(to)) return true;
+        if (from == typeof(Date) && to == typeof(Datetime)) return true;
         if (IsNumber(from) && IsNumber(to)) return Rank(from) <= Rank(to) || (Rank(from) >= 3 && Rank(to) >= 3);
         if (IsCollection(from) && IsCollection(to)) return CanUpcast(from, to);
         return false;
@@ -459,6 +463,7 @@ public static partial class ApexCovariance
         if (IsNumber(source) && IsNumber(type))
         {
             if (strict && !Widens(source, type)) return false;
+            if (value is double real && type == typeof(decimal) && global::System.Math.Abs(real) < 7.9e28) { result = DoubleDecimal.From(real); return true; }
             try { result = global::System.Convert.ChangeType(value, type, global::System.Globalization.CultureInfo.InvariantCulture); return true; }
             catch (OverflowException) { return false; }
         }

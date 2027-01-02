@@ -281,6 +281,7 @@ public static partial class CustomObjectSupport
                 builder.AppendLine("    public string DeveloperName { get => get(\"DeveloperName\") as string; set => put(\"DeveloperName\", value); }");
                 builder.AppendLine("    public string MasterLabel { get => get(\"MasterLabel\") as string; set => put(\"MasterLabel\", value); }");
                 builder.AppendLine("    public string Label { get => get(\"Label\") as string; set => put(\"Label\", value); }");
+                if (!custom.Fields.Any(f => string.Equals(f.Name, "Language", StringComparison.OrdinalIgnoreCase))) builder.AppendLine("    public string Language { get => get(\"Language\") as string; set => put(\"Language\", value); }");
                 builder.AppendLine("    public static " + custom.Name + " getInstance(string developerName) => ConfigCompat.FindMetadata<" + custom.Name + ">(\"" + custom.Name + "\", developerName);");
             }
             else if (string.Equals(custom.CustomSettingsType, "Hierarchy", StringComparison.OrdinalIgnoreCase))

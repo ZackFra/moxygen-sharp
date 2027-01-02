@@ -144,7 +144,12 @@ namespace Apex.System
                     var held = row.HeldParent(rel);
                     if (held == null || held.NamedType != null) continue;
                     var stored = SoqlCompat.Stored(held.Id ?? SoqlCompat.Stored(row.Id)?.GetStoredField(link));
-                    if (stored != null) row.AdoptParent(rel, AsName(held, stored, fields));
+                    if (stored != null)
+                    {
+                        var shown = AsName(held, stored, fields);
+                        shown.TrackName(new HashSet<string>(fields.Append("Id"), StringComparer.OrdinalIgnoreCase));
+                        row.AdoptParent(rel, shown);
+                    }
                 }
             }
         }

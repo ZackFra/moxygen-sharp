@@ -221,7 +221,7 @@ public partial class Database
         for (var i = 0; i < records.Count; i++)
         {
             var r = records[i];
-            var value = ApexBoxing.Unbox(r.Peek(field));
+            var value = Wide23BDml.UpsertValue(describe, ApexBoxing.Unbox(r.Peek(field)));
             if (value == null || value is string blank && string.IsNullOrWhiteSpace(blank))
             {
                 errors[i] = Wide11BCompat.Error(StatusCode.MISSING_ARGUMENT, field + " not specified");

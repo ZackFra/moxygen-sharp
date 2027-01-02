@@ -13,7 +13,7 @@ public static class Wide22CCompat
     public static int IndexOf<T>(List<T> list, object item)
     {
         if (list == null) throw ApexBoxing.Npe();
-        return item == null ? list.indexOf(default) : -1;
+        return item == null ? list.indexOf(default) : Wide23CCompat.Find(list, item) ?? -1;
     }
 
     // The text form of a set or map shows one entry per numeric value.

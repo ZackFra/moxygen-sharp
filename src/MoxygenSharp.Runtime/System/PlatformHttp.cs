@@ -28,7 +28,7 @@ namespace Apex.System
     {
         internal static void Check()
         {
-            if (Limits.HasPendingWork && Database.HoldsSavepoint) throw new CalloutException("All active Savepoints must be released before making callouts.");
+            if (Database.HoldsSavepoint) throw new CalloutException("All active Savepoints must be released before making callouts.");
             if (Limits.HasPendingWork) throw new CalloutException("You have uncommitted work pending. Please commit or rollback before calling out");
         }
     }
@@ -36,7 +36,7 @@ namespace Apex.System
     public partial class HttpRequest
     {
         public bool getCompressed() => compressed;
-        public void setClientCertificateName(string clientCertDevName) { }
+        public void setClientCertificateName(string clientCertDevName) { if (Wide9MCompat.Arg(clientCertDevName, 1).Length == 0) throw new CalloutException("Invalid client cert name: ''"); }
     }
 
     public partial class HttpResponse
@@ -81,14 +81,14 @@ namespace Apex.System
         }
     }
 
-    public abstract class StaticResourceMockBase : HttpCalloutMock
+    public abstract partial class StaticResourceMockBase : HTTPCalloutMock
     {
         private readonly Dictionary<string, string> headers = new(StringComparer.OrdinalIgnoreCase);
         private string status = "OK";
         private int statusCode = 200;
 
-        public void setHeader(string key, string value) => headers[key] = value;
-        public void setStatus(string httpStatus) => status = httpStatus;
+        public void setHeader(string key, string value) => headers[Wide9MCompat.Arg(key, 1)] = Wide9MCompat.Arg(value, 2);
+        public void setStatus(string httpStatus) => status = Wide9MCompat.Arg(httpStatus, 1);
         public void setStatusCode(int httpStatusCode) => statusCode = httpStatusCode;
 
         internal abstract string ResourceFor(HttpRequest request);

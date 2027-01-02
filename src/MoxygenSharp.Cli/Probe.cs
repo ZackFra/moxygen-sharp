@@ -282,7 +282,7 @@ internal static class Probe
             builds++;
             var (ok, log) = compiler.Build(files.Keys.ToList(), dll);
             if (ok) return remaining;
-            if (Regex.IsMatch(log, @"CS(0029|0266|1503|0019|0034|0121|0172|0173|0023)\b"))
+            if (Regex.IsMatch(log, @"CS(0029|0266|1503|0019|0034|0121|0172|0173|0023|0020|0030)\b"))
             {
                 foreach (var c in remaining)
                 {

@@ -17,7 +17,8 @@ public partial class SObject
             if (parents.Count > 0 && parents.ContainsKey(pair.Key) && !fields.ContainsKey(pair.Key)) continue;
             if (children.Count > 0 && children.ContainsKey(pair.Key) && !fields.ContainsKey(pair.Key)) continue;
             if (selected != null && !selected.Contains(pair.Key) && UnselectedDerived(pair.Key)) continue;
-            yield return pair;
+            var shown = JsonShown(pair.Key, pair.Value);
+            yield return ReferenceEquals(shown, pair.Value) ? pair : new(pair.Key, shown);
         }
     }
 

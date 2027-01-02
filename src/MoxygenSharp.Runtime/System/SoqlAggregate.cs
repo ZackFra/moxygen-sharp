@@ -200,7 +200,7 @@ public static partial class SoqlAggregate
         foreach (var g in groups)
         {
             var result = new AggregateResult { Complete = true };
-            foreach (var e in plan.Selected) result.put(e.Alias, e.Formatted ? SoqlFormat.Aggregate(e.Fn, e.Field, Value(plan, g, e)) : e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : Value(plan, g, e));
+            foreach (var e in plan.Selected) result.put(e.Alias, e.Formatted ? SoqlFormat.Aggregate(e.Fn, e.Field, Value(plan, g, e)) : e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : W23BExtremum(e, Value(plan, g, e)));
             foreach (var e in plan.Selected) NoteColumn(result, e);
             results.Add(result);
         }

@@ -438,6 +438,7 @@ public partial class Address : Location
     public static Address FromRecord(SObject record, string prefix)
     {
         if (record == null) return null;
+        if (record.W23BAddressRead(prefix, out var read)) return read;
         if (record.GetStoredField(prefix + "Address") is Map<string, object> json)
         {
             var parts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);

@@ -76,6 +76,7 @@ public static partial class DataCompatRuntime
 
     internal static bool HasRequired(SObject record) => record?.ApiName != null && (
         Required.ContainsKey(record.ApiName)
+        || record.HasJsonIds
         || record.ApiName == "PermissionSet"
         || record.ApiName == "Contact" && record.GetStoredField("ReportsToId") != null
         || RelationshipDml.HasMasters(record)
@@ -95,6 +96,7 @@ public static partial class DataCompatRuntime
         StandardRecordDefaults.Ranked(record, inserting, FirstFailure(record, inserting));
 
     private static Database.Error FirstFailure(SObject record, bool inserting) =>
+        (record is { HasJsonIds: true } ? record.MalformedJsonId() : null) ??
         StandardRecordDefaults.CheckFirst(record, inserting)
         ?? StandardRecordDefaults.CheckNeeds(record, inserting)
         ?? Wide22BDml.Reword(record, inserting, CheckCore(record, inserting))
@@ -171,6 +173,7 @@ public static partial class DataCompatRuntime
             stored.OrderMultiSelects(record);
             stored.DropMilliseconds();
             if (!updating) { Wide4ADefaults.Apply(stored); Wide6ECompat.AfterInsert(stored); DuplicateRuleRuntime.AfterInsert(stored); RecipesCompat.PermissionSetDefaults(stored); }
+            if (updating) Wide16CSettings.Wide23DAfterUpdate(record, stored);
             Wide4ADefaults.Derive(stored);
             RecordTypeCatalog.MarkPersonAccount(stored);
             RecipesCompat.AfterFileSave(record, stored, updating);

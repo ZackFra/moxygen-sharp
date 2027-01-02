@@ -161,7 +161,7 @@ internal static class Wide22BDml
     internal static int Limit(string owner, string field)
     {
         if (SoqlCompat.Field(owner, field) is not { } f) return 0;
-        if (f.getType() is not (DisplayType.STRING or DisplayType.TEXTAREA or DisplayType.PHONE or DisplayType.URL or DisplayType.PICKLIST or DisplayType.COMBOBOX)) return 0;
+        if (f.getType() is not (DisplayType.EMAIL or DisplayType.STRING or DisplayType.TEXTAREA or DisplayType.PHONE or DisplayType.URL or DisplayType.PICKLIST or DisplayType.COMBOBOX)) return 0;
         if (f.isCalculated() || f.isAutoNumber()) return 0;
         if (f.Metadata is { } meta) return meta.IsNameField ? 80 : meta.Length ?? 0;
         if (owner.EndsWith("__c", StringComparison.OrdinalIgnoreCase)) return f.getName() == "Name" ? 80 : 0;
@@ -189,6 +189,7 @@ public partial class SObject
             if (max <= 0 || text.Length <= max) continue;
             var trimmed = text.Trim();
             if (trimmed.Length <= max) continue;
+            if (SoqlCompat.Field(ApiName, pair.Key)?.getType() == DisplayType.EMAIL && !Wide23BDml.CutEmail(ApiName, pair.Key, trimmed, max)) continue;
             (cut ??= new()).Add((pair.Key, text, trimmed.Substring(0, max)));
         }
         if (cut != null) foreach (var (f, _, c) in cut) fields[f] = c;

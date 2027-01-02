@@ -625,8 +625,8 @@ public partial class Database
             Apex.System.System.AccessLevel.SYSTEM_MODE));
     }
 
-    public static Savepoint setSavepoint() => Track(EventBusRuntime.Savepoint());
-    public static void rollback(Savepoint savepoint) { Unwind(savepoint, false); EventBusRuntime.Rollback(savepoint); AsyncRuntime.RollbackTo(savepoint); }
+    public static Savepoint setSavepoint() => OpenSavepoint();
+    public static void rollback(Savepoint savepoint) => UndoTo(savepoint);
 
     public partial class QueryLocator
     {

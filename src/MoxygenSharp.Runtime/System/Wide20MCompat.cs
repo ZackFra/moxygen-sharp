@@ -203,7 +203,7 @@ internal static partial class StandardRecordDefaults
     }
 
     private static Database.Error Mail(SObject r, string f, string label) =>
-        Str(r, f) is { } text && !AddressShape.IsMatch(text.Trim()) ? Err(StatusCode.INVALID_EMAIL_ADDRESS, label + ": invalid email address: " + text, f) : null;
+        Str(r, f) is { } text && !AddressShape.IsMatch(text.Trim()) && !Wide23BDml.WasCut(text) ? Err(StatusCode.INVALID_EMAIL_ADDRESS, label + ": invalid email address: " + text, f) : null;
 
     private static Database.Error ApiName(SObject r, string f, string label, string kind) =>
         ApiNameShape.IsMatch(Str(r, f)) ? null : Err(Bad, $"{label}: The {kind} API Name can only contain underscores and alphanumeric characters. It must be unique, begin with a letter, not include spaces, not end with an underscore, and not contain two consecutive underscores.", f);

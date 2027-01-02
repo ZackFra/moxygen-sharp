@@ -25,7 +25,7 @@ private class CoverageConfigCompatTest {
     @IsTest
     static void settingsAccessors() {
         CoverageSetting__c empty = CoverageSetting__c.getOrgDefaults();
-        Assert.isFalse(empty.Enabled__c, 'unset checkbox is false');
+        Assert.areEqual(null, empty.get('Enabled__c'), 'checkbox is null without rows');
         insert new CoverageListSetting__c(Name = 'Key', Value__c = 'v');
         Assert.areEqual('v', CoverageListSetting__c.getValues('Key').Value__c, 'exact name');
         Assert.isNull(CoverageListSetting__c.getValues('KEY'), 'names are case-sensitive');

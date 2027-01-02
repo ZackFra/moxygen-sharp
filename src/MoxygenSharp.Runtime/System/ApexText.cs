@@ -133,7 +133,7 @@ public static partial class ApexText
                 if (map is INullKeyEntry { HasNullKey: true } held) entries.Insert(0, new DictionaryEntry(null, held.NullKeyValue));
                 return "{" + Shown(Sorted(entries, e => e.Key).Select(e => Format(e.Key, path) + "=" + (e.Value is Address place ? place.Listed() : Format(e.Value, path)))) + "}";
             case IEnumerable items and IApexCollection:
-                var all = items.Cast<object>();
+                var all = ((IEnumerable)Wide23CCompat.Shown(items)).Cast<object>();
                 var text = Shown((items is IList ? all : Sorted(Wide22CCompat.Distinct(all.ToList(), i => i), i => i)).Select(i => Format(i, path)));
                 return items is IList ? "(" + text + ")" : "{" + text + "}";
         }

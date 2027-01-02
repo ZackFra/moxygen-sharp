@@ -23,7 +23,7 @@ public partial class SObject
     {
         if (FieldOrder is not { TracksRelated: true } order) return;
         TrackBelow(order);
-        if (parents.Count == 0 || selected.Count == 0) return;
+        if (parents.Count == 0 || selected is not { Count: > 0 }) return;
         foreach (var (name, parent) in parents)
         {
             if (parent == null || parent.FieldOrder != null || !order.Selects(name) || parent.ApiName == null || !parent.ApiName.Equals("User")) continue;
@@ -35,10 +35,12 @@ public partial class SObject
     // Reading a parent whose lookup the query left out fails in Apex.
     internal void CheckParentSelected(string name)
     {
+        if (w23bNamedParents != null) { W23BCheckNamedParent(name); return; }
         if (selected == null && related == null || name == null || SecurityRuntime.InEngine || parents.ContainsKey(name)) return;
         if (FieldOrder is { } order && (!order.TracksRelated && related == null || order.Selects(name))) return;
         if (related != null && related.Selects(name)) return;
         var key = name.EndsWith("__r", StringComparison.OrdinalIgnoreCase) ? name[..^3] + "__c" : name + "Id";
+        if (selected != null && FieldOrder is { TracksRelated: true } || selected == null && related != null) { W23BRefuseParent(name); return; }
         if (fields.ContainsKey(key) || (selected != null ? selected.Contains(key) : related.Tracks(key))) return;
         var rel = SoqlCompat.Field(ApiName, key);
         if (rel == null || rel.getType() != DisplayType.REFERENCE || !ReadByUser()) return;
@@ -64,15 +66,16 @@ public partial class SObject
         TrackBelow(order);
     }
 
-    internal void CopyRelated(SObject source) => related = source.related;
+    internal void CopyRelated(SObject source) { related = source.related; W23BCopyNamedParents(source); }
 
     private void CheckRelated(string field)
     {
+        W23BCheckLink(field);
         if (SecurityRuntime.InEngine || related.Tracks(field) || fields.ContainsKey(field)) return;
         var describe = SoqlCompat.Field(ApiName, field);
         if (describe == null || describe.getType() is DisplayType.ADDRESS or DisplayType.LOCATION || !ReadByUser()) return;
         throw new SObjectException($"SObject row was retrieved via SOQL without querying the requested field: {ApiName}.{describe.getName()}");
     }
 
-    private bool RelatedSet(string field) => related != null && field != null && related.Chosen.Contains(field) && stripped?.Contains(field) != true;
+    private bool RelatedSet(string field) => related != null && field != null && !W23BHidesLink(field) && related.Chosen.Contains(field) && stripped?.Contains(field) != true;
 }

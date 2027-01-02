@@ -164,6 +164,8 @@ private class CoverageStdlibCompatTest {
         Assert.isTrue(miles > 340 && miles < 355);
         Assert.isTrue(sf.getLatitude() > 37);
         Account acct = new Account(Name = 'Geo', BillingCity = 'Paris', BillingCountry = 'France');
+        insert acct;
+        acct = [SELECT BillingAddress, ShippingAddress FROM Account WHERE Id = :acct.Id];
         Address addr = acct.BillingAddress;
         Assert.areEqual('Paris', addr.getCity());
         Assert.areEqual('France', addr.country);

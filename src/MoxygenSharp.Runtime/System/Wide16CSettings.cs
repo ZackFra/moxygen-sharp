@@ -1,7 +1,7 @@
 namespace Apex.System;
 
 // Custom setting and custom metadata behavior observed on a live org.
-internal static class Wide16CSettings
+internal static partial class Wide16CSettings
 {
     private static readonly string[] Audit = { "Id", "CreatedById", "CreatedDate", "LastModifiedById", "LastModifiedDate", "SystemModstamp" };
 
@@ -37,7 +37,11 @@ internal static class Wide16CSettings
         }
         if (Legacy(stored)) return;
         var owner = OwnerOf(stored);
-        if (stored.GetStoredField("SetupOwnerId") == null) stored.put("SetupOwnerId", UserInfo.getOrganizationId());
+        if (stored.GetStoredField("SetupOwnerId") == null)
+        {
+            stored.put("SetupOwnerId", UserInfo.getOrganizationId());
+            if (stored.Id != null) { stored.put("Name", stored.Id.to15()); return; }
+        }
         if (Level(owner) is { } level && ObjectMetadata.For(stored.ApiName)?.Label is { } label) stored.put("Name", label + " (" + level + ")");
     }
 
@@ -81,13 +85,14 @@ internal static partial class FieldConstraints
             if (!Wide16CSettings.IsSetting(record)) return;
             if (SchemaCatalog.IsListCustomSetting(record.ApiName))
             {
+                if (Wide16CSettings.Wide23DForeignListOwner(record)) errors.add(Error(StatusCode.FIELD_INTEGRITY_EXCEPTION, "field integrity exception: SetupOwnerId (id value of incorrect type)", "SetupOwnerId"));
                 if (prior != null && !record.isSet("Name")) return;
                 var name = record.GetStoredField("Name") as string;
                 if (IsBlank(name)) errors.add(Error(StatusCode.REQUIRED_FIELD_MISSING, "Required fields are missing: [Name]", "Name"));
                 else if (name.Length > 38) errors.add(Error(StatusCode.FIELD_INTEGRITY_EXCEPTION, "Custom Setting Name too long.", "Name"));
                 return;
             }
-            if (prior != null || Wide16CSettings.OwnerKey(record) is not { } key) return;
+            if ((prior != null ? Wide16CSettings.Wide23DMovedOwner(record, prior) : Wide16CSettings.OwnerKey(record)) is not { } key) return;
             var full = Convert.ToString(ApexBoxing.Unbox(record.GetStoredField("SetupOwnerId")) ?? UserInfo.getOrganizationId());
             if (key[..3] is not ("005" or "00e" or "00D"))
             {
@@ -100,8 +105,11 @@ internal static partial class FieldConstraints
 
         private void AcceptSetting(SObject record, SObject prior)
         {
-            if (prior == null && Wide16CSettings.IsSetting(record) && SchemaCatalog.IsHierarchyCustomSetting(record.ApiName) && Wide16CSettings.OwnerKey(record) is { } key)
+            if (Wide16CSettings.IsSetting(record) && SchemaCatalog.IsHierarchyCustomSetting(record.ApiName) && (prior != null ? Wide16CSettings.Wide23DMovedOwner(record, prior) : Wide16CSettings.OwnerKey(record)) is { } key)
+            {
                 SettingOwners(record.ApiName)[key] = key;
+                if (prior != null) Wide16CSettings.Wide23DMoving(prior);
+            }
         }
 
         private Dictionary<string, string> SettingOwners(string type)

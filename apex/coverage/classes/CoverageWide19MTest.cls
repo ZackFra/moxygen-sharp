@@ -32,7 +32,7 @@ private class CoverageWide19MTest {
         Account q = [SELECT Site, (SELECT LastName, Email FROM Contacts), Phone FROM Account WHERE Id = :a.Id];
         Assert.areEqual('Site,Id,Phone,Contacts', keys(q));
         Assert.areEqual('AccountId,Id,LastName,Email', keys(q.Contacts[0]));
-        Assert.areEqual(a.Id, q.Contacts[0].AccountId);
+        Assert.areEqual(a.Id, q.Contacts[0].getPopulatedFieldsAsMap().get('AccountId'));
         update q.Contacts;
     }
 

@@ -59,7 +59,7 @@ public static class ConfigCompat
         foreach (var row in MetadataRows(type))
         {
             var key = MetadataKey(row);
-            if (key != null) all.put(key, Wide16CSettings.Truncate(Typed<T>(row)));
+            if (key != null) all.put(key, Wide16CSettings.Wide23DMetadata(Typed<T>(row)));
         }
 
         return all;
@@ -70,11 +70,16 @@ public static class ConfigCompat
     {
         if (string.IsNullOrWhiteSpace(key)) return null;
         var rows = MetadataRows(type).ToArray();
-        var match = rows.FirstOrDefault(r => string.Equals(MetadataKey(r), key, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(Convert.ToString(r.GetStoredField("DeveloperName")), key, StringComparison.OrdinalIgnoreCase))
+        var match = rows.FirstOrDefault(r => string.Equals(MetadataKey(r), key, StringComparison.Ordinal)
+                || string.Equals(Convert.ToString(r.GetStoredField("DeveloperName")), key, StringComparison.Ordinal))
             ?? rows.FirstOrDefault(r => SameId(r.Id?.ToString(), key));
-        return match == null ? null : Wide16CSettings.Truncate(Typed<T>(match));
+        return match == null ? null : Wide16CSettings.Wide23DMetadata(Typed<T>(match));
     }
+
+    // Metadata.Operations.retrieve ignores case, unlike getInstance.
+    internal static SObject RetrieveMetadata(string type, string key) =>
+        MetadataRows(type).FirstOrDefault(r => string.Equals(MetadataKey(r), key, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(Convert.ToString(r.GetStoredField("DeveloperName")), key, StringComparison.OrdinalIgnoreCase)) is { } match ? Typed<SObject>(match) : null;
 
     private static bool SameId(string id, string key) =>
         id != null && key.Length is 15 or 18 && id.Length >= 15 && string.CompareOrdinal(id, 0, key, 0, 15) == 0;

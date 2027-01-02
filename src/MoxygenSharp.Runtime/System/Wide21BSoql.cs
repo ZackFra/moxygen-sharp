@@ -112,7 +112,7 @@ internal static partial class Wide16BSoql
             if (v is SObject s) { record = true; return s.ApiName is null or "SObject" or "AggregateResult" ? null : s.ApiName; }
             return TypeName(v.GetType());
         }
-        return null;
+        return W23BDeclaredType(bound);
     }
 
     private static bool Fits(string given, string column) => column switch

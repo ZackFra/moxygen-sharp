@@ -72,10 +72,12 @@ public partial class HttpRequest
     public string getEndpoint() => endpointValue;
     private Blob binary;
 
-    public void setBody(string value) { body = Wide9MCompat.Arg(value, 1); binary = null; }
+    public void setBody(string value) { Wide9MCompat.Arg(value, 1); CheckNoDocument(); body = value; binary = null; }
     public string getBody() => body ?? "";
     public void setBodyAsBlob(Blob value)
     {
+        Wide9MCompat.Arg(value, 1);
+        CheckNoDocument();
         binary = null;
         try { body = Wide9MCompat.Arg(value, 1).toString(); }
         catch (StringException)
@@ -89,8 +91,8 @@ public partial class HttpRequest
     public void setTimeout(int value) => timeout = value is < 1 or > 120000 ? throw new CalloutException("Timeout must be between 1 and 120000") : value;
     public int getTimeout() => timeout;
     public void setCompressed(bool value) => compressed = value;
-    public void setHeader(string key, string value) => headers.put(Wide9MCompat.Arg(key, 1), Wide9MCompat.Arg(value, 2));
-    public string getHeader(string key) => headers.get(key);
+    public void setHeader(string key, string value) { Wide9MCompat.Arg(key, 1); Wide9MCompat.Arg(value, 2); headers.put(HeaderName(key), value); }
+    public string getHeader(string key) => headers.get(Wide9MCompat.Arg(key, 1));
     public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
 
@@ -110,7 +112,7 @@ public partial class HttpResponse
     public string getBody() => body ?? "";
     public Blob getBodyAsBlob() => binary ?? (body == null ? null : Blob.valueOf(body));
     public void setHeader(string key, string value) => headers.put(Wide9MCompat.Arg(key, 1), Wide9MCompat.Arg(value, 2));
-    public string getHeader(string key) => headers.get(key);
+    public string getHeader(string key) => headers.get(Wide9MCompat.Arg(key, 1));
     public List<string> getHeaderKeys() => HeaderOrder.Keys(headers.keySet());
 }
 
@@ -121,7 +123,7 @@ public interface HttpCalloutMock
     HttpResponse respond(HttpRequest request);
 }
 
-public class Http
+public partial class Http
 {
     public HttpResponse send(HttpRequest request)
     {

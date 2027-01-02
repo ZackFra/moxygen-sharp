@@ -7,20 +7,12 @@ using System.Collections.Concurrent;
 namespace Apex.System;
 
 // Backs System.Label.get and System.Label.translationExists.
-public static class Wide5ALabels
+public static partial class Wide5ALabels
 {
     private static readonly ConcurrentDictionary<string, string> Labels = new(global::System.StringComparer.OrdinalIgnoreCase);
 
     public static void Register(string name, string value) => Labels[name] = value;
 
-    public static string get(string ns, string name, string language = null) =>
-        name != null && Labels.TryGetValue(name, out var value) ? value : throw new InvalidParameterValueException("Invalid or non-existent label: " + name);
-
-    public static bool translationExists(string ns, string name, string language)
-    {
-        get(ns, name);
-        return string.Equals(language, "en_US", global::System.StringComparison.OrdinalIgnoreCase);
-    }
 }
 
 public static class Wide5AObject

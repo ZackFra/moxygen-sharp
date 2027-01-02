@@ -73,6 +73,7 @@ public partial class SObjectType
     public SObject newSObject(ID recordTypeId, bool loadDefaults)
     {
         var record = newSObject();
+        recordTypeId = Wide23BDml.RecordTypeFor(describe, recordTypeId, loadDefaults);
         if (recordTypeId != null) record.RecordTypeId = recordTypeId;
         if (!loadDefaults) return record;
         foreach (var token in describe.fields.getMap().Values)

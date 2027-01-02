@@ -146,6 +146,7 @@ internal static class AsyncCompatSupport
                 {
                     var ext = Path.GetExtension(file).ToLowerInvariant();
                     var name = Path.GetFileNameWithoutExtension(file);
+                    if (ext is not (".csv" or ".resource" or ".txt" or "")) calls.Append(Wide23DSupport.RefusedResource(file, name, ext));
                     if (ext is not (".csv" or ".resource" or ".txt" or "") || new FileInfo(file).Length > 5_000_000 || !seen.Add(name)) continue;
                     var data = Convert.ToBase64String(Encoding.UTF8.GetBytes(File.ReadAllText(file)));
                     calls.AppendLine($"        StaticDataLoader.Register(\"{name}\", global::System.Text.Encoding.UTF8.GetString(global::System.Convert.FromBase64String(\"{data}\")));");

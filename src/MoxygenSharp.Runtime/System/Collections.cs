@@ -66,7 +66,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     public T set(int index, T item)
     {
         Mutable();
-        var previous = this[index];
+        var previous = origins != null && (uint)index < (uint)Count ? base[index] : this[index];
         this[index] = ApexBoxing.UnboxItem(item);
         return previous;
     }
@@ -83,7 +83,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         if (typeof(T).IsValueType || typeof(T) == typeof(string)) return IndexOf(item);
         for (var i = 0; i < Count; i++)
         {
-            if (Wide6ECompat.Same(this[i], item)) return i;
+            if (Wide6ECompat.Same(base[i], item)) return i;
         }
 
         return -1;
@@ -91,7 +91,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     public T remove(int index)
     {
         Mutable();
-        var previous = this[index];
+        var previous = origins != null && (uint)index < (uint)Count ? base[index] : this[index];
         RemoveAt(index);
         Changed();
         Sync();
@@ -99,12 +99,13 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     }
 
     public bool remove(T item) { Mutable(); var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
-    public List<T> clone() => SameShape(new(this) { Untyped = Untyped });
+    public List<T> clone() => SameShape(new((IEnumerable<T>)this) { Untyped = Untyped });
     public string toString() => ApexText.Format(this);
     public Iterator<T> iterator() => CheckedIterator();
     public T[] asArray() => ToArray();
     public bool equals(object other)
     {
+        if ((views != null || other is IApexView { Group: not null }) && Wide23CCompat.Same(this, other) is { } same) return same;
         if (other is not List<T>) return other is IApexCollection && ((IApexCollection)this).ApexEquals(other);
         if (other is not List<T> list || list.Count != Count) return false;
         for (var i = 0; i < Count; i++)
@@ -129,7 +130,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         if (views is { Strict: true } && typeof(SObject).IsAssignableFrom(views.Root.ElementType) && views.Root.ElementType != typeof(SObject))
             return SchemaCatalog.GetType(views.Root.ElementType.Name);
         if (Untyped) return null;
-        if (Count > 0 && this[0] is SObject row)
+        if (Count > 0 && base[0] is SObject row)
         {
             return row.getSObjectType();
         }
@@ -283,6 +284,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
         foreach (var item in records)
         {
             index++;
+            if (item == null && records is List<TValue> { } held && held.Hidden(index) is { Id: null }) throw new ListException("Row with null Id at index: " + index);
             // A grouped query can alias any field as Id.
             if (item is AggregateResult or Apex.SObjects.AggregateResultSObject)
             {

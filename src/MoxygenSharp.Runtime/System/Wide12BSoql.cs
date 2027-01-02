@@ -9,7 +9,7 @@ public static partial class SoqlCompat
     private const string Literal = @"(?:YESTERDAY|TODAY|TOMORROW|(?:LAST|NEXT)_90_DAYS|(?:LAST|THIS|NEXT)_(?:FISCAL_)?(?:WEEK|MONTH|QUARTER|YEAR)|(?:LAST|NEXT)_N_(?:DAYS|(?:FISCAL_)?(?:WEEKS|MONTHS|QUARTERS|YEARS))\s*:\s*\d{1,5}|N_(?:DAYS|(?:FISCAL_)?(?:WEEKS|MONTHS|QUARTERS|YEARS))_AGO\s*:\s*\d{1,5})";
     private const string Quoted = @"'(?:\\.|[^'\\])*'";
     private static readonly Regex Birthday = new(@"(?<![\w.:])(?<f>(?:[A-Za-z_]\w*\.)?Birthdate)\s*(?<op><=|>=|!=|<>|=|<|>)\s*(?<v>" + Literal + @")\b", I);
-    private static readonly Regex WeekFilter = new(@"(?<![\w.])WEEK_IN_YEAR\s*\(\s*(?<f>[A-Za-z_][\w.]*)\s*\)\s*(?<op><=|>=|!=|<>|=|<|>)\s*(?:(?<v>-?\d{1,6})\b|:\s*(?<bind>\w+)\b)", I);
+    private static readonly Regex WeekFilter = new(@"(?<![\w.])(?<fn>WEEK_IN_(?:YEAR|MONTH))\s*\(\s*(?<f>[A-Za-z_][\w.]*)\s*\)\s*(?<op><=|>=|!=|<>|=|<|>)\s*(?:(?<v>-?\d{1,6})\b|:\s*(?<bind>\w+)\b)", I);
     private static readonly Regex PolyFilter = new(@"(?<![\w.:])(?<rel>What|Who|Parent)\.(?<f>Name|Type|FirstName|LastName)\s*(?:(?<op>!=|<>|=|\bLIKE\b)\s*(?<v>" + Quoted + @"|null\b|:\s*\w+)|(?<not>\bNOT\s+)?\bIN\s*(?:\(\s*(?<list>" + Quoted + @"(?:\s*,\s*" + Quoted + @")*)\s*\)|:\s*(?<bind>\w+)\b))", I);
     private static readonly Regex GroupedLabel = new(@"(?<![\w.])toLabel\s*\(\s*[\w.]+\s*\)\s*(?!from\b|as\b)[A-Za-z_]\w*\s*(?:,|from\b)", I);
 
@@ -87,10 +87,11 @@ public static partial class SoqlCompat
                 else if (TryBind(binds, m.Groups["bind"].Value, out var bound) && IsNumber(ApexBoxing.Unbox(bound))) wanted = Number(ApexBoxing.Unbox(bound));
                 else continue;
                 var op = m.Groups["op"].Value;
+                var fn = m.Groups["fn"].Value.ToLowerInvariant();
                 Put(m, row =>
                 {
                     var value = Read(row, path);
-                    var week = value == null ? null : Wide11BSoql.DateFunction("week_in_year", value);
+                    var week = value == null ? null : Wide11BSoql.DateFunction(fn, value);
                     if (week == null || !IsNumber(week)) return op is "!=" or "<>";
                     var c = Number(week).CompareTo(wanted);
                     return op switch { "=" => c == 0, "<" => c < 0, ">" => c > 0, "<=" => c <= 0, ">=" => c >= 0, _ => c != 0 };

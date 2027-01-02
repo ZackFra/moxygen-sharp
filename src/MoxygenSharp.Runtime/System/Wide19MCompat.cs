@@ -72,6 +72,7 @@ internal sealed partial class Wide19MOrder
             names.Insert(subAt < 0 ? names.Count : subAt, "Id");
         }
         order.Names = names.ToArray();
+        order.W23BNoteLink(target, key, shape);
         order.Finish(target, schema, names);
         if (key == null)
         {

@@ -145,7 +145,7 @@ public static partial class Soql
             if (start > 0 && char.IsLetter(soql[start - 1])) sb.Append(' ');
             sb.Append(':').Append(name);
             cursor = m.Index + m.Length;
-            binds.put(name, ApexBoxing.UnboxDeep(value));
+            binds.put(name, Wide16BSoql.W23BUnboxBind(value));
         }
 
         soql = sb.Append(soql, cursor, soql.Length - cursor).ToString();

@@ -151,7 +151,7 @@ public partial class List<T>
             if (list.Count != count || list.Changes != changes) throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.");
             return ++index < count;
         }
-        public T Current => list[index];
+        public T Current => list.origins != null && (uint)index < (uint)list.Count ? list.LoopRead(index) : list[index];
         object global::System.Collections.IEnumerator.Current => Current;
         public void Reset() => index = -1;
         public void Dispose() { }

@@ -21,15 +21,20 @@ public static partial class Sosl
     {
         if (kept.Count == 0 || LocalDatabase.QueryHandler == null || !SchemaCatalog.Contains(target)) return kept;
         if (fields.Length == 0) fields = "Id";
-        if (!PlainFields.IsMatch(fields)) return kept;
+        if (!W23BProjectable(fields)) return kept;
         var binds = new Map<string, object> { ["mxfixed"] = new Apex.System.List<object>(kept.Select(r => (object)r.Id)) };
         Rows found;
-        try { found = LocalDatabase.QueryHandler($"SELECT {fields} FROM {target} WHERE Id IN :mxfixed", binds); }
+        var soql = $"SELECT {fields} FROM {target} WHERE Id IN :mxfixed";
+        try { found = Database.queryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE); }
         catch (global::System.Exception) { return kept; }
         if (found == null) return kept;
-        ActivityAccountRuntime.ApplyQuery(found);
-        FormulaRuntime.Apply(found);
-        var wanted = new global::System.Collections.Generic.HashSet<string>(fields.Split(',').Select(f => f.Trim()), StringComparer.OrdinalIgnoreCase) { "Id" };
+        var wanted = new global::System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Id" };
+        foreach (var item in SoqlCompat.Split(fields))
+        {
+            var f = Regex.Replace(item, @"^\w+\s*\(\s*([\w.]+)\s*\)$", "$1");
+            wanted.Add(f);
+            if (f.Contains('.') && SoqlCompat.Relationship(target, f[..f.IndexOf('.')]) is { } rel) wanted.Add(rel.getName());
+        }
         if (ProjectNamespace.Prefix == null) foreach (var r in found)
             if (r != null)
                 foreach (var extra in r.RawFields.Select(p => p.Key).Where(k => !wanted.Contains(k)).ToArray()) r.DropField(extra);

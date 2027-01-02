@@ -113,7 +113,7 @@ public static partial class Limits
 
     private static int AsyncCallLimit => AsyncRuntime.IsBatch || CorpusApiRuntime.InFinalizer ? 1 : IsAsync ? 51 : 200;
 
-    internal static void RecordAsyncCall() => asyncCalls++;
+    internal static void RecordAsyncCall() { asyncCalls++; pendingWork = true; }
 
     internal static void RecordRunAs() => runAsCalls++;
 
