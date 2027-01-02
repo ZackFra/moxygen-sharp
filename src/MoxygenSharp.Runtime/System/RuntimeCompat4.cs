@@ -36,7 +36,7 @@ internal static partial class JavaRegexClasses
 
     public static string Translate(string pattern)
     {
-        pattern = TranslateCodePoints(pattern);
+        pattern = TranslateCodePoints(OrgCCompat.Unquote(pattern));
         if (pattern == null || (!pattern.Contains(@"\p{") && !pattern.Contains(@"\P{"))) return pattern;
         var sb = new StringBuilder(pattern.Length + 16);
         var depth = 0;

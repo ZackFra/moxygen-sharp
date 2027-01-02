@@ -160,10 +160,11 @@ public static partial class SecurityRuntime
         // The platform saves a user that runAs receives without an Id.
         if (user.Id == null && user.ApiName == "User" && (user.Peek("ProfileId") != null || user.HasAssignedParents) && LocalDatabase.InsertHandler != null)
         {
-            try { current = null; Database.insert(user); }
+            try { current = null; StandardRecordDefaults.Lenient(() => Database.insert(user)); }
             catch (global::System.Exception) { }
             finally { current = previous; }
         }
+        else Limits.recordDml(0);
         if (user.Id != null)
         {
             if (user.Id == DefaultUserId) current = null;
@@ -567,7 +568,7 @@ public static partial class SecurityRuntime
         var name = field.getName();
         if (SystemFields.Contains(name) || field.isMasterDetail() || field.Metadata?.Required == true) return false;
         if (field.isCustom()) return !EventBusRuntime.IsEvent(target) && !target.EndsWith("__mdt", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(SchemaCatalog.GetCustomSettingsType(target));
-        if (!field.isNillable() || AlwaysGranted.Contains(target + "." + name) || DataCompatRuntime.IsRequiredStandard(target, name)) return false;
+        if (!field.InternalNillable || AlwaysGranted.Contains(target + "." + name) || DataCompatRuntime.IsRequiredStandard(target, name)) return false;
         return Governed(target) || Inherited.ContainsKey(target) || Same(target, "Task") || Same(target, "Event");
     }
 

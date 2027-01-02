@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Evaluate Apex snippets in a Salesforce org and locally, and compare the values.
 
-Usage: scripts/org-eval.py [SNIPPET ...] [-f FILE] [--api-version V]
+Usage: scripts/org-eval.py [SNIPPET ...] [-f FILE] [--api-version V] [--cache FILE] [--diff]
 A snippet is an expression, or statements ending in `return <value>;`.
 FILE separates snippets with a line containing only `---`.
+--cache keeps org results in FILE and only reruns the local side for known snippets.
+--diff prints only the mismatches.
 Uses the same credentials as scripts/org-check.sh.
 """
-import argparse, json, os, re, subprocess, sys, tempfile
+import argparse, hashlib, json, os, re, subprocess, sys, tempfile
 
 MARK = "@@EVAL@@"
 
@@ -54,11 +56,40 @@ def result(side):
     return f"[{status}] {err.strip()}"
 
 
+def evaluate(root, snippets, version, cached):
+    """Return {index: (org, local)} for the given {index: snippet} mapping."""
+    if not snippets:
+        return {}
+    with tempfile.TemporaryDirectory() as tmp:
+        area = os.path.join(tmp, "cases", "eval")
+        os.makedirs(area)
+        names = {f"ProbeEval{i:03d}": i for i in snippets}
+        for n, i in names.items():
+            open(os.path.join(area, n + ".cls"), "w").write(source(n, snippets[i]))
+        report = os.path.join(tmp, "report.json")
+        cmd = [os.path.join(root, "probe.sh" if cached is not None else "org-check.sh"), os.path.join(tmp, "cases"), "--report", report]
+        cmd += ["--timeout", "60"]
+        if version and cached is None:
+            cmd += ["--api-version", version]
+        run = subprocess.run(cmd, capture_output=True, text=True)
+        if not os.path.exists(report):
+            sys.stderr.write(run.stdout + run.stderr)
+            sys.exit(2)
+        cases = {c["name"]: c for c in json.load(open(report))["cases"]}
+    out = {}
+    for n, i in names.items():
+        c = cases.get(n, {})
+        out[i] = (cached[i], result(c)) if cached is not None else (result(c.get("org")), result(c.get("local")))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("snippets", nargs="*")
     ap.add_argument("-f", "--file")
     ap.add_argument("--api-version")
+    ap.add_argument("--cache")
+    ap.add_argument("--diff", action="store_true")
     a = ap.parse_args()
     snippets = list(a.snippets)
     if a.file:
@@ -66,27 +97,26 @@ def main():
     if not snippets:
         ap.error("no snippets given")
     root = os.path.dirname(os.path.abspath(__file__))
-    with tempfile.TemporaryDirectory() as tmp:
-        area = os.path.join(tmp, "cases", "eval")
-        os.makedirs(area)
-        names = [f"ProbeEval{i:03d}" for i in range(len(snippets))]
-        for n, s in zip(names, snippets):
-            open(os.path.join(area, n + ".cls"), "w").write(source(n, s))
-        report = os.path.join(tmp, "report.json")
-        cmd = [os.path.join(root, "org-check.sh"), os.path.join(tmp, "cases"), "--report", report]
-        if a.api_version:
-            cmd += ["--api-version", a.api_version]
-        run = subprocess.run(cmd, capture_output=True, text=True)
-        if not os.path.exists(report):
-            sys.stderr.write(run.stdout + run.stderr)
-            return 2
-        cases = {c["name"]: c for c in json.load(open(report))["cases"]}
+    cache = json.load(open(a.cache)) if a.cache and os.path.exists(a.cache) else {}
+    keys = [hashlib.sha1(((a.api_version or "") + "\0" + body(s)).encode()).hexdigest() for s in snippets]
+    known = {i: cache[k] for i, k in enumerate(keys) if k in cache}
+    results = evaluate(root, {i: snippets[i] for i in known}, a.api_version, known)
+    fresh = evaluate(root, {i: s for i, s in enumerate(snippets) if i not in known}, a.api_version, None)
+    results.update(fresh)
+    if a.cache and fresh:
+        for i, (org, _) in fresh.items():
+            if not org.startswith("[") or org.startswith("[compile-error]"):
+                cache[keys[i]] = org
+        with open(a.cache + f".{os.getpid()}", "w") as out:
+            json.dump(cache, out, indent=0)
+        os.replace(a.cache + f".{os.getpid()}", a.cache)
     differ = 0
-    for n, s in zip(names, snippets):
-        c = cases.get(n, {})
-        org, local = result(c.get("org")), result(c.get("local"))
+    for i, s in enumerate(snippets):
+        org, local = results[i]
         same = org == local
         differ += not same
+        if same and a.diff:
+            continue
         print(("same  " if same else "DIFF  ") + " ".join(s.split()))
         print(f"  org:   {org}")
         if not same:

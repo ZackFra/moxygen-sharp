@@ -144,7 +144,7 @@ internal static class RuntimeCompatSupport
                 var close = SourceScanner.FindClose(masked, open);
                 if (close < 0) continue;
                 var header = masked.Substring(open + 1, close - open - 1);
-                var call = Regex.Match(header, @"\bin\s+(?<src>.*\.getSObjects\s*\()[^()]*\)\s*$", RegexOptions.Singleline);
+                var call = Regex.Match(header, @"\bin\s+(?<src>.*\.(?:getSObjects|UserSObjects)\s*\()[^()]*\)\s*$", RegexOptions.Singleline);
                 if (!call.Success) continue;
                 var start = open + 1 + call.Groups["src"].Index;
                 edits.Add((start, 0, Rt + "ApexText.Children("));

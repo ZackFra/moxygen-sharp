@@ -74,9 +74,11 @@ public static partial class DataCompatRuntime
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record));
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record));
 
-    internal static Database.Error CheckRequired(SObject record, bool inserting)
+    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting);
+
+    private static Database.Error CheckCore(SObject record, bool inserting)
     {
         if (RelationshipDml.CheckMasters(record, inserting) is { } master) return master;
         if (record?.ApiName == null || !Required.ContainsKey(record.ApiName) || (inserting && record.Id != null)) return null;
@@ -138,6 +140,7 @@ public static partial class DataCompatRuntime
             Wide4DValues.TaskClosed(stored);
             if (!updating) Wide4DValues.CaseAccount(stored);
             StandardRecordDefaults.AfterSave(record, stored, updating);
+            StandardRecordDefaults.AfterOrgSave(stored, updating);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;
@@ -214,7 +217,7 @@ public static partial class DataCompatRuntime
         foreach (var token in SchemaCatalog.GetType(child).getDescribe().fields.getMap().Values)
         {
             var field = token.getDescribe();
-            if (field.isCascadeDelete() && !fields.Contains(field.getName())) fields.add(field.getName());
+            if (field.InternalCascade && !fields.Contains(field.getName())) fields.add(field.getName());
         }
 
         return fields;

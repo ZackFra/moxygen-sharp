@@ -62,7 +62,7 @@ public static class SoqlFormat
     private static object Format(object value) => value switch
     {
         null => null,
-        Date d => d.format(),
+        Date d => OrgCCompat.DateText(d),
         Datetime t => t.format(),
         _ when SoqlCompat.IsNumber(value) => SoqlCompat.Number(value).ToString("#,##0.##########", Us),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)

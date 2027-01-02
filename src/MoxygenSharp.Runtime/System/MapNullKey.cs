@@ -7,7 +7,7 @@ internal interface INullKeyMap
 }
 
 // Apex maps accept a null key, which Dictionary rejects, so that entry is kept beside it.
-public partial class Map<TKey, TValue> : INullKeyMap
+public partial class Map<TKey, TValue> : INullKeyMap, INullKeyEntry
 {
     private bool hasNullKey;
     private TValue nullKeyValue;
@@ -59,6 +59,9 @@ public partial class Map<TKey, TValue> : INullKeyMap
 
     public new int Count => base.Count + (hasNullKey ? 1 : 0);
 
+    bool INullKeyEntry.HasNullKey => hasNullKey;
+    object INullKeyEntry.NullKeyValue => nullKeyValue;
+
     private IEnumerable<KeyValuePair<TKey, TValue>> Entries()
     {
         if (!hasNullKey) return this;
@@ -68,3 +71,5 @@ public partial class Map<TKey, TValue> : INullKeyMap
     private IEnumerable<TKey> AllKeys => hasNullKey ? base.Keys.Prepend(default(TKey)) : base.Keys;
     private IEnumerable<TValue> AllValues => hasNullKey ? base.Values.Prepend(nullKeyValue) : base.Values;
 }
+
+internal interface INullKeyEntry { bool HasNullKey { get; } object NullKeyValue { get; } }

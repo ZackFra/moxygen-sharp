@@ -194,7 +194,7 @@ public partial class Database
     {
         if (records == null || results == null || records.Count != results.Count) return results;
         for (var i = 0; i < results.Count; i++)
-            if (results[i] is { success: false } r && string.IsNullOrEmpty(r.id) && records[i]?.Id is { } id) r.id = id.ToString();
+            if (results[i] is { success: false } r && string.IsNullOrEmpty(r.id) && records[i]?.Id is { } id && r.errors?.FirstOrDefault()?.statusCode != StatusCode.INVALID_CROSS_REFERENCE_KEY) r.id = id.ToString();
         return results;
     }
 }

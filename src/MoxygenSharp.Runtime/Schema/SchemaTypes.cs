@@ -101,9 +101,9 @@ public partial class SObjectType
     }
 
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
-    public bool isCreateable() => SecurityRuntime.Can(name, AccessOp.Create);
-    public bool isUpdateable() => SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isDeletable() => SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isCreateable() => OrgACompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isUpdateable() => OrgACompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isDeletable() => OrgACompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
     public bool isQueryable() => true;
     public override string ToString() => name;
     public string getDescribeName() => name;
@@ -150,18 +150,18 @@ public partial class DescribeSObjectResult
     private readonly List<ChildRelationship> children;
 
     public string getName() => objectName;
-    public string getLabel() => ObjectMetadata.For(name)?.Label ?? StandardDescribe.Label(name);
+    public string getLabel() => ObjectMetadata.For(name)?.Label ?? Org?.Label ?? StandardDescribe.Label(name);
     public bool isCustomSetting() => !string.IsNullOrWhiteSpace(SchemaCatalog.GetCustomSettingsType(name));
     public string getPluralLabel() => getLabelPlural();
     public string getKeyPrefix() => keyPrefix;
     public bool isCustom() => custom;
-    public bool isDeletable() => SecurityRuntime.Can(name, AccessOp.Delete);
-    public bool isUpdateable() => SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isSearchable() => true;
-    public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? name + "s";
+    public bool isDeletable() => OrgACompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isUpdateable() => OrgACompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isSearchable() => OrgACompat.Allows(name, OrgACompat.O.Searchable);
+    public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? Org?.Plural ?? name + "s";
     public string getLocalName() => name;
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
-    public bool isCreateable() => SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isCreateable() => OrgACompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
     public bool isQueryable() => true;
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
@@ -279,8 +279,8 @@ public partial class DescribeFieldResult
 
     internal string MetadataReferenceTo() => field.ReferenceTo;
     public SObjectType getSObjectType() => objectType;
-    public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
-    public int getScale() => field.Scale == 0 && field.Type == DisplayType.CURRENCY && !isCalculated() && Metadata == null && objectType?.ToString() is { } owner && !owner.Contains("__") && !field.Name.Contains("__") ? Standard?.Scale ?? 2 : field.Scale;
+    public bool isGroupable() => Org is { } o ? o.Has(OrgACompat.F.Groupable) : field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
+    public int getScale() => field.Scale == 0 && IsNumeric && Org is { } o ? o.Scale : InternalScale;
     public bool isCalculated() => !string.IsNullOrWhiteSpace(field.Formula) || IsRollup();
     public bool IsRollup() => !string.IsNullOrWhiteSpace(field.SummaryOperation);
     public string getCalculatedFormula() => field.Formula;
@@ -292,7 +292,7 @@ public partial class DescribeFieldResult
     public string getSummaryFilterValue() => field.SummaryFilterValue;
     public string getSummaryFilters() => field.SummaryFilters;
     public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
-    public bool isNameField() => IsPlainName || (field.ObjectName, field.Name) is ("Task" or "Event", "Subject") or ("Case", "CaseNumber") or ("Contract", "ContractNumber");
+    public bool isNameField() => Org is { } o ? o.Has(OrgACompat.F.NameField) : IsPlainName || (field.ObjectName, field.Name) is ("Task" or "Event", "Subject") or ("Case", "CaseNumber") or ("Contract", "ContractNumber");
     private bool IsPlainName => string.Equals(this.field.Name, "Name", StringComparison.OrdinalIgnoreCase);
     public bool isDependentPicklist() => !string.IsNullOrWhiteSpace(field.ControllingField) || AddressKind == 2;
     public SObjectField getController()

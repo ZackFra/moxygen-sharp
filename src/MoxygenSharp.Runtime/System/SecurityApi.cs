@@ -31,7 +31,7 @@ public static partial class Security
             throw new InvalidParameterValueException("AggregateResult SObject types are not supported");
         var grant = SecurityRuntime.Current();
         // Unrestricted users keep the records they passed in.
-        if (grant == null || records.Count == 0) return new SObjectAccessDecision(records);
+        if (grant == null || records.Count == 0) return StripAudit(accessType, records);
 
         var stripper = new Stripper(grant, accessType);
         var root = records.FirstOrDefault(r => r != null);

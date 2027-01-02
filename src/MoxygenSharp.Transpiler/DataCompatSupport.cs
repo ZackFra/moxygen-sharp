@@ -180,7 +180,7 @@ internal static class DataCompatSupport
             }
 
             var soql = code.Substring(literal + 2, SourceScanner.SkipTrivia(code, literal, true) - literal - 3);
-            if (IsAggregate(soql) && TargetsAggregate(masked, m.Index))
+            if (IsAggregate(soql) && (TargetsAggregate(masked, m.Index) || OrgACompat.ReadsAggregate(masked, close + 1)))
             {
                 edits.Add((m.Index, head, "Soql.aggregates"));
                 continue;

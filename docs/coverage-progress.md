@@ -157,6 +157,17 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - The transpiler handles more covariant collections, inherited `toString`/`equals` for interfaces, shadowed `AccessLevel`, and overridable `DmlException` methods. Regex follows Java flags and reports `StringException`.
 - Remaining gaps: dangling and mistyped lookup ids are accepted, the `Industry` picklist is abbreviated, and queried currency values and aggregates omit trailing decimals.
 
+## Coverage-12
+
+- `cursor/moxygen-coverage-12-3b68`: fixes driven by side-by-side comparisons with a live org. Matches went from 79 to 107 of 112 describe and SOQL snippets, 62 to 109 of 129 DML and platform snippets, and 93 to 115 of 121 standard library snippets. Local coverage NUnit: 945. 3,045 of 3,072 default tests pass (up from 3,044), 6,212 of 6,562 `wide5` tests pass (up from 6,170), and 2,104 of 3,118 `blind3` tests pass (up from 2,103). The one `wide5` test that stopped passing calls `Test.startTest` twice, which Salesforce rejects.
+- `scripts/org-eval.py` caches org results, can show only differences, and times out local runs.
+- `third_party/salesforce-schema/org-describe.tsv` holds describe flags, precision, defaults, and picklists for 31 standard objects. Non-checkbox literal defaults are reported by `getDefaultValueFormula`.
+- Whole-number `SUM` and `AVG` results print as `100.0`, and `getSObjects` returns null for empty subqueries.
+- DML validates lookups on core objects and applies line item pricing, event time, and user alias rules. DML, upsert, undelete, and merge errors carry more detail. Limits, `Test.startTest`/`stopTest`, and async API errors follow the org.
+- Collections print through `ApexText`, with sorted map and set keys and at most ten items. Decimal precision, date formatting, escaping, JSON input errors, and regex quoting were corrected. `String.split` follows Apex even when a project declares its own `split`.
+- `wide6` adds 120 more projects. Before this slice, 3,822 of its 5,911 tests passed.
+- Remaining gaps: `Database.merge` copies blank master fields, `Task.WhatId.getReferenceTo` is short, and `GROUP BY` accepts non-groupable fields.
+
 ## Next slice
 
 Unseen projects pass between about 40% and 75% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.

@@ -43,7 +43,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     }
 
     public void add(T item) { item = ApexBoxing.UnboxItem(item); Store(item); Add(item); Sync(); }
-    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); Insert(index, item); Sync(); }
+    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); if (index < 0 || index > Count) throw new ArgumentOutOfRangeException("index", index, "List index out of bounds: " + index); Insert(index, item); Sync(); }
     public void addAll(IEnumerable<T> items)
     {
         if (items != null)
@@ -93,7 +93,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 
     public bool remove(T item) { var removed = Remove(ApexBoxing.UnboxItem(item)); Sync(); return removed; }
     public List<T> clone() => SameShape(new(this) { Untyped = Untyped });
-    public string toString() => "[" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "]";
+    public string toString() => ApexText.Format(this);
     public Iterator<T> iterator() => new(this);
     public T[] asArray() => ToArray();
     public bool equals(object other)
@@ -218,7 +218,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     public void clear() => Clear();
     public Set<T> clone() => new(this);
     public List<T> asList() => new(this);
-    public string toString() => "{" + string.Join(", ", this.Select(item => Convert.ToString(item))) + "}";
+    public string toString() => ApexText.Format(this);
     public bool removeAll(IEnumerable<T> items)
     {
         var changed = false;
@@ -357,7 +357,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public bool isEmpty() => Count == 0;
     public void clear() { Clear(); Sync(); }
     public Map<TKey, TValue> clone() => SameShape(new(this));
-    public string toString() => "{" + string.Join(", ", Entries().OrderBy(pair => Convert.ToString(pair.Key), StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value)) + "}";
+    public string toString() => ApexText.Format(this);
     public bool equals(object other)
     {
         if (other is not Map<TKey, TValue> map || map.Count != Count) return false;

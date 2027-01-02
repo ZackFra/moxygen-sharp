@@ -62,7 +62,9 @@ private class CoverageStdlibTest {
         Id roleId = UserInfo.getUserRoleId();
         UserRole role = [SELECT Id FROM UserRole WHERE Id = :roleId LIMIT 1];
         Assert.areEqual(roleId, role.Id, 'role');
-        Assert.isTrue(UserInfo.isCurrentUserLicensed('ignored'), 'licensed');
+        Boolean unlicensed = false;
+        try { UserInfo.isCurrentUserLicensed('ignored'); } catch (TypeException e) { unlicensed = true; }
+        Assert.isTrue(unlicensed, 'unknown namespace');
         Assert.areEqual('Theme4d', UserInfo.getUiThemeDisplayed(), 'ui theme');
         Assert.isFalse(System.isBatch(), 'not batch');
         Assert.isFalse(System.isFuture(), 'not future');

@@ -34,8 +34,8 @@ public static class StrictStringExtensions
     public static string replace(this string value, string oldValue, string newValue) => global::Apex.ApexSharp.Extensions.StringExtensions.replace(Check(value), oldValue, newValue);
     public static string replaceAll(this string value, string pattern, string replacement) => replacement == null ? global::Apex.ApexSharp.Extensions.StringExtensions.replaceAll(Check(value), pattern, replacement) : global::Apex.System.JavaReplacement.Replace(Check(value), pattern, replacement, -1);
     public static string replaceFirst(this string value, string pattern, string replacement) => global::Apex.System.JavaReplacement.Replace(Check(value), pattern, replacement, 1);
-    public static Apex.System.List<string> split(this string value, string pattern) => global::Apex.ApexSharp.Extensions.StringExtensions.split(Check(value), pattern);
-    public static Apex.System.List<string> split(this string value, string pattern, int limit) => global::Apex.ApexSharp.Extensions.StringExtensions.split(Check(value), pattern, limit);
+    public static Apex.System.List<string> split(this string value, string pattern) => global::Apex.System.ApexStdlib.apexSplit(Check(value), pattern);
+    public static Apex.System.List<string> split(this string value, string pattern, int limit) => global::Apex.System.ApexStdlib.apexSplit(Check(value), pattern, limit);
     public static string left(this string value, int length) => global::Apex.ApexSharp.Extensions.StringExtensions.left(Check(value), length);
     public static string right(this string value, int length) => global::Apex.ApexSharp.Extensions.StringExtensions.right(Check(value), length);
     public static string substringAfter(this string value, string token) => global::Apex.ApexSharp.Extensions.StringExtensions.substringAfter(Check(value), token);

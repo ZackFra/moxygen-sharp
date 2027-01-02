@@ -81,6 +81,7 @@ public partial class SObjectType
             var fieldName = field.getName();
             if (field.isCalculated() || record.isSet(fieldName)) continue;
             var value = FieldDefaults.Evaluate(field, record);
+            if (value is bool && field.Metadata == null && !field.InternalCreateable) value = null;
             if (value == null && field.getType() == DisplayType.BOOLEAN && field.InternalCreateable) value = false;
             if (value != null) record.put(fieldName, value);
         }

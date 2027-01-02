@@ -23,8 +23,8 @@ public class Pattern
     internal Regex Regex => regex;
 
     // Wrapping lets the engine backtrack into later alternatives, so a|ab matches "ab".
-    internal Regex Whole => whole ??= Wrap(@"\G(?:" + source + @")\z");
-    internal Regex Prefix => prefix ??= Wrap(@"\G(?:" + source + ")");
+    internal Regex Whole => whole ??= Wrap(@"\G(?:" + OrgCCompat.Unquote(source) + @")\z");
+    internal Regex Prefix => prefix ??= Wrap(@"\G(?:" + OrgCCompat.Unquote(source) + ")");
 
     private static Regex Build(string text)
     {
@@ -62,7 +62,7 @@ public class Pattern
     public Matcher matcher(string input) => new(this, input);
     public static bool matches(string pattern, string input) => compile(pattern).matcher(input).matches();
     public string pattern() => source;
-    public static string quote(string value) => Regex.Escape(value ?? string.Empty);
+    public static string quote(string value) => OrgCCompat.Quote(value);
 
     public List<string> split(string input) => split(input, 0);
 
@@ -154,6 +154,7 @@ public class Matcher
             && candidate.Index + offset == regionFrom
             && candidate.Index + offset + candidate.Length == regionTo;
         Remember(candidate, success);
+        wholeMatch = true;
         return success;
     }
 
@@ -262,6 +263,10 @@ public class Matcher
         return this;
     }
 
+    private bool wholeMatch;
+    private bool AtEnd => matched && match != null && match.Index + offset + match.Length == regionTo;
+    public bool requireEnd() => AtEnd && OrgCCompat.EndsAnchored(compiledPattern.pattern());
+    public bool hitEnd() => matched ? AtEnd && (wholeMatch || OrgCCompat.EndsAnchored(compiledPattern.pattern()) || OrgCCompat.CanExtend(compiledPattern.pattern())) : !wholeMatch;
     public int regionStart() => regionFrom;
     public int regionEnd() => regionTo;
     public Pattern pattern() => compiledPattern;
@@ -311,6 +316,7 @@ public class Matcher
     {
         match = candidate;
         matched = success;
+        wholeMatch = false;
         if (success)
         {
             nextSearch = candidate.Index + offset + (candidate.Length == 0 ? 1 : candidate.Length);
@@ -321,7 +327,7 @@ public class Matcher
     {
         if (!matched || match == null)
         {
-            throw new StringException("No match available");
+            throw new StringException("No match found");
         }
     }
 
@@ -871,6 +877,7 @@ public static partial class JSON
                 using var first = JsonDocument.Parse(leading);
                 return FromElement(first.RootElement);
             }
+            if (ex is JsonException && json != null && string.IsNullOrWhiteSpace(json)) throw new JSONException("no content to map to Object due to end of input", ex);
             if (ex is JsonException && JsonEndOfInput.Describe(json) is { } truncated) throw new JSONException(truncated, ex);
             throw new JSONException(ex.Message, ex);
         }
@@ -891,6 +898,7 @@ public static partial class JSON
         if (json == null) throw new NullPointerException("Argument cannot be null.");
         object untyped;
         try { untyped = deserializeUntyped(json); }
+        catch (JSONException e) when (string.IsNullOrWhiteSpace(json)) { throw new JSONException("No content to map to Object due to end of input", e.InnerException ?? e); }
         catch (JSONException e) when (e.InnerException is JsonException && apexType?.clr() is { IsGenericType: true } t &&
             (t.GetGenericTypeDefinition() == typeof(List<>) || t.GetGenericTypeDefinition() == typeof(Set<>)) &&
             !string.IsNullOrWhiteSpace(json) && json.TrimStart()[0] != '[')
@@ -910,6 +918,8 @@ public static partial class JSON
             return ConvertValue(record, target, strict);
         }
 
+        if (untyped is decimal fraction && (ApexBoxing.Underlying(target) ?? Nullable.GetUnderlyingType(target) ?? target) is var whole && (whole == typeof(int) || whole == typeof(long)))
+            untyped = decimal.Truncate(fraction);
         if (target != null && target != typeof(object) && (untyped is not Map<string, object> || (target.IsGenericType && target.GetGenericTypeDefinition() == typeof(Map<,>))))
         {
             return ConvertValue(untyped, target, strict);

@@ -86,9 +86,9 @@ private class CoverageDescribeMetaTest {
         Assert.isTrue(CoverageDescribe__c.Color__c.getDescribe().isRestrictedPicklist(), 'restricted');
         Assert.isFalse(CoverageDescribe__c.Free__c.getDescribe().isRestrictedPicklist(), 'free');
 
-        Assert.areEqual('Acme', CoverageDescribe__c.Maker__c.getDescribe().getDefaultValue(), 'text default');
-        Assert.isNull(CoverageDescribe__c.Maker__c.getDescribe().getDefaultValueFormula(), 'literal has no formula');
-        Assert.areEqual(9.5, CoverageDescribe__c.Price__c.getDescribe().getDefaultValue(), 'number default');
+        Assert.isNull(CoverageDescribe__c.Maker__c.getDescribe().getDefaultValue(), 'text default');
+        Assert.areEqual('"Acme"', CoverageDescribe__c.Maker__c.getDescribe().getDefaultValueFormula(), 'literal is a formula');
+        Assert.areEqual('9.5', CoverageDescribe__c.Price__c.getDescribe().getDefaultValueFormula(), 'number default');
         Assert.areEqual(true, CoverageDescribe__c.Active__c.getDescribe().getDefaultValue(), 'checkbox default');
         Assert.areEqual('Red', CoverageDescribe__c.Color__c.getDescribe().getDefaultValue(), 'picklist default');
         Schema.DescribeFieldResult built = CoverageDescribe__c.Built__c.getDescribe();

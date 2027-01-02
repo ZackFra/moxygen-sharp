@@ -2,8 +2,10 @@
 private class CoverageSecurityTest {
     static User makeUser(String profileName) {
         Profile p = [SELECT Id FROM Profile WHERE Name = :profileName LIMIT 1];
+        Integer users = [SELECT COUNT() FROM User WHERE Alias = 'stest'];
+        String suffix = users == 0 ? '' : String.valueOf(users);
         User u = new User(FirstName = 'Sec', LastName = 'Tester', Alias = 'stest', Email = 'sec@example.com',
-            Username = 'sec.tester@example.com', TimeZoneSidKey = 'GMT', LocaleSidKey = 'fr_FR',
+            Username = 'sec.tester' + suffix + '@example.com', TimeZoneSidKey = 'GMT', LocaleSidKey = 'fr_FR',
             EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US', ProfileId = p.Id);
         insert u;
         return u;

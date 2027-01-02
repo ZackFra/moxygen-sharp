@@ -21,7 +21,17 @@ internal static class ApexSemanticsSupport
 
     public static void Apply(IEnumerable<TranspileResult> results, string ns)
     {
-        if (ns == "Moxygen") return;
+        if (ns == "Moxygen")
+        {
+            // The embedded engine keeps the describe flags its DML and query handling were built on.
+            foreach (var res in results.Where(x => x.Success && File.Exists(x.OutputPath)))
+            {
+                var text = File.ReadAllText(res.OutputPath);
+                var kept = Regex.Replace(text, @"\.(isCreateable|isUpdateable|isNillable|isGroupable)\(\)", ".Engine$1()");
+                if (kept != text) File.WriteAllText(res.OutputPath, kept);
+            }
+            return;
+        }
         var files = results.Where(r => r.Success && File.Exists(r.OutputPath)).Select(r => (r.OutputPath, Code: File.ReadAllText(r.OutputPath))).ToList();
         var enums = new HashSet<string>(files.Where(f => f.Code.Contains("enum")).SelectMany(f => EnumDecl.Matches(f.Code).Select(m => m.Groups[1].Value)));
         var textMethods = new HashSet<string>();
@@ -78,6 +88,10 @@ internal static class ApexSemanticsSupport
             if (code.Contains(".isSet(") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+isSet\s*\(")))
                 foreach (Match m in Regex.Matches(masked, @"(?<=\.)isSet(?=\s*\()"))
                     edits.Add((m.Index, m.Length, "UserIsSet"));
+
+            if (code.Contains("getSObjects") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+getSObjects\s*\(")))
+                foreach (Match m in Regex.Matches(masked, @"(?<=\.)getSObjects(?=\s*\()"))
+                    edits.Add((m.Index, m.Length, "UserSObjects"));
 
             if (code.Contains("getPopulatedFieldsAsMap") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+getPopulatedFieldsAsMap\s*\(")))
                 foreach (Match m in Regex.Matches(masked, @"(?<=\.)getPopulatedFieldsAsMap(?=\s*\(\s*\))"))

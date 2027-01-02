@@ -727,7 +727,7 @@ internal sealed partial class FlowExecution
         }
 
         savepoint ??= LocalDatabase.SetSavepointHandler?.Invoke();
-        action();
+        StandardRecordDefaults.Lenient(action);
     }
 
     private static readonly HashSet<string> SystemFields = new(StringComparer.OrdinalIgnoreCase)

@@ -75,7 +75,7 @@ public partial class AsyncOptions
 
 public static class AsyncInfo
 {
-    public static int getCurrentQueueableStackDepth() => CorpusApiRuntime.QueueDepth;
+    public static int getCurrentQueueableStackDepth() => CorpusApiRuntime.QueueDepth > 0 ? CorpusApiRuntime.QueueDepth : throw new AsyncException("getCurrentQueueableStackDepth is not allowed outside a Queueable of Finalizer execution");
     public static int getMaximumQueueableStackDepth() => CorpusApiRuntime.MaxQueueDepth ?? 0;
     public static bool hasMaxStackDepth() => CorpusApiRuntime.MaxQueueDepth != null;
     public static int getMinimumQueueableDelayInMinutes() => CorpusApiRuntime.QueueDelay;

@@ -113,21 +113,25 @@ public static class ApexText
             case string s: return s;
             case bool b: return b ? "true" : "false";
             case double d: return DoubleFormat.Text(d);
+            case Date day: return day + " 00:00:00";
             case Exception error:
                 var user = error.GetType().Assembly != typeof(ApexText).Assembly;
                 var message = error.getMessage();
                 if (message != null && message.StartsWith("Exception of type '", StringComparison.Ordinal)) message = "Script-thrown exception";
                 return (user ? error.GetType().Name : ApexExceptions.TypeName(error.GetType())) + (user ? ":[]: " : ": ") + message;
-            case AggregateResult aggregate: return "AggregateResult:" + Format(aggregate.getPopulatedFieldsAsMap(), path);
+            case AggregateResult aggregate: return "AggregateResult:{" + string.Join(", ", Entries(aggregate.getPopulatedFieldsAsMap()).Select(e => Format(e.Key, path) + "=" + Format(e.Value, path))) + "}";
             case SObject record:
                 path ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
                 if (!path.Add(record)) return "(already output)";
-                try { return record.ApiName + ":{" + string.Join(", ", record.UserPopulatedFields().Select(f => f.Key + "=" + (f.Value is Date d ? d.format() + " 00:00:00" : Format(f.Value, path)))) + "}"; }
+                try { return record.ApiName + ":{" + string.Join(", ", record.UserPopulatedFields().Select(f => f.Key + "=" + Format(f.Value, path))) + "}"; }
                 finally { path.Remove(record); }
             case IDictionary map and IApexCollection:
-                return "{" + string.Join(", ", Entries(map).Select(e => Format(e.Key, path) + "=" + Format(e.Value, path))) + "}";
+                var entries = Entries(map).ToList();
+                if (map is INullKeyEntry { HasNullKey: true } held) entries.Insert(0, new DictionaryEntry(null, held.NullKeyValue));
+                return "{" + Shown(Sorted(entries, e => e.Key).Select(e => Format(e.Key, path) + "=" + Format(e.Value, path))) + "}";
             case IEnumerable items and IApexCollection:
-                var text = string.Join(", ", items.Cast<object>().Select(i => Format(i, path)));
+                var all = items.Cast<object>();
+                var text = Shown((items is IList ? all : Sorted(all.ToList(), i => i)).Select(i => Format(i, path)));
                 return items is IList ? "(" + text + ")" : "{" + text + "}";
         }
 
@@ -160,6 +164,38 @@ public static class ApexText
         }
         finally { path.Remove(value); }
     }
+
+
+    // Apex prints at most ten elements of a collection.
+    private static string Shown(IEnumerable<string> parts)
+    {
+        var shown = parts.Take(11).ToList();
+        if (shown.Count > 10) shown[10] = "...";
+        return string.Join(", ", shown);
+    }
+
+    private static bool Sortable(object v) => v is null or string or ID or bool or Date or Datetime || SoqlCompat.IsNumber(v);
+
+    // Maps and sets print primitive keys in ascending order.
+    private static IEnumerable<T> Sorted<T>(global::System.Collections.Generic.List<T> items, Func<T, object> key)
+    {
+        if (items.Count < 2) return items;
+        var first = items.Select(i => ApexBoxing.Unbox(key(i))).FirstOrDefault(k => k != null);
+        if (first == null || !items.All(i => ApexBoxing.Unbox(key(i)) is var k && (k == null || Sortable(k) && (k.GetType() == first.GetType() || SoqlCompat.IsNumber(k) && SoqlCompat.IsNumber(first))))) return items;
+        return items.OrderBy(i => ApexBoxing.Unbox(key(i)), Comparer<object>.Create(Compare));
+    }
+
+    private static int Compare(object a, object b) => (a, b) switch
+    {
+        (null, null) => 0,
+        (null, _) => -1,
+        (_, null) => 1,
+        (Date x, Date y) => x.CompareTo(y),
+        (Datetime x, Datetime y) => x.getTime().CompareTo(y.getTime()),
+        (bool x, bool y) => x.CompareTo(y),
+        _ when SoqlCompat.IsNumber(a) => Convert.ToDouble(a).CompareTo(Convert.ToDouble(b)),
+        _ => string.CompareOrdinal(a.ToString(), b.ToString()),
+    };
 
     private static IEnumerable<DictionaryEntry> Entries(IDictionary map)
     {

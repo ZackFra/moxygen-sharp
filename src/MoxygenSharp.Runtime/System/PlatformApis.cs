@@ -137,14 +137,14 @@ public static partial class StaticDataLoader
 
         if (rows.size() > 0)
         {
-            Database.insert(rows);
+            StandardRecordDefaults.Lenient(() => Database.insert(rows));
         }
 
         for (var i = 0; i < rows.Count; i++) if (keys[i] != null && rows[i].Id != null) Keys[owner + ":" + keys[i]] = rows[i].Id;
         var relinked = new List<SObject>();
         foreach (var (row, field, key) in links)
             if (Loaded(owner, key) is { } target) { row.put(field, target); if (!relinked.Contains(row)) relinked.Add(row); }
-        if (relinked.Count > 0) Database.update(relinked);
+        if (relinked.Count > 0) StandardRecordDefaults.Lenient(() => Database.update(relinked));
 
         return rows;
     }

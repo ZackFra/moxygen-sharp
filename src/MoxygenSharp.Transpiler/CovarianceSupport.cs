@@ -1029,7 +1029,7 @@ internal static partial class CovarianceSupport
             if (src == null && target == "List<ID>" && m[b - 1] == ')')
             {
                 var o = FindOpen(m, b - 1);
-                if (o > a && Regex.IsMatch(m.Substring(a, o - a), @"^[\w.\s\[\]()]+\.\s*apexSplit\s*$")) src = "List<string>";
+                if (o > a && Regex.IsMatch(m.Substring(a, o - a), @"^[\w.\s\[\]()]+\.\s*(?:apexSplit|split)\s*$")) src = "List<string>";
             }
 
             if (src != null && IsSeq(target, "Iterator") && AsyncCompatSupport.IteratorInterfaces is { Count: > 0 } ifaces && w.Types.TryGetValue(src, out var sd) && sd.Kind == "interface" && ifaces.ContainsKey(sd.Name))

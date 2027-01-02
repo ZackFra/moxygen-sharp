@@ -153,7 +153,7 @@ public static partial class Crypto
             "SHA3384" => Sha3.Hash(bytes, 384),
             "SHA3512" => Sha3.Hash(bytes, 512),
             "SHA512" => SHA512.HashData(bytes),
-            _ => throw new SecurityException("Unsupported digest algorithm: " + algorithm)
+            _ => throw new SecurityException(algorithm + " MessageDigest not available")
         };
         return Blob.valueOf(hash);
     }
@@ -461,6 +461,8 @@ public static class AsyncRuntime
             AbortJob(job.Id);
             return;
         }
+
+        if (jobId.to15().StartsWith("707") || jobId.to15().StartsWith("08e")) throw new StringException("Job does not exist or is already aborted.");
     }
 
     private static void AbortJob(ID jobId)

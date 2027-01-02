@@ -96,10 +96,10 @@ internal static class FieldDefaults
 
     internal static object Evaluate(DescribeFieldResult field, SObject record)
     {
-        var formula = field.getDefaultValueFormula();
+        var formula = field.ComputedDefault();
         if (formula == null)
         {
-            return field.getDefaultValue();
+            return field.LiteralDefault();
         }
 
         var objectName = field.getSObjectType()?.ToString() ?? record?.ApiName;
@@ -166,6 +166,8 @@ public partial class DescribeFieldResult
 
     public bool isNillable()
     {
+        if (Org is { } o) return o.Has(OrgACompat.F.Nillable);
+        if (UnlistedFlag) return false;
         var meta = Metadata;
         if (meta == null || meta.IsNameField)
         {
@@ -175,16 +177,16 @@ public partial class DescribeFieldResult
         return @field.Nillable && !meta.Required && !field.MasterDetail && !meta.AutoNumber && @field.Type != DisplayType.BOOLEAN;
     }
 
-    internal bool SchemaCreateable => @field.Createable && !isCalculated() && !isAutoNumber() && !IsId && @field.Name is not ("ReplayId" or "EventUuid");
+    internal bool SchemaCreateable => @field.Createable && !isCalculated() && Metadata?.AutoNumber != true && !IsId && @field.Name is not ("ReplayId" or "EventUuid");
     internal bool SchemaUpdateable => @field.Updateable && SchemaCreateable;
     internal bool InternalCreateable => SchemaCreateable && SecurityRuntime.CanField(this, AccessOp.Create);
     internal bool InternalUpdateable => SchemaUpdateable && SecurityRuntime.CanField(this, AccessOp.Edit);
     private bool IsSystemManaged => StandardDescribe.ReadOnly(objectType?.ToString(), @field.Name) || @field.Type == DisplayType.ADDRESS || @field.Name is "CreatedDate" or "CreatedById" or "LastModifiedDate" or "LastModifiedById" or "SystemModstamp" or "IsDeleted" or "LastActivityDate" or "LastViewedDate" or "LastReferencedDate";
-    public bool isCreateable() => SchemaCreateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Create);
-    public bool isUpdateable() => SchemaUpdateable && !IsSystemManaged && SecurityRuntime.CanField(this, AccessOp.Edit);
-    public bool isFilterable() => !IsLongText && !(field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event");
-    public bool isSortable() => !IsLongText && !(Metadata != null && field.Type == DisplayType.MULTIPICKLIST);
-    public bool isAggregatable() => !IsLongText && field.Type is not (DisplayType.BASE64 or DisplayType.ENCRYPTEDSTRING);
+    public bool isCreateable() => (Org is { } o ? o.Has(OrgACompat.F.Createable) && !isCalculated() : SchemaCreateable && !IsSystemManaged) && SecurityRuntime.CanField(this, AccessOp.Create);
+    public bool isUpdateable() => (Org is { } o ? o.Has(OrgACompat.F.Updateable) && !isCalculated() : SchemaUpdateable && !IsSystemManaged) && SecurityRuntime.CanField(this, AccessOp.Edit);
+    public bool isFilterable() => Org is { } o ? o.Has(OrgACompat.F.Filterable) : !IsLongText && !(field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event");
+    public bool isSortable() => Org is { } o ? o.Has(OrgACompat.F.Sortable) : !IsLongText && !(Metadata != null && field.Type == DisplayType.MULTIPICKLIST);
+    public bool isAggregatable() => Org is { } o ? o.Has(OrgACompat.F.Aggregatable) : !IsLongText && field.Type is not (DisplayType.BASE64 or DisplayType.ENCRYPTEDSTRING);
 
     public int getLength()
     {
@@ -226,7 +228,7 @@ public partial class DescribeFieldResult
         var meta = Metadata;
         if (meta == null)
         {
-            return 18;
+            return Org?.Precision ?? 18;
         }
 
         return IsNumeric ? meta.Precision ?? 18 : 0;
@@ -256,15 +258,21 @@ public partial class DescribeFieldResult
         _ => SoapType.STRING
     };
 
-    public bool isAutoNumber() => Metadata?.AutoNumber == true;
-    public bool isUnique() => IsId || Metadata?.Unique == true;
-    public bool isCaseSensitive() => IsId || Metadata?.CaseSensitive == true;
-    public bool isExternalID() => Metadata?.ExternalId == true;
-    public bool isIdLookup() => IsId || isExternalID() || isAutoNumber() || (IsPlainName && Metadata != null) || IsStandardIdLookup();
-    public bool isRestrictedPicklist() => Metadata?.Restricted == true || AddressKind > 0;
+    public bool isAutoNumber() => Org is { } o ? o.Has(OrgACompat.F.AutoNumber) : Metadata?.AutoNumber == true;
+    public bool isUnique() => Org is { } o ? o.Has(OrgACompat.F.Unique) : IsId || Metadata?.Unique == true;
+    public bool isCaseSensitive() => Org is { } o ? o.Has(OrgACompat.F.CaseSensitive) : IsId || Metadata?.CaseSensitive == true;
+    public bool isExternalID() => Org is { } o ? o.Has(OrgACompat.F.ExternalId) : Metadata?.ExternalId == true;
+    public bool isIdLookup() => Org is { } o ? o.Has(OrgACompat.F.IdLookup) : IsId || isExternalID() || isAutoNumber() || (IsPlainName && Metadata != null) || IsStandardIdLookup();
+    public bool isRestrictedPicklist() => Org is { } o ? o.Has(OrgACompat.F.RestrictedPicklist) : Metadata?.Restricted == true || AddressKind > 0;
     public string getInlineHelpText() => Metadata?.InlineHelpText;
 
-    public object getDefaultValue()
+    // Outside checkboxes and picklists, Salesforce reports even a literal default as a formula.
+    private bool FormulaOnlyDefault => @field.Type is not (DisplayType.BOOLEAN or DisplayType.PICKLIST or DisplayType.MULTIPICKLIST)
+        && AddressKind == 0 && string.IsNullOrWhiteSpace(@field.PicklistDefault) && !isCalculated() && !string.IsNullOrEmpty(Metadata?.DefaultValue);
+    public object getDefaultValue() => FormulaOnlyDefault ? null : LiteralDefault();
+    public string getDefaultValueFormula() => FormulaOnlyDefault ? Metadata.DefaultValue : ComputedDefault();
+
+    internal object LiteralDefault()
     {
         if (isCalculated())
         {
@@ -278,26 +286,27 @@ public partial class DescribeFieldResult
             return field.PicklistDefault;
         }
 
-        return FieldDefaults.TryLiteral(Metadata?.DefaultValue, field.Type, out var value) ? value : StandardPicklistDefault();
+        return FieldDefaults.TryLiteral(Metadata?.DefaultValue, field.Type, out var value) ? value : StandardPicklistDefault() ?? (Org?.Default is { } d && (d is bool) == (field.Type == DisplayType.BOOLEAN) && (d is bool || field.PicklistValues is not { Length: > 0 }) ? d : UnlistedFlag ? false : null);
     }
 
-    public string getDefaultValueFormula()
+    internal string ComputedDefault()
     {
         var text = Metadata?.DefaultValue;
         return text == null || isCalculated() || FieldDefaults.TryLiteral(text, field.Type, out _) ? null : text;
     }
 
     public bool isDefaultedOnCreate() =>
+        Org?.Has(OrgACompat.F.DefaultedOnCreate) == true ||
         getDefaultValue() != null || getDefaultValueFormula() != null || (Metadata != null && field.Type == DisplayType.BOOLEAN && !isCalculated());
 
-    public bool isHtmlFormatted() => Metadata?.Is("Html") == true || (isCalculated() && field.Formula?.Contains("IMAGE(", StringComparison.OrdinalIgnoreCase) == true);
+    public bool isHtmlFormatted() => Org is { } o ? o.Has(OrgACompat.F.HtmlFormatted) : Metadata?.Is("Html") == true || (isCalculated() && field.Formula?.Contains("IMAGE(", StringComparison.OrdinalIgnoreCase) == true);
     public bool isEncrypted() => Metadata?.Is("EncryptedText") == true || field.Type == DisplayType.ENCRYPTEDSTRING;
-    public bool isCascadeDelete() => field.MasterDetail || string.Equals(Metadata?.DeleteConstraint, "Cascade", StringComparison.OrdinalIgnoreCase);
-    public bool isRestrictedDelete() => string.Equals(Metadata?.DeleteConstraint, "Restrict", StringComparison.OrdinalIgnoreCase);
-    public int? getRelationshipOrder() => field.MasterDetail ? Metadata?.RelationshipOrder ?? 0 : null;
-    public bool isWriteRequiresMasterRead() => Metadata?.WriteRequiresMasterRead == true;
-    public bool isNamePointing() => field.ReferenceTo?.Contains(',') == true;
-    public bool isPermissionable() => isCustom() && !field.MasterDetail && Metadata?.Required != true;
+    public bool isCascadeDelete() => Org is { } o ? o.Has(OrgACompat.F.CascadeDelete) : field.MasterDetail || string.Equals(Metadata?.DeleteConstraint, "Cascade", StringComparison.OrdinalIgnoreCase);
+    public bool isRestrictedDelete() => Org is { } o ? o.Has(OrgACompat.F.RestrictedDelete) : string.Equals(Metadata?.DeleteConstraint, "Restrict", StringComparison.OrdinalIgnoreCase);
+    public int? getRelationshipOrder() => Org is { } o ? o.Order : field.MasterDetail ? Metadata?.RelationshipOrder ?? 0 : null;
+    public bool isWriteRequiresMasterRead() => Org is { } o ? o.Has(OrgACompat.F.WriteRequiresMasterRead) : Metadata?.WriteRequiresMasterRead == true;
+    public bool isNamePointing() => Org is { } o ? o.Has(OrgACompat.F.NamePointing) : field.ReferenceTo?.Contains(',') == true;
+    public bool isPermissionable() => Org is { } o ? o.Has(OrgACompat.F.Permissionable) : isCustom() && !field.MasterDetail && Metadata?.Required != true;
     public bool isDeprecatedAndHidden() => false;
     public bool isHighScaleNumber() => false;
     public bool isAiPredictionField() => false;

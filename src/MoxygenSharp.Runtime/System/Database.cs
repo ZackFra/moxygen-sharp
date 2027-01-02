@@ -104,7 +104,7 @@ public partial class Database
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) : Database.query(query).size();
         if (LocalDatabase.CountHandler != null)
         {
-            ConfigCompat.RecordQuery(query, count, false);
+            ConfigCompat.RecordQuery(query, 1, false);
         }
 
         return count;
@@ -120,7 +120,7 @@ public partial class Database
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), accessLevel) : Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
-            ConfigCompat.RecordQuery(query, count, false);
+            ConfigCompat.RecordQuery(query, 1, false);
         }
 
         return count;
@@ -144,7 +144,7 @@ public partial class Database
             if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
             RelationshipAccess.Resolve(ready);
             ActivityAccountRuntime.Prepare(ready);
-            return TriggerDispatcher.Insert(ready, flag, InsertActivities);
+            return InsertRows(ready, flag);
         });
     }
     internal static List<SaveResult> InsertChunk(List<SObject> records, bool allOrNone) => TriggerDispatcher.Insert(records, allOrNone, InsertActivities);
@@ -282,7 +282,7 @@ public partial class Database
 
         RelationshipAccess.Resolve(records);
         ActivityAccountRuntime.Prepare(records);
-        return DmlErrors.Run("Upsert", records, () => TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities));
+        return UpsertRows(records, allOrNone);
     }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
     public static UpsertResult upsert(SObject record, SObjectField field) => upsert(record, field, true);
@@ -302,14 +302,20 @@ public partial class Database
     public static DeleteResult delete(ID id, bool allOrNone)
     {
         var record = LocalDatabase.GetById(id);
+        if (record == null && id != null && !allOrNone && DeleteKnown(new List<ID> { id }, new List<SObject> { null }) is { } failed)
+        {
+            failed[0].id = id.ToString();
+            return failed[0];
+        }
         return delete(record, allOrNone);
     }
     public static List<DeleteResult> delete(List<SObject> records) => delete(records, true);
-    public static List<DeleteResult> delete(List<SObject> records, bool allOrNone)
+    public static List<DeleteResult> delete(List<SObject> records, bool allOrNone) => DeleteRecords(records, allOrNone, false);
+    private static List<DeleteResult> DeleteRecords(List<SObject> records, bool allOrNone, bool byId)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckDelete(records, allOrNone);
-        return DmlErrors.Run("Delete", records, () => TriggerDispatcher.Delete(records, allOrNone, DataCompatRuntime.Delete));
+        return DeleteDistinct(records, allOrNone, byId);
     }
 
     public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
@@ -317,7 +323,7 @@ public partial class Database
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
-        return TriggerDispatcher.Undelete(records, allOrNone, DataCompatRuntime.Undelete);
+        return UndeleteRows(records, allOrNone);
     }
     public static UndeleteResult undelete(ID id, bool allOrNone) => allOrNone ? undelete(LocalDatabase.GetById(id), allOrNone) : undelete(new List<ID> { id }, false).get(0);
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
@@ -332,7 +338,7 @@ public partial class Database
         var records = new List<SObject>();
         foreach (var id in ids) records.add(LocalDatabase.GetById(id));
         if (!allOrNone && DeleteKnown(ids, records) is { } partial) return partial;
-        return delete(records, allOrNone);
+        return DeleteRecords(records, allOrNone, true);
     }
 
     public class Error
@@ -383,7 +389,7 @@ public partial class Database
     public static MergeResult merge(SObject master, SObject duplicate) => merge(master, new List<SObject> { duplicate }, true).get(0);
     public static MergeResult merge(SObject master, ID duplicateId) => merge(master, LocalDatabase.GetById(duplicateId));
     public static MergeResult merge(SObject master, SObject duplicate, bool allOrNone) => merge(master, new List<SObject> { duplicate }, allOrNone).get(0);
-    public static MergeResult merge(SObject master, ID duplicateId, bool allOrNone) => merge(master, LocalDatabase.GetById(duplicateId), allOrNone);
+    public static MergeResult merge(SObject master, ID duplicateId, bool allOrNone) => LocalDatabase.GetById(duplicateId) is null && UnknownMerge(master, duplicateId, allOrNone) is { } failed ? failed : merge(master, LocalDatabase.GetById(duplicateId), allOrNone);
     public static List<MergeResult> merge(SObject master, List<SObject> duplicates) => merge(master, duplicates, true);
     public static List<MergeResult> merge(SObject master, List<ID> duplicateIds) => merge(master, duplicateIds, true);
     public static List<MergeResult> merge(SObject master, List<ID> duplicateIds, bool allOrNone) => merge(master, new List<SObject>(duplicateIds.Select(LocalDatabase.GetById)), allOrNone);
@@ -414,7 +420,7 @@ public partial class Database
                     throw new DmlException(failure);
                 }
 
-                results.add(FailedMerge(failure));
+                results.add(FailedMerge(failure, master.Id != null && duplicate.Id != null ? "INVALID_ID_FIELD" : "MERGE_FAILED"));
                 continue;
             }
 
@@ -433,7 +439,7 @@ public partial class Database
             }
 
             var updatedRelatedIds = ReparentMergeChildren(master, duplicate);
-            Database.update(master);
+            StandardRecordDefaults.Lenient(() => Database.update(master));
             if (duplicate.Id != null)
             {
                 MergeTriggers.DeleteLoser(master, duplicate);
@@ -461,21 +467,22 @@ public partial class Database
     {
         if (!string.Equals(master.ApiName, duplicate.ApiName, StringComparison.OrdinalIgnoreCase))
         {
+            if (master.Id != null && duplicate.Id != null) return "Id " + duplicate.Id + " is not a valid type of id for merging with the master record id " + master.Id.to15();
             return "Merge failed. Master and duplicate records must be the same sObject type.";
         }
 
         if (master.Id != null && duplicate.Id != null && master.Id.Equals(duplicate.Id))
         {
-            return "Merge failed. Cannot merge a record with itself.";
+            return "The master record id " + master.Id + " appears in the merge id list";
         }
 
         return null;
     }
 
-    private static MergeResult FailedMerge(string message)
+    private static MergeResult FailedMerge(string message, string code = "MERGE_FAILED")
     {
         var result = new MergeResult { success = false };
-        result.errors.add(new Error { message = message, statusCode = "MERGE_FAILED" });
+        result.errors.add(new Error { message = message, statusCode = code });
         return result;
     }
 

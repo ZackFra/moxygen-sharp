@@ -68,7 +68,7 @@ public partial class SObject
         {
             if (!preserveId && string.Equals(pair.Key, "Id", StringComparison.OrdinalIgnoreCase)) continue;
             if (!preserveReadonlyTimestamps && IsAuditField(pair.Key)) continue;
-            if (describe?.get(pair.Key)?.getDescribe().isAutoNumber() == true) continue;
+            if (describe?.get(pair.Key)?.getDescribe().Metadata?.AutoNumber == true) continue;
             copy.put(pair.Key, pair.Value);
         }
 

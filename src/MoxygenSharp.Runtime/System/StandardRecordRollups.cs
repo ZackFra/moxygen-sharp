@@ -47,7 +47,7 @@ internal static partial class StandardRecordDefaults
         ("Contact", "LastName", 80, "Last Name"), ("Contact", "FirstName", 40, "First Name"),
         ("Lead", "LastName", 80, "Last Name"), ("Lead", "FirstName", 40, "First Name"),
         ("Lead", "Company", 255, "Company"), ("Opportunity", "Name", 120, "Opportunity Name"),
-        ("Campaign", "Name", 80, "Campaign Name"), ("Product2", "Name", 255, "Product Name"),
+        ("Campaign", "Name", 80, "Campaign Name"), ("Product2", "Name", 255, "Product Name"), ("User", "Alias", 8, "Alias"),
     };
 
     internal static Database.Error TooLong(SObject r)

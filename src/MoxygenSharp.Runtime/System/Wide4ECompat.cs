@@ -98,6 +98,7 @@ namespace Apex.System
 
         internal static FieldDef Apply(FieldDef field)
         {
+            if (field.Name == "Subject" && field.ObjectName is "Task" or "Event") return OrgACompat.Picklist(field);
             if (field.Type is not (DisplayType.PICKLIST or DisplayType.COMBOBOX) || field.ObjectName == null || field.Name == null || field.Name.EndsWith("__c", StringComparison.Ordinal)) return field;
             var key = field.ObjectName + "." + field.Name;
             if (Declared.Count > 0 && Declared.TryGetValue(key, out var entries))
@@ -108,7 +109,8 @@ namespace Apex.System
                     PicklistActive = entries.Select(e => e.Active).ToArray(),
                     PicklistDefault = entries.FirstOrDefault(e => e.Default)?.Value
                 };
-            return field.PicklistValues is not { Length: > 0 } && Defaults.TryGetValue(key, out var values) ? field with { PicklistValues = values } : field;
+            if (field.PicklistValues is not { Length: > 0 } && Defaults.TryGetValue(key, out var values)) return field with { PicklistValues = values, PicklistDefault = field.PicklistDefault ?? OrgACompat.Find(field.ObjectName, field.Name)?.Default as string };
+            return OrgACompat.Picklist(field);
         }
 
         internal static void ApplyStatus(SObject row, string owner, string field, string value)

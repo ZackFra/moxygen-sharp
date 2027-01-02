@@ -4,7 +4,7 @@ namespace Apex.ApexSharp.Extensions;
 
 public static partial class StringExtensions
 {
-    public static string trim(this string value) => value?.Trim();
+    public static string trim(this string value) => global::Apex.System.OrgCCompat.Trim(value);
     public static string toLowerCase(this string value) => value?.ToLowerInvariant();
     public static string toUpperCase(this string value) => value?.ToUpperInvariant();
     public static bool contains(this string value, string other) => value != null && other != null && value.Contains(other);
@@ -174,8 +174,8 @@ public static partial class StringExtensions
     public static string escapeHtml3(this string value) => EscapeHtml(value);
     public static string unescapeHtml4(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, true);
     public static string unescapeHtml3(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, false);
-    public static string escapeXml(this string value) => EscapeHtml(value);
-    public static string unescapeXml(this string value) => UnescapeHtml(value);
+    public static string escapeXml(this string value) => global::Apex.System.OrgCCompat.EscapeXml(value);
+    public static string unescapeXml(this string value) => UnescapeHtml(value?.Replace("&apos;", "'"));
     public static string escapeCsv(this string value)
     {
         if (value == null) return null;
@@ -343,13 +343,12 @@ public static partial class StringExtensions
             {
                 '\\' => "\\\\",
                 '"' => "\\\"",
-                '\'' => "\\'",
                 '\n' => "\\n",
                 '\r' => "\\r",
                 '\t' => "\\t",
                 '\b' => "\\b",
                 '\f' => "\\f",
-                _ => ch < 32 || ch > 126 ? "\\u" + ((int)ch).ToString("x4") : ch.ToString()
+                _ => ch < 32 || ch > 126 ? "\\u" + ((int)ch).ToString("X4") : ch.ToString()
             });
         }
 
@@ -440,9 +439,9 @@ public static class PrimitiveExtensions
     public static decimal? abs(this decimal? value) => value == null ? null : abs(value.Value);
     public static decimal pow(this decimal value, int exponent)
     {
+        if (exponent < 0 || exponent > 999999999) throw new MathException("Exponent is out of range");
         if (exponent == 0) return 1m;
-        var negative = exponent < 0;
-        var exp = negative ? -exponent : exponent;
+        var exp = exponent;
         var result = 1m;
         var factor = value;
         while (exp > 0)
@@ -452,15 +451,11 @@ public static class PrimitiveExtensions
             exp >>= 1;
         }
 
-        return negative ? 1m / result : result;
+        return result;
     }
     public static int scale(this decimal value) => (decimal.GetBits(value)[3] >> 16) & 0x7F;
     public static int? scale(this decimal? value) => value == null ? null : scale(value.Value);
-    public static int precision(this decimal value)
-    {
-        var text = stripTrailingZeros(value).abs().ToString(global::System.Globalization.CultureInfo.InvariantCulture).Replace(".", string.Empty).TrimStart('0');
-        return text.Length == 0 ? 1 : text.Length;
-    }
+    public static int precision(this decimal value) => global::Apex.System.OrgCCompat.Precision(value);
     public static decimal stripTrailingZeros(this decimal value)
     {
         var text = value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);

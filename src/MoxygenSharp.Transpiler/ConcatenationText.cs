@@ -13,7 +13,7 @@ public static class ConcatenationText
     private const string Prefix = "global::Apex.System.ApexInstanceOf.Text(";
     private static readonly HashSet<string> Wrappers = new() { "ApexInteger", "ApexLong", "ApexDouble", "ApexDecimal", "ApexBoolean" };
 
-    public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser) => Text(Wide5BCompat.Coalesce(compilation, isUser), isUser);
+    public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser) => Text(OrgCCompat.Apply(Wide5BCompat.Coalesce(compilation, isUser), isUser), isUser);
 
     private static CSharpCompilation Text(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser)
     {
@@ -29,10 +29,10 @@ public static class ConcatenationText
             {
                 if (node is BinaryExpressionSyntax b && b.IsKind(SyntaxKind.AddExpression))
                 {
-                    if (Plain(b.Left) && Plain(b.Right)) continue;
+                    if (Plain(b.Left) && Plain(b.Right) && !Tiny(b.Left) && !Tiny(b.Right)) continue;
                     model ??= compilation.GetSemanticModel(tree);
                     if (model.GetTypeInfo(b).Type?.SpecialType != SpecialType.System_String) continue;
-                    if (model.GetConstantValue(b).HasValue) continue;
+                    if (model.GetConstantValue(b) is { HasValue: true } k && !(k.Value is string folded && folded.Contains("0.000000"))) continue;
                     if (b.Ancestors().Any(a => a is AttributeSyntax || a is FieldDeclarationSyntax f && f.Modifiers.Any(SyntaxKind.ConstKeyword) || a is LocalDeclarationStatementSyntax { IsConst: true })) continue;
                     Consider(model, b.Left, spans);
                     Consider(model, b.Right, spans);
@@ -66,11 +66,14 @@ public static class ConcatenationText
             if (!before.Contains(tree)) File.WriteAllText(tree.FilePath, tree.GetText().ToString());
     }
 
+    private static bool Tiny(ExpressionSyntax e) => e is LiteralExpressionSyntax { Token.Value: decimal tiny } && tiny != 0 && tiny < 0.000001m;
+
     private static bool Plain(ExpressionSyntax e) => e is LiteralExpressionSyntax l && !l.IsKind(SyntaxKind.TrueLiteralExpression) && !l.IsKind(SyntaxKind.FalseLiteralExpression) && !l.IsKind(SyntaxKind.NullLiteralExpression)
         || e is BinaryExpressionSyntax b && b.IsKind(SyntaxKind.AddExpression);
 
     private static void Consider(SemanticModel model, ExpressionSyntax e, List<TextSpan> spans)
     {
+        if (Tiny(e)) { spans.Add(e.Span); return; }
         if (Plain(e) || e is InterpolatedStringExpressionSyntax) return;
         if (e is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access })
         {

@@ -17,7 +17,7 @@ public static partial class Limits
     public static int getCpuTime() => 0;
     public static int getLimitCpuTime() => IsAsync ? 60000 : 10000;
     public static int getHeapSize() => 0;
-    public static int getLimitHeapSize() => IsAsync ? 12000000 : 6000000;
+    public static int getLimitHeapSize() => IsAsync ? 12000000 : 10000000;
     public static int getCallouts() => callouts;
     public static int getLimitCallouts() => 100;
     public static int getFutureCalls() => futureCalls;
@@ -25,7 +25,7 @@ public static partial class Limits
     public static int getQueueableJobs() => queueableJobs;
     public static int getLimitQueueableJobs() => IsAsync ? 1 : 50;
     public static int getAsyncCalls() => asyncCalls;
-    public static int getLimitAsyncCalls() => 50;
+    public static int getLimitAsyncCalls() => 200;
     public static int getSoslQueries() => soslQueries;
     public static int getLimitSoslQueries() => 20;
     public static int getEmailInvocations() => emailInvocations;
@@ -181,5 +181,5 @@ public static class EncodingUtil
     public static string urlEncode(string input, string encoding) => UrlCodec.Encode(input, encoding);
     public static string urlDecode(string input, string encoding) => UrlCodec.Decode(input, encoding);
     public static string convertToHex(Blob input) => Convert.ToHexString(input?.bytes() ?? Array.Empty<byte>()).ToLowerInvariant();
-    public static Blob convertFromHex(string input) => Blob.valueOf(Convert.FromHexString(input ?? string.Empty));
+    public static Blob convertFromHex(string input) => Blob.valueOf(OrgCCompat.FromHex(input));
 }

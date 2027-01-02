@@ -37,7 +37,7 @@ public partial class Database
             }
             else
             {
-                result.errors.add(new Error { statusCode = StatusCode.INVALID_CROSS_REFERENCE_KEY, message = "invalid cross reference id" });
+                result.errors.add(new Error { statusCode = "INVALID_ID_FIELD", message = "invalid record id; no recycle bin entry found" });
             }
 
             results.add(result);

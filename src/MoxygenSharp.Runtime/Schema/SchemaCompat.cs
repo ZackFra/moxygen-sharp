@@ -53,7 +53,7 @@ public partial class ChildRelationship
     public bool isCascadeDelete()
     {
         var field = getField()?.getDescribe();
-        return field != null && (field.isCascadeDelete() || DataCompatRuntime.IsStandardCascade(def.ChildObject, def.FieldName));
+        return field != null && (field.InternalCascade || DataCompatRuntime.IsStandardCascade(def.ChildObject, def.FieldName));
     }
 
     public bool isRestrictedDelete() => getField()?.getDescribe().isRestrictedDelete() == true;

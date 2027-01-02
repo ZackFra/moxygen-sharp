@@ -343,9 +343,9 @@ internal static partial class RollupRuntime
 
     private static object RoundNumber(decimal number, DescribeFieldResult describe)
     {
-        if (describe.getScale() > 0)
+        if (describe.InternalScale > 0)
         {
-            number = global::System.Math.Round(number, describe.getScale(), global::System.MidpointRounding.AwayFromZero);
+            number = global::System.Math.Round(number, describe.InternalScale, global::System.MidpointRounding.AwayFromZero);
         }
 
         return number;

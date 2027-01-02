@@ -19,7 +19,7 @@ internal static class TypeWideningSupport
     private static readonly Regex DoubleMethod = new(@"(?<![\w.<])ApexDouble\s+@?\w+\s*\([^()]*\)\s*\{", RegexOptions.Compiled);
     private static readonly Regex DecimalSource = new(@"ApexParse\.Decimal\(|Decimal\.valueOf\(|ApexBoxing\.ToDecimal\(|\.setScale\(|\.divide\(|\d[mM]\b", RegexOptions.Compiled);
 
-    private static readonly Regex DoubleMath = new(@"(?<![\w.])(?:(?:global::)?Apex\.System\.)?(?:Apex)?Math\.(?:cos|cosh|sin|sinh|tan|tanh|acos|asin|atan|atan2|exp|log|log10|sqrt|cbrt|pow|ceil|floor|rint|random)\s*\(", RegexOptions.Compiled);
+    private static readonly Regex DoubleMath = new(@"(?<![\w.])(?:(?:global::)?Apex\.System\.)?(?:Apex)?Math\.(?:cos|cosh|sin|sinh|tan|tanh|acos|asin|atan|atan2|exp|log|log10|sqrt|cbrt|pow|ceil|floor|rint|random|signum)\s*\(", RegexOptions.Compiled);
 
     public static void Apply(IEnumerable<TranspileResult> results, string ns)
     {

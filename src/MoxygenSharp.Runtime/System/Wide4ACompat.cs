@@ -267,9 +267,11 @@ namespace Apex.System
         private static readonly HashSet<string> RestrictiveFlags = new(StringComparer.OrdinalIgnoreCase) { "ApiUserOnly", "ForceTwoFactor", "IsSsoEnabled", "PasswordNeverExpires", "PreventClassicExperience" };
 
         // Every user holds an assignment to the permission set their profile owns.
+        private static readonly Regex CountedAssignment = new(@"^\s*SELECT\s+COUNT\(\s*\)\s+FROM\s+PermissionSetAssignment\s+WHERE\s+AssigneeId\s*=\s*\S+\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private static void FillProfileAssignments(string query)
         {
-            if (query == null || query.IndexOf("PermissionSetAssignment", StringComparison.OrdinalIgnoreCase) < 0 || !AssignedFlag.IsMatch(query)) return;
+            if (query == null || query.IndexOf("PermissionSetAssignment", StringComparison.OrdinalIgnoreCase) < 0 || !(AssignedFlag.IsMatch(query) || CountedAssignment.IsMatch(query))) return;
             var owned = new Dictionary<string, ID>();
             foreach (var (id, d) in BySet)
                 if (d.IsProfile && DataCompatRuntime.AsId(Stored(id)?.GetStoredField("ProfileId")) is { } p) owned[p.to15()] = id;

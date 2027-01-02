@@ -187,7 +187,9 @@ public partial class Messaging
                 var limitFailure = EvaluateSingleEmailLimits(message, pendingBillable);
                 if (limitFailure == null && message != null && message.getTargetObjectId() == null &&
                     AddressCount(message.getToAddresses()) + AddressCount(message.getCcAddresses()) + AddressCount(message.getBccAddresses()) == 0)
-                    limitFailure = MassEmailFailure("REQUIRED_FIELD_MISSING", "SendEmail failed. First exception on row 0; first error: REQUIRED_FIELD_MISSING, Add a recipient (To, CC, or BCC) to send an email.: []");
+                    limitFailure = MassEmailFailure("REQUIRED_FIELD_MISSING", allOrNothing ? "SendEmail failed. First exception on row 0; first error: REQUIRED_FIELD_MISSING, Add a recipient (To, CC, or BCC) to send an email.: []" : "Add a recipient (To, CC, or BCC) to send an email.");
+                if (limitFailure == null && !allOrNothing && message?.getTargetObjectId() is { Length: 15 or 18 } target && target.StartsWith("003") && CorpusApiRuntime.IsDeletedHandler != null && LoadRecord(ID.valueOf(target)) == null)
+                    limitFailure = MassEmailFailure("INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id");
                 if (limitFailure != null)
                 {
                     results.add(limitFailure);
@@ -873,7 +875,7 @@ public partial class Messaging
             Status = "Completed",
             Description = message.getPlainTextBody() ?? message.getHtmlBody()
         };
-        Database.insert(task);
+        StandardRecordDefaults.Lenient(() => Database.insert(task));
     }
 
     private static void ApplyTemplateIfNeeded(SingleEmailMessage message)

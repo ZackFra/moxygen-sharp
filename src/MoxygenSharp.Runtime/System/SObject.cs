@@ -19,7 +19,7 @@ public partial class SObject
 
     public ID Id
     {
-        get => get("Id") as ID ?? (get("Id") is string s ? ID.valueOf(s) : null);
+        get => get("Id") as ID ?? (get("Id") is string { Length: > 0 } s ? ID.valueOf(s) : null);
         set => put("Id", value);
     }
 
@@ -245,6 +245,7 @@ public partial class SObject
         // No API name contains whitespace.
         if (!existed && fieldName != null && fieldName.Contains(' ') && KnownFor() is { } known && !known.Fields.Contains(fieldName) && CalledByUser())
             throw new SObjectException($"Invalid field {fieldName} for {ApiName}");
+        if (!existed || value is string) CheckUserPut(fieldName, value, existed);
         if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName))
         {
             value = ID.valueOf(s);
@@ -337,5 +338,5 @@ public partial class SObject
     public void clear() { CheckWritable(); fields.Clear(); }
 
     public override string ToString() => ApiName + ":" + (Id?.ToString() ?? "null");
-    public string toString() => ToString();
+    public string toString() => ApexText.Format(this);
 }
