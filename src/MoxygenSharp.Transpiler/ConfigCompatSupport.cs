@@ -5,7 +5,7 @@ namespace MoxygenSharp.Transpiler;
 internal static class ConfigCompatSupport
 {
     private static readonly Regex Upsert = new(@"(?<=^|[;{}):]|\belse|\bdo)\s*upsert\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex Keyed = new(@"__moxygenUpsert_(\w+)__\s*\(\s*\)\s*;\s*Soql\.(upsert(?:AsUser)?)\(", RegexOptions.Compiled);
+    private static readonly Regex Keyed = new(@"__moxygenUpsert_(\w+)__\s*\(\s*\)\s*;\s*Soql\.(upsert(?:AsUser|AsSystem)?)\(", RegexOptions.Compiled);
     private static readonly Regex Key = new(@"^[A-Za-z_]\w*(?:\s*\.\s*[A-Za-z_]\w*)*$", RegexOptions.Compiled);
     private static readonly Regex Recalc = new(@"(?<![\w.])(?:System\s*\.\s*)?Formula\s*\.\s*recalculateFormulas\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -24,12 +24,24 @@ internal static class ConfigCompatSupport
 
     private static string PatchEngine(string apex)
     {
+        apex = Wide7BCompat.PatchEngine(apex);
         if (apex.Contains("class IncludesHandler"))
         {
             return apex.Replace("values.add(((Node) obj).id.toLowerCase() + ';');", "values.add(((Node) obj).id);")
                 .Replace("String fieldString = ((String) sObjectFieldValue).toLowerCase();",
                     "if (values != null) { return ConfigCompat.Includes(sObjectFieldValue, values); }\n        String fieldString = ((String) sObjectFieldValue).toLowerCase();");
         }
+
+        if (apex.Contains("class WhereLogicHandler"))
+        {
+            return apex.Replace("            fieldValue = adjustForSoqlDateString(fieldValue, fieldType);\n        }\n",
+                "            fieldValue = adjustForSoqlDateString(fieldValue, fieldType);\n        }\n" +
+                "        if (fieldType == Schema.DisplayType.MULTIPICKLIST && (operatorId == Token.XEQUALS || operatorId == Token.XNOT_EQUALS || operatorId == Token.XALT_NOT_EQUALS)) {\n" +
+                "            return handler.handle(Wide6ACompat.MultiKey(sObjectFieldValue), Wide6ACompat.MultiKey(fieldValue));\n        }\n");
+        }
+
+        if (apex.Contains("class WhereLogicParentFieldStrategy"))
+            return apex.Replace("if (finalFieldApiName == 'Type') {", "if (finalFieldApiName == 'Type' && isPolymorphic) {");
 
         if (apex.Contains("class SObjectComparator"))
         {

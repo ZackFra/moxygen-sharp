@@ -82,7 +82,7 @@ public static partial class FormulaRuntime
         context[ChangedKey] = changed;
         var request = new Dictionary<string, object>
         {
-            ["formula"] = ApplyRuntimeClock(formula),
+            ["formula"] = ApplyRuntimeClock(NormalizeFlowFormula(formula)),
             ["blankAsZero"] = true,
             ["returnType"] = ReturnType(resultType),
             ["scale"] = scale,

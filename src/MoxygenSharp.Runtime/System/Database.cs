@@ -104,7 +104,7 @@ public partial class Database
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) : Database.query(query).size();
         if (LocalDatabase.CountHandler != null)
         {
-            ConfigCompat.RecordQuery(query, count, false);
+            ConfigCompat.RecordQuery(query, 1, false);
         }
 
         return count;
@@ -112,15 +112,15 @@ public partial class Database
     public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel)
     {
         using var sharing = SharingRuntime.Enter(query, accessLevel);
-        return countQuery(SecurityEnforcement.Prepare(query, accessLevel));
+        return countQuery(SecurityEnforcement.Prepare(query, accessLevel, true));
     }
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
-        query = SecurityEnforcement.Prepare(query, accessLevel);
+        query = SecurityEnforcement.Prepare(query, accessLevel, true);
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), accessLevel) : Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
-            ConfigCompat.RecordQuery(query, count, false);
+            ConfigCompat.RecordQuery(query, 1, false);
         }
 
         return count;
@@ -144,7 +144,7 @@ public partial class Database
             if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
             RelationshipAccess.Resolve(ready);
             ActivityAccountRuntime.Prepare(ready);
-            return TriggerDispatcher.Insert(ready, flag, InsertActivities);
+            return InsertRows(ready, flag);
         });
     }
     internal static List<SaveResult> InsertChunk(List<SObject> records, bool allOrNone) => TriggerDispatcher.Insert(records, allOrNone, InsertActivities);
@@ -167,22 +167,27 @@ public partial class Database
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckUpdate(records, allOrNone);
-        if (!allOrNone && records != null && CorpusApiRuntime.IsDeletedHandler != null && records.Any(r => r != null && r.Id == null))
+        if (!allOrNone && records != null && CorpusApiRuntime.IsDeletedHandler != null)
         {
-            var kept = new List<SObject>(records.Where(r => r == null || r.Id != null));
-            var saved = kept.Count == 0 ? new List<SaveResult>() : DmlErrors.Run("Update", kept, () => UpdateWithoutLimits(kept, false));
-            var merged = new List<SaveResult>();
-            var cursor = 0;
-            foreach (var record in records)
+            var missing = records.Select(r => r != null && (r.Id == null || UnknownRow(r))).ToArray();
+            if (missing.Contains(true))
             {
-                if (record == null || record.Id != null) { merged.add(saved.get(cursor++)); continue; }
-                var failed = new SaveResult { success = false };
-                failed.errors.add(new Error { statusCode = StatusCode.MISSING_ARGUMENT, message = "Id not specified in an update call" });
-                merged.add(failed);
+                var kept = new List<SObject>(records.Where((r, i) => !missing[i]));
+                var saved = kept.Count == 0 ? new List<SaveResult>() : DmlErrors.Run("Update", kept, () => UpdateWithoutLimits(kept, false));
+                var merged = new List<SaveResult>();
+                var cursor = 0;
+                for (var i = 0; i < missing.Length; i++)
+                {
+                    if (!missing[i]) { merged.add(saved.get(cursor++)); continue; }
+                    var failed = new SaveResult { success = false };
+                    failed.errors.add(MissingRow(records[i]));
+                    merged.add(failed);
+                }
+                return KeepFailedIds(records, merged);
             }
-            return merged;
         }
-        return DmlErrors.Run("Update", records, () => UpdateWithoutLimits(records, allOrNone));
+        var results = DmlErrors.Run("Update", records, () => UpdateWithoutLimits(records, allOrNone));
+        return allOrNone ? results : KeepFailedIds(records, results);
     }
     internal static List<SaveResult> UpdateWithoutLimits(List<SObject> records, bool allOrNone)
     {
@@ -277,7 +282,7 @@ public partial class Database
 
         RelationshipAccess.Resolve(records);
         ActivityAccountRuntime.Prepare(records);
-        return DmlErrors.Run("Upsert", records, () => TriggerDispatcher.Upsert(records, allOrNone, UpsertActivities));
+        return UpsertRows(records, allOrNone);
     }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
     public static UpsertResult upsert(SObject record, SObjectField field) => upsert(record, field, true);
@@ -297,14 +302,20 @@ public partial class Database
     public static DeleteResult delete(ID id, bool allOrNone)
     {
         var record = LocalDatabase.GetById(id);
+        if (record == null && id != null && !allOrNone && DeleteKnown(new List<ID> { id }, new List<SObject> { null }) is { } failed)
+        {
+            failed[0].id = id.ToString();
+            return failed[0];
+        }
         return delete(record, allOrNone);
     }
     public static List<DeleteResult> delete(List<SObject> records) => delete(records, true);
-    public static List<DeleteResult> delete(List<SObject> records, bool allOrNone)
+    public static List<DeleteResult> delete(List<SObject> records, bool allOrNone) => DeleteRecords(records, allOrNone, false);
+    private static List<DeleteResult> DeleteRecords(List<SObject> records, bool allOrNone, bool byId)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckDelete(records, allOrNone);
-        return DmlErrors.Run("Delete", records, () => TriggerDispatcher.Delete(records, allOrNone, DataCompatRuntime.Delete));
+        return DeleteDistinct(records, allOrNone, byId);
     }
 
     public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
@@ -312,13 +323,14 @@ public partial class Database
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
-        return TriggerDispatcher.Undelete(records, allOrNone, DataCompatRuntime.Undelete);
+        return UndeleteRows(records, allOrNone);
     }
-    public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(LocalDatabase.GetById(id), allOrNone);
+    public static UndeleteResult undelete(ID id, bool allOrNone) => allOrNone ? undelete(LocalDatabase.GetById(id), allOrNone) : undelete(new List<ID> { id }, false).get(0);
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
     {
         var records = new List<SObject>();
         foreach (var id in ids) records.add(LocalDatabase.GetById(id));
+        if (!allOrNone && UndeleteKnown(ids, records) is { } partial) return partial;
         return undelete(records, allOrNone);
     }
     public static List<DeleteResult> delete(List<ID> ids, bool allOrNone)
@@ -326,7 +338,7 @@ public partial class Database
         var records = new List<SObject>();
         foreach (var id in ids) records.add(LocalDatabase.GetById(id));
         if (!allOrNone && DeleteKnown(ids, records) is { } partial) return partial;
-        return delete(records, allOrNone);
+        return DeleteRecords(records, allOrNone, true);
     }
 
     public class Error
@@ -365,22 +377,30 @@ public partial class Database
         public bool isSuccess() => success;
         public ID getId() => mergedId;
         public ID mergedId { get; set; }
-        public List<ID> updatedRelatedIds { get; set; } = new();
-        public List<ID> mergedRecordIds { get; set; } = new();
+        public ID id { get => mergedId; set => mergedId = value; }
+        public List<string> updatedRelatedIds { get; set; } = new();
+        public List<string> mergedRecordIds { get; set; } = new();
         public List<Error> errors { get; set; } = new();
-        public List<ID> getUpdatedRelatedIds() => updatedRelatedIds ?? new();
-        public List<ID> getMergedRecordIds() => mergedRecordIds ?? new();
+        public List<ID> getUpdatedRelatedIds() => new((updatedRelatedIds ?? new()).Select(ID.valueOf));
+        public List<ID> getMergedRecordIds() => new((mergedRecordIds ?? new()).Select(ID.valueOf));
         public List<Error> getErrors() => errors ?? new List<Error>();
     }
 
     public static MergeResult merge(SObject master, SObject duplicate) => merge(master, new List<SObject> { duplicate }, true).get(0);
     public static MergeResult merge(SObject master, ID duplicateId) => merge(master, LocalDatabase.GetById(duplicateId));
     public static MergeResult merge(SObject master, SObject duplicate, bool allOrNone) => merge(master, new List<SObject> { duplicate }, allOrNone).get(0);
-    public static MergeResult merge(SObject master, ID duplicateId, bool allOrNone) => merge(master, LocalDatabase.GetById(duplicateId), allOrNone);
+    public static MergeResult merge(SObject master, ID duplicateId, bool allOrNone) => LocalDatabase.GetById(duplicateId) is null && UnknownMerge(master, duplicateId, allOrNone) is { } failed ? failed : merge(master, LocalDatabase.GetById(duplicateId), allOrNone);
     public static List<MergeResult> merge(SObject master, List<SObject> duplicates) => merge(master, duplicates, true);
     public static List<MergeResult> merge(SObject master, List<ID> duplicateIds) => merge(master, duplicateIds, true);
     public static List<MergeResult> merge(SObject master, List<ID> duplicateIds, bool allOrNone) => merge(master, new List<SObject>(duplicateIds.Select(LocalDatabase.GetById)), allOrNone);
     public static List<MergeResult> merge(SObject master, List<SObject> duplicates, bool allOrNone)
+    {
+        if (master == null || duplicates == null) return new List<MergeResult>();
+        // A merge counts as one DML statement on one row.
+        return Wide6ECompat.OneMerge(Limits.AsOneDml(() => MergeEach(master, duplicates, allOrNone)));
+    }
+
+    private static List<MergeResult> MergeEach(SObject master, List<SObject> duplicates, bool allOrNone)
     {
         var results = new List<MergeResult>();
         if (master == null || duplicates == null)
@@ -400,7 +420,7 @@ public partial class Database
                     throw new DmlException(failure);
                 }
 
-                results.add(FailedMerge(failure));
+                results.add(FailedMerge(failure, master.Id != null && duplicate.Id != null ? "INVALID_ID_FIELD" : "MERGE_FAILED"));
                 continue;
             }
 
@@ -419,7 +439,7 @@ public partial class Database
             }
 
             var updatedRelatedIds = ReparentMergeChildren(master, duplicate);
-            Database.update(master);
+            StandardRecordDefaults.Lenient(() => Database.update(master));
             if (duplicate.Id != null)
             {
                 MergeTriggers.DeleteLoser(master, duplicate);
@@ -435,8 +455,8 @@ public partial class Database
             {
                 mergedId = master.Id,
                 success = true,
-                updatedRelatedIds = updatedRelatedIds,
-                mergedRecordIds = mergedRecordIds
+                updatedRelatedIds = new List<string>(updatedRelatedIds.Select(x => x?.ToString())),
+                mergedRecordIds = new List<string>(mergedRecordIds.Select(x => x.ToString()))
             });
         }
 
@@ -447,21 +467,22 @@ public partial class Database
     {
         if (!string.Equals(master.ApiName, duplicate.ApiName, StringComparison.OrdinalIgnoreCase))
         {
+            if (master.Id != null && duplicate.Id != null) return "Id " + duplicate.Id + " is not a valid type of id for merging with the master record id " + master.Id.to15();
             return "Merge failed. Master and duplicate records must be the same sObject type.";
         }
 
         if (master.Id != null && duplicate.Id != null && master.Id.Equals(duplicate.Id))
         {
-            return "Merge failed. Cannot merge a record with itself.";
+            return "The master record id " + master.Id + " appears in the merge id list";
         }
 
         return null;
     }
 
-    private static MergeResult FailedMerge(string message)
+    private static MergeResult FailedMerge(string message, string code = "MERGE_FAILED")
     {
         var result = new MergeResult { success = false };
-        result.errors.add(new Error { message = message, statusCode = "MERGE_FAILED" });
+        result.errors.add(new Error { message = message, statusCode = code });
         return result;
     }
 
@@ -672,9 +693,9 @@ public partial class Database
 
     public partial class LeadConvert
     {
-        private ID leadId;
-        private string convertedStatus;
-        private bool doNotCreateOpportunity;
+        public ID leadId;
+        public string convertedStatus;
+        public bool doNotCreateOpportunity;
         public void setLeadId(ID value) => leadId = value;
         public ID getLeadId() => leadId;
         public void setConvertedStatus(string value) => convertedStatus = value;
@@ -707,10 +728,18 @@ public partial class Database
         foreach (var request in requests ?? new List<LeadConvert>())
         {
             var lead = LocalDatabase.GetById(request?.getLeadId());
+            if (StandardRecordDefaults.BadConversion(request?.getConvertedStatus()) is { } bad)
+            {
+                if (allOrNone) throw new DmlException("ConvertLead failed. First exception on row " + results.Count + "; first error: " + bad.statusCode + ", " + bad.message + ": []");
+                results.add(new LeadConvertResult { leadId = request.getLeadId(), success = false, errors = new List<Error> { bad } });
+                continue;
+            }
+            var created = false;
             var account = request?.ExistingAccount() ?? SchemaCatalog.NewSObject("Account");
             if (account.Id == null)
             {
                 account.Name = lead?.get("Company") as string ?? lead?.Name ?? "Converted";
+                StandardRecordDefaults.MapLead(lead, account);
                 request?.ApplyOwner(account);
                 insert(account);
             }
@@ -719,6 +748,7 @@ public partial class Database
             {
                 contact.put("LastName", lead?.get("LastName") ?? lead?.Name ?? "Converted");
                 contact.put("AccountId", account.Id);
+                StandardRecordDefaults.MapLead(lead, contact);
                 request?.ApplyOwner(contact);
                 insert(contact);
             }
@@ -728,9 +758,11 @@ public partial class Database
                 var opportunity = request?.ExistingOpportunity() ?? SchemaCatalog.NewSObject("Opportunity");
                 if (opportunity.Id == null) {
                 opportunity.Name = request?.getOpportunityName() ?? account.Name;
+                StandardRecordDefaults.MapLead(lead, opportunity);
                 request?.ApplyOwner(opportunity);
                 opportunity.put("StageName", "Prospecting");
-                opportunity.put("CloseDate", Date.today().addDays(30));
+                opportunity.put("CloseDate", StandardRecordDefaults.ConversionClose());
+                created = true;
                 opportunity.put("AccountId", account.Id);
                 insert(opportunity);
                 }
@@ -738,6 +770,7 @@ public partial class Database
             }
 
             MarkLeadConverted(lead, request, account.Id, contact.Id, opportunityId);
+            StandardRecordDefaults.AfterConversion(lead, account.Id, contact.Id, opportunityId, created);
 
             results.add(new LeadConvertResult
             {
@@ -815,8 +848,10 @@ public partial class Database
     public static ID executeBatch(object batch, int? scope) => executeBatch(batch, scope ?? 200);
     public static ID executeBatch(object batch, int scope)
     {
+        batch = Wide6BCompat.Unwrap(batch);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
         Limits.recordQueueable();
+        batch = JobCopy.Of(batch);
         AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));
         return jobId;
     }
@@ -841,13 +876,19 @@ public partial class Database
         AsyncRuntime.Run(AsyncJobKind.Batch, () => CorpusApiRuntime.RunBatch(batch, jobId, () =>
         {
             var context = new JobContext(jobId);
+            Wide6BCompat.TrackBatch("START");
+            var submitted = batch is Stateful ? null : JobCopy.Of(batch);
             var start = AsyncCompat.BatchMethod(batch, "start")?.Invoke(batch, new object[] { context });
             var rows = AsyncCompat.BatchRows(start);
+            if (start is QueryLocator && rows.Count > 0) AsyncRuntime.AddWorker(jobId);
+            if (submitted != null) JobCopy.Restore(batch, submitted);
+            else JobCopy.DropTransient(batch);
             var execute = AsyncCompat.BatchMethod(batch, "execute");
             var size = scope <= 0 ? 200 : scope;
             AsyncCompat.RunChunks(batch, context, execute, rows, size);
 
             AsyncRuntime.StampCompletion(jobId);
+            Wide6BCompat.TrackBatch("FINISH");
             AsyncCompat.BatchMethod(batch, "finish")?.Invoke(batch, new object[] { context });
         }));
     }

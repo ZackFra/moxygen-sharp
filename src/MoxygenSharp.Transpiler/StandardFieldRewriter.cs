@@ -8,13 +8,13 @@ namespace MoxygenSharp.Transpiler;
 internal sealed partial class StandardFieldRewriter
 {
     private const string TypePattern = @"[A-Za-z_][\w\.]*(?:<[\w\.<>,\s\?]+>)?\??";
-    private static readonly Regex AccessPattern = new(@"(\??)\s*\.\s*([A-Za-z]\w*__[cCrR])\b(?!\s*\()", RegexOptions.Compiled);
+    private static readonly Regex AccessPattern = new(@"(\??)\s*\.\s*([A-Za-z]\w*__[pP]?[cCrR])\b(?!\s*\()", RegexOptions.Compiled);
     private static readonly Regex Declaration = new(@"(?<![\w\.])(" + TypePattern + @")\s+(@?\w+)\s*(?==(?!=)|;|,|\)|\{|\bin\b)", RegexOptions.Compiled);
     private static readonly Regex Method = new(@"(?<![\w\.])(" + TypePattern + @")\s+(\w+)\s*\(", RegexOptions.Compiled);
     private static readonly Regex ClassPattern = new(@"\b(?:class|interface)\s+(\w+)[^{;]*\{", RegexOptions.Compiled);
     private static readonly Regex Initializer = new(@"\bnew\s+(\w+)\s*(?:\(\s*\))?\s*\{", RegexOptions.Compiled);
     private static readonly Regex Assignment = new(@"^\s*(\w+)\s*=(?!=)", RegexOptions.Compiled);
-    private static readonly Regex DescribeToken = new(@"(?<![\w\.])SObjectType\s*\.\s*(\w+)\s*\.\s*fields\s*\.\s*(\w+__c)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DescribeToken = new(@"(?<![\w\.])SObjectType\s*\.\s*(\w+)\s*\.\s*fields\s*\.\s*(\w+__p?c)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly HashSet<string> Keywords = new() { "return", "new", "in", "is", "as", "case", "else", "throw", "goto", "using", "namespace", "class", "out", "ref", "yield", "await", "var" };
 
     private readonly Dictionary<string, Dictionary<string, StandardMember>> members;

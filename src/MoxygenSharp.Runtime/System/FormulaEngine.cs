@@ -250,7 +250,7 @@ public static partial class FormulaRuntime
 
         var formula = NormalizeFormula(describe.getCalculatedFormula(), objectName);
         var inputTypes = BuildInputTypes(objectName, formula);
-        var compiled = SformulaHost.TryCompile(formula, inputTypes, describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.getScale()), out var fields);
+        var compiled = SformulaHost.TryCompile(formula, inputTypes, describe.isFormulaTreatNullNumberAsZero(), ReturnType(describe.getType()), ScaleOption(describe.InternalScale), out var fields);
         var definition = new FormulaDefinition
         {
             ObjectName = objectName,
@@ -258,7 +258,7 @@ public static partial class FormulaRuntime
             Formula = formula,
             ResultType = describe.getType(),
             TreatBlanksAsZero = describe.isFormulaTreatNullNumberAsZero(),
-            Scale = describe.getScale(),
+            Scale = describe.InternalScale,
             ReferencedFields = fields,
             InputTypes = inputTypes,
             Supported = compiled
@@ -530,20 +530,20 @@ public static partial class FormulaRuntime
             DisplayType.DOUBLE or DisplayType.INTEGER or DisplayType.LONG => new Dictionary<string, object>
             {
                 ["type"] = "number",
-                ["precision"] = describe.getPrecision(),
-                ["scale"] = describe.getScale()
+                ["precision"] = describe.InternalPrecision,
+                ["scale"] = describe.InternalScale
             },
             DisplayType.CURRENCY => new Dictionary<string, object>
             {
                 ["type"] = "currency",
-                ["precision"] = describe.getPrecision(),
-                ["scale"] = describe.getScale()
+                ["precision"] = describe.InternalPrecision,
+                ["scale"] = describe.InternalScale
             },
             DisplayType.PERCENT => new Dictionary<string, object>
             {
                 ["type"] = "percent",
-                ["precision"] = describe.getPrecision(),
-                ["scale"] = describe.getScale()
+                ["precision"] = describe.InternalPrecision,
+                ["scale"] = describe.InternalScale
             },
             DisplayType.DATE => new Dictionary<string, object> { ["type"] = "date" },
             DisplayType.DATETIME => new Dictionary<string, object> { ["type"] = "datetime" },

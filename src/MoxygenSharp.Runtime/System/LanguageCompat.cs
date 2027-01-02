@@ -31,7 +31,7 @@ public partial class Exception
 
     public string getTypeName() => ApexExceptions.TypeName(GetType());
     public virtual string getStackTraceString() => ApexExceptions.StackTrace(ClrSource ?? this);
-    public int getLineNumber() => ApexExceptions.LineNumber(ClrSource ?? this);
+    public virtual int getLineNumber() => ApexExceptions.LineNumber(ClrSource ?? this);
 }
 
 public static class ApexExceptions

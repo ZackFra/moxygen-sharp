@@ -11,7 +11,7 @@ public partial class Messaging
 
     public static List<SendEmailResult> sendEmail(List<Email> messages, bool allOrNothing)
     {
-        var all = messages ?? new List<Email>();
+        var all = messages ?? throw new IllegalArgumentException("null is not a valid list.");
         var mass = new List<MassEmailMessage>(all.OfType<MassEmailMessage>());
         var single = new List<SingleEmailMessage>(all.Where(m => m is not MassEmailMessage).Select(m => (SingleEmailMessage)m));
         if (mass.Count == 0) return sendEmail(single, allOrNothing);
@@ -22,7 +22,7 @@ public partial class Messaging
         return new List<SendEmailResult>(all.Select(m => m is MassEmailMessage ? massResults[k++] : singleResults[s++]));
     }
 
-    public abstract class Email
+    public abstract partial class Email
     {
         public string templateId { get; set; }
         public string replyTo { get; set; }

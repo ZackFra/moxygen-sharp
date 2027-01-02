@@ -163,7 +163,7 @@ private class CoverageActivityAccountTest {
         Contact contact = new Contact(LastName = 'EventWho', AccountId = account.Id);
         insert contact;
 
-        Event meeting = new Event(Subject = 'Opportunity Event', WhatId = opportunity.Id, WhoId = contact.Id);
+        Event meeting = new Event(ActivityDateTime = Datetime.now(), DurationInMinutes = 30, Subject = 'Opportunity Event', WhatId = opportunity.Id, WhoId = contact.Id);
         insert meeting;
 
         Event found = [SELECT AccountId, Account.Name, AccountName__c, AccountBillingCity__c, WhatName__c FROM Event WHERE Id = :meeting.Id];

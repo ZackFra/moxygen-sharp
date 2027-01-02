@@ -1,0 +1,956 @@
+Account	Id	Account ID	18	0	0	id
+Account	IsDeleted	Deleted	0	0	0	boolean
+Account	MasterRecordId	Master Record ID	18	0	0	reference
+Account	Name	Account Name	255	0	0	string
+Account	Type	Account Type	255	0	0	picklist
+Account	ParentId	Parent Account ID	18	0	0	reference
+Account	BillingStreet	Billing Street	255	0	0	textarea
+Account	BillingCity	Billing City	40	0	0	string
+Account	BillingState	Billing State/Province	80	0	0	string
+Account	BillingPostalCode	Billing Zip/Postal Code	20	0	0	string
+Account	BillingCountry	Billing Country	80	0	0	string
+Account	BillingLatitude	Billing Latitude	0	15	0	double
+Account	BillingLongitude	Billing Longitude	0	15	0	double
+Account	BillingGeocodeAccuracy	Billing Geocode Accuracy	40	0	0	picklist
+Account	BillingAddress	Billing Address	0	0	0	address
+Account	ShippingStreet	Shipping Street	255	0	0	textarea
+Account	ShippingCity	Shipping City	40	0	0	string
+Account	ShippingState	Shipping State/Province	80	0	0	string
+Account	ShippingPostalCode	Shipping Zip/Postal Code	20	0	0	string
+Account	ShippingCountry	Shipping Country	80	0	0	string
+Account	ShippingLatitude	Shipping Latitude	0	15	0	double
+Account	ShippingLongitude	Shipping Longitude	0	15	0	double
+Account	ShippingGeocodeAccuracy	Shipping Geocode Accuracy	40	0	0	picklist
+Account	ShippingAddress	Shipping Address	0	0	0	address
+Account	Phone	Account Phone	40	0	0	phone
+Account	Fax	Account Fax	40	0	0	phone
+Account	AccountNumber	Account Number	40	0	0	string
+Account	Website	Website	255	0	0	url
+Account	PhotoUrl	Photo URL	255	0	0	url
+Account	Sic	SIC Code	20	0	0	string
+Account	Industry	Industry	255	0	0	picklist
+Account	AnnualRevenue	Annual Revenue	0	0	0	currency
+Account	NumberOfEmployees	Employees	0	0	8	int
+Account	Ownership	Ownership	255	0	0	picklist
+Account	TickerSymbol	Ticker Symbol	20	0	0	string
+Account	Description	Account Description	32000	0	0	textarea
+Account	Rating	Account Rating	255	0	0	picklist
+Account	Site	Account Site	80	0	0	string
+Account	OwnerId	Owner ID	18	0	0	reference
+Account	CreatedDate	Created Date	0	0	0	datetime
+Account	CreatedById	Created By ID	18	0	0	reference
+Account	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Account	LastModifiedById	Last Modified By ID	18	0	0	reference
+Account	SystemModstamp	System Modstamp	0	0	0	datetime
+Account	LastActivityDate	Last Activity	0	0	0	date
+Account	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Account	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Account	Jigsaw	Data.com Key	20	0	0	string
+Account	JigsawCompanyId	Jigsaw Company ID	20	0	0	string
+Account	CleanStatus	Clean Status	40	0	0	picklist
+Account	AccountSource	Account Source	255	0	0	picklist
+Account	DunsNumber	D-U-N-S Number	9	0	0	string
+Account	Tradestyle	Tradestyle	255	0	0	string
+Account	NaicsCode	NAICS Code	8	0	0	string
+Account	NaicsDesc	NAICS Description	120	0	0	string
+Account	YearStarted	Year Started	4	0	0	string
+Account	SicDesc	SIC Description	80	0	0	string
+Account	DandbCompanyId	D&B Company ID	18	0	0	reference
+Asset	Id	Asset ID	18	0	0	id
+Asset	ContactId	Contact ID	18	0	0	reference
+Asset	AccountId	Account ID	18	0	0	reference
+Asset	ParentId	Parent Asset ID	18	0	0	reference
+Asset	RootAssetId	Root Asset ID	18	0	0	reference
+Asset	Product2Id	Product ID	18	0	0	reference
+Asset	ProductCode	Product Code	255	0	0	string
+Asset	IsCompetitorProduct	Competitor Asset	0	0	0	boolean
+Asset	CreatedDate	Created Date	0	0	0	datetime
+Asset	CreatedById	Created By ID	18	0	0	reference
+Asset	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Asset	LastModifiedById	Last Modified By ID	18	0	0	reference
+Asset	SystemModstamp	System Modstamp	0	0	0	datetime
+Asset	IsDeleted	Deleted	0	0	0	boolean
+Asset	Name	Asset Name	255	0	0	string
+Asset	SerialNumber	Serial Number	80	0	0	string
+Asset	InstallDate	Install Date	0	0	0	date
+Asset	PurchaseDate	Purchase Date	0	0	0	date
+Asset	UsageEndDate	Usage End Date	0	0	0	date
+Asset	LifecycleStartDate	Lifecycle Start Date	0	0	0	datetime
+Asset	LifecycleEndDate	Lifecycle End Date	0	0	0	datetime
+Asset	Status	Status	255	0	0	picklist
+Asset	Price	Price	0	2	0	currency
+Asset	Quantity	Quantity	0	2	0	double
+Asset	Description	Description	32000	0	0	textarea
+Asset	OwnerId	Owner ID	18	0	0	reference
+Asset	AssetProvidedById	Asset Provided By ID	18	0	0	reference
+Asset	AssetServicedById	Asset Serviced By ID	18	0	0	reference
+Asset	IsInternal	Internal Asset	0	0	0	boolean
+Asset	AssetLevel	Asset Level	0	0	9	int
+Asset	StockKeepingUnit	Product SKU	180	0	0	string
+Asset	HasLifecycleManagement	Lifecycle-managed asset	0	0	0	boolean
+Asset	CurrentMrr	Current Monthly Recurring Revenue	0	2	0	currency
+Asset	CurrentLifecycleEndDate	Current Lifecycle End Date	0	0	0	datetime
+Asset	CurrentQuantity	Current Quantity	0	2	0	double
+Asset	CurrentAmount	Current Amount	0	2	0	currency
+Asset	TotalLifecycleAmount	Total Lifecycle Amount	0	2	0	currency
+Asset	Street	Street	255	0	0	textarea
+Asset	City	City	40	0	0	string
+Asset	State	State	80	0	0	string
+Asset	PostalCode	Postal Code	20	0	0	string
+Asset	Country	Country	80	0	0	string
+Asset	Latitude	Latitude	0	15	0	double
+Asset	Longitude	Longitude	0	15	0	double
+Asset	GeocodeAccuracy	Geocode Accuracy	40	0	0	picklist
+Asset	Address	Address	0	0	0	address
+Asset	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Asset	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Attachment	Id	Attachment ID	18	0	0	id
+Attachment	IsDeleted	Deleted	0	0	0	boolean
+Attachment	ParentId	Parent ID	18	0	0	reference
+Attachment	Name	File Name	255	0	0	string
+Attachment	IsPrivate	Private	0	0	0	boolean
+Attachment	ContentType	Content Type	120	0	0	string
+Attachment	BodyLength	Body Length	0	0	8	int
+Attachment	Body	Body	0	0	0	base64
+Attachment	OwnerId	Owner ID	18	0	0	reference
+Attachment	CreatedDate	Created Date	0	0	0	datetime
+Attachment	CreatedById	Created By ID	18	0	0	reference
+Attachment	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Attachment	LastModifiedById	Last Modified By ID	18	0	0	reference
+Attachment	SystemModstamp	System Modstamp	0	0	0	datetime
+Attachment	Description	Description	500	0	0	textarea
+Campaign	Id	Campaign ID	18	0	0	id
+Campaign	IsDeleted	Deleted	0	0	0	boolean
+Campaign	Name	Name	80	0	0	string
+Campaign	ParentId	Parent Campaign ID	18	0	0	reference
+Campaign	Type	Type	255	0	0	picklist
+Campaign	Status	Status	255	0	0	picklist
+Campaign	StartDate	Start Date	0	0	0	date
+Campaign	EndDate	End Date	0	0	0	date
+Campaign	ExpectedRevenue	Expected Revenue in Campaign	0	0	0	currency
+Campaign	BudgetedCost	Budgeted Cost in Campaign	0	0	0	currency
+Campaign	ActualCost	Actual Cost in Campaign	0	0	0	currency
+Campaign	ExpectedResponse	Expected Response (%)	0	2	0	percent
+Campaign	NumberSent	Num Sent in Campaign	0	0	0	double
+Campaign	IsActive	Active	0	0	0	boolean
+Campaign	Description	Description	32000	0	0	textarea
+Campaign	NumberOfLeads	Leads in Campaign	0	0	9	int
+Campaign	NumberOfConvertedLeads	Converted Leads in Campaign	0	0	9	int
+Campaign	NumberOfContacts	Contacts in Campaign	0	0	9	int
+Campaign	NumberOfResponses	Responses in Campaign	0	0	9	int
+Campaign	NumberOfOpportunities	Opportunities in Campaign	0	0	9	int
+Campaign	NumberOfWonOpportunities	Won Opportunities in Campaign	0	0	9	int
+Campaign	AmountAllOpportunities	Value Opportunities in Campaign	0	0	0	currency
+Campaign	AmountWonOpportunities	Value Won Opportunities in Campaign	0	0	0	currency
+Campaign	OwnerId	Owner ID	18	0	0	reference
+Campaign	CreatedDate	Created Date	0	0	0	datetime
+Campaign	CreatedById	Created By ID	18	0	0	reference
+Campaign	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Campaign	LastModifiedById	Last Modified By ID	18	0	0	reference
+Campaign	SystemModstamp	System Modstamp	0	0	0	datetime
+Campaign	LastActivityDate	Last Activity	0	0	0	date
+Campaign	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Campaign	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Campaign	CampaignMemberRecordTypeId	Record Type ID	18	0	0	reference
+CampaignMember	Id	Campaign Member ID	18	0	0	id
+CampaignMember	IsDeleted	Deleted	0	0	0	boolean
+CampaignMember	CampaignId	Campaign ID	18	0	0	reference
+CampaignMember	LeadId	Lead ID	18	0	0	reference
+CampaignMember	ContactId	Contact ID	18	0	0	reference
+CampaignMember	Status	Status	40	0	0	picklist
+CampaignMember	HasResponded	Responded	0	0	0	boolean
+CampaignMember	CreatedDate	Created Date	0	0	0	datetime
+CampaignMember	CreatedById	Created By ID	18	0	0	reference
+CampaignMember	LastModifiedDate	Last Modified Date	0	0	0	datetime
+CampaignMember	LastModifiedById	Last Modified By ID	18	0	0	reference
+CampaignMember	SystemModstamp	System Modstamp	0	0	0	datetime
+CampaignMember	FirstRespondedDate	First Responded Date	0	0	0	date
+CampaignMember	Salutation	Salutation	255	0	0	picklist
+CampaignMember	Name	Name	255	0	0	string
+CampaignMember	FirstName	First Name	40	0	0	string
+CampaignMember	LastName	Last Name	80	0	0	string
+CampaignMember	Title	Title	128	0	0	string
+CampaignMember	Street	Street	255	0	0	string
+CampaignMember	City	City	40	0	0	string
+CampaignMember	State	State/Province	80	0	0	string
+CampaignMember	PostalCode	Zip/Postal Code	20	0	0	string
+CampaignMember	Country	Country	80	0	0	string
+CampaignMember	Email	Email	80	0	0	email
+CampaignMember	Phone	Phone	40	0	0	phone
+CampaignMember	Fax	Fax	40	0	0	phone
+CampaignMember	MobilePhone	Mobile	40	0	0	phone
+CampaignMember	Description	Description	32000	0	0	textarea
+CampaignMember	DoNotCall	Do Not Call	0	0	0	boolean
+CampaignMember	HasOptedOutOfEmail	Email Opt Out	0	0	0	boolean
+CampaignMember	HasOptedOutOfFax	Fax Opt Out	0	0	0	boolean
+CampaignMember	LeadSource	Lead Source	255	0	0	picklist
+CampaignMember	CompanyOrAccount	Company (Account)	255	0	0	string
+CampaignMember	Type	Type	40	0	0	string
+CampaignMember	LeadOrContactId	Related Record ID	18	0	0	reference
+CampaignMember	LeadOrContactOwnerId	Related Record Owner ID	18	0	0	reference
+Case	Id	Case ID	18	0	0	id
+Case	IsDeleted	Deleted	0	0	0	boolean
+Case	MasterRecordId	Master Record ID	18	0	0	reference
+Case	CaseNumber	Case Number	30	0	0	string
+Case	ContactId	Contact ID	18	0	0	reference
+Case	AccountId	Account ID	18	0	0	reference
+Case	AssetId	Asset ID	18	0	0	reference
+Case	ParentId	Parent Case ID	18	0	0	reference
+Case	SuppliedName	Name	80	0	0	string
+Case	SuppliedEmail	Email Address	80	0	0	email
+Case	SuppliedPhone	Phone	40	0	0	string
+Case	SuppliedCompany	Company	80	0	0	string
+Case	Type	Case Type	255	0	0	picklist
+Case	Status	Status	255	0	0	picklist
+Case	Reason	Case Reason	255	0	0	picklist
+Case	Origin	Case Origin	255	0	0	picklist
+Case	Subject	Subject	255	0	0	string
+Case	Priority	Priority	255	0	0	picklist
+Case	Description	Description	32000	0	0	textarea
+Case	IsClosed	Closed	0	0	0	boolean
+Case	ClosedDate	Closed Date	0	0	0	datetime
+Case	IsEscalated	Escalated	0	0	0	boolean
+Case	OwnerId	Owner ID	18	0	0	reference
+Case	CreatedDate	Created Date	0	0	0	datetime
+Case	CreatedById	Created By ID	18	0	0	reference
+Case	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Case	LastModifiedById	Last Modified By ID	18	0	0	reference
+Case	SystemModstamp	System Modstamp	0	0	0	datetime
+Case	ContactPhone	Contact Phone	40	0	0	phone
+Case	ContactMobile	Contact Mobile	40	0	0	phone
+Case	ContactEmail	Contact Email	80	0	0	email
+Case	ContactFax	Contact Fax	40	0	0	phone
+Case	Comments	Internal Comments	4000	0	0	textarea
+Case	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Case	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+CaseComment	Id	Case Comment ID	18	0	0	id
+CaseComment	ParentId	Parent ID	18	0	0	reference
+CaseComment	IsPublished	Published	0	0	0	boolean
+CaseComment	CommentBody	Body	4000	0	0	textarea
+CaseComment	CreatedById	Created By ID	18	0	0	reference
+CaseComment	CreatedDate	Created Date	0	0	0	datetime
+CaseComment	SystemModstamp	System Modstamp	0	0	0	datetime
+CaseComment	LastModifiedDate	Last Modified Date	0	0	0	datetime
+CaseComment	LastModifiedById	Last Modified By ID	18	0	0	reference
+CaseComment	IsDeleted	Deleted	0	0	0	boolean
+Contact	Id	Contact ID	18	0	0	id
+Contact	IsDeleted	Deleted	0	0	0	boolean
+Contact	MasterRecordId	Master Record ID	18	0	0	reference
+Contact	AccountId	Account ID	18	0	0	reference
+Contact	LastName	Last Name	80	0	0	string
+Contact	FirstName	First Name	40	0	0	string
+Contact	Salutation	Salutation	40	0	0	picklist
+Contact	Name	Full Name	121	0	0	string
+Contact	OtherStreet	Other Street	255	0	0	textarea
+Contact	OtherCity	Other City	40	0	0	string
+Contact	OtherState	Other State/Province	80	0	0	string
+Contact	OtherPostalCode	Other Zip/Postal Code	20	0	0	string
+Contact	OtherCountry	Other Country	80	0	0	string
+Contact	OtherLatitude	Other Latitude	0	15	0	double
+Contact	OtherLongitude	Other Longitude	0	15	0	double
+Contact	OtherGeocodeAccuracy	Other Geocode Accuracy	40	0	0	picklist
+Contact	OtherAddress	Other Address	0	0	0	address
+Contact	MailingStreet	Mailing Street	255	0	0	textarea
+Contact	MailingCity	Mailing City	40	0	0	string
+Contact	MailingState	Mailing State/Province	80	0	0	string
+Contact	MailingPostalCode	Mailing Zip/Postal Code	20	0	0	string
+Contact	MailingCountry	Mailing Country	80	0	0	string
+Contact	MailingLatitude	Mailing Latitude	0	15	0	double
+Contact	MailingLongitude	Mailing Longitude	0	15	0	double
+Contact	MailingGeocodeAccuracy	Mailing Geocode Accuracy	40	0	0	picklist
+Contact	MailingAddress	Mailing Address	0	0	0	address
+Contact	Phone	Business Phone	40	0	0	phone
+Contact	Fax	Business Fax	40	0	0	phone
+Contact	MobilePhone	Mobile Phone	40	0	0	phone
+Contact	HomePhone	Home Phone	40	0	0	phone
+Contact	OtherPhone	Other Phone	40	0	0	phone
+Contact	AssistantPhone	Asst. Phone	40	0	0	phone
+Contact	ReportsToId	Reports To ID	18	0	0	reference
+Contact	Email	Email	80	0	0	email
+Contact	Title	Title	128	0	0	string
+Contact	Department	Department	80	0	0	string
+Contact	AssistantName	Assistant's Name	40	0	0	string
+Contact	LeadSource	Lead Source	255	0	0	picklist
+Contact	Birthdate	Birthdate	0	0	0	date
+Contact	Description	Contact Description	32000	0	0	textarea
+Contact	OwnerId	Owner ID	18	0	0	reference
+Contact	CreatedDate	Created Date	0	0	0	datetime
+Contact	CreatedById	Created By ID	18	0	0	reference
+Contact	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Contact	LastModifiedById	Last Modified By ID	18	0	0	reference
+Contact	SystemModstamp	System Modstamp	0	0	0	datetime
+Contact	LastActivityDate	Last Activity	0	0	0	date
+Contact	LastCURequestDate	Last Stay-in-Touch Request Date	0	0	0	datetime
+Contact	LastCUUpdateDate	Last Stay-in-Touch Save Date	0	0	0	datetime
+Contact	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Contact	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Contact	EmailBouncedReason	Email Bounced Reason	255	0	0	string
+Contact	EmailBouncedDate	Email Bounced Date	0	0	0	datetime
+Contact	IsEmailBounced	Is Email Bounced	0	0	0	boolean
+Contact	PhotoUrl	Photo URL	255	0	0	url
+Contact	Jigsaw	Data.com Key	20	0	0	string
+Contact	JigsawContactId	Jigsaw Contact ID	20	0	0	string
+Contact	CleanStatus	Clean Status	40	0	0	picklist
+Contact	IndividualId	Individual ID	18	0	0	reference
+Contact	IsPriorityRecord	Important	0	0	0	boolean
+Contact	ContactSource	Creation Source	40	0	0	picklist
+ContentDocument	Id	Content Document ID	18	0	0	id
+ContentDocument	CreatedById	Created By ID	18	0	0	reference
+ContentDocument	CreatedDate	Created	0	0	0	datetime
+ContentDocument	LastModifiedById	Last Modified By ID	18	0	0	reference
+ContentDocument	LastModifiedDate	Last Modified Date	0	0	0	datetime
+ContentDocument	IsArchived	Is Archived	0	0	0	boolean
+ContentDocument	ArchivedById	User ID	18	0	0	reference
+ContentDocument	ArchivedDate	Archived Date	0	0	0	date
+ContentDocument	IsDeleted	Is Deleted	0	0	0	boolean
+ContentDocument	OwnerId	Owner ID	18	0	0	reference
+ContentDocument	SystemModstamp	System Modstamp	0	0	0	datetime
+ContentDocument	Title	Title	255	0	0	string
+ContentDocument	PublishStatus	Publish Status	40	0	0	picklist
+ContentDocument	LatestPublishedVersionId	Latest Published Version ID	18	0	0	reference
+ContentDocument	ParentId	Parent ID	18	0	0	reference
+ContentDocument	LastViewedDate	Last Viewed Date	0	0	0	datetime
+ContentDocument	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+ContentDocument	Description	Description	1000	0	0	textarea
+ContentDocument	ContentSize	Size	0	0	9	int
+ContentDocument	FileType	File Type	20	0	0	string
+ContentDocument	FileExtension	File Extension	40	0	0	string
+ContentDocument	SharingOption	Prevent others from sharing and unsharing	40	0	0	picklist
+ContentDocument	SharingPrivacy	File Privacy on Records	40	0	0	picklist
+ContentDocument	ContentModifiedDate	Content Modified Date	0	0	0	datetime
+ContentDocument	ContentAssetId	Asset File ID	18	0	0	reference
+ContentDocument	IsInternalOnly	Is Internal Only	0	0	0	boolean
+ContentDocumentLink	Id	ContentDocumentLink ID	18	0	0	id
+ContentDocumentLink	LinkedEntityId	Linked Entity ID	18	0	0	reference
+ContentDocumentLink	ContentDocumentId	Content Document ID	18	0	0	reference
+ContentDocumentLink	IsDeleted	Is Deleted	0	0	0	boolean
+ContentDocumentLink	SystemModstamp	Last Modified Date	0	0	0	datetime
+ContentDocumentLink	ShareType	Share Type	40	0	0	picklist
+ContentDocumentLink	Visibility	Visibility	40	0	0	picklist
+ContentVersion	Id	Content Version ID	18	0	0	id
+ContentVersion	ContentDocumentId	Content Document ID	18	0	0	reference
+ContentVersion	IsLatest	Is Latest	0	0	0	boolean
+ContentVersion	ContentUrl	Content URL	1333	0	0	url
+ContentVersion	ContentBodyId	Content Body ID	18	0	0	reference
+ContentVersion	VersionNumber	Version Number	20	0	0	string
+ContentVersion	Title	Title	255	0	0	string
+ContentVersion	Description	Description	1000	0	0	textarea
+ContentVersion	ReasonForChange	Reason For Change	1000	0	0	string
+ContentVersion	SharingOption	Prevent others from sharing and unsharing	40	0	0	picklist
+ContentVersion	SharingPrivacy	File Privacy on Records	40	0	0	picklist
+ContentVersion	PathOnClient	Path On Client	500	0	0	string
+ContentVersion	RatingCount	Rating Count	0	0	9	int
+ContentVersion	IsDeleted	Is Deleted	0	0	0	boolean
+ContentVersion	ContentModifiedDate	Content Modified Date	0	0	0	datetime
+ContentVersion	ContentModifiedById	User ID	18	0	0	reference
+ContentVersion	PositiveRatingCount	Positive Rating Count	0	0	9	int
+ContentVersion	NegativeRatingCount	Negative Rating Count	0	0	9	int
+ContentVersion	FeaturedContentBoost	Featured Content Boost	0	0	9	int
+ContentVersion	FeaturedContentDate	Featured Content Date	0	0	0	date
+ContentVersion	OwnerId	Owner ID	18	0	0	reference
+ContentVersion	CreatedById	Created By ID	18	0	0	reference
+ContentVersion	CreatedDate	Created Date	0	0	0	datetime
+ContentVersion	LastModifiedById	Last Modified By ID	18	0	0	reference
+ContentVersion	LastModifiedDate	Last Modified Date	0	0	0	datetime
+ContentVersion	SystemModstamp	System Modstamp	0	0	0	datetime
+ContentVersion	TagCsv	Tags	2000	0	0	textarea
+ContentVersion	FileType	File Type	20	0	0	string
+ContentVersion	PublishStatus	Publish Status	40	0	0	picklist
+ContentVersion	VersionData	Version Data	0	0	0	base64
+ContentVersion	ContentSize	Size	0	0	9	int
+ContentVersion	FileExtension	File Extension	40	0	0	string
+ContentVersion	FirstPublishLocationId	First Publish Location ID	18	0	0	reference
+ContentVersion	Origin	Content Origin	40	0	0	picklist
+ContentVersion	ContentLocation	Content Location	40	0	0	picklist
+ContentVersion	TextPreview	Text Preview	255	0	0	string
+ContentVersion	ExternalDocumentInfo1	External Document Info1	1000	0	0	string
+ContentVersion	ExternalDocumentInfo2	External Document Info2	1000	0	0	string
+ContentVersion	ExternalDataSourceId	External Data Source ID	18	0	0	reference
+ContentVersion	Checksum	Checksum	50	0	0	string
+ContentVersion	IsMajorVersion	Major Version	0	0	0	boolean
+ContentVersion	IsAssetEnabled	Asset File Enabled	0	0	0	boolean
+ContentVersion	VersionDataUrl	Version Data URL	255	0	0	string
+Contract	Id	Contract ID	18	0	0	id
+Contract	AccountId	Account ID	18	0	0	reference
+Contract	Pricebook2Id	Price Book ID	18	0	0	reference
+Contract	OwnerExpirationNotice	Owner Expiration Notice	40	0	0	picklist
+Contract	StartDate	Contract Start Date	0	0	0	date
+Contract	EndDate	Contract End Date	0	0	0	date
+Contract	BillingStreet	Billing Street	255	0	0	textarea
+Contract	BillingCity	Billing City	40	0	0	string
+Contract	BillingState	Billing State/Province	80	0	0	string
+Contract	BillingPostalCode	Billing Zip/Postal Code	20	0	0	string
+Contract	BillingCountry	Billing Country	80	0	0	string
+Contract	BillingLatitude	Billing Latitude	0	15	0	double
+Contract	BillingLongitude	Billing Longitude	0	15	0	double
+Contract	BillingGeocodeAccuracy	Billing Geocode Accuracy	40	0	0	picklist
+Contract	BillingAddress	Billing Address	0	0	0	address
+Contract	ContractTerm	Contract Term	0	0	4	int
+Contract	OwnerId	Owner ID	18	0	0	reference
+Contract	Status	Status	100	0	0	picklist
+Contract	CompanySignedId	Company Signed By ID	18	0	0	reference
+Contract	CompanySignedDate	Company Signed Date	0	0	0	date
+Contract	CustomerSignedId	Customer Signed By ID	18	0	0	reference
+Contract	CustomerSignedTitle	Customer Signed Title	40	0	0	string
+Contract	CustomerSignedDate	Customer Signed Date	0	0	0	date
+Contract	SpecialTerms	Special Terms	4000	0	0	textarea
+Contract	ActivatedById	Activated By ID	18	0	0	reference
+Contract	ActivatedDate	Activated Date	0	0	0	datetime
+Contract	StatusCode	Status Category	40	0	0	picklist
+Contract	Description	Description	32000	0	0	textarea
+Contract	IsDeleted	Deleted	0	0	0	boolean
+Contract	ContractNumber	Contract Number	30	0	0	string
+Contract	LastApprovedDate	Last Approved Date	0	0	0	datetime
+Contract	CreatedDate	Created Date	0	0	0	datetime
+Contract	CreatedById	Created By ID	18	0	0	reference
+Contract	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Contract	LastModifiedById	Last Modified By ID	18	0	0	reference
+Contract	SystemModstamp	System Modstamp	0	0	0	datetime
+Contract	LastActivityDate	Last Activity	0	0	0	date
+Contract	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Contract	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+EmailMessage	Id	Email Message ID	18	0	0	id
+EmailMessage	ParentId	Case ID	18	0	0	reference
+EmailMessage	ActivityId	Activity ID	18	0	0	reference
+EmailMessage	CreatedById	Created By ID	18	0	0	reference
+EmailMessage	CreatedDate	Created Date	0	0	0	datetime
+EmailMessage	LastModifiedDate	Last Modified Date	0	0	0	datetime
+EmailMessage	LastModifiedById	Last Modified By ID	18	0	0	reference
+EmailMessage	SystemModstamp	System Modstamp	0	0	0	datetime
+EmailMessage	TextBody	Text Body	131072	0	0	textarea
+EmailMessage	HtmlBody	HTML Body	131072	0	0	textarea
+EmailMessage	Headers	Headers	32000	0	0	textarea
+EmailMessage	Subject	Subject	3000	0	0	string
+EmailMessage	Name	Email Message Name	255	0	0	string
+EmailMessage	FromName	From Name	1000	0	0	string
+EmailMessage	FromAddress	From Address	1000	0	0	email
+EmailMessage	ValidatedFromAddress	From	255	0	0	picklist
+EmailMessage	ToAddress	To Address	4000	0	0	string
+EmailMessage	CcAddress	CC Address	4000	0	0	string
+EmailMessage	BccAddress	BCC Address	4000	0	0	string
+EmailMessage	Incoming	Is Incoming	0	0	0	boolean
+EmailMessage	HasAttachment	Has Attachment	0	0	0	boolean
+EmailMessage	Status	Status	40	0	0	picklist
+EmailMessage	MessageDate	Message Date	0	0	0	datetime
+EmailMessage	IsDeleted	Deleted	0	0	0	boolean
+EmailMessage	ReplyToEmailMessageId	Email Message ID	18	0	0	reference
+EmailMessage	IsExternallyVisible	Is Externally Visible	0	0	0	boolean
+EmailMessage	MessageIdentifier	Message ID	765	0	0	string
+EmailMessage	ThreadIdentifier	Thread ID	765	0	0	string
+EmailMessage	ClientThreadIdentifier	Client Thread ID	765	0	0	string
+EmailMessage	FromId	From ID	18	0	0	reference
+EmailMessage	IsClientManaged	Is Client Managed	0	0	0	boolean
+EmailMessage	AttachmentIds	Attachment Ids	32768	0	0	string
+EmailMessage	RelatedToId	Related To ID	18	0	0	reference
+EmailMessage	IsTracked	Is Tracked	0	0	0	boolean
+EmailMessage	IsOpened	Opened?	0	0	0	boolean
+EmailMessage	FirstOpenedDate	First Opened	0	0	0	datetime
+EmailMessage	LastOpenedDate	Last Opened	0	0	0	datetime
+EmailMessage	IsBounced	Bounced?	0	0	0	boolean
+EmailMessage	EmailTemplateId	Email Template ID	18	0	0	reference
+EmailMessage	AutomationType	Automation Type	40	0	0	picklist
+EmailMessage	Source	Email Source	40	0	0	picklist
+Event	Id	Activity ID	18	0	0	id
+Event	WhoId	Name ID	18	0	0	reference
+Event	WhatId	Related To ID	18	0	0	reference
+Event	Subject	Subject	255	0	0	combobox
+Event	Location	Location	255	0	0	string
+Event	IsAllDayEvent	All-Day Event	0	0	0	boolean
+Event	ActivityDateTime	Due Date Time	0	0	0	datetime
+Event	ActivityDate	Due Date Only	0	0	0	date
+Event	DurationInMinutes	Duration	0	0	8	int
+Event	StartDateTime	Start Date Time	0	0	0	datetime
+Event	EndDateTime	End Date Time	0	0	0	datetime
+Event	EndDate	End Date	0	0	0	date
+Event	Description	Description	32000	0	0	textarea
+Event	AccountId	Account ID	18	0	0	reference
+Event	OwnerId	Assigned To ID	18	0	0	reference
+Event	IsPrivate	Private	0	0	0	boolean
+Event	ShowAs	Show Time As	40	0	0	picklist
+Event	IsDeleted	Deleted	0	0	0	boolean
+Event	IsChild	Is Child	0	0	0	boolean
+Event	IsGroupEvent	Is Group Event	0	0	0	boolean
+Event	GroupEventType	Group Event Type	40	0	0	picklist
+Event	CreatedDate	Created Date	0	0	0	datetime
+Event	CreatedById	Created By ID	18	0	0	reference
+Event	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Event	LastModifiedById	Last Modified By ID	18	0	0	reference
+Event	SystemModstamp	System Modstamp	0	0	0	datetime
+Event	IsArchived	Archived	0	0	0	boolean
+Event	RecurrenceActivityId	Recurrence Activity ID	18	0	0	reference
+Event	IsRecurrence	Create Recurring Series of Events	0	0	0	boolean
+Event	RecurrenceStartDateTime	Recurrence Start	0	0	0	datetime
+Event	RecurrenceEndDateOnly	Recurrence End	0	0	0	date
+Event	RecurrenceTimeZoneSidKey	Recurrence Time Zone	40	0	0	picklist
+Event	RecurrenceType	Recurrence Type	40	0	0	picklist
+Event	RecurrenceInterval	Recurrence Interval	0	0	9	int
+Event	RecurrenceDayOfWeekMask	Recurrence Day of Week Mask	0	0	9	int
+Event	RecurrenceDayOfMonth	Recurrence Day of Month	0	0	9	int
+Event	RecurrenceInstance	Recurrence Instance	40	0	0	picklist
+Event	RecurrenceMonthOfYear	Recurrence Month of Year	40	0	0	picklist
+Event	ReminderDateTime	Reminder Date/Time	0	0	0	datetime
+Event	IsReminderSet	Reminder Set	0	0	0	boolean
+Event	EventSubtype	Event Subtype	40	0	0	picklist
+Event	IsRecurrence2Exclusion	Historical Event, Not Following Recurrence	0	0	0	boolean
+Event	Recurrence2PatternText	Recurrence Pattern	512	0	0	textarea
+Event	Recurrence2PatternVersion	Pattern Version	40	0	0	picklist
+Event	IsRecurrence2	Repeat	0	0	0	boolean
+Event	IsRecurrence2Exception	Is Exception	0	0	0	boolean
+Event	Recurrence2PatternStartDate	Recurrence Pattern Start Date	0	0	0	datetime
+Event	Recurrence2PatternTimeZone	Recurrence Pattern Time Zone Reference	255	0	0	string
+Group	Id	Group ID	18	0	0	id
+Group	Name	Name	40	0	0	string
+Group	DeveloperName	Developer Name	80	0	0	string
+Group	RelatedId	Related ID	18	0	0	reference
+Group	Type	Type	40	0	0	picklist
+Group	Email	Email	255	0	0	email
+Group	OwnerId	Owner ID	18	0	0	reference
+Group	DoesSendEmailToMembers	Send Email to Members	0	0	0	boolean
+Group	DoesIncludeBosses	Include Bosses	0	0	0	boolean
+Group	CreatedDate	Created Date	0	0	0	datetime
+Group	CreatedById	Created By ID	18	0	0	reference
+Group	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Group	LastModifiedById	Last Modified By ID	18	0	0	reference
+Group	SystemModstamp	System Modstamp	0	0	0	datetime
+Group	Description	Description	1332	0	0	textarea
+GroupMember	Id	Group Member ID	18	0	0	id
+GroupMember	GroupId	Group ID	18	0	0	reference
+GroupMember	UserOrGroupId	User/Group ID	18	0	0	reference
+GroupMember	SystemModstamp	System Modstamp	0	0	0	datetime
+Lead	Id	Lead ID	18	0	0	id
+Lead	IsDeleted	Deleted	0	0	0	boolean
+Lead	MasterRecordId	Master Record ID	18	0	0	reference
+Lead	LastName	Last Name	80	0	0	string
+Lead	FirstName	First Name	40	0	0	string
+Lead	Salutation	Salutation	40	0	0	picklist
+Lead	Name	Full Name	121	0	0	string
+Lead	Title	Title	128	0	0	string
+Lead	Company	Company	255	0	0	string
+Lead	Street	Street	255	0	0	textarea
+Lead	City	City	40	0	0	string
+Lead	State	State/Province	80	0	0	string
+Lead	PostalCode	Zip/Postal Code	20	0	0	string
+Lead	Country	Country	80	0	0	string
+Lead	Latitude	Latitude	0	15	0	double
+Lead	Longitude	Longitude	0	15	0	double
+Lead	GeocodeAccuracy	Geocode Accuracy	40	0	0	picklist
+Lead	Address	Address	0	0	0	address
+Lead	Phone	Phone	40	0	0	phone
+Lead	MobilePhone	Mobile Phone	40	0	0	phone
+Lead	Fax	Fax	40	0	0	phone
+Lead	Email	Email	80	0	0	email
+Lead	Website	Website	255	0	0	url
+Lead	PhotoUrl	Photo URL	255	0	0	url
+Lead	Description	Description	32000	0	0	textarea
+Lead	LeadSource	Lead Source	255	0	0	picklist
+Lead	Status	Status	255	0	0	picklist
+Lead	Industry	Industry	255	0	0	picklist
+Lead	Rating	Rating	255	0	0	picklist
+Lead	AnnualRevenue	Annual Revenue	0	0	0	currency
+Lead	NumberOfEmployees	Employees	0	0	8	int
+Lead	OwnerId	Owner ID	18	0	0	reference
+Lead	IsConverted	Converted	0	0	0	boolean
+Lead	ConvertedDate	Converted Date	0	0	0	date
+Lead	ConvertedAccountId	Converted Account ID	18	0	0	reference
+Lead	ConvertedContactId	Converted Contact ID	18	0	0	reference
+Lead	ConvertedOpportunityId	Converted Opportunity ID	18	0	0	reference
+Lead	IsUnreadByOwner	Unread By Owner	0	0	0	boolean
+Lead	CreatedDate	Created Date	0	0	0	datetime
+Lead	CreatedById	Created By ID	18	0	0	reference
+Lead	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Lead	LastModifiedById	Last Modified By ID	18	0	0	reference
+Lead	SystemModstamp	System Modstamp	0	0	0	datetime
+Lead	LastActivityDate	Last Activity	0	0	0	date
+Lead	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Lead	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Lead	Jigsaw	Data.com Key	20	0	0	string
+Lead	JigsawContactId	Jigsaw Contact ID	20	0	0	string
+Lead	CleanStatus	Clean Status	40	0	0	picklist
+Lead	CompanyDunsNumber	Company D-U-N-S Number	9	0	0	string
+Lead	DandbCompanyId	D&B Company ID	18	0	0	reference
+Lead	EmailBouncedReason	Email Bounced Reason	255	0	0	string
+Lead	EmailBouncedDate	Email Bounced Date	0	0	0	datetime
+Lead	IndividualId	Individual ID	18	0	0	reference
+Lead	IsPriorityRecord	Important	0	0	0	boolean
+Note	Id	Note ID	18	0	0	id
+Note	IsDeleted	Deleted	0	0	0	boolean
+Note	ParentId	Parent ID	18	0	0	reference
+Note	Title	Title	80	0	0	string
+Note	IsPrivate	Private	0	0	0	boolean
+Note	Body	Body	32000	0	0	textarea
+Note	OwnerId	Owner ID	18	0	0	reference
+Note	CreatedDate	Created Date	0	0	0	datetime
+Note	CreatedById	Created By ID	18	0	0	reference
+Note	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Note	LastModifiedById	Last Modified By ID	18	0	0	reference
+Note	SystemModstamp	System Modstamp	0	0	0	datetime
+Opportunity	Id	Opportunity ID	18	0	0	id
+Opportunity	IsDeleted	Deleted	0	0	0	boolean
+Opportunity	AccountId	Account ID	18	0	0	reference
+Opportunity	IsPrivate	Private	0	0	0	boolean
+Opportunity	Name	Name	120	0	0	string
+Opportunity	Description	Description	32000	0	0	textarea
+Opportunity	StageName	Stage	255	0	0	picklist
+Opportunity	Amount	Amount	0	2	0	currency
+Opportunity	Probability	Probability (%)	0	0	0	percent
+Opportunity	ExpectedRevenue	Expected Amount	0	2	0	currency
+Opportunity	TotalOpportunityQuantity	Quantity	0	2	0	double
+Opportunity	CloseDate	Close Date	0	0	0	date
+Opportunity	Type	Opportunity Type	255	0	0	picklist
+Opportunity	NextStep	Next Step	255	0	0	string
+Opportunity	LeadSource	Lead Source	255	0	0	picklist
+Opportunity	IsClosed	Closed	0	0	0	boolean
+Opportunity	IsWon	Won	0	0	0	boolean
+Opportunity	ForecastCategory	Forecast Category	40	0	0	picklist
+Opportunity	ForecastCategoryName	Forecast Category	255	0	0	picklist
+Opportunity	CampaignId	Campaign ID	18	0	0	reference
+Opportunity	HasOpportunityLineItem	Has Line Item	0	0	0	boolean
+Opportunity	Pricebook2Id	Price Book ID	18	0	0	reference
+Opportunity	OwnerId	Owner ID	18	0	0	reference
+Opportunity	CreatedDate	Created Date	0	0	0	datetime
+Opportunity	CreatedById	Created By ID	18	0	0	reference
+Opportunity	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Opportunity	LastModifiedById	Last Modified By ID	18	0	0	reference
+Opportunity	SystemModstamp	System Modstamp	0	0	0	datetime
+Opportunity	LastActivityDate	Last Activity	0	0	0	date
+Opportunity	PushCount	Push Count	0	0	9	int
+Opportunity	LastStageChangeDate	Last Stage Change Date	0	0	0	datetime
+Opportunity	FiscalQuarter	Fiscal Quarter	0	0	8	int
+Opportunity	FiscalYear	Fiscal Year	0	0	8	int
+Opportunity	Fiscal	Fiscal Period	6	0	0	string
+Opportunity	ContactId	Contact ID	18	0	0	reference
+Opportunity	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Opportunity	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Opportunity	HasOpenActivity	Has Open Activity	0	0	0	boolean
+Opportunity	HasOverdueTask	Has Overdue Task	0	0	0	boolean
+Opportunity	LastAmountChangedHistoryId	Opportunity History ID	18	0	0	reference
+Opportunity	LastCloseDateChangedHistoryId	Opportunity History ID	18	0	0	reference
+OpportunityContactRole	Id	Contact Role ID	18	0	0	id
+OpportunityContactRole	OpportunityId	Opportunity ID	18	0	0	reference
+OpportunityContactRole	ContactId	Contact ID	18	0	0	reference
+OpportunityContactRole	Role	Role	255	0	0	picklist
+OpportunityContactRole	IsPrimary	Primary	0	0	0	boolean
+OpportunityContactRole	CreatedDate	Created Date	0	0	0	datetime
+OpportunityContactRole	CreatedById	Created By ID	18	0	0	reference
+OpportunityContactRole	LastModifiedDate	Last Modified Date	0	0	0	datetime
+OpportunityContactRole	LastModifiedById	Last Modified By ID	18	0	0	reference
+OpportunityContactRole	SystemModstamp	System Modstamp	0	0	0	datetime
+OpportunityContactRole	IsDeleted	Deleted	0	0	0	boolean
+OpportunityLineItem	Id	Line Item ID	18	0	0	id
+OpportunityLineItem	OpportunityId	Opportunity ID	18	0	0	reference
+OpportunityLineItem	SortOrder	Sort Order	0	0	9	int
+OpportunityLineItem	PricebookEntryId	Price Book Entry ID	18	0	0	reference
+OpportunityLineItem	Product2Id	Product ID	18	0	0	reference
+OpportunityLineItem	ProductCode	Product Code	255	0	0	string
+OpportunityLineItem	Name	Opportunity Product Name	376	0	0	string
+OpportunityLineItem	Quantity	Quantity	0	2	0	double
+OpportunityLineItem	TotalPrice	Total Price	0	2	0	currency
+OpportunityLineItem	UnitPrice	Sales Price	0	2	0	currency
+OpportunityLineItem	ListPrice	List Price	0	2	0	currency
+OpportunityLineItem	ServiceDate	Date	0	0	0	date
+OpportunityLineItem	Description	Line Description	255	0	0	string
+OpportunityLineItem	CreatedDate	Created Date	0	0	0	datetime
+OpportunityLineItem	CreatedById	Created By ID	18	0	0	reference
+OpportunityLineItem	LastModifiedDate	Last Modified Date	0	0	0	datetime
+OpportunityLineItem	LastModifiedById	Last Modified By ID	18	0	0	reference
+OpportunityLineItem	SystemModstamp	System Modstamp	0	0	0	datetime
+OpportunityLineItem	IsDeleted	Deleted	0	0	0	boolean
+OpportunityLineItem	LastViewedDate	Last Viewed Date	0	0	0	datetime
+OpportunityLineItem	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Order	Id	Order ID	18	0	0	id
+Order	OwnerId	Owner ID	18	0	0	reference
+Order	ContractId	Contract ID	18	0	0	reference
+Order	AccountId	Account ID	18	0	0	reference
+Order	Pricebook2Id	Price Book ID	18	0	0	reference
+Order	OriginalOrderId	Order ID	18	0	0	reference
+Order	EffectiveDate	Order Start Date	0	0	0	date
+Order	EndDate	Order End Date	0	0	0	date
+Order	IsReductionOrder	Reduction Order	0	0	0	boolean
+Order	Status	Status	100	0	0	picklist
+Order	Description	Description	32000	0	0	textarea
+Order	CustomerAuthorizedById	Customer Authorized By ID	18	0	0	reference
+Order	CustomerAuthorizedDate	Customer Authorized Date	0	0	0	date
+Order	CompanyAuthorizedById	Company Authorized By ID	18	0	0	reference
+Order	CompanyAuthorizedDate	Company Authorized Date	0	0	0	date
+Order	Type	Order Type	255	0	0	picklist
+Order	BillingStreet	Billing Street	255	0	0	textarea
+Order	BillingCity	Billing City	40	0	0	string
+Order	BillingState	Billing State/Province	80	0	0	string
+Order	BillingPostalCode	Billing Zip/Postal Code	20	0	0	string
+Order	BillingCountry	Billing Country	80	0	0	string
+Order	BillingLatitude	Billing Latitude	0	15	0	double
+Order	BillingLongitude	Billing Longitude	0	15	0	double
+Order	BillingGeocodeAccuracy	Billing Geocode Accuracy	40	0	0	picklist
+Order	BillingAddress	Billing Address	0	0	0	address
+Order	ShippingStreet	Shipping Street	255	0	0	textarea
+Order	ShippingCity	Shipping City	40	0	0	string
+Order	ShippingState	Shipping State/Province	80	0	0	string
+Order	ShippingPostalCode	Shipping Zip/Postal Code	20	0	0	string
+Order	ShippingCountry	Shipping Country	80	0	0	string
+Order	ShippingLatitude	Shipping Latitude	0	15	0	double
+Order	ShippingLongitude	Shipping Longitude	0	15	0	double
+Order	ShippingGeocodeAccuracy	Shipping Geocode Accuracy	40	0	0	picklist
+Order	ShippingAddress	Shipping Address	0	0	0	address
+Order	Name	Order Name	80	0	0	string
+Order	PoDate	PO Date	0	0	0	date
+Order	PoNumber	PO Number	80	0	0	string
+Order	OrderReferenceNumber	Order Reference Number	80	0	0	string
+Order	BillToContactId	Bill To Contact ID	18	0	0	reference
+Order	ShipToContactId	Ship To Contact ID	18	0	0	reference
+Order	ActivatedDate	Activated Date	0	0	0	datetime
+Order	ActivatedById	Activated By ID	18	0	0	reference
+Order	StatusCode	Status Category	40	0	0	picklist
+Order	OrderNumber	Order Number	30	0	0	string
+Order	TotalAmount	Order Amount	0	2	0	currency
+Order	CreatedDate	Created Date	0	0	0	datetime
+Order	CreatedById	Created By ID	18	0	0	reference
+Order	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Order	LastModifiedById	Last Modified By ID	18	0	0	reference
+Order	IsDeleted	Deleted	0	0	0	boolean
+Order	SystemModstamp	System Modstamp	0	0	0	datetime
+Order	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Order	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+OrderItem	Id	Order Product ID	18	0	0	id
+OrderItem	Product2Id	Product ID	18	0	0	reference
+OrderItem	IsDeleted	Deleted	0	0	0	boolean
+OrderItem	OrderId	Order ID	18	0	0	reference
+OrderItem	PricebookEntryId	Price Book Entry ID	18	0	0	reference
+OrderItem	OriginalOrderItemId	Original Order Item ID	18	0	0	reference
+OrderItem	AvailableQuantity	Available Quantity	0	2	0	double
+OrderItem	Quantity	Quantity	0	2	0	double
+OrderItem	UnitPrice	Unit Price	0	2	0	currency
+OrderItem	ListPrice	List Price	0	2	0	currency
+OrderItem	TotalPrice	Total Price	0	2	0	currency
+OrderItem	ServiceDate	Start Date	0	0	0	date
+OrderItem	EndDate	End Date	0	0	0	date
+OrderItem	Description	Line Description	255	0	0	string
+OrderItem	CreatedDate	Created Date	0	0	0	datetime
+OrderItem	CreatedById	Created By ID	18	0	0	reference
+OrderItem	LastModifiedDate	Last Modified Date	0	0	0	datetime
+OrderItem	LastModifiedById	Last Modified By ID	18	0	0	reference
+OrderItem	SystemModstamp	System Modstamp	0	0	0	datetime
+OrderItem	OrderItemNumber	Order Product Number	30	0	0	string
+Pricebook2	Id	Price Book ID	18	0	0	id
+Pricebook2	IsDeleted	Deleted	0	0	0	boolean
+Pricebook2	Name	Price Book Name	255	0	0	string
+Pricebook2	CreatedDate	Created Date	0	0	0	datetime
+Pricebook2	CreatedById	Created By ID	18	0	0	reference
+Pricebook2	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Pricebook2	LastModifiedById	Last Modified By ID	18	0	0	reference
+Pricebook2	SystemModstamp	System Modstamp	0	0	0	datetime
+Pricebook2	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Pricebook2	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Pricebook2	IsActive	Active	0	0	0	boolean
+Pricebook2	IsArchived	Archived	0	0	0	boolean
+Pricebook2	Description	Description	255	0	0	string
+Pricebook2	IsStandard	Is Standard Price Book	0	0	0	boolean
+PricebookEntry	Id	Price Book Entry ID	18	0	0	id
+PricebookEntry	Name	Product Name	255	0	0	string
+PricebookEntry	Pricebook2Id	Price Book ID	18	0	0	reference
+PricebookEntry	Product2Id	Product ID	18	0	0	reference
+PricebookEntry	UnitPrice	List Price	0	2	0	currency
+PricebookEntry	IsActive	Active	0	0	0	boolean
+PricebookEntry	UseStandardPrice	Use Standard Price	0	0	0	boolean
+PricebookEntry	CreatedDate	Created Date	0	0	0	datetime
+PricebookEntry	CreatedById	Created By ID	18	0	0	reference
+PricebookEntry	LastModifiedDate	Last Modified Date	0	0	0	datetime
+PricebookEntry	LastModifiedById	Last Modified By ID	18	0	0	reference
+PricebookEntry	SystemModstamp	System Modstamp	0	0	0	datetime
+PricebookEntry	ProductCode	Product Code	255	0	0	string
+PricebookEntry	IsDeleted	Deleted	0	0	0	boolean
+PricebookEntry	IsArchived	Archived	0	0	0	boolean
+Product2	Id	Product ID	18	0	0	id
+Product2	Name	Product Name	255	0	0	string
+Product2	ProductCode	Product Code	255	0	0	string
+Product2	Description	Product Description	4000	0	0	textarea
+Product2	IsActive	Active	0	0	0	boolean
+Product2	CreatedDate	Created Date	0	0	0	datetime
+Product2	CreatedById	Created By ID	18	0	0	reference
+Product2	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Product2	LastModifiedById	Last Modified By ID	18	0	0	reference
+Product2	SystemModstamp	System Modstamp	0	0	0	datetime
+Product2	Family	Product Family	255	0	0	picklist
+Product2	ExternalDataSourceId	External Data Source ID	18	0	0	reference
+Product2	ExternalId	External ID	255	0	0	string
+Product2	DisplayUrl	Display URL	1000	0	0	url
+Product2	QuantityUnitOfMeasure	Quantity Unit Of Measure	255	0	0	picklist
+Product2	IsDeleted	Deleted	0	0	0	boolean
+Product2	IsArchived	Archived	0	0	0	boolean
+Product2	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Product2	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+Product2	StockKeepingUnit	Product SKU	180	0	0	string
+Profile	Id	Profile ID	18	0	0	id
+Profile	Name	Name	255	0	0	string
+Profile	UserLicenseId	User License ID	18	0	0	reference
+Profile	UserType	User Type	40	0	0	picklist
+Profile	CreatedDate	Created Date	0	0	0	datetime
+Profile	CreatedById	Created By ID	18	0	0	reference
+Profile	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Profile	LastModifiedById	Last Modified By ID	18	0	0	reference
+Profile	SystemModstamp	System Modstamp	0	0	0	datetime
+Profile	IsMustUseSso	Must Use Single Sign-On	0	0	0	boolean
+Profile	Description	Description	255	0	0	string
+Profile	LastViewedDate	Last Viewed Date	0	0	0	datetime
+Profile	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+RecordType	Id	Record Type ID	18	0	0	id
+RecordType	Name	Name	80	0	0	string
+RecordType	DeveloperName	Record Type Name	80	0	0	string
+RecordType	NamespacePrefix	Namespace Prefix	15	0	0	string
+RecordType	Description	Description	255	0	0	string
+RecordType	BusinessProcessId	Business Process ID	18	0	0	reference
+RecordType	SobjectType	SObject Type Name	40	0	0	picklist
+RecordType	IsActive	Active	0	0	0	boolean
+RecordType	CreatedById	Created By ID	18	0	0	reference
+RecordType	CreatedDate	Created Date	0	0	0	datetime
+RecordType	LastModifiedById	Last Modified By ID	18	0	0	reference
+RecordType	LastModifiedDate	Last Modified Date	0	0	0	datetime
+RecordType	SystemModstamp	System Modstamp	0	0	0	datetime
+Task	Id	Activity ID	18	0	0	id
+Task	WhoId	Name ID	18	0	0	reference
+Task	WhatId	Related To ID	18	0	0	reference
+Task	Subject	Subject	255	0	0	combobox
+Task	ActivityDate	Due Date Only	0	0	0	date
+Task	Status	Status	255	0	0	picklist
+Task	Priority	Priority	20	0	0	picklist
+Task	IsHighPriority	High Priority	0	0	0	boolean
+Task	OwnerId	Assigned To ID	18	0	0	reference
+Task	Description	Description	32000	0	0	textarea
+Task	IsDeleted	Deleted	0	0	0	boolean
+Task	AccountId	Account ID	18	0	0	reference
+Task	IsClosed	Closed	0	0	0	boolean
+Task	CreatedDate	Created Date	0	0	0	datetime
+Task	CreatedById	Created By ID	18	0	0	reference
+Task	LastModifiedDate	Last Modified Date	0	0	0	datetime
+Task	LastModifiedById	Last Modified By ID	18	0	0	reference
+Task	SystemModstamp	System Modstamp	0	0	0	datetime
+Task	IsArchived	Archived	0	0	0	boolean
+Task	CallDurationInSeconds	Call Duration	0	0	8	int
+Task	CallType	Call Type	40	0	0	picklist
+Task	CallDisposition	Call Result	255	0	0	string
+Task	CallObject	Call Object Identifier	255	0	0	string
+Task	ReminderDateTime	Reminder Date/Time	0	0	0	datetime
+Task	IsReminderSet	Reminder Set	0	0	0	boolean
+Task	RecurrenceActivityId	Recurrence Activity ID	18	0	0	reference
+Task	IsRecurrence	Create Recurring Series of Tasks	0	0	0	boolean
+Task	RecurrenceStartDateOnly	Recurrence Start	0	0	0	date
+Task	RecurrenceEndDateOnly	Recurrence End	0	0	0	date
+Task	RecurrenceTimeZoneSidKey	Recurrence Time Zone	40	0	0	picklist
+Task	RecurrenceType	Recurrence Type	40	0	0	picklist
+Task	RecurrenceInterval	Recurrence Interval	0	0	9	int
+Task	RecurrenceDayOfWeekMask	Recurrence Day of Week Mask	0	0	9	int
+Task	RecurrenceDayOfMonth	Recurrence Day of Month	0	0	9	int
+Task	RecurrenceInstance	Recurrence Instance	40	0	0	picklist
+Task	RecurrenceMonthOfYear	Recurrence Month of Year	40	0	0	picklist
+Task	RecurrenceRegeneratedType	Repeat This Task	40	0	0	picklist
+Task	TaskSubtype	Task Subtype	40	0	0	picklist
+Task	CompletedDateTime	Completed Date/Time	0	0	0	datetime
+User	Id	User ID	18	0	0	id
+User	Username	Username	80	0	0	string
+User	LastName	Last Name	80	0	0	string
+User	FirstName	First Name	40	0	0	string
+User	Name	Full Name	121	0	0	string
+User	CompanyName	Company Name	80	0	0	string
+User	Division	Division	80	0	0	string
+User	Department	Department	80	0	0	string
+User	Title	Title	80	0	0	string
+User	Street	Street	255	0	0	textarea
+User	City	City	40	0	0	string
+User	State	State/Province	80	0	0	string
+User	PostalCode	Zip/Postal Code	20	0	0	string
+User	Country	Country	80	0	0	string
+User	Latitude	Latitude	0	15	0	double
+User	Longitude	Longitude	0	15	0	double
+User	GeocodeAccuracy	Geocode Accuracy	40	0	0	picklist
+User	Address	Address	0	0	0	address
+User	Email	Email	128	0	0	email
+User	EmailPreferencesAutoBcc	AutoBcc	0	0	0	boolean
+User	EmailPreferencesAutoBccStayInTouch	AutoBccStayInTouch	0	0	0	boolean
+User	EmailPreferencesStayInTouchReminder	StayInTouchReminder	0	0	0	boolean
+User	SenderEmail	Email Sender Address	80	0	0	email
+User	SenderName	Email Sender Name	80	0	0	string
+User	Signature	Email Signature	1333	0	0	textarea
+User	StayInTouchSubject	Stay-in-Touch Email Subject	80	0	0	string
+User	StayInTouchSignature	Stay-in-Touch Email Signature	512	0	0	textarea
+User	StayInTouchNote	Stay-in-Touch Email Note	512	0	0	string
+User	Phone	Phone	40	0	0	phone
+User	Fax	Fax	40	0	0	phone
+User	MobilePhone	Mobile	40	0	0	phone
+User	Alias	Alias	8	0	0	string
+User	CommunityNickname	Nickname	40	0	0	string
+User	BadgeText	User Photo badge text overlay	80	0	0	string
+User	IsActive	Active	0	0	0	boolean
+User	TimeZoneSidKey	Time Zone	40	0	0	picklist
+User	UserRoleId	Role ID	18	0	0	reference
+User	LocaleSidKey	Locale	40	0	0	picklist
+User	ReceivesInfoEmails	Info Emails	0	0	0	boolean
+User	ReceivesAdminInfoEmails	Admin Info Emails	0	0	0	boolean
+User	EmailEncodingKey	Email Encoding	40	0	0	picklist
+User	ProfileId	Profile ID	18	0	0	reference
+User	UserType	User Type	40	0	0	picklist
+User	StartDay	Start of Day	40	0	0	picklist
+User	EndDay	End of Day	40	0	0	picklist
+User	LanguageLocaleKey	Language	40	0	0	picklist
+User	EmployeeNumber	Employee Number	20	0	0	string
+User	DelegatedApproverId	Delegated Approver ID	18	0	0	reference
+User	ManagerId	Manager ID	18	0	0	reference
+User	LastLoginDate	Last Login	0	0	0	datetime
+User	LastPasswordChangeDate	Last Password Change or Reset	0	0	0	datetime
+User	CreatedDate	Created Date	0	0	0	datetime
+User	CreatedById	Created By ID	18	0	0	reference
+User	LastModifiedDate	Last Modified Date	0	0	0	datetime
+User	LastModifiedById	Last Modified By ID	18	0	0	reference
+User	SystemModstamp	System Modstamp	0	0	0	datetime
+User	PasswordExpirationDate	Password Expiration Date	0	0	0	datetime
+User	NumberOfFailedLogins	Failed Login Attempts	0	0	9	int
+User	SuAccessExpirationDate	SU Access Expiration Date	0	0	0	date
+User	OfflineTrialExpirationDate	Offline Edition Trial Expiration Date	0	0	0	datetime
+User	OfflinePdaTrialExpirationDate	Sales Anywhere Trial Expiration Date	0	0	0	datetime
+User	UserPermissionsMarketingUser	Marketing User	0	0	0	boolean
+User	UserPermissionsOfflineUser	Offline User	0	0	0	boolean
+User	UserPermissionsCallCenterAutoLogin	Auto-login To Call Center	0	0	0	boolean
+User	UserPermissionsSFContentUser	Salesforce CRM Content User	0	0	0	boolean
+User	UserPermissionsKnowledgeUser	Knowledge User	0	0	0	boolean
+User	UserPermissionsInteractionUser	Flow User	0	0	0	boolean
+User	UserPermissionsSupportUser	Service Cloud User	0	0	0	boolean
+User	UserPermissionsJigsawProspectingUser	Data.com User	0	0	0	boolean
+User	UserPermissionsSiteforceContributorUser	Site.com Contributor User	0	0	0	boolean
+User	UserPermissionsSiteforcePublisherUser	Site.com Publisher User	0	0	0	boolean
+User	UserPermissionsWorkDotComUserFeature	WDC User	0	0	0	boolean
+User	ForecastEnabled	Allow Forecasting	0	0	0	boolean
+User	ContactId	Contact ID	18	0	0	reference
+User	AccountId	Account ID	18	0	0	reference
+User	CallCenterId	Call Center ID	18	0	0	reference
+User	Extension	Extension	40	0	0	phone
+User	FederationIdentifier	SAML Federation ID	512	0	0	string
+User	AboutMe	About Me	1000	0	0	textarea
+User	FullPhotoUrl	Url for full-sized Photo	1024	0	0	url
+User	SmallPhotoUrl	Photo	1024	0	0	url
+User	IsExtIndicatorVisible	Show external indicator	0	0	0	boolean
+User	OutOfOfficeMessage	Out of office message	40	0	0	string
+User	MediumPhotoUrl	URL for medium profile photo	1024	0	0	url
+User	DigestFrequency	Chatter Email Highlights Frequency	40	0	0	picklist
+User	DefaultGroupNotificationFrequency	Default Notification Frequency when Joining Groups	40	0	0	picklist
+User	JigsawImportLimitOverride	Data.com Monthly Addition Limit	0	0	9	int
+User	LastViewedDate	Last Viewed Date	0	0	0	datetime
+User	LastReferencedDate	Last Referenced Date	0	0	0	datetime
+User	BannerPhotoUrl	URL for banner photo	1024	0	0	url
+User	SmallBannerPhotoUrl	URL for IOS banner photo	1024	0	0	url
+User	MediumBannerPhotoUrl	URL for Android banner photo	1024	0	0	url
+User	IsProfilePhotoActive	Has Profile Photo	0	0	0	boolean
+User	IndividualId	Individual ID	18	0	0	reference
+UserRole	Id	Role ID	18	0	0	id
+UserRole	Name	Name	80	0	0	string
+UserRole	ParentRoleId	Parent Role ID	18	0	0	reference
+UserRole	RollupDescription	Description	80	0	0	string
+UserRole	OpportunityAccessForAccountOwner	Opportunity Access Level for Account Owner	40	0	0	picklist
+UserRole	CaseAccessForAccountOwner	Case Access Level for Account Owner	40	0	0	picklist
+UserRole	ContactAccessForAccountOwner	Contact Access Level for Account Owner	40	0	0	picklist
+UserRole	ForecastUserId	User ID	18	0	0	reference
+UserRole	MayForecastManagerShare	May Forecast Manager Share	0	0	0	boolean
+UserRole	LastModifiedDate	Last Modified Date	0	0	0	datetime
+UserRole	LastModifiedById	Last Modified By ID	18	0	0	reference
+UserRole	SystemModstamp	System Modstamp	0	0	0	datetime
+UserRole	DeveloperName	Developer Name	80	0	0	string
+UserRole	PortalAccountId	Account ID	18	0	0	reference
+UserRole	PortalType	Portal Type	40	0	0	picklist
+UserRole	PortalAccountOwnerId	User ID	18	0	0	reference

@@ -13,7 +13,7 @@ public enum SoapType
 {
     STRING, String = STRING, BOOLEAN, Boolean = BOOLEAN, INTEGER, Integer = INTEGER, DOUBLE, Double = DOUBLE,
     DATE, Date = DATE, DATETIME, DateTime = DATETIME, Datetime = DATETIME, TIME, Time = TIME, ID, Id = ID, ANYTYPE,
-    LONG, Long = LONG, BASE64BINARY, ADDRESS, LOCATION
+    LONG, Long = LONG, BASE64BINARY, ADDRESS, LOCATION, DECIMAL, Decimal = DECIMAL
 }
 
 public partial class Schema
@@ -101,9 +101,9 @@ public partial class SObjectType
     }
 
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
-    public bool isCreateable() => SecurityRuntime.Can(name, AccessOp.Create);
-    public bool isUpdateable() => SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isDeletable() => SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isCreateable() => Wide6ECompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isUpdateable() => Wide6ECompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isDeletable() => Wide6ECompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
     public bool isQueryable() => true;
     public override string ToString() => name;
     public string getDescribeName() => name;
@@ -150,18 +150,18 @@ public partial class DescribeSObjectResult
     private readonly List<ChildRelationship> children;
 
     public string getName() => objectName;
-    public string getLabel() => ObjectMetadata.For(name)?.Label ?? StandardDescribe.Label(name);
+    public string getLabel() => ObjectMetadata.For(name)?.Label ?? Org?.Label ?? StandardDescribe.Label(name);
     public bool isCustomSetting() => !string.IsNullOrWhiteSpace(SchemaCatalog.GetCustomSettingsType(name));
     public string getPluralLabel() => getLabelPlural();
     public string getKeyPrefix() => keyPrefix;
     public bool isCustom() => custom;
-    public bool isDeletable() => SecurityRuntime.Can(name, AccessOp.Delete);
-    public bool isUpdateable() => SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isSearchable() => true;
-    public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? name + "s";
+    public bool isDeletable() => Wide6ECompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isUpdateable() => Wide6ECompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isSearchable() => OrgACompat.Allows(name, OrgACompat.O.Searchable) && !Wide6CCompat.Unsearchable(name);
+    public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? Org?.Plural ?? name + "s";
     public string getLocalName() => name;
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
-    public bool isCreateable() => SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isCreateable() => Wide6ECompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
     public bool isQueryable() => true;
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
@@ -259,7 +259,7 @@ public partial class DescribeFieldResult
     }
 
     public string getName() => field.Name;
-    public DisplayType getType() => field.Type;
+    public DisplayType getType() => field.Type == DisplayType.STRING && field.Name == "Subject" && field.ObjectName is "Task" or "Event" ? DisplayType.COMBOBOX : field.Type;
     public bool isMasterDetail() => field.MasterDetail;
     public bool isAccessible() => SecurityRuntime.CanField(this, AccessOp.Read);
     public bool isCustom() => field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
@@ -279,8 +279,8 @@ public partial class DescribeFieldResult
 
     internal string MetadataReferenceTo() => field.ReferenceTo;
     public SObjectType getSObjectType() => objectType;
-    public bool isGroupable() => field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
-    public int getScale() => field.Scale;
+    public bool isGroupable() => Org is { } o ? o.Has(OrgACompat.F.Groupable) : field.Type is not (DisplayType.TEXTAREA or DisplayType.BASE64 or DisplayType.DATETIME or DisplayType.MULTIPICKLIST or DisplayType.ENCRYPTEDSTRING);
+    public int getScale() => field.Scale == 0 && IsNumeric && Org is { } o ? o.Scale : InternalScale;
     public bool isCalculated() => !string.IsNullOrWhiteSpace(field.Formula) || IsRollup();
     public bool IsRollup() => !string.IsNullOrWhiteSpace(field.SummaryOperation);
     public string getCalculatedFormula() => field.Formula;
@@ -292,7 +292,8 @@ public partial class DescribeFieldResult
     public string getSummaryFilterValue() => field.SummaryFilterValue;
     public string getSummaryFilters() => field.SummaryFilters;
     public bool isFormulaTreatNullNumberAsZero() => field.TreatBlanksAsZero;
-    public bool isNameField() => string.Equals(field.Name, "Name", StringComparison.OrdinalIgnoreCase);
+    public bool isNameField() => Org is { } o ? o.Has(OrgACompat.F.NameField) : IsPlainName || (field.ObjectName, field.Name) is ("Task" or "Event", "Subject") or ("Case", "CaseNumber") or ("Contract", "ContractNumber");
+    private bool IsPlainName => string.Equals(this.field.Name, "Name", StringComparison.OrdinalIgnoreCase);
     public bool isDependentPicklist() => !string.IsNullOrWhiteSpace(field.ControllingField) || AddressKind == 2;
     public SObjectField getController()
     {
@@ -311,6 +312,10 @@ public partial class DescribeFieldResult
         var values = new List<Schema.PicklistEntry>();
         var field = StandardValueSets.Apply(this.field);
         var picklistValues = field.PicklistValues ?? Array.Empty<string>();
+        // Built-in picklists declared without values take them from the standard catalog.
+        if (picklistValues.Length == 0 && field.Type is DisplayType.PICKLIST or DisplayType.MULTIPICKLIST && field.ObjectName != null && !field.ObjectName.Contains("__") && !isCustom())
+            picklistValues = StandardCatalog.Get(field.ObjectName)?.Find(field.Name)?.Picklist ?? picklistValues;
+        if (picklistValues.Length == 0 && field.Name == "TimeZoneSidKey" && field.ObjectName is "User" or "Organization" or "BusinessHours") picklistValues = Wide6EZones.All;
         var dependent = isDependentPicklist();
         for (var i = 0; i < picklistValues.Length; i++)
         {

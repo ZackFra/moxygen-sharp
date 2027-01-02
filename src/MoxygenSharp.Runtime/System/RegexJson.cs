@@ -16,14 +16,15 @@ public class Pattern
     private Pattern(string source)
     {
         this.source = source ?? string.Empty;
-        regex = Build(this.source);
+        try { regex = Build(this.source); }
+        catch (ArgumentException e) when (Wide5AObject.RegexError(this.source, e) != null) { throw Wide5AObject.RegexError(this.source, e); }
     }
 
     internal Regex Regex => regex;
 
     // Wrapping lets the engine backtrack into later alternatives, so a|ab matches "ab".
-    internal Regex Whole => whole ??= Wrap(@"\G(?:" + source + @")\z");
-    internal Regex Prefix => prefix ??= Wrap(@"\G(?:" + source + ")");
+    internal Regex Whole => whole ??= Wrap(@"\G(?:" + OrgCCompat.Unquote(source) + @")\z");
+    internal Regex Prefix => prefix ??= Wrap(@"\G(?:" + OrgCCompat.Unquote(source) + ")");
 
     private static Regex Build(string text)
     {
@@ -34,13 +35,14 @@ public class Pattern
 
         return Compiled.GetOrAdd(text, key =>
         {
-            key = JavaRegexClasses.Translate(key);
+            key = Wide5CCompat.JavaRegex(Wide6ECompat.FoldLongS(JavaRegexClasses.Translate(key)));
             try { return new Regex(key); }
             catch (ArgumentException)
             {
                 // Java accepts a backslash before any punctuation mark.
                 var relaxed = Regex.Replace(key, @"\\([^A-Za-z0-9\s])", m => "_@%!=,;:/~'<>&`\"".Contains(m.Groups[1].Value) ? m.Groups[1].Value : m.Value);
-                return new Regex(relaxed);
+                try { return new Regex(relaxed); }
+                catch (ArgumentException e) { throw Wide5AObject.RegexError(text, e) ?? new StringException("Invalid regex: " + e.Message); }
             }
         });
     }
@@ -51,7 +53,7 @@ public class Pattern
         {
             return Build(text);
         }
-        catch (ArgumentException)
+        catch (global::System.Exception e) when (e is ArgumentException or StringException)
         {
             return regex;
         }
@@ -60,7 +62,7 @@ public class Pattern
     public Matcher matcher(string input) => new(this, input);
     public static bool matches(string pattern, string input) => compile(pattern).matcher(input).matches();
     public string pattern() => source;
-    public static string quote(string value) => Regex.Escape(value ?? string.Empty);
+    public static string quote(string value) => OrgCCompat.Quote(value);
 
     public List<string> split(string input) => split(input, 0);
 
@@ -152,6 +154,7 @@ public class Matcher
             && candidate.Index + offset == regionFrom
             && candidate.Index + offset + candidate.Length == regionTo;
         Remember(candidate, success);
+        wholeMatch = true;
         return success;
     }
 
@@ -260,6 +263,10 @@ public class Matcher
         return this;
     }
 
+    private bool wholeMatch;
+    private bool AtEnd => matched && match != null && match.Index + offset + match.Length == regionTo;
+    public bool requireEnd() => AtEnd && OrgCCompat.EndsAnchored(compiledPattern.pattern());
+    public bool hitEnd() => matched ? AtEnd && (wholeMatch || OrgCCompat.EndsAnchored(compiledPattern.pattern()) || OrgCCompat.CanExtend(compiledPattern.pattern())) : !wholeMatch;
     public int regionStart() => regionFrom;
     public int regionEnd() => regionTo;
     public Pattern pattern() => compiledPattern;
@@ -309,6 +316,7 @@ public class Matcher
     {
         match = candidate;
         matched = success;
+        wholeMatch = false;
         if (success)
         {
             nextSearch = candidate.Index + offset + (candidate.Length == 0 ? 1 : candidate.Length);
@@ -319,7 +327,7 @@ public class Matcher
     {
         if (!matched || match == null)
         {
-            throw new StringException("No match available");
+            throw new StringException("No match found");
         }
     }
 
@@ -436,7 +444,7 @@ public class JSONParser
     private void ReadTokens()
     {
         if (utf8.All(b => b is (byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n')) return;
-        var reader = new Utf8JsonReader(utf8);
+        var reader = new Utf8JsonReader(utf8, new JsonReaderOptions { MaxDepth = Wide6ECompat.JsonDepth });
         var contexts = new List<string> { null };
         while (reader.Read())
         {
@@ -469,12 +477,12 @@ public class JSONParser
                     tokens.Add((JSONToken.END_ARRAY, "]", contexts[^1], start, end));
                     break;
                 case JsonTokenType.PropertyName:
-                    var pendingName = reader.GetString();
+                    var pendingName = Wide6ECompat.JsonText(ref reader);
                     contexts[^1] = pendingName;
                     tokens.Add((JSONToken.FIELD_NAME, pendingName, pendingName, start, end));
                     break;
                 case JsonTokenType.String:
-                    tokens.Add((JSONToken.VALUE_STRING, reader.GetString(), contexts[^1], start, end));
+                    tokens.Add((JSONToken.VALUE_STRING, Wide6ECompat.JsonText(ref reader), contexts[^1], start, end));
                     break;
                 case JsonTokenType.Number:
                     var raw = global::System.Text.Encoding.UTF8.GetString(reader.ValueSpan);
@@ -855,7 +863,7 @@ public static partial class JSON
     {
         try
         {
-            using var document = JsonDocument.Parse(json);
+            using var document = JsonDocument.Parse(json, Wide6ECompat.JsonOptions);
             return FromElement(document.RootElement);
         }
         catch (JSONException)
@@ -869,6 +877,7 @@ public static partial class JSON
                 using var first = JsonDocument.Parse(leading);
                 return FromElement(first.RootElement);
             }
+            if (ex is JsonException && json != null && string.IsNullOrWhiteSpace(json)) throw new JSONException("no content to map to Object due to end of input", ex);
             if (ex is JsonException && JsonEndOfInput.Describe(json) is { } truncated) throw new JSONException(truncated, ex);
             throw new JSONException(ex.Message, ex);
         }
@@ -889,6 +898,7 @@ public static partial class JSON
         if (json == null) throw new NullPointerException("Argument cannot be null.");
         object untyped;
         try { untyped = deserializeUntyped(json); }
+        catch (JSONException e) when (string.IsNullOrWhiteSpace(json)) { throw new JSONException("No content to map to Object due to end of input", e.InnerException ?? e); }
         catch (JSONException e) when (e.InnerException is JsonException && apexType?.clr() is { IsGenericType: true } t &&
             (t.GetGenericTypeDefinition() == typeof(List<>) || t.GetGenericTypeDefinition() == typeof(Set<>)) &&
             !string.IsNullOrWhiteSpace(json) && json.TrimStart()[0] != '[')
@@ -908,6 +918,8 @@ public static partial class JSON
             return ConvertValue(record, target, strict);
         }
 
+        if (untyped is decimal fraction && (ApexBoxing.Underlying(target) ?? Nullable.GetUnderlyingType(target) ?? target) is var whole && (whole == typeof(int) || whole == typeof(long)))
+            untyped = decimal.Truncate(fraction);
         if (target != null && target != typeof(object) && (untyped is not Map<string, object> || (target.IsGenericType && target.GetGenericTypeDefinition() == typeof(Map<,>))))
         {
             return ConvertValue(untyped, target, strict);
@@ -917,7 +929,7 @@ public static partial class JSON
         var instance = CreateDeserializeInstance(apexType);
         if (instance is SObject sobj && untyped is Map<string, object> map)
         {
-            PopulateSObject(sobj, map, strict);
+            PopulateSObject(sobj, map, strict); sobj.FromJson = true;
             return sobj;
         }
 
@@ -932,6 +944,7 @@ public static partial class JSON
     private static object CreateDeserializeInstance(Type apexType)
     {
         var clr = apexType.clr();
+        Wide6BCompat.CheckConcrete(clr);
         if (clr != null && typeof(SObject).IsAssignableFrom(clr))
         {
             return apexType.newInstance();
@@ -948,11 +961,13 @@ public static partial class JSON
     private static void Populate(object instance, Map<string, object> fields, bool strict)
     {
         JsonAccessRules.CheckDeserialize(instance?.GetType());
+        Wide6DCompat.ClearDefaults(instance);
         const BindingFlags flags =
             BindingFlags.Instance |
             BindingFlags.Public |
             BindingFlags.NonPublic |
             BindingFlags.DeclaredOnly;
+        CheckRepeatedKeys(instance?.GetType(), fields, flags);
         foreach (var jsonKey in fields.keySet())
         {
             if (string.IsNullOrEmpty(jsonKey)) continue;
@@ -1035,8 +1050,8 @@ public static partial class JSON
             var moment = Datetime.newInstanceGmt(year, 1, 1, 0, 0, 0);
             return underlying == typeof(Date) ? moment.dateGmt() : moment;
         }
-        if (underlying == typeof(Date)) return value is Date date ? date : Date.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
-        if (underlying == typeof(Datetime)) return value is Datetime datetime ? datetime : Datetime.valueOfGmt(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (underlying == typeof(Date)) return value is Date date ? date : Wide6CCompat.JsonDate(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (underlying == typeof(Datetime)) return value is Datetime datetime ? datetime : Wide6CCompat.JsonDatetime(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (underlying == typeof(Time)) return value is Time time ? time : ParseTime(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (underlying == typeof(Blob))
         {
@@ -1107,6 +1122,7 @@ public static partial class JSON
 
         if (value is Map<string, object> place && underlying == typeof(Address)) return Address.FromJson(place);
         if (value is Map<string, object> spot && underlying == typeof(Location)) return Location.FromJson(spot);
+        if (value is Map<string, object> && (underlying.IsInterface && underlying.Namespace == "Apex.System" && !underlying.IsGenericType || underlying.Assembly != typeof(JSON).Assembly)) Wide6BCompat.CheckConcrete(underlying);
         if (value is Map<string, object> nested && underlying.IsClass && underlying != typeof(string))
         {
             var sobjectName = underlying.Name;
@@ -1121,7 +1137,7 @@ public static partial class JSON
                 : CreateInstance(underlying);
             if (child is SObject sobj)
             {
-                PopulateSObject(sobj, nested, strict);
+                PopulateSObject(sobj, nested, strict); sobj.FromJson = true;
                 return sobj;
             }
 
@@ -1201,6 +1217,14 @@ public static partial class JSON
 
                 var parent = SchemaCatalog.NewSObject(parentType);
                 PopulateSObject(parent, parentMap, strict);
+                sobj.putSObject(key, parent);
+                continue;
+            }
+
+            if (value is Map<string, object> bare && Wide6ACompat.ParentType(sobj, key) is { } bareType)
+            {
+                var parent = SchemaCatalog.NewSObject(bareType);
+                PopulateSObject(parent, bare, strict);
                 sobj.putSObject(key, parent);
                 continue;
             }
@@ -1294,6 +1318,8 @@ public static partial class JSON
 
                 dict["attributes"] = attributes;
                 return dict;
+            case JSONParser when apexOrder:
+                throw new JSONException("Type unsupported in JSON: common.apex.json.ApexJsonParser");
             case SObjectField or SObjectType:
                 throw new JSONException("Apex Type unsupported in JSON: Schema." + value.GetType().Name);
             case DescribeSObjectResult described:
@@ -1309,10 +1335,13 @@ public static partial class JSON
             case Datetime dt: return FormatJsonDateTime(dt);
             case Time t: return t.toString();
             case Map<string, object> map:
+                if (!visiting.Add(map)) throw Cycle();
                 var m = new Dictionary<string, object>(map.Count);
                 foreach (var key in apexOrder ? map.keySet().Reverse() : map.keySet()) m[key ?? throw new JSONException("Unable to serialize a map with a null key.")] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
+                visiting.Remove(map);
                 return m;
             case IDictionary dictionary:
+                if (!visiting.Add(dictionary)) throw Cycle();
                 var mapped = new Dictionary<string, object>();
                 var entries = new global::System.Collections.Generic.List<DictionaryEntry>();
                 foreach (DictionaryEntry e in dictionary) entries.Add(e);
@@ -1322,9 +1351,13 @@ public static partial class JSON
                     mapped[MapKey(entry.Key, visiting, suppressApexObjectNulls) ?? "null"] = ToPlain(entry.Value, visiting, suppressApexObjectNulls);
                 }
 
+                visiting.Remove(dictionary);
                 return mapped;
             case IEnumerable enumerable when value is not string:
-                return enumerable.Cast<object>().Select(item => ToPlain(item, visiting, suppressApexObjectNulls)).ToList();
+                if (!visiting.Add(enumerable)) throw Cycle();
+                var items = enumerable.Cast<object>().Select(item => ToPlain(item, visiting, suppressApexObjectNulls)).ToList();
+                visiting.Remove(enumerable);
+                return items;
             default:
                 if (IsJsonScalar(value)) return value;
                 if (value.GetType().IsEnum) return value.ToString();
@@ -1352,7 +1385,7 @@ public static partial class JSON
         JsonAccessRules.CheckSerialize(value.GetType());
         if (!value.GetType().IsValueType && !visiting.Add(value))
         {
-            throw new JSONException("Cannot serialize a circular Apex object graph");
+            throw Cycle();
         }
 
         try
@@ -1376,10 +1409,10 @@ public static partial class JSON
                 foreach (var field in type.GetFields(flags))
                 {
                     if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
-                    if (IsTransient(field) || dict.ContainsKey(JsonName(field.Name))) continue;
+                    if (IsTransient(field) || dict.ContainsKey((field.Name == "ID" ? MxName(field) : JsonName(field.Name)))) continue;
                     var plain = ToPlain(field.GetValue(value), visiting, suppressApexObjectNulls);
                     if (suppressApexObjectNulls && plain == null) continue;
-                    dict[JsonName(field.Name)] = plain;
+                    dict[(field.Name == "ID" ? MxName(field) : JsonName(field.Name))] = plain;
                 }
 
                 foreach (var prop in type.GetProperties(flags))
@@ -1387,13 +1420,13 @@ public static partial class JSON
                     if (!prop.CanRead || prop.GetIndexParameters().Length > 0) continue;
                     if (prop.GetMethod == null || prop.GetMethod.IsStatic) continue;
                     if (prop.Name.Contains('<', StringComparison.Ordinal)) continue;
-                    if (IsTransient(prop) || dict.ContainsKey(JsonName(prop.Name))) continue;
+                    if (IsTransient(prop) || dict.ContainsKey((prop.Name == "ID" ? MxName(prop) : JsonName(prop.Name)))) continue;
                     object propValue;
                     try { propValue = prop.GetValue(value); }
                     catch (Exception) { continue; }
                     var plain = ToPlain(propValue, visiting, suppressApexObjectNulls);
                     if (suppressApexObjectNulls && plain == null) continue;
-                    dict[JsonName(prop.Name)] = plain;
+                    dict[(prop.Name == "ID" ? MxName(prop) : JsonName(prop.Name))] = plain;
                 }
                 if (ordered) levels.Insert(0, dict.Keys.Skip(seen).OrderByDescending(k => k, StringComparer.OrdinalIgnoreCase).ToList());
             }
@@ -1410,6 +1443,8 @@ public static partial class JSON
     // Members named after C# keywords carry a _kw suffix in generated code.
     private static string JsonName(string name) => name.Length > 3 && name.EndsWith("_kw", StringComparison.Ordinal) ? name[..^3] : name;
 
+    private static string MxName(MemberInfo m) => (Attribute.GetCustomAttribute(m, typeof(MxJsonNameAttribute)) as MxJsonNameAttribute)?.Name ?? "ID";
+
     private static bool IsTransient(MemberInfo member) =>
         member.GetCustomAttributes(true).Any(attribute =>
         {
@@ -1423,13 +1458,17 @@ public static partial class JSON
         {
             case JsonValueKind.Object:
                 var map = new Map<string, object>();
-                foreach (var prop in element.EnumerateObject()) map.put(prop.Name, FromElement(prop.Value));
+                foreach (var prop in element.EnumerateObject())
+                {
+                    if (map.Count > 0 && map.containsKey(prop.Name)) NoteRepeatedKey(map, prop.Name);
+                    map.put(prop.Name, FromElement(prop.Value));
+                }
                 return map;
             case JsonValueKind.Array:
                 var list = new List<object>();
                 foreach (var item in element.EnumerateArray()) list.add(FromElement(item));
                 return list;
-            case JsonValueKind.String: return element.GetString();
+            case JsonValueKind.String: return Wide6ECompat.JsonText(element);
             case JsonValueKind.Number:
                 if (element.TryGetInt32(out var i)) return i;
                 if (element.TryGetInt64(out var l)) return l;

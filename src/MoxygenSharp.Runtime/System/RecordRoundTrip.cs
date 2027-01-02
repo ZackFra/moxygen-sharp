@@ -18,9 +18,9 @@ public static partial class JSON
 
     public static SObject RoundTripRecord(Map<string, object> map, string typeName)
     {
-        if (map == null || apexOrder) return (SObject)deserialize(serialize(map), Type.forName(typeName));
+        if (map == null || apexOrder) return (SObject)deserialize(serialize(map), Wide7BCompat.RecordType(typeName));
         var plain = (Map<string, object>)RoundTripPlain(ToPlain(map, false));
-        var type = Type.forName(typeName);
+        var type = Wide7BCompat.RecordType(typeName);
         if (type == null || !IsRecordType(type)) return (SObject)deserialize(serialize(map), type);
         var record = (SObject)type.newInstance();
         PopulateSObject(record, plain, false);

@@ -66,8 +66,8 @@ public partial class HttpRequest
     public int timeout { get; set; } = 10000;
     public bool compressed { get; set; }
 
-    public void setMethod(string value) => method = value;
-    public string getMethod() => method;
+    public void setMethod(string value) { method = value; methodSet = true; }
+    public string getMethod() => methodSet || method != "GET" ? method : null;
     public void setEndpoint(string value) => endpointValue = value;
     public string getEndpoint() => endpointValue;
     private Blob binary;
@@ -153,7 +153,7 @@ public static partial class Crypto
             "SHA3384" => Sha3.Hash(bytes, 384),
             "SHA3512" => Sha3.Hash(bytes, 512),
             "SHA512" => SHA512.HashData(bytes),
-            _ => throw new SecurityException("Unsupported digest algorithm: " + algorithm)
+            _ => throw new SecurityException(algorithm + " MessageDigest not available")
         };
         return Blob.valueOf(hash);
     }
@@ -248,6 +248,7 @@ public sealed class TrackedAsyncJob
     public int TotalJobItems { get; set; }
     public int NumberOfErrors { get; set; }
     public string ExtendedStatus { get; set; }
+    public ID WorkerId { get; set; }
 }
 
 public sealed class TrackedCronTrigger
@@ -263,6 +264,7 @@ public sealed class TrackedCronTrigger
     public Datetime StartTime { get; init; }
     public int TimesTriggered { get; set; }
     public bool Aborted { get; set; }
+    public ID OwnerId { get; init; }
 }
 
 public static class AsyncRuntime
@@ -415,6 +417,7 @@ public static class AsyncRuntime
             State = "WAITING",
             NextFireTime = CronNextFire.After(cronExpression, Datetime.now()) ?? Datetime.now().addDays(1),
             StartTime = Datetime.now(),
+            OwnerId = UserInfo.getUserId(),
             TimesTriggered = 0
         });
         return triggerId;
@@ -461,6 +464,8 @@ public static class AsyncRuntime
             AbortJob(job.Id);
             return;
         }
+
+        if (jobId.to15().StartsWith("707") || jobId.to15().StartsWith("08e")) throw new StringException("Job does not exist or is already aborted.");
     }
 
     private static void AbortJob(ID jobId)
@@ -507,6 +512,12 @@ public static class AsyncRuntime
         }
 
         return null;
+    }
+
+    // Batches started from a QueryLocator get a child BatchApexWorker job.
+    internal static void AddWorker(ID jobId)
+    {
+        foreach (var job in History) if (job.Id == jobId) job.WorkerId = NextJobId();
     }
 
     // finish() already sees the job's CompletedDate.

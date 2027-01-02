@@ -81,7 +81,7 @@ public static class AppLauncher
 
 // ---------- custom sharing objects ----------
 
-public static class CustomShareRuntime
+public static partial class CustomShareRuntime
 {
     public static void Register(string shareName, string parentName)
     {

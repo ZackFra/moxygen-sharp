@@ -518,16 +518,18 @@ internal static partial class LanguageCompatSupport
     private static readonly Regex ForeachRx = new(@"\bforeach\s*\(\s*[\w.<>,\s\[\]?]+?\s+(?<name>@?[A-Za-z_]\w*)\s+in\b");
 
     // Apex lets a method declare a local after a loop variable of the same name went out of scope.
+    private static readonly Regex ForRx = new(@"\bfor\s*\(\s*[\w.?]+\s+(?<name>[A-Za-z_]\w*)\s*=(?!=)");
+
     private static string RenameReusedLoopVariables(string code)
     {
-        if (!code.Contains("foreach")) return code;
+        if (!code.Contains("for")) return code;
         var m = SourceScanner.Mask(code, true);
         var edits = new List<(int, int, string)>();
         foreach (var member in Scan(m, false).SelectMany(t => t.Members).Where(x => x.Body >= 0))
         {
             var body = m.Substring(member.Body, member.BodyEnd - member.Body);
-            if (!body.Contains("foreach")) continue;
-            foreach (Match loop in ForeachRx.Matches(body))
+            if (!body.Contains("for")) continue;
+            foreach (Match loop in ForeachRx.Matches(body).Concat(ForRx.Matches(body)))
             {
                 var open = member.Body + body.IndexOf('(', loop.Index);
                 var close = SourceScanner.FindClose(m, open);
@@ -537,13 +539,20 @@ internal static partial class LanguageCompatSupport
                 var end = SourceScanner.FindClose(m, begin);
                 if (end < 0) continue;
                 var name = loop.Groups["name"].Value;
+                if (loop.Groups[0].Value[3] != 'e')
+                {
+                    var header = m.Substring(open + 1, close - open - 1);
+                    if (header.Split(';')[0].Contains(',')) continue;
+                    if (!Locals(m, end + 1, member.BodyEnd).Any(l => l.Name == name && Encloses(m, member.Body, open, l.At))) continue;
+                    begin = open + 1;
+                }
                 // Foreach variables are often copied into a local at the top of the body.
                 var copy = Regex.Match(m.Substring(begin, end - begin), @"^\{\s*[\w.<>,\s\[\]?]+?\s+(?<copy>[A-Za-z_]\w*)\s*=\s*" + Regex.Escape(name) + ";");
                 if (copy.Success) name = copy.Groups["copy"].Value;
                 var later = Locals(m, end + 1, member.BodyEnd).FirstOrDefault(l => l.Name == name.TrimStart('@') && Encloses(m, member.Body, open, l.At));
                 if (later == null) continue;
                 var renamed = name.TrimStart('@') + "Loop" + open;
-                if (!copy.Success) edits.Add((member.Body + loop.Groups["name"].Index, name.Length, renamed));
+                if (!copy.Success && begin > close) edits.Add((member.Body + loop.Groups["name"].Index, name.Length, renamed));
                 foreach (Match r in Regex.Matches(m.Substring(begin, end - begin), @"(?<![\w.@])" + Regex.Escape(name) + @"(?![\w])(?!\s*\()"))
                 {
                     var pos = begin + r.Index;
@@ -714,6 +723,9 @@ internal static partial class LanguageCompatSupport
             var c = m[i];
             if (c is ')' or ']')
             {
+                // The condition of a braceless if/while/for ends before the operand.
+                if (c == ')' && SourceScanner.NextNonSpace(m, i + 1) < op && FindOpen(m, i) is var o && o > 0
+                    && Regex.IsMatch(m.Substring(Math.Max(0, o - 12), Math.Min(12, o)), @"(?<![\w.])(?:if|while|for|foreach)\s*$")) break;
                 i = FindOpen(m, i) - 1;
                 continue;
             }
@@ -929,7 +941,7 @@ internal static partial class LanguageCompatSupport
                 s.Fields.Add(n);
             }
 
-            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "Compression.Level", "Compression.Method", "FormulaEval.FormulaReturnType", "Cache.Visibility", "Apex.System.System.AccessLevel", "System.AccessLevel", "Reports.ColumnDataType", "Reports.ColumnSortOrder", "Reports.ReportFormat", "Metadata.MetadataType", "Metadata.DeployStatus", "Metadata.StatusCode", "Metadata.SortOrder", "Metadata.PlatformActionTypeEnum", "Metadata.PlatformActionListContextEnum", "DataSource.AuthenticationCapability", "DataSource.Capability", "DataSource.DataType", "DataSource.FilterType", "DataSource.IdentityType", "DataSource.OrderDirection", "DataSource.QueryAggregation", "DataSource.ReadContext", "ConnectApi.FeedElementType", "ConnectApi.FeedItemVisibilityType", "ConnectApi.MarkupType", "ConnectApi.FeedType" })
+            foreach (var e in new[] { "RoundingMode", "AccessType", "Quiddity", "TriggerOperation", "JSONToken", "ApexPages.Severity", "Dom.XmlNodeType", "XmlTag", "DisplayType", "SoapType", "LoggingLevel", "ParentJobResult", "DomainType", "Compression.Level", "Compression.Method", "FormulaEval.FormulaReturnType", "Cache.Visibility", "Apex.System.System.AccessLevel", "System.AccessLevel", "Reports.ColumnDataType", "Reports.ColumnSortOrder", "Reports.ReportFormat", "Metadata.MetadataType", "Metadata.DeployStatus", "Metadata.StatusCode", "Metadata.SortOrder", "Metadata.PlatformActionTypeEnum", "Metadata.PlatformActionListContextEnum", "DataSource.AuthenticationCapability", "DataSource.Capability", "DataSource.DataType", "DataSource.FilterType", "DataSource.IdentityType", "DataSource.OrderDirection", "DataSource.QueryAggregation", "DataSource.ReadContext", "ConnectApi.FeedElementType", "ConnectApi.FeedItemVisibilityType", "ConnectApi.MarkupType", "ConnectApi.FeedType" })
             {
                 s.Enums.Add(e);
             }

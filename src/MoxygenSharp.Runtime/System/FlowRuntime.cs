@@ -35,6 +35,8 @@ public static class Flow
 
         public static Interview createInterview(string name, Map<string, object> inputs) => new(name, inputs);
         public static Interview createInterview(string namespaceName, string name, Map<string, object> inputs) => new(name, inputs);
+        public static Interview createInterview<T>(string name, Map<string, T> inputs) where T : class => new(name, ApexCovariance.Up<Map<string, object>>(inputs));
+        public static Interview createInterview<T>(string namespaceName, string name, Map<string, T> inputs) where T : class => new(name, ApexCovariance.Up<Map<string, object>>(inputs));
 
         public void start()
         {
@@ -153,7 +155,7 @@ internal sealed class FlowDefinition
 }
 
 // Registry of flow metadata and dispatch of record-triggered flows.
-public static class FlowRuntime
+public static partial class FlowRuntime
 {
     private static readonly Dictionary<string, FlowDefinition> Flows = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, List<FlowDefinition>> Triggered = new(StringComparer.OrdinalIgnoreCase);
@@ -298,6 +300,7 @@ public static class FlowRuntime
 
     private static void Run(FlowDefinition flow, SObject record, SObject old, int index, string operation, bool before)
     {
+        if (IsRunning(flow, record)) return;
         SObject current;
         if (operation == "delete")
         {
@@ -331,7 +334,7 @@ public static class FlowRuntime
             }
 
             var snapshot = Clone(current);
-            execution.Run();
+            RunOnce(flow, execution, record);
             if (flow.TriggerType == "RecordBeforeSave")
             {
                 foreach (var pair in current.getPopulatedFieldsAsMap())

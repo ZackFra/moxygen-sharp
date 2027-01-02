@@ -180,7 +180,7 @@ internal static class DataCompatSupport
             }
 
             var soql = code.Substring(literal + 2, SourceScanner.SkipTrivia(code, literal, true) - literal - 3);
-            if (IsAggregate(soql) && TargetsAggregate(masked, m.Index))
+            if (IsAggregate(soql) && (TargetsAggregate(masked, m.Index) || OrgACompat.ReadsAggregate(masked, close + 1)))
             {
                 edits.Add((m.Index, head, "Soql.aggregates"));
                 continue;
@@ -233,6 +233,8 @@ internal static class DataCompatSupport
             var open = m.Index + m.Length - 1;
             var close = SourceScanner.FindClose(masked, open);
             if (close < 0) continue;
+            var recv = Regex.Match(m.Value, @"\w+").Value;
+            if (recv != "Database" && recv != "Search" && Regex.IsMatch(masked, @"\b(?!return\b|else\b|new\b)[A-Z]\w*\s+" + recv + @"\s*[=;,)]")) continue;
             var args = SourceScanner.SplitArgs(code.Substring(open + 1, close - open - 1), true);
             if (args.Count is < 1 or > 2 || args[0].Length == 0) continue;
             var fn = m.Value.Contains("Search", StringComparison.OrdinalIgnoreCase) && !m.Value.Contains("Database", StringComparison.OrdinalIgnoreCase)

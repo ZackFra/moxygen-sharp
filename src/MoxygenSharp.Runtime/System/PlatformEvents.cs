@@ -81,6 +81,7 @@ public partial class SObjectType
             var fieldName = field.getName();
             if (field.isCalculated() || record.isSet(fieldName)) continue;
             var value = FieldDefaults.Evaluate(field, record);
+            if (value is bool && field.Metadata == null && !field.InternalCreateable) value = null;
             if (value == null && field.getType() == DisplayType.BOOLEAN && field.InternalCreateable) value = false;
             if (value != null) record.put(fieldName, value);
         }
@@ -266,6 +267,10 @@ public static partial class EventBusRuntime
         {
             Restore(savepoint);
             if (context.retries < MaxRetries) Requeue(chunk, trigger, context.retries + 1, error.getMessage(), requeued);
+        }
+        catch (global::System.Exception error) when (Test.Running && !Wide6DCompat.IsAssertion(error))
+        {
+            // In a test, a failing subscriber neither reaches the publisher nor undoes its work.
         }
         catch
         {

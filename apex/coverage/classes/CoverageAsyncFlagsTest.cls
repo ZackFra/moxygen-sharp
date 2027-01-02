@@ -102,7 +102,7 @@ private class CoverageAsyncFlagsTest {
         Assert.areEqual('false,false,true,false', CoverageAsyncFlagStore.recorded('seq-batch:fromBatch:execute'), 'queueable after batch');
         Assert.areEqual('false,false,false,true', CoverageAsyncFlagStore.recorded('seq-scheduled:execute'), 'scheduled after queueable');
         Assert.areEqual('false,false,false,true', CoverageAsyncFlagStore.recorded('seq-scheduled:afterEnqueue'), 'scheduled still scheduled after enqueue');
-        Assert.areEqual('false,false,true,false', CoverageAsyncFlagStore.recorded('seq-scheduled:fromScheduled:execute'), 'queueable after scheduled');
+        Assert.areEqual(0, [SELECT COUNT() FROM Task WHERE Subject = 'seq-scheduled:fromScheduled:execute'], 'queueable from a scheduled job stays queued');
         Assert.isFalse(System.isBatch(), 'batch restored after sequence');
         Assert.isFalse(System.isFuture(), 'future restored after sequence');
         Assert.isFalse(System.isQueueable(), 'queueable restored after sequence');

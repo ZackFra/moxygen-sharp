@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata"><fullName>Tier__c</fullName><label>Tier</label><deleteConstraint>SetNull</deleteConstraint><lookupFilter><active>true</active><filterItems><field>Filter7Target__c.RecordTypeId</field><operation>equals</operation><value>Gold Tier</value></filterItems><isOptional>false</isOptional></lookupFilter><referenceTo>Filter7Target__c</referenceTo><relationshipName>Filter7Tier</relationshipName><required>false</required><type>Lookup</type></CustomField>

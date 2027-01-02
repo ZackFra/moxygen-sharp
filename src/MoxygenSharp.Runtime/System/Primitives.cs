@@ -43,8 +43,9 @@ public static class Long
 
 public static class Double
 {
-    public static double valueOf(object value) => DecimalMath.ParseNumber(() => Convert.ToDouble(ApexBoxing.Unbox(value)), "double", value);
-    public static double valueOf(string value) => DecimalMath.ParseNumber(() => double.Parse(value), "double", value);
+    public static double valueOf(object value) => value is string text && Infinity(text) is { } inf ? inf : DecimalMath.ParseNumber(() => Convert.ToDouble(ApexBoxing.Unbox(value)), "double", value);
+    public static double valueOf(string value) => Infinity(value) ?? DecimalMath.ParseNumber(() => double.Parse(value), "double", value);
+    private static double? Infinity(string value) => value switch { "Infinity" or "+Infinity" => double.PositiveInfinity, "-Infinity" => double.NegativeInfinity, _ => null };
 }
 
 public static class Decimal
@@ -103,9 +104,9 @@ public static partial class Math
     public static double mod(double a, double b) => a % b;
     public static int mod(int a, int b) => a % b;
     public static double floor(double value) => global::System.Math.Floor(value);
-    public static double floor(decimal value) => global::System.Math.Floor((double)value);
+    public static decimal floor(decimal value) => global::System.Math.Floor(value);
     public static double ceil(double value) => global::System.Math.Ceiling(value);
-    public static double ceil(decimal value) => global::System.Math.Ceiling((double)value);
+    public static decimal ceil(decimal value) => global::System.Math.Ceiling(value);
     public static double round(double value) => DecimalMath.Round(value);
     public static int round(decimal value) => (int)DecimalMath.Round(value);
     public static double random() => global::System.Random.Shared.NextDouble();
@@ -150,7 +151,8 @@ public static partial class UserInfo
     public static bool isMultiCurrencyOrganization() => false;
     public static string getUserType() => SecurityRuntime.IsAutomatedProcess ? "AutomatedProcess" : "Standard";
     public static ID getUserRoleId() => SecurityRuntime.RoleId;
-    public static bool isCurrentUserLicensed(string namespacePrefix) => true;
+    public static bool isCurrentUserLicensed(string namespacePrefix) =>
+        ProjectNamespace.Prefix != null || string.IsNullOrEmpty(namespacePrefix) ? true : throw new TypeException("Managed Package corresponding to namespace prefix not found");
     public static string getUiTheme() => "Theme4d";
     public static string getUiThemeDisplayed() => "Theme4d";
 }
@@ -273,12 +275,14 @@ public static partial class Test
     public static bool Running { get; set; } = true;
     public static HttpCalloutMock CalloutMock { get; set; }
     public static bool isRunningTest() => Running;
-    public static void startTest() { Limits.StartTest(); }
-    public static void stopTest() { Limits.StopTest(); }
+    public static void startTest() { Limits.EnterTest(); }
+    public static void stopTest() { Limits.LeaveTest(); }
     public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page;
     public static void setCurrentPageReference(PageReference page) => setCurrentPage(page);
     public static void setCreatedDate(ID recordId, Datetime createdDate)
     {
+        if (recordId != null && LocalDatabase.GetByIdHandler != null && CorpusApiRuntime.Stored(recordId) == null)
+            throw new NoDataFoundException("The sObject with the ID " + ID.valueOf(recordId.to15()) + " isn\u2019t part of this transaction. Provide the ID of an sObject that this test method created.");
         LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate);
     }
     public static List<ID> FixedSearchResults { get; set; }
@@ -452,7 +456,7 @@ public partial class System
 {
     public enum AccessLevel { USER_MODE, SYSTEM_MODE }
 
-    public static ID schedule(string jobName, string cron, Schedulable job) => AsyncCompat.Schedule(jobName, cron, job);
+    public static ID schedule(string jobName, string cron, Schedulable job) => AsyncCompat.Schedule(jobName, cron, job ?? throw new NullPointerException("schedulable object cannot be null"));
 
     public static void abortJob(ID jobId) => AsyncRuntime.Abort(jobId);
     public static void abortJob(string jobId) => abortJob(jobId == null ? null : ID.valueOf(jobId));
@@ -460,20 +464,24 @@ public partial class System
     public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
     public static ID enqueueJob(Queueable job, int delayMinutes)
     {
+        if (job == null) throw new NullPointerException("Argument cannot be null.");
         QueueableState.Check(job);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, AsyncRuntime.JobClassName(job), null);
         Limits.recordQueueable();
+        // A queueable submitted by a scheduled job during Test.stopTest() stays queued.
+        if (Test.Running && AsyncRuntime.Draining && AsyncRuntime.IsScheduled) return jobId.AsShort();
+        job = JobCopy.Of(job);
         AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Queueable, () => CorpusApiRuntime.RunQueueable(job, jobId)));
         return jobId.AsShort();
     }
 
     public static bool isBatch() => AsyncRuntime.IsBatch;
     public static bool isFuture() => AsyncRuntime.IsFuture;
-    public static bool isQueueable() => AsyncRuntime.IsQueueable;
+    public static bool isQueueable() => AsyncRuntime.IsQueueable && !CorpusApiRuntime.InFinalizer;
     public static bool isScheduled() => AsyncRuntime.IsScheduled;
 
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow) => scheduleBatch(batch, jobName, minutesFromNow, 200);
-    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(batch, jobName, minutesFromNow, scope);
+    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(Wide6BCompat.Unwrap(batch), jobName, minutesFromNow, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value is IApexCollection collection ? collection.ApexHashCode() : value.GetHashCode();

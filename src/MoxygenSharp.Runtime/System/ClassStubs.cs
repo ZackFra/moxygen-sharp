@@ -18,7 +18,7 @@ public sealed class MoxygenStubbableAttribute : Attribute
 /// Backs Test.createStub for Apex classes. Stub state lives outside the instance,
 /// so transpiled classes gain no fields and ordinary instances are unaffected.
 /// </summary>
-public static class ClassStubs
+public static partial class ClassStubs
 {
     private sealed class State
     {
@@ -163,7 +163,7 @@ public static class ClassStubs
             }
         }
 
-        throw new TypeException($"Invalid conversion from runtime type {ApexName(source)} to {ApexName(type)}");
+        throw new TypeException($"Invalid conversion from runtime type {ApexName(source)} to {(type.IsGenericType ? ApexCovariance.Name(type) : ApexName(type))}");
     }
 
     private static bool IsNumber(ClrType type) =>

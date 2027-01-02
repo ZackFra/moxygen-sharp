@@ -44,7 +44,7 @@ private class CoverageMatcherTest {
         Assert.areEqual(2, parts.size(), 'positive limit caps the split');
         Assert.areEqual('boo', parts[0], 'first split piece');
         Assert.areEqual('and:moo', parts[1], 'remainder stays together');
-        Assert.areEqual('Price\\$', Pattern.quote('Price$'), 'quote escapes a regex metacharacter');
+        Assert.areEqual('\\QPrice$\\E', Pattern.quote('Price$'), 'quote escapes a regex metacharacter');
         Assert.isTrue(Pattern.matches(Pattern.quote('Price$') , 'Price$'), 'quoted text matches literally');
     }
 

@@ -65,6 +65,17 @@ public static partial class CustomObjectSupport
 
         foreach (var shared in SharingRulesSupport.SharedCustomObjects(roots)) Add(shared[..^3], null, null);
 
+        sources = sources.ToList();
+        // Code that assembles share names at run time can reach any private or read-only custom object.
+        if (sources.Any(s => s != null && Regex.IsMatch(s, @"'__share'", RegexOptions.IgnoreCase)))
+            foreach (var file in roots.Where(Directory.Exists).SelectMany(r => Directory.EnumerateFiles(r, "*__c.object*", SearchOption.AllDirectories)).Distinct())
+            {
+                var fileName = Path.GetFileName(file);
+                if (!Regex.IsMatch(fileName, @"__c\.object(-meta\.xml)?$", RegexOptions.IgnoreCase)) continue;
+                var root = Load(file);
+                if (root != null && Read(root, "sharingModel") is "Private" or "Read") Add(fileName.Substring(0, fileName.IndexOf('.'))[..^3], null, null);
+            }
+
         foreach (var src in sources)
         {
             if (src == null || !src.Contains("__share", StringComparison.OrdinalIgnoreCase)) continue;
@@ -110,7 +121,7 @@ public static partial class CustomObjectSupport
             ? $"    public List<{share}> Shares => CustomShareRuntime.Children<{share}>(this);\n" : "";
     }
 
-    internal static string ShareRegistration(IReadOnlyList<CustomObject> objects) =>
+    internal static string ShareRegistration(IReadOnlyList<CustomObject> objects) => HistoryRegistration(objects) +
         string.Concat(objects.Where(o => IsShare(o.Name)).Select(o => $"        CustomShareRuntime.Register(\"{o.Name}\", \"{o.Name[..^7]}__c\");\n"));
 }
 

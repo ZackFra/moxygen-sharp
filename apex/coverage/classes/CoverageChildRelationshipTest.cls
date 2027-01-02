@@ -55,7 +55,7 @@ private class CoverageChildRelationshipTest {
         Assert.areEqual('Account__r', CoverageFormula__c.SObjectType.getDescribe().fields.getMap().get('Account__c').getDescribe().getRelationshipName(), 'lookup parent relationship');
 
         Account invoices = [SELECT Id, (SELECT Id FROM Invoices__r), (SELECT Id FROM CoverageFormulas__r) FROM Account WHERE Id = :account.Id];
-        Assert.areEqual(0, invoices.getSObjects('Invoices__r').size(), 'invoice child relationship is registered');
+        Assert.isNull(invoices.getSObjects('Invoices__r'), 'invoice child relationship is registered');
         Assert.areEqual(1, invoices.getSObjects('CoverageFormulas__r').size(), 'formula child relationship');
     }
 }

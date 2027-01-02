@@ -9,7 +9,7 @@ public static class VisualEditor
     {
         public abstract DataRow getDefaultValue();
         public abstract DynamicPickListRows getValues();
-        public virtual bool isValid(object attributeValue) => true;
+        public virtual ApexBoolean isValid(object attributeValue) => true;
     }
 
     public class DesignTimePageContext
@@ -56,7 +56,8 @@ public static class Invocable
         public string type { get; set; }
         public string name { get; set; }
         public string version { get; set; }
-        public bool isStandard { get; set; }
+        private bool standard;
+        private string namespaceName;
         private List<Map<string, object>> invocations = new();
 
         public Action() { }
@@ -64,20 +65,22 @@ public static class Invocable
         private static Action Create(string type, string name, string version, bool standard)
         {
             if (string.IsNullOrWhiteSpace(type) || string.IsNullOrWhiteSpace(name)) throw new IllegalArgumentException("Action type and name are required.");
-            return new Action { type = type, name = name, version = version, isStandard = standard };
+            return new Action { type = type, name = name, version = version, standard = standard };
         }
 
         public static Action createCustomAction(string type, string name) => Create(type, name, null, false);
-        public static Action createCustomAction(string type, string namespaceName, string name) => Create(type, name, null, false);
-        public static Action createCustomAction(string type, string namespaceName, string name, string version) => Create(type, name, version, false);
+        public static Action createCustomAction(string type, string namespaceName, string name) => createCustomAction(type, namespaceName, name, null);
+        public static Action createCustomAction(string type, string namespaceName, string name, string version) { var a = Create(type, name, version, false); a.namespaceName = namespaceName; return a; }
         public static Action createStandardAction(string type) => Create(type, type, null, true);
 
-        public string getName() => name;
+        public string getName() => standard ? null : name;
+        public string getNamespace() => namespaceName;
+        public bool isStandard() => standard;
 
         public string MxName() => getName();
         public string getType() => type;
         public string getVersion() => version;
-        public bool isStandardAction() => isStandard;
+        public bool isStandardAction() => standard;
 
         public Action setInvocationParameter(string parameterName, object parameterValue)
         {
@@ -99,8 +102,8 @@ public static class Invocable
         public List<Result> invoke()
         {
             var inputs = invocations.Count == 0 ? new List<Map<string, object>> { new() } : invocations;
-            if (!isStandard && string.Equals(type, "flow", StringComparison.OrdinalIgnoreCase)) return new(inputs.Select(RunFlow));
-            if (!isStandard && string.Equals(type, "apex", StringComparison.OrdinalIgnoreCase)) return RunApex(inputs);
+            if (!standard && string.Equals(type, "flow", StringComparison.OrdinalIgnoreCase)) return new(inputs.Select(RunFlow));
+            if (!standard && string.Equals(type, "apex", StringComparison.OrdinalIgnoreCase)) return RunApex(inputs);
             return new(inputs.Select(_ => Fail("MISSING_RECORD", "Action name not found: " + name)));
         }
 

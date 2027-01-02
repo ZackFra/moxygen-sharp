@@ -79,6 +79,8 @@ public static class CustomMetadataStore
         {
             var id = SoqlCompat.Same(target, "EntityDefinition")
                 ? CorpusApiRuntime.EntityId(name)
+                : SoqlCompat.Same(target, "FieldDefinition")
+                ? CorpusApiRuntime.FieldId(links.Where(l => l.Row == row && SoqlCompat.Same(l.Target, "EntityDefinition")).Select(l => l.Name), name)
                 : copies.FirstOrDefault(c => SoqlCompat.Same(c.ApiName, target) && SoqlCompat.Same(c.get("DeveloperName") as string, name))?.Id;
             if (id == null || row.Id == null) continue;
             LocalDatabase.GetById(row.Id)?.put(field, id);
@@ -137,14 +139,14 @@ public static partial class StaticDataLoader
 
         if (rows.size() > 0)
         {
-            Database.insert(rows);
+            StandardRecordDefaults.Lenient(() => Database.insert(rows));
         }
 
         for (var i = 0; i < rows.Count; i++) if (keys[i] != null && rows[i].Id != null) Keys[owner + ":" + keys[i]] = rows[i].Id;
         var relinked = new List<SObject>();
         foreach (var (row, field, key) in links)
             if (Loaded(owner, key) is { } target) { row.put(field, target); if (!relinked.Contains(row)) relinked.Add(row); }
-        if (relinked.Count > 0) Database.update(relinked);
+        if (relinked.Count > 0) StandardRecordDefaults.Lenient(() => Database.update(relinked));
 
         return rows;
     }
@@ -319,6 +321,13 @@ public static class StubFactory
 
 public class StubDispatchProxy : DispatchProxy
 {
+    // An interface that declares toString routes implicit conversions to the provider too.
+    public override string ToString()
+    {
+        var declared = Provider == null ? null : StubType?.GetInterfaces().Prepend(StubType).Select(i => i.GetMethod("toString", global::System.Type.EmptyTypes)).FirstOrDefault(x => x?.ReturnType == typeof(string));
+        return declared == null ? base.ToString() : (string)Invoke(declared, global::System.Array.Empty<object>());
+    }
+
     public StubProvider Provider { get; set; }
     public global::System.Type StubType { get; set; }
 

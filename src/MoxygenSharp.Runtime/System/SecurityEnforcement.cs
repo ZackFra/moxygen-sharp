@@ -28,7 +28,7 @@ public static partial class DataCompatRuntime
 }
 
 // Checks user-mode SOQL and DML against the effective user's permissions.
-internal static class SecurityEnforcement
+internal static partial class SecurityEnforcement
 {
     private const RegexOptions I = RegexOptions.IgnoreCase | RegexOptions.Compiled;
     private static readonly Regex Clause = new(@"(?:\s+|(?<=[\'\)]))WITH\s+(USER_MODE|SYSTEM_MODE|SECURITY_ENFORCED)\b", I);
@@ -42,7 +42,9 @@ internal static class SecurityEnforcement
 
     public static string Strip(string soql) => Prepare(soql, AccessLevel.SYSTEM_MODE);
 
-    public static string Prepare(string soql, AccessLevel level)
+    public static string Prepare(string soql, AccessLevel level) => Prepare(soql, level, false);
+
+    public static string Prepare(string soql, AccessLevel level, bool inline)
     {
         if (string.IsNullOrEmpty(soql)) return soql;
         soql = ProjectNamespace.LocalQuery(soql);
@@ -62,7 +64,7 @@ internal static class SecurityEnforcement
 
         if ((user || enforced) && SecurityRuntime.Current() is { } grant)
         {
-            var check = new QueryCheck(grant, user);
+            var check = new QueryCheck(grant, user) { Inline = inline };
             check.Run(DataCompatRuntime.Mask(soql), null, false);
             check.Throw();
         }
@@ -76,6 +78,7 @@ internal static class SecurityEnforcement
         private readonly bool user;
         private readonly Map<string, Set<string>> denied = new();
         private string message;
+        public bool Inline;
 
         public QueryCheck(SecurityRuntime.Grant grant, bool user) { this.grant = grant; this.user = user; }
 
@@ -121,6 +124,7 @@ internal static class SecurityEnforcement
             if (target == null || !SchemaCatalog.Contains(target)) return;
             target = SecurityRuntime.Canonical(target);
             var list = top.Substring(select.Length, global::System.Math.Max(0, from.Index - select.Length));
+            if (user && Inline && !child) CheckCount(grant, target, list, true);
             if (!Object(target))
             {
                 // Every selected field of an unreadable object is inaccessible.
@@ -289,7 +293,7 @@ internal static class SecurityEnforcement
     private static string KeyName(string externalId) =>
         string.IsNullOrWhiteSpace(externalId) ? null : externalId.Substring(externalId.LastIndexOf('.') + 1);
 
-    private static Database.Error Check(SecurityRuntime.Grant grant, Dml dml, SObject record, string externalId, out bool objectDenied)
+    private static Database.Error Check(SecurityRuntime.Grant grant, Dml dml, SObject record, string externalId, out bool objectDenied, bool typed = true)
     {
         objectDenied = false;
         if (record == null || !SchemaCatalog.Contains(record.ApiName)) return null;
@@ -298,7 +302,7 @@ internal static class SecurityEnforcement
         if (!SecurityRuntime.Can(grant, target, op) || (dml == Dml.Merge && !SecurityRuntime.Can(grant, target, AccessOp.Delete)))
         {
             objectDenied = true;
-            return new Database.Error
+            return Refusal(grant, dml, target, record, new Database.Error
             {
                 statusCode = dml switch
                 {
@@ -307,10 +311,11 @@ internal static class SecurityEnforcement
                     _ => StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY
                 },
                 message = $"Access to entity '{target}' denied"
-            };
+            }, typed);
         }
 
         if (op == AccessOp.Delete) return null;
+        if (CheckParent(grant, dml, target, record) is { } parent) return parent;
         var fields = new List<string>();
         foreach (var name in record.getPopulatedFieldsAsMap().Keys)
         {
@@ -320,19 +325,15 @@ internal static class SecurityEnforcement
         }
 
         if (fields.Count == 0) return null;
-        var error = new Database.Error
-        {
-            statusCode = StatusCode.INSUFFICIENT_ACCESS_OR_READONLY,
-            message = $"Operation failed due to fields being inaccessible on Sobject {target}, check errors on Exception or Result!"
-        };
-        foreach (var field in fields) error.AddField(field);
-        return error;
+        return FieldsDenied(target, fields);
     }
 
     private static DmlException Failure(Dml dml, int index, SObject record, Database.Error error)
     {
         var names = error.getFields();
-        var ex = new DmlException($"{dml} failed. First exception on row {index}; first error: {error.statusCode}, {error.message}: [{string.Join(", ", names)}]");
+        var cut = error.message.IndexOf("  fieldNames: ", StringComparison.Ordinal);
+        var at = cut < 0 && record.Id != null && !error.message.StartsWith("Access to entity ") ? " with id " + record.Id : "";
+        var ex = new DmlException(cut >= 0 ? error.message.Substring(0, cut) : $"{dml} failed. First exception on row {index}{at}; first error: {error.statusCode}, {error.message}: [{string.Join(", ", names)}]");
         ex.AddDmlError(index, record.Id?.ToString(), error);
         if (names.Count > 0)
         {
@@ -351,9 +352,9 @@ internal static class SecurityEnforcement
         var index = 0;
         foreach (var record in records)
         {
-            var error = Check(grant, dml, record, externalId, out var objectDenied);
-            if (objectDenied) throw new SecurityException($"Access to entity '{SecurityRuntime.Canonical(record.ApiName)}' denied");
-            if (error != null) throw Failure(dml, index, record, error);
+            var error = Check(grant, dml, record, externalId, out var objectDenied, Typed(records));
+            if (objectDenied) throw Denied(dml, index, record, error, records.Count());
+            if (error != null) { Limits.recordDml(records.Count()); throw Failure(dml, index, record, error); }
             index++;
         }
     }
@@ -367,10 +368,10 @@ internal static class SecurityEnforcement
         var allowed = new List<SObject>();
         for (var i = 0; i < records.Count; i++)
         {
-            errors[i] = Check(grant, dml, records[i], externalId, out var objectDenied);
+            errors[i] = Check(grant, dml, records[i], externalId, out var objectDenied, Typed(records));
             if (errors[i] == null) allowed.Add(records[i]);
-            else if (allOrNone && objectDenied) throw new SecurityException($"Access to entity '{SecurityRuntime.Canonical(records[i].ApiName)}' denied");
-            else if (allOrNone) throw Failure(dml, i, records[i], errors[i]);
+            else if (allOrNone && objectDenied) throw Denied(dml, i, records[i], errors[i], records.Count);
+            else if (allOrNone) { Limits.recordDml(records.Count); throw Failure(dml, i, records[i], errors[i]); }
         }
 
         if (allowed.Count == records.Count) return run(records);

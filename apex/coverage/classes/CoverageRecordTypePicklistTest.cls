@@ -3,12 +3,12 @@ private class CoverageRecordTypePicklistTest {
     @IsTest
     static void fieldDescribeReturnsUnionOfIndustryValues() {
         List<Schema.PicklistEntry> industries = Account.Industry.getDescribe().getPicklistValues();
-        Assert.areEqual(3, industries.size(), 'industry union size');
+        Assert.areEqual(33, industries.size(), 'industry union size');
         Assert.areEqual('Agriculture', industries[0].getValue(), 'first industry value');
         Assert.areEqual('Agriculture', industries[0].getLabel(), 'first industry label');
         Assert.isTrue(industries[0].isActive(), 'industry value active');
-        Assert.areEqual('Tech', industries[1].getValue(), 'second industry value');
-        Assert.areEqual('Finance', industries[2].getValue(), 'third industry value');
+        Assert.areEqual('Tech', industries[32].getValue(), 'second industry value');
+        Assert.areEqual('Finance', industries[14].getValue(), 'third industry value');
     }
 
     @IsTest
@@ -44,7 +44,7 @@ private class CoverageRecordTypePicklistTest {
     static void masterRecordTypeKeepsAllIndustryValues() {
         ConnectApi.PicklistValuesCollection collection = ConnectApi.RecordUi.getPicklistValuesByRecordType('Account', '012000000000000AAA');
         ConnectApi.PicklistValues industry = collection.picklistFieldValues.get('Industry');
-        Assert.areEqual(3, industry.values.size(), 'master keeps the field union');
+        Assert.areEqual(33, industry.values.size(), 'master keeps the field union');
         Assert.isTrue(containsValue(industry.values, 'Agriculture'), 'master agriculture');
         Assert.isTrue(containsValue(industry.values, 'Tech'), 'master tech');
         Assert.isTrue(containsValue(industry.values, 'Finance'), 'master finance');

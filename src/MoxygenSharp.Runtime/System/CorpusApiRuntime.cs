@@ -75,7 +75,7 @@ public partial class AsyncOptions
 
 public static class AsyncInfo
 {
-    public static int getCurrentQueueableStackDepth() => CorpusApiRuntime.QueueDepth;
+    public static int getCurrentQueueableStackDepth() => CorpusApiRuntime.QueueDepth > 0 ? CorpusApiRuntime.QueueDepth : throw new AsyncException("getCurrentQueueableStackDepth is not allowed outside a Queueable of Finalizer execution");
     public static int getMaximumQueueableStackDepth() => CorpusApiRuntime.MaxQueueDepth ?? 0;
     public static bool hasMaxStackDepth() => CorpusApiRuntime.MaxQueueDepth != null;
     public static int getMinimumQueueableDelayInMinutes() => CorpusApiRuntime.QueueDelay;
@@ -186,11 +186,13 @@ public static partial class CorpusApiRuntime
         MaxQueueDepth = null;
         seeded = 0;
         SeededFields.Clear();
+        SeededParticles.Clear();
         SeededCalculated.Clear();
         Entities.Clear();
         Access.Clear();
         Request.Reset();
         EventBus.Reset();
+        FlexQueue.Order.Clear();
         PlatformApi2Runtime.Reset();
     }
 
@@ -260,7 +262,9 @@ public static partial class CorpusApiRuntime
                         RequestId = Request.getCurrent().getRequestId(),
                         Error = failure == null ? null : ApexExceptions.Map(failure)
                     };
-                    Request.Within(Quiddity.TRANSACTION_FINALIZER_QUEUEABLE, () => { finalizer.execute(context); return true; });
+                    CorpusApiRuntime.InFinalizer = true;
+                try { Request.Within(Quiddity.TRANSACTION_FINALIZER_QUEUEABLE, () => { finalizer.execute(context); return true; }); }
+                finally { CorpusApiRuntime.InFinalizer = false; }
                 }
 
                 if (failure != null) global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
@@ -298,7 +302,8 @@ public static partial class CorpusApiRuntime
                 e.put("Message", apex.getMessage());
                 e.put("StackTrace", apex.getStackTraceString());
                 e.put("RequestId", Request.getCurrent().getRequestId());
-                e.put("Phase", "EXECUTE");
+                e.put("Phase", Wide6BCompat.BatchPhase ?? "EXECUTE");
+                if (Wide6BCompat.BatchScope != null) e.put("JobScope", Wide6BCompat.BatchScope);
                 EventBus.publish(e);
                 global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
             }
@@ -397,7 +402,7 @@ public static partial class CorpusApiRuntime
                 ("MasterLabel", d.getLabel()), ("Label", d.getLabel()), ("PluralLabel", d.getLabelPlural()), ("KeyPrefix", d.getKeyPrefix()),
                 ("IsCustomizable", true), ("IsCustomSetting", d.isCustomSetting()), ("IsQueryable", true), ("IsSearchable", true),
                 ("IsTriggerable", true), ("IsApexTriggerable", true), ("IsIdEnabled", true), ("IsRetrieveable", true),
-                ("InternalSharingModel", SharingRuntime.ModelName(name)), ("IsEverCreatable", true), ("IsEverUpdatable", true), ("IsEverDeletable", true), ("IsDeprecatedAndHidden", false)).Id;
+                ("InternalSharingModel", SharingRuntime.ModelName(name)), ("ExternalSharingModel", SharingRuntime.ExternalModelName(name)), ("IsEverCreatable", true), ("IsEverUpdatable", true), ("IsEverDeletable", true), ("IsDeprecatedAndHidden", false)).Id;
         }
     }
 
@@ -481,10 +486,12 @@ public static partial class CorpusApiRuntime
     {
         if (soql == null || LocalDatabase.StoreHandler == null) return;
         RecipesCompat.Prepare(soql);
+        DuplicateRuleRuntime.Prepare(soql);
         SetupMetadata.Prepare(soql);
         SharingRuntime.Prepare(soql);
         StatusRows.Prepare(soql);
         AssignmentRuleRuntime.Prepare(soql);
+        PrepareParticles(soql, binds);
         if (soql.IndexOf("Definition", StringComparison.OrdinalIgnoreCase) < 0 && soql.IndexOf("UserRecordAccess", StringComparison.OrdinalIgnoreCase) < 0) return;
         switch (DataCompatRuntime.FromObject(soql)?.ToLowerInvariant())
         {
@@ -532,6 +539,8 @@ public static partial class CorpusApiRuntime
                             delete &= shared >= ShareLevel.Delete;
                             all |= shared == ShareLevel.All && read && edit && delete;
                             transfer = all || (edit && shared is ShareLevel.Transfer or ShareLevel.All);
+                            // UserRecordAccess reports transfer access with HasDeleteAccess set.
+                            delete |= transfer && crud.HasFlag(Crud.Delete);
                         }
                         var level = all ? "All" : transfer ? "Transfer" : delete ? "Delete" : edit ? "Edit" : read ? "Read" : "None";
                         var values = new (string, object)[] { ("UserId", user), ("RecordId", id.ToString()), ("HasReadAccess", read), ("HasEditAccess", edit),

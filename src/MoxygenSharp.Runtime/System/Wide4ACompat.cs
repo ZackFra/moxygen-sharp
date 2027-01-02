@@ -162,14 +162,14 @@ namespace Apex.System
                 if (!ok) continue;
                 var name = "mxinlist" + edits.Count;
                 binds[name] = values.All(v => v is ID) ? new List<ID>(values.Cast<ID>()) : new List<string>(values.Select(v => v?.ToString()));
-                edits.Add((m.Index, m.Length, m.Groups["op"].Value + " :" + name));
+                edits.Add((m.Index, m.Length, m.Groups["op"].Value + " :" + name + " "));
             }
             return SoqlCompat.Apply(soql, edits);
         }
 
         public static string Prepare(string soql, Map<string, object> binds)
         {
-            if (binds != null) soql = CollapseBindLists(soql, binds);
+            if (binds != null) soql = Wide6CSoql.InlineBindLists(CollapseBindLists(soql, binds), binds);
             if (binds == null || soql.IndexOf("day_only", StringComparison.OrdinalIgnoreCase) < 0) return soql;
             var edits = new List<(int, int, string)>();
             var n = 0;
@@ -267,9 +267,11 @@ namespace Apex.System
         private static readonly HashSet<string> RestrictiveFlags = new(StringComparer.OrdinalIgnoreCase) { "ApiUserOnly", "ForceTwoFactor", "IsSsoEnabled", "PasswordNeverExpires", "PreventClassicExperience" };
 
         // Every user holds an assignment to the permission set their profile owns.
+        private static readonly Regex CountedAssignment = new(@"^\s*SELECT\s+COUNT\(\s*\)\s+FROM\s+PermissionSetAssignment\s+WHERE\s+AssigneeId\s*=\s*\S+\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private static void FillProfileAssignments(string query)
         {
-            if (query == null || query.IndexOf("PermissionSetAssignment", StringComparison.OrdinalIgnoreCase) < 0 || !AssignedFlag.IsMatch(query)) return;
+            if (query == null || query.IndexOf("PermissionSetAssignment", StringComparison.OrdinalIgnoreCase) < 0 || !(AssignedFlag.IsMatch(query) || CountedAssignment.IsMatch(query) || ProfileAssignment.IsMatch(query))) return;
             var owned = new Dictionary<string, ID>();
             foreach (var (id, d) in BySet)
                 if (d.IsProfile && DataCompatRuntime.AsId(Stored(id)?.GetStoredField("ProfileId")) is { } p) owned[p.to15()] = id;

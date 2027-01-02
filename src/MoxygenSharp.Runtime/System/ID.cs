@@ -15,7 +15,7 @@ public sealed class ID : IEquatable<ID>
     public static ID valueOf(string value) => value == null ? null : new ID(value);
     public static ID valueOf(object value) => value == null ? null : new ID(Convert.ToString(value));
 
-    public SObjectType getSObjectType() => SchemaCatalog.TypeFromId(this);
+    public SObjectType getSObjectType() => Wide6DCompat.TypeOf(this);
     public string to15() => value.Length >= 15 ? value.Substring(0, 15) : value;
     private bool shortForm;
     internal ID AsShort() => new ID(value) { shortForm = true };

@@ -14,7 +14,7 @@ public static partial class FormulaRuntime
         var type = target.getType();
         string[] fields = null;
         var compiled = !string.IsNullOrWhiteSpace(formula) &&
-            SformulaHost.TryCompile(formula, inputTypes, true, ReturnType(type), ScaleOption(target.getScale()), out fields);
+            SformulaHost.TryCompile(formula, inputTypes, true, ReturnType(type), ScaleOption(target.InternalScale), out fields);
         return new FormulaDefinition
         {
             ObjectName = objectName,
@@ -22,7 +22,7 @@ public static partial class FormulaRuntime
             Formula = formula,
             ResultType = type,
             TreatBlanksAsZero = true,
-            Scale = target.getScale(),
+            Scale = target.InternalScale,
             ReferencedFields = compiled ? fields : Array.Empty<string>(),
             InputTypes = inputTypes,
             Supported = compiled

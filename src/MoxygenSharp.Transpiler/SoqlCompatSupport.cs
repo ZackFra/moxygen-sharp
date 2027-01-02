@@ -39,6 +39,9 @@ internal static class SoqlCompatSupport
             apex = Regex.Replace(apex, @"Map<String, Object> objMap = Common\.mapFromRecord\(queriedRecord\);.*?recordFromMap\(objMap, SObjectName\);", "queriedRecord = JSON.RoundTripPut(queriedRecord, fieldName, fieldValue, sObjectName);", RegexOptions.Singleline);
         else if (apex.Contains("class MockRecordQueryHandler "))
             apex = apex.Replace("return queriedrecord;", "return JSON.ReleaseRoundTrip(queriedRecord);");
+        if (apex.Contains("class WhereLogicHandler "))
+            apex = apex.Replace("fieldValue = adjustForSoqlDateString(fieldValue, fieldType);",
+                "if (!(SoqlCompat.Active && SoqlCompat.IsId(sObjectFieldValue) && fieldValue != null && (handler instanceof GreaterThanHandler || handler instanceof GreaterThanOrEqualHandler || handler instanceof LessThanHandler || handler instanceof LessThanOrEqualHandler))) { fieldValue = adjustForSoqlDateString(fieldValue, fieldType); }");
         if (apex.Contains("class LikeHandler"))
             apex = apex.Replace("if (sObjectFieldValue == null) {", "if (fieldValue == null && SoqlCompat.Active) { return sObjectFieldValue == null; }\n        if (sObjectFieldValue == null) {");
         if (apex.Contains("class ParentSubQuerySelectHandler"))

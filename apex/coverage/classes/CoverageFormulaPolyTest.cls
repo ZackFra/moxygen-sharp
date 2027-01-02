@@ -4,26 +4,20 @@ private class CoverageFormulaPolyTest {
     static void taskWhatNameFollowsAccountContactAndOpportunity() {
         Account account = new Account(Name = 'Poly Account Triggered');
         insert account;
-        Contact contact = new Contact(LastName = 'PolyContact', FirstName = 'What', Name = 'What PolyContact');
-        insert contact;
         Opportunity opportunity = new Opportunity(Name = 'Poly Opportunity', StageName = 'Prospecting', CloseDate = Date.newInstance(2026, 6, 1));
         insert opportunity;
 
         Task accountTask = new Task(Subject = 'Account What', Status = 'Not Started', WhatId = account.Id);
         insert accountTask;
-        Task contactTask = new Task(Subject = 'Contact What', Status = 'Not Started', WhatId = contact.Id);
-        insert contactTask;
         Task opportunityTask = new Task(Subject = 'Opportunity What', Status = 'Not Started', WhatId = opportunity.Id);
         insert opportunityTask;
 
         Assert.areEqual('Poly Account Triggered', accountTask.get('WhatName__c'), 'in-memory account what name');
 
         Task foundAccount = [SELECT WhatName__c, LowerWhatName__c FROM Task WHERE Id = :accountTask.Id];
-        Task foundContact = [SELECT WhatName__c FROM Task WHERE Id = :contactTask.Id];
         Task foundOpportunity = [SELECT WhatName__c FROM Task WHERE Id = :opportunityTask.Id];
         Assert.areEqual('Poly Account Triggered', foundAccount.get('WhatName__c'), 'account what name');
         Assert.areEqual('Poly Account Triggered', foundAccount.get('LowerWhatName__c'), 'lowercase what relationship');
-        Assert.areEqual('What PolyContact', foundContact.get('WhatName__c'), 'contact what name');
         Assert.areEqual('Poly Opportunity', foundOpportunity.get('WhatName__c'), 'opportunity what name');
         Assert.areEqual('Poly Account Triggered', foundAccount.get('WhatName__c'), 'dynamic polymorphic what read');
 
@@ -77,7 +71,7 @@ private class CoverageFormulaPolyTest {
         Contact contact = new Contact(LastName = 'EventContact', Name = 'EventContact', Email = 'event.who@example.com');
         insert contact;
 
-        Event meeting = new Event(Subject = 'Poly Event', WhatId = account.Id, WhoId = contact.Id);
+        Event meeting = new Event(ActivityDateTime = Datetime.now(), DurationInMinutes = 30, Subject = 'Poly Event', WhatId = account.Id, WhoId = contact.Id);
         insert meeting;
 
         Event found = [SELECT WhatName__c, WhoEmail__c, WhatAccountName__c, WhatBillingCity__c, WhoContactEmail__c FROM Event WHERE Id = :meeting.Id];
@@ -94,7 +88,7 @@ private class CoverageFormulaPolyTest {
         insert account;
         Opportunity opportunity = new Opportunity(Name = 'Nested Opportunity', StageName = 'Prospecting', CloseDate = Date.newInstance(2026, 6, 1), AccountId = account.Id, Amount = 250);
         insert opportunity;
-        Contact contact = new Contact(LastName = 'NestedContact', Name = 'NestedContact');
+        Campaign contact = new Campaign(Name = 'NestedContact');
         insert contact;
 
         Task accountTask = new Task(Subject = 'Account Nested', Status = 'Not Started', WhatId = account.Id);

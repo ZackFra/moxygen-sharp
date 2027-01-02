@@ -124,7 +124,7 @@ public static partial class Limits
         (cursors, cursorRows, paginationCursors, paginationRows, cursorFetches) = (s[15], s[16], s[17], s[18], s[19]);
     }
 
-    internal static void ForgetTest() => beforeTest = null;
+    internal static void ForgetTest() { beforeTest = null; testPhase = 0; }
 
     internal static void StartTest()
     {

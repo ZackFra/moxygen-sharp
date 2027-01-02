@@ -479,6 +479,7 @@ internal static class NullablePrimitiveSupport
         if (text.StartsWith("ApexBoxing.To", StringComparison.Ordinal)) return true;
         var head = Regex.Match(text, @"^(@?\w+)(?:\??\.\w+)*");
         if (!head.Success) return false;
+        if (Wide6CCompat.IsParameter(text)) return false;
         if (Regex.IsMatch(text, @"^@?\w+\s*(\[|\??\.(get|remove|put)\s*\()")) return context.PrimitiveNames.Contains(head.Groups[1].Value);
         var last = Regex.Match(text, @"(@?\w+)\s*(\(|$)");
         if (last.Success && context.PrimitiveNames.Contains(last.Groups[1].Value)) return true;
@@ -599,7 +600,7 @@ internal static class NullablePrimitiveSupport
             var type = m.Groups["type"].Value;
             var simple = type.Split('<')[0].Split('.')[^1];
             if (type.Contains('.') && !type.Contains('<') || Enums.Contains(simple) || context.Enums.Contains(simple)) continue;
-            if (type is "RoundingMode" or "AccessType" or "Quiddity" or "JSONToken" or "TriggerOperation" or "LoggingLevel" or "XmlTag" or "DisplayType" or "SoapType" or "ParentJobResult") continue;
+            if (type is "RoundingMode" or "AccessType" or "Quiddity" or "JSONToken" or "TriggerOperation" or "LoggingLevel" or "XmlTag" or "DisplayType" or "SoapType" or "ParentJobResult" or "DomainType") continue;
             edits.Add((m.Index + m.Length - 1, 0, " = default"));
         }
 

@@ -117,6 +117,7 @@ public static partial class SchemaCatalog
         if (!Materialize(parent) || !Materialize(child, true)) return;
         var d = Types[parent].getDescribe();
         if (d.getChildRelationships().Any(c => string.Equals(c.getRelationshipName(), relationship, StringComparison.OrdinalIgnoreCase))) return;
+        if (!Types[child].getDescribe().fields.getMap().containsKey(field)) ExtendFromCatalog(child, field);
         d.AddChildRelationship(new ChildRelationshipDef(relationship, child, field));
     }
 

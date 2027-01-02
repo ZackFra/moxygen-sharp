@@ -39,7 +39,7 @@ public static class CustomSettingRuntime
             return Copy(apiName, organizationRow);
         }
 
-        var empty = Empty(apiName);
+        var empty = Empty(apiName, true);
         empty?.put("SetupOwnerId", UserInfo.getOrganizationId());
         return empty;
     }
@@ -111,7 +111,7 @@ public static class CustomSettingRuntime
     }
 
     // Unset checkboxes read as false.
-    private static SObject Empty(string apiName)
+    private static SObject Empty(string apiName, bool keepDefaults = false)
     {
         var record = SchemaCatalog.NewSObject(apiName);
         var fields = SchemaCatalog.GetType(apiName)?.getDescribe()?.fields?.getMap();
@@ -119,7 +119,12 @@ public static class CustomSettingRuntime
         foreach (var token in fields.Values)
         {
             var field = token.getDescribe();
-            if (field.isCustom() && field.getType() == DisplayType.BOOLEAN) record.put(field.getName(), false);
+            if (field.isCustom() && field.getType() == DisplayType.BOOLEAN)
+            {
+                // Inserting an empty org default applies the declared checkbox default.
+                if (keepDefaults && field.getDefaultValue() is true) continue;
+                record.put(field.getName(), false);
+            }
         }
 
         return record;

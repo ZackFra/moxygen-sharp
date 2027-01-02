@@ -43,8 +43,8 @@ public static partial class EventBus
         foreach (var (ids, callback) in batch)
         {
             var uuids = new List<string>(ids);
-            if (fail) (callback as EventPublishFailureCallback)?.onFailure(new FailureResult(uuids));
-            else (callback as EventPublishSuccessCallback)?.onSuccess(new SuccessResult(uuids));
+            if (fail) (callback as EventPublishFailureCallback)?.onFailure(new PublishedFailure(uuids));
+            else (callback as EventPublishSuccessCallback)?.onSuccess(new PublishedSuccess(uuids));
         }
     }
 
@@ -58,16 +58,6 @@ public static partial class EventBus
 
     public interface EventPublishSuccessCallback { void onSuccess(SuccessResult result); }
     public interface EventPublishFailureCallback { void onFailure(FailureResult result); }
-
-    public abstract class EventPublishResult
-    {
-        private readonly List<string> uuids;
-        internal EventPublishResult(List<string> uuids) { this.uuids = uuids; }
-        public List<string> getEventUuids() => uuids;
-    }
-
-    public class SuccessResult : EventPublishResult { internal SuccessResult(List<string> uuids) : base(uuids) { } }
-    public class FailureResult : EventPublishResult { internal FailureResult(List<string> uuids) : base(uuids) { } }
 
     public class ChangeEventHeader
     {

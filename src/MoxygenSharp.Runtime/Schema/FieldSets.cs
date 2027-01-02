@@ -116,7 +116,7 @@ public partial class DescribeSObjectResult
 
     public FieldSetMapView fieldSets => new(name);
     public FieldSetMapView FieldSets => fieldSets;
-    public bool isFeedEnabled() => false;
+    public bool isFeedEnabled() => Org?.Has(OrgACompat.O.FeedEnabled) == true;
     public bool isDeprecatedAndHidden() => false;
     public bool isMruEnabled() => false;
     public bool hasSubtypes() => false;

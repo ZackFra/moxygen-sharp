@@ -12,7 +12,7 @@ namespace MoxygenSharp.Transpiler;
 // Syntax and class-structure rules for real-world Apex: nested SObject constructors, map
 // initializers, equality operands, keyword identifiers, properties, constructors, overrides
 // and interface implementations. Moxygen's own sources keep their legacy behavior.
-internal static class ClassStructureSupport
+internal static partial class ClassStructureSupport
 {
     private const string Rt = "global::Apex.System.";
     private const string EnumPrefix = "mxenum_";
@@ -393,7 +393,7 @@ internal static class ClassStructureSupport
 
     private sealed class Collision
     {
-        public string Owner, Name;
+        public string Owner, Name, Field;
         public bool Self;
         public HashSet<string> Family = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> StaticMembers = new(StringComparer.OrdinalIgnoreCase);
@@ -459,7 +459,7 @@ internal static class ClassStructureSupport
                 var nested = t.Nested.FirstOrDefault(n => n.Name.Equals(mem.Name, StringComparison.OrdinalIgnoreCase));
                 var self = t.Outer != null && t.Name == mem.Name;
                 if (nested == null && !self) continue;
-                var c = new Collision { Owner = self ? t.Outer.Name : t.Name, Name = nested?.Name ?? mem.Name, Self = self };
+                var c = new Collision { Owner = self ? t.Outer.Name : t.Name, Name = nested?.Name ?? mem.Name, Self = self, Field = mem.Name };
                 var target = nested ?? t;
                 foreach (var x in target.Members.Where(x => x.Name != null && x.Has("static"))) c.StaticMembers.Add(x.Name);
                 if (target.Kind == "enum")
@@ -673,7 +673,7 @@ internal static class ClassStructureSupport
     {
         "iterator", "hasNext", "next", "newInstance", "size", "isEmpty", "clone", "add", "addAll", "remove", "clear", "contains",
         "containsKey", "keySet", "values", "put", "putAll", "sort", "indexOf", "equals", "hashCode", "toString", "valueOf",
-        "getName", "getLabel", "getDescribe", "getType", "getValue", "getMessage", "format", "split", "trim", "substring",
+        "debug", "replaceAll", "replaceFirst", "capitalize", "uncapitalize", "startsWith", "endsWith", "lastIndexOf", "toUpperCase", "toLowerCase", "toLower", "toUpper", "charAt", "repeat", "reverse", "left", "right", "mid", "countMatches", "deleteWhitespace", "normalizeSpace", "escapeHtml4", "unescapeHtml4", "difference", "getName", "getLabel", "getDescribe", "getType", "getValue", "getMessage", "format", "split", "trim", "substring",
         "length", "replace", "execute", "start", "finish", "call", "compareTo", "getSObjectType", "getSObject", "putSObject"
     };
 
@@ -773,6 +773,7 @@ internal static class ClassStructureSupport
 
                 if (!type && At(m, ai) == '(' && scope != null && scope.Name == c.Name && scope.Members.Any(k => k.IsCtor && k.NameAt == at)) type = true;
                 if (type) f.Edits.Add(x.Value == c.Name ? (at + x.Length, 0, TypeSuffix) : (at, x.Length, c.Name + TypeSuffix));
+                else if (x.Value != c.Field && At(m, ai) == '?' && At(m, ai + 1) == '.') f.Edits.Add((at, x.Length, c.Field));
             }
         }
     }
@@ -1426,6 +1427,7 @@ internal static class ClassStructureSupport
         QualifyInheritedNested(w);
         UnshadowRuntimeTypes(w);
         FixExceptions(w);
+        InheritObjectMethods(w);
         DeclareMissingAbstracts(w);
         foreach (var f in files) f.Flush();
         w = Rebuild(w, files);
@@ -1560,7 +1562,7 @@ internal static class ClassStructureSupport
             if (chain.Count < 2) continue;
             var root = chain[^1];
             if (root.Bases.Count == 0 || World.Strip(root.Bases[0]) != "Exception") continue;
-            if (chain.Skip(1).Any(c => !HasStandardCtors(c))) continue;
+            if (!HasStandardCtors(root)) continue;
             var ctors = t.Members.Where(c => c.IsCtor && !c.Has("static")).ToList();
             var sb = new StringBuilder();
             void Add(string[] types, string decl, string args)
@@ -1708,7 +1710,7 @@ internal static class ClassStructureSupport
 
     private static string Convert(World w, string expr, string from, string to, string toText)
     {
-        if (from == to || to == "object") return expr;
+        if (from == to || to == "object" || Wide7CCompat.IterableServesList(to, from)) return expr;
         if (w.Types.TryGetValue(from, out var a) && w.Types.TryGetValue(to, out var b))
         {
             if (Derives(w, a, b)) return expr;
@@ -1754,6 +1756,7 @@ internal static class ClassStructureSupport
                 foreach (var req in Methods(iface))
                 {
                     if (req.Has("static") || req.Body >= 0 || impls.Any(x => x.Name == req.Name && x.Params.Count == req.Params.Count)) continue;
+                    if (req.Params.Count == 0 && req.Name is "toString" or "hashCode" && !subs.Any(d => Methods(d).Any(x => x.Name == req.Name && x.Params.Count == 0))) continue;
                     if (!done.Add(Sig(w, req))) continue;
                     var hits = subs.SelectMany(Methods).Where(x => x.Name == req.Name && x.Params.Count == req.Params.Count && !x.Has("static") && x.Body >= 0).ToList();
                     if (hits.Count == 0 && subs.Count > 0 || hits.Any(x => Sig(w, x) != Sig(w, req))) continue;
@@ -1776,7 +1779,7 @@ internal static class ClassStructureSupport
     private static void BridgeInterfaces(World w)
     {
         var sigs = new Dictionary<Member, string>();
-        string S(Member x) => sigs.TryGetValue(x, out var s) ? s : sigs[x] = Sig(w, x);
+        string S(Member x) => sigs.TryGetValue(x, out var s) ? s : sigs[x] = x.Name.ToLowerInvariant() + Sig(w, x)[x.Name.Length..];
         foreach (var t in w.All.Where(t => t.Kind == "class" && t.Bases.Count > 0))
         {
             var ifaces = w.Interfaces(t, true);
@@ -1792,10 +1795,12 @@ internal static class ClassStructureSupport
                 {
                     if (req.Has("static")) continue;
                     var same = impls.Where(x => x.Name == req.Name && x.Params.Count == req.Params.Count).ToList();
+                    // Apex method names ignore case; an implementation spelled differently needs a bridge.
+                    if (same.Count == 0 && !iface.Runtime) same = impls.Where(x => !x.Has("static") && x.Params.Count == req.Params.Count && string.Equals(x.Name, req.Name, StringComparison.OrdinalIgnoreCase)).ToList();
                     if (same.Count == 0) continue;
                     var exact = same.FirstOrDefault(x => S(x) == S(req) && !x.Has("static")) ?? same.FirstOrDefault(x => S(x) == S(req));
                     var want = w.Canon(req.Type, iface);
-                    if (exact != null && !exact.Has("static") && w.Canon(exact.Type, exact.Owner) == want)
+                    if (exact != null && !exact.Has("static") && exact.Name == req.Name && w.Canon(exact.Type, exact.Owner) == want)
                     {
                         if (exact.Access is "protected" or "private" or "internal" && !exact.Has("override") && exact.ModAt(exact.Access) >= 0)
                         {
@@ -1813,8 +1818,8 @@ internal static class ClassStructureSupport
                     if (impl == null)
                     {
                         var fits = same.Where(x => !x.Has("static") && x.Params.Select((p, i) => Related(w, w.Canon(p.Type, x.Owner), w.Canon(req.Params[i].Type, iface))).All(v => v)).ToList();
-                        if (fits.Count == 0) continue;
-                        impl = fits[0];
+                        if (fits.Count == 0 && !(!iface.Runtime && req.Params.Count == 1 && same.Any(x => !x.Has("static") && Wide7CCompat.IterableServesList(w.Canon(x.Params[0].Type, x.Owner), w.Canon(req.Params[0].Type, iface))))) continue;
+                        impl = (iface.Runtime || req.Params.Count != 1 ? null : same.FirstOrDefault(x => !x.Has("static") && Wide7CCompat.IterableServesList(w.Canon(x.Params[0].Type, x.Owner), w.Canon(req.Params[0].Type, iface)))) ?? fits[0];
                     }
 
                     var have = w.Canon(impl.Type, impl.Owner);

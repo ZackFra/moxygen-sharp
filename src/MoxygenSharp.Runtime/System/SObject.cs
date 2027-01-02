@@ -19,7 +19,7 @@ public partial class SObject
 
     public ID Id
     {
-        get => get("Id") as ID ?? (get("Id") is string s ? ID.valueOf(s) : null);
+        get => get("Id") as ID ?? (get("Id") is string { Length: > 0 } s ? ID.valueOf(s) : null);
         set => put("Id", value);
     }
 
@@ -145,6 +145,8 @@ public partial class SObject
 
     private object Coerce(string fieldName, object value)
     {
+        if (value is long or int && SoqlCompat.Field(ApiName, fieldName)?.getType() is var numeric and (DisplayType.DATETIME or DisplayType.TIME))
+            return numeric == DisplayType.TIME ? Time.newInstance(0, 0, 0, (int)(Convert.ToInt64(value) % 86400000)) : Wide6ACompat.EpochDatetime(value);
         if (value is not string text || string.IsNullOrWhiteSpace(text))
         {
             return value;
@@ -180,6 +182,7 @@ public partial class SObject
                     return Date.valueOf(text);
                 }
 
+                if (display == DisplayType.DATETIME && Wide6ACompat.EpochDatetime(text) is { } epoch) return epoch;
                 return Datetime.valueOf(text);
             }
             catch (TypeException) when (display is DisplayType.DATE or DisplayType.DATETIME)
@@ -188,7 +191,7 @@ public partial class SObject
             }
         }
 
-        if (display is DisplayType.REFERENCE or DisplayType.ID && text.Length is 15 or 18)
+        if (display is DisplayType.REFERENCE or DisplayType.ID && text.Length is 15 or 18 && !Wide6CCompat.NamesMetadata(ApiName, text))
         {
             return ID.valueOf(text);
         }
@@ -198,6 +201,8 @@ public partial class SObject
 
     private bool IsIdField(string fieldName)
     {
+        // DurableId holds text such as Account.Name.
+        if (string.Equals(fieldName, "DurableId", StringComparison.OrdinalIgnoreCase)) return false;
         if (fieldName != null && fieldName.EndsWith("Id", StringComparison.OrdinalIgnoreCase))
         {
             return true;
@@ -241,8 +246,13 @@ public partial class SObject
         CheckWritable();
         if (ProjectNamespace.Prefix != null) fieldName = ProjectNamespace.Local(fieldName);
         value = ApexBoxing.Unbox(value);
-        fields.TryGetValue(fieldName, out var previous);
-        if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName))
+        var existed = fields.TryGetValue(fieldName, out var previous);
+        // No API name contains whitespace.
+        if (!existed && fieldName != null && fieldName.Contains(' ') && KnownFor() is { } known && !known.Fields.Contains(fieldName) && CalledByUser())
+            throw new SObjectException($"Invalid field {fieldName} for {ApiName}");
+        if (!existed) CheckUserPut(fieldName, value, existed);
+        if (value != null) value = CheckedPut(fieldName, value);
+        if (value is string s && s.Length is 15 or 18 && IsIdField(fieldName) && !Wide6CCompat.NamesMetadata(ApiName, s))
         {
             value = ID.valueOf(s);
         }
@@ -251,7 +261,7 @@ public partial class SObject
         return previous;
     }
 
-    public object put(SObjectField field, object value) => put(field.getDescribe().getName(), value);
+    public object put(SObjectField field, object value) { CheckTokenOwner(field); return put(field.getDescribe().getName(), value); }
 
     public SObject getSObject(string relationshipName)
     {
@@ -334,5 +344,5 @@ public partial class SObject
     public void clear() { CheckWritable(); fields.Clear(); }
 
     public override string ToString() => ApiName + ":" + (Id?.ToString() ?? "null");
-    public string toString() => ToString();
+    public string toString() => ApexText.Format(this);
 }

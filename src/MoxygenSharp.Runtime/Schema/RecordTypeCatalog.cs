@@ -48,7 +48,7 @@ public sealed class RecordTypeDef
     public RecordTypePicklistField[] Picklists { get; init; }
 }
 
-public static class RecordTypeCatalog
+public static partial class RecordTypeCatalog
 {
     public const string AccountMasterId = "012000000000000AAA";
     private static readonly object Gate = new();
@@ -71,6 +71,7 @@ public static class RecordTypeCatalog
             return;
         }
 
+        objectName = PersonOwner(objectName, developerName);
         lock (Gate)
         {
             if (!Custom.TryGetValue(objectName, out var list))
@@ -121,7 +122,7 @@ public static class RecordTypeCatalog
             return true;
         }
 
-        return ProfileRecordTypeCatalog.IsVisible(info.ObjectName, info.DeveloperName);
+        return ProfileRecordTypeCatalog.IsVisible(IsPerson(info) ? "PersonAccount" : info.ObjectName, info.DeveloperName);
     }
 
     // isDefaultRecordTypeMapping() is the current user's default record type.
@@ -238,6 +239,7 @@ public static class RecordTypeCatalog
 
     public static IReadOnlyList<RecordTypeDef> AllQueryRows()
     {
+        AddImpliedPersonType();
         var rows = new List<RecordTypeDef>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in SchemaCatalog.GlobalDescribe())
@@ -291,6 +293,7 @@ public static class RecordTypeCatalog
             IsActive = info.Active,
             Description = info.Description
         };
+        if (AnyPersonType && info.ObjectName == "Account") record.put("IsPersonType", IsPerson(info));
         return record;
     }
 

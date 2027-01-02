@@ -29,6 +29,7 @@ public partial class SObject
 
     private User AuditUser(string relationship)
     {
+        if (FromJson && !parents.ContainsKey(relationship)) return null;
         var user = getSObject(relationship);
         if (user == null && DataCompatRuntime.AsId(get(relationship + "Id")) is { } id && id == UserInfo.getUserId())
         {
@@ -67,7 +68,7 @@ public partial class SObject
         {
             if (!preserveId && string.Equals(pair.Key, "Id", StringComparison.OrdinalIgnoreCase)) continue;
             if (!preserveReadonlyTimestamps && IsAuditField(pair.Key)) continue;
-            if (describe?.get(pair.Key)?.getDescribe().isAutoNumber() == true) continue;
+            if (describe?.get(pair.Key)?.getDescribe().Metadata?.AutoNumber == true) continue;
             copy.put(pair.Key, pair.Value);
         }
 

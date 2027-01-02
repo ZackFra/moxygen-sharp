@@ -94,6 +94,7 @@ public static partial class SchemaCatalog
         RegisterAssignmentRule();
         RegisterSecurityObjects();
         RegisterGeneratedSchema();
+        RegisterEntityParticle();
         AddCompoundAddresses();
     }
 
@@ -318,6 +319,7 @@ public static partial class SchemaCatalog
                 var describe = Types[apiName].getDescribe();
                 describe.AddChildRelationship(new ChildRelationshipDef("Attachments", "Attachment", "ParentId"));
                 describe.AddChildRelationship(new ChildRelationshipDef("Notes", "Note", "ParentId"));
+                describe.AddChildRelationship(new ChildRelationshipDef("ContentDocumentLinks", "ContentDocumentLink", "LinkedEntityId"));
             }
         }
     }
@@ -508,7 +510,7 @@ public static partial class SchemaCatalog
     private static FieldDef[] QuickTextFields() => CommonFields("QuickText").Concat(new[]
     {
         Field("QuickText", "Name", DisplayType.STRING),
-        Field("QuickText", "Channel", DisplayType.MULTIPICKLIST)
+        Field("QuickText", "Channel", DisplayType.MULTIPICKLIST) with { PicklistValues = new[] { "Email", "Portal", "Phone", "Internal", "Event", "Task", "Messaging", "CaseComment" } }
     }).ToArray();
 
     private static FieldDef[] AccountFields() => CommonFields("Account").Concat(new[]
@@ -994,7 +996,7 @@ public static partial class SchemaCatalog
     private static FieldDef[] SetupEntityAccessFields() => SetupFields("SetupEntityAccess").Concat(new[]
     {
         Field("SetupEntityAccess", "ParentId", DisplayType.REFERENCE, "Parent", "PermissionSet", nillable: false),
-        Field("SetupEntityAccess", "SetupEntityId", DisplayType.REFERENCE, nillable: false),
+        Field("SetupEntityAccess", "SetupEntityId", DisplayType.REFERENCE, "SetupEntity", "ApexClass,ApexPage,CustomPermission", nillable: false),
         Field("SetupEntityAccess", "SetupEntityType", DisplayType.PICKLIST)
     }).ToArray();
 

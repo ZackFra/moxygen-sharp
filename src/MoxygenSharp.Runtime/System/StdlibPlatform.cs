@@ -135,7 +135,7 @@ public static partial class Crypto
             }
 
             using var rsa = RSA.Create();
-            rsa.ImportPkcs8PrivateKey(key, out _);
+            Wide6ACompat.ImportRsa(rsa, key);
             return rsa.SignData(data, hash, RSASignaturePadding.Pkcs1);
         }));
     }

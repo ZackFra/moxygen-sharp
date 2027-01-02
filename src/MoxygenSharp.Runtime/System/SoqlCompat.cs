@@ -298,6 +298,7 @@ public static class SoqlCompat
     {
         if (string.IsNullOrWhiteSpace(soql)) return soql;
         binds = Binds(binds);
+        soql = ProjectNamespace.LocalPrefixFilter(soql, binds);
         soql = Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds);
         // Without translations toLabel() returns the stored value.
         if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
@@ -374,10 +375,13 @@ public static class SoqlCompat
             if (!quoted && char.IsWhiteSpace(c))
             {
                 while (i + 1 < soql.Length && char.IsWhiteSpace(masked[i + 1])) i++;
+                // The engine rejects whitespace between a FROM object and a closing parenthesis.
+                if (i + 1 < soql.Length && masked[i + 1] == ')' && Wide5CCompat.EndsFrom(sb.ToString())) continue;
                 if (sb.Length > 0 && i + 1 < soql.Length) sb.Append(' ');
                 continue;
             }
             sb.Append(soql[i]);
+            if (!quoted && c == ')' && i + 1 < soql.Length && char.IsLetter(masked[i + 1])) sb.Append(' ');
             if (c != '\'') continue;
             quoted = !quoted;
             if (!quoted && i + 1 < soql.Length && char.IsLetter(masked[i + 1])) sb.Append(' ');

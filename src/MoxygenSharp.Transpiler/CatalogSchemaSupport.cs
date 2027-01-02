@@ -122,7 +122,7 @@ internal static partial class CatalogSchemaSupport
             + "ChatterAnswers Compression DataSource Dom Invocable KbManagement QuickAction Support TxnSecurity VisualEditor Wave ApexPages "
             + "String Integer Long Double Decimal Boolean Id Exception List Set Map Soql UserApex Moxygen DataWeaveScriptResource "
             + "SObjectType SObjectField DisplayType SoapType DescribeFieldResult DescribeSObjectResult ChildRelationship RecordTypeInfo "
-            + "SObjectDescribeOptions FieldSet FieldSetMember PicklistEntry DataCategory FilteredLookupInfo SObjectTypeFields "
+            + "SObjectDescribeOptions FieldSet FieldSetMember PicklistEntry DataCategory DataCategoryGroupSobjectTypePair FilteredLookupInfo SObjectTypeFields "
             + "DescribeDataCategoryGroupResult DescribeDataCategoryGroupStructureResult DescribeTabSetResult DescribeTabResult "
             + "DescribeColorResult DescribeIconResult DescribeQuickActionResult DescribeQuickActionDefaultValue").Split(' '))
         {
@@ -211,6 +211,7 @@ internal static partial class CatalogSchemaSupport
         project = new Project();
         LoadProjectFile(roots);
         LoadMetadata(roots);
+        AddLateFields(sources);
 
         var masked = sources.Select(s => SourceScanner.Mask(s ?? "", false)).ToList();
         foreach (var m in masked) foreach (Match d in Declared.Matches(m)) project.UserTypes.Add(d.Groups[1].Value);
@@ -290,6 +291,7 @@ internal static partial class CatalogSchemaSupport
             }
         }
 
+        if (project.CodeAccessed.Any(a => a.StartsWith("Permissions", StringComparison.OrdinalIgnoreCase)) && project.Mentioned.Contains("PermissionSet")) Want("PermissionSet");
         foreach (var name in wanted) Select(name);
         foreach (var name in metadataObjects) if (project.Mentioned.Contains(name) && Candidate(name, Use.Type)) Select(name);
         Expand();
@@ -462,6 +464,8 @@ internal static partial class CatalogSchemaSupport
 
     private static readonly Regex ValidIdent = new(@"^[A-Za-z]\w*$", RegexOptions.Compiled);
 
+    private static readonly HashSet<string> ActivityTargets = new("Account,ApprovalSubmission,ApprovalSubmissionDetail,ApprovalWorkItem,Asset,AssetRelationship,Campaign,Case,ChangeRequest,CommSubscriptionConsent,ContactRequest,Contract,ContractLineItem,CreditMemo,Entitlement,Image,Incident,Invoice,LegalEntity,ListEmail,LiveAgentSession,LiveChatTranscript,Location,Opportunity,Order,PartyConsent,PrivacyRTBFRequest,Problem,ProcessException,Product2,ServiceContract,Solution,WorkOrder,WorkOrderLineItem,WorkPlan,WorkPlanTemplate,WorkPlanTemplateEntry,WorkStep,WorkStepTemplate".Split(','), IC);
+
     private static void BuildMembers(Obj o)
     {
         var v = View.Value;
@@ -493,9 +497,20 @@ internal static partial class CatalogSchemaSupport
             var target = TargetClr(Single(f));
             Add(new Member(rel, target, StandardMemberKind.Parent, rel, target, null));
         }
+        // Objects that activities can relate to expose Tasks and Events.
+        if (o.Builtin && project.Mentioned.Contains("getChildRelationships") && ActivityTargets.Contains(o.Name))
+            foreach (var (rel, target) in new[] { ("Tasks", "Task"), ("Events", "Event") })
+                if (project.Objects.ContainsKey(target) && !HasMember(o, rel) && !o.Entry.Children.Any(c => IC.Equals(c.Name, rel)))
+                    o.ExtraChildren.Add(new StandardCatalog.Child(rel, target, "WhatId", false));
         foreach (var c in o.Entry.Children)
         {
-            if (c.Name.Contains("__") || !(project.Traversed.Contains(c.Name) || project.Subqueries.Contains(c.Name)) || HasMember(o, c.Name)) continue;
+            if (c.Name.Contains("__") || HasMember(o, c.Name)) continue;
+            if (!(project.Traversed.Contains(c.Name) || project.Subqueries.Contains(c.Name)))
+            {
+                // Code that walks getChildRelationships() expects links to the objects it uses.
+                if (o.Builtin && project.Mentioned.Contains("getChildRelationships") && project.Objects.ContainsKey(c.Target)) o.ExtraChildren.Add(c);
+                continue;
+            }
             var target = TargetClr(c.Target);
             if (target == "SObject") continue;
             if (o.Builtin) o.ExtraChildren.Add(c);
@@ -542,6 +557,7 @@ internal static partial class CatalogSchemaSupport
             else if (use == Use.Token)
             {
                 var member = Ident.Match(m, after);
+                if (!IC.Equals(member.Value, "SObjectType") && Wide6ACompat.IsVariable(m, w.Value, o.Name)) continue;
                 var n2 = SourceScanner.NextNonSpace(m, member.Index + member.Length);
                 if ((n2 >= m.Length || m[n2] != '(') && (IC.Equals(member.Value, "SObjectType") || o.Entry.Find(member.Value) != null))
                     edits.Add((w.Index, w.Length, o.Clr));
@@ -619,6 +635,7 @@ internal static partial class CatalogSchemaSupport
                 body.AppendLine($"    public {o.Clr}() : base({Q(o.Name)}) {{ }}");
                 body.AppendLine($"    public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType({Q(o.Name)});");
                 body.AppendLine("    public static Apex.System.SObjectType getSObjectType() => SObjectType;");
+                if (o.Entry?.Find("SobjectType") != null) body.AppendLine("    public string SobjectType { get => (string)get(\"SobjectType\"); set => put(\"SobjectType\", value); }");
                 foreach (var m in o.Members.Values) body.AppendLine(Accessor(m, null));
                 body.AppendLine("}").AppendLine();
                 if (o.SelfNamed != null)

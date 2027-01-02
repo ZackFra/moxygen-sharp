@@ -50,7 +50,7 @@ private class JsonDatesTest {
 
     @IsTest
     static void formatsDates() {
-        Assert.areEqual('2024-07-08', Date.newInstance(2024, 7, 8).format(), 'format');
+        Assert.areEqual('7/8/2024', Date.newInstance(2024, 7, 8).format(), 'format');
     }
 
     @IsTest

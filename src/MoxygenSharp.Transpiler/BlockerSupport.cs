@@ -19,6 +19,7 @@ internal static partial class CovarianceSupport
     private static void FixScopes(World w)
     {
         RenameClashingFields(w);
+        QualifyInheritedOuterStatics(w);
         foreach (var t in w.All.Where(t => t.Kind == "class"))
         {
             var f = t.File;
@@ -317,8 +318,15 @@ internal static partial class CovarianceSupport
                                     if (l.Name != null) type = m.Substring(l.Start, l.At - l.Start).Trim();
                                 }
 
-                                type ??= FieldHere(w, t, recv)?.Type;
-                                hit = type != null ? Owns(w.Find(type, t)) : recv.Length > 0 && Owns(w.Find(recv, t));
+                                var recvAt = Prev(m, (At(m, bi - 1) == '?' ? bi - 1 : bi) - 1) - recv.Length + 1;
+                                var dot = recv.Length > 0 ? Prev(m, recvAt - 1) : -1;
+                                if (type == null && At(m, dot) == '.' && w.Find(WordBefore(m, dot), t) is { } holder && w.Lookup(holder, recv, false).FirstOrDefault() is { } held)
+                                    hit = Owns(w.Find(held.Type, held.Owner));
+                                else
+                                {
+                                    type ??= FieldHere(w, t, recv)?.Type;
+                                    hit = type != null ? Owns(w.Find(type, t)) : recv.Length > 0 && Owns(w.Find(recv, t));
+                                }
                             }
 
                             if (hit) f.Edits.Add((at, x.Length, renamed));
@@ -338,7 +346,7 @@ internal static partial class CovarianceSupport
 
     private static readonly HashSet<string> SystemEnums = new()
     {
-        "LoggingLevel", "TriggerOperation", "RoundingMode", "AccessType", "DisplayType", "SoapType", "JSONToken", "Quiddity", "SObjectDescribeOptions"
+        "LoggingLevel", "TriggerOperation", "RoundingMode", "AccessType", "DisplayType", "SoapType", "JSONToken", "Quiddity", "SObjectDescribeOptions", "DomainType"
     };
 
     private static readonly Regex TypePathRx = new(@"(?<![\w.@:])(?:global::)?@?[A-Za-z_]\w*(?:\.@?[A-Za-z_]\w*)*");
@@ -347,6 +355,7 @@ internal static partial class CovarianceSupport
     {
         var simple = path.Substring(path.LastIndexOf('.') + 1);
         if (simple == "AccessLevel" && path.EndsWith("System.AccessLevel")) return true;
+        if (simple == "FormulaReturnType" && path.EndsWith("FormulaEval.FormulaReturnType")) return true;
         var d = w.Find(path, scope);
         if (d != null) return d.Kind == "enum";
         if (!SystemEnums.Contains(simple)) return false;
@@ -378,7 +387,7 @@ internal static partial class CovarianceSupport
 
     private static void MakeEnumsNullable(World w)
     {
-        var names = new HashSet<string>(SystemEnums) { "AccessLevel" };
+        var names = new HashSet<string>(SystemEnums) { "AccessLevel", "FormulaReturnType" };
         foreach (var t in w.All.Where(t => t.Kind == "enum")) names.Add(t.Name.TrimStart('@'));
 
         foreach (var f in w.All.Select(t => t.File).Distinct())
@@ -400,6 +409,13 @@ internal static partial class CovarianceSupport
                 TypeDecl scope = null;
                 foreach (var t in types) if (t.Open < x.Index && x.Index < t.Close) scope = t;
                 if (scope == null || scope.Kind == "enum" || !IsEnumType(w, path, scope)) continue;
+
+                // A class literal is a System.Type even inside a class with an enum named Type.
+                if (path == "Type" && a == ')' && b == '(' && Regex.IsMatch(m.Substring(ai, Math.Min(12, m.Length - ai)), @"^\)\s*typeof\("))
+                {
+                    f.Edits.Add((x.Index, x.Length, Rt + "Type"));
+                    continue;
+                }
 
                 var prev = Id(b) ? WordBefore(m, x.Index) : "";
                 if (Id(a) || a == '@')

@@ -17,6 +17,7 @@ public static class ApprovalProcessSupport
         Collect(calls, directories, "duplicateRules", "duplicateRule", "DuplicateRuleRuntime.RegisterDuplicateRule");
         Collect(calls, directories, "assignmentRules", "assignmentRules", "AssignmentRuleRuntime.Register");
         Collect(calls, directories, "settings", "settings", "AssignmentRuleRuntime.RegisterSettings");
+        Wide7BCompat.CollectLookupFilters(calls, directories, Quote);
         if (calls.Length == 0)
         {
             return null;

@@ -26,7 +26,7 @@ public partial class AggregateResult
     }
 
     public static explicit operator AggregateResult(SObject record) =>
-        record == null ? null : record is Apex.SObjects.AggregateResultSObject ? From(record) : throw new TypeException($"Invalid conversion from runtime type {record.ApiName} to AggregateResult");
+        record == null ? null : record is Apex.SObjects.AggregateResultSObject || record.ApiName == "AggregateResult" ? From(record) : throw new TypeException($"Invalid conversion from runtime type {record.ApiName} to AggregateResult");
 
     // Apex treats AggregateResult as an SObject.
     public static implicit operator SObject(AggregateResult result)

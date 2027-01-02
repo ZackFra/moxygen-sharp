@@ -160,7 +160,6 @@ public with sharing class MockInsertHandler extends MockDMLHandler {
             'LastModifiedDate' => Gmt.now(),
             'LastModifiedById' => UserInfo.getUserId(),
             'SystemModstamp' => Gmt.now(),
-            'LastActivityDate' => Gmt.today(),
             'IsDeleted' => false
         };
 

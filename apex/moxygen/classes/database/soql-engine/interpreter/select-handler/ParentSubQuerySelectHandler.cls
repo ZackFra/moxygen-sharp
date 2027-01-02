@@ -146,13 +146,15 @@ public with sharing class ParentSubQuerySelectHandler implements ISelectHandler 
                         parentRecordApiName
                     );
                 } else {
-                    SObject parentRecordFromDatabase = mockRecords.get(
-                        parentRecord.Id
-                    );
+                    SObject parentRecordFromDatabase = mockRecords == null
+                        ? null
+                        : mockRecords.get(parentRecord.Id);
                     try {
                         parentRecordData.put(
                             finalFieldApiName,
-                            parentRecordFromDatabase.get(finalFieldApiName)
+                            parentRecordFromDatabase == null
+                                ? null
+                                : parentRecordFromDatabase.get(finalFieldApiName)
                         );
                     } catch (System.SObjectException e) {
                         parentRecordData.put(finalFieldApiName, null);

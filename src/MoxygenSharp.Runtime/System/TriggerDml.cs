@@ -208,7 +208,7 @@ public static partial class TriggerDispatcher
         for (var i = 0; i < records.Count; i++)
         {
             var id = records[i]?.Id;
-            if (id != null && !seen.Add(id)) throw new ListException("Row with duplicate Id at index: " + i);
+            if (id != null && !seen.Add(id)) throw new ListException("Duplicate id in list: " + id);
         }
     }
 
@@ -245,7 +245,7 @@ public static partial class TriggerDispatcher
                 if (matches.Length > 0) FireGroup(group.ToArray(), matches, timing, operation);
             }
 
-            if (timing == "after") FlowRuntime.Fire(records, timing, operation, olds);
+            if (timing == "after") { ApprovalRuntime.FireWorkflow(records, operation, olds); FlowRuntime.Fire(records, timing, operation, olds); }
         }
     }
 

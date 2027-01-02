@@ -74,13 +74,17 @@ public static partial class DataCompatRuntime
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record));
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null);
 
-    internal static Database.Error CheckRequired(SObject record, bool inserting)
+    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? DuplicateRuleRuntime.CheckSetData(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting) ?? RecipesCompat.CheckFile(record, inserting);
+
+    private static Database.Error CheckCore(SObject record, bool inserting)
     {
         if (RelationshipDml.CheckMasters(record, inserting) is { } master) return master;
+        if (record != null && StandardRecordDefaults.CheckAssignment(record, inserting) is { } gone) return gone;
         if (record?.ApiName == null || !Required.ContainsKey(record.ApiName) || (inserting && record.Id != null)) return null;
         if (!inserting && (record.Id == null || Stored(record.Id) == null)) return null;
+        if (inserting) RecordTypeCatalog.MarkPersonAccount(record);
         var fields = SchemaCatalog.GetType(record.ApiName).getDescribe().fields.getMap();
         var missing = new List<string>();
         foreach (var name in Required[record.ApiName])
@@ -93,7 +97,7 @@ public static partial class DataCompatRuntime
             missing.add(name);
         }
 
-        if (missing.Count == 0) return FieldConstraints.InvalidStandardEmail(record, inserting);
+        if (missing.Count == 0) return FieldConstraints.InvalidStandardEmail(record, inserting) ?? StandardRecordDefaults.Check(record, inserting);
         var error = new Database.Error
         {
             statusCode = StatusCode.REQUIRED_FIELD_MISSING,
@@ -118,6 +122,7 @@ public static partial class DataCompatRuntime
 
     internal static List<T> AfterSave<T>(List<SObject> records, List<T> results, bool updating) where T : Database.SaveResult
     {
+        if (!updating) StandardRecordDefaults.FixInsertErrors(results);
         if (records == null || results == null || results.Count != records.Count) return results;
         for (var i = 0; i < records.Count; i++)
         {
@@ -130,11 +135,16 @@ public static partial class DataCompatRuntime
             var stored = Stored(record.Id ?? results[i].getId());
             if (stored == null) continue;
             stored.NullBlankFields();
-            if (!updating) Wide4ADefaults.Apply(stored);
+            StandardRecordDefaults.Normalize(stored);
+            stored.NormalizeSaved(record);
+            if (!updating) { Wide4ADefaults.Apply(stored); Wide6ECompat.AfterInsert(stored); DuplicateRuleRuntime.AfterInsert(stored); RecipesCompat.PermissionSetDefaults(stored); }
             Wide4ADefaults.Derive(stored);
+            RecordTypeCatalog.MarkPersonAccount(stored);
+            RecipesCompat.AfterFileSave(record, stored, updating);
             Wide4DValues.TaskClosed(stored);
             if (!updating) Wide4DValues.CaseAccount(stored);
             StandardRecordDefaults.AfterSave(record, stored, updating);
+            StandardRecordDefaults.AfterOrgSave(stored, updating);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;
@@ -149,6 +159,7 @@ public static partial class DataCompatRuntime
         }
 
         OrderDerived.AfterSave(records, results, updating);
+        StandardRecordDefaults.Refresh(StandardRecordDefaults.Parents(records));
         return results;
     }
 
@@ -167,6 +178,7 @@ public static partial class DataCompatRuntime
         ["TaskRelation"] = new[] { "TaskId", "RelationId" },
         ["EventRelation"] = new[] { "EventId", "RelationId" },
         ["Note"] = new[] { "ParentId" },
+        ["DuplicateRecordItem"] = new[] { "DuplicateRecordSetId" },
         ["Attachment"] = new[] { "ParentId" },
         ["FeedItem"] = new[] { "ParentId" },
         ["FeedComment"] = new[] { "FeedItemId" },
@@ -210,7 +222,7 @@ public static partial class DataCompatRuntime
         foreach (var token in SchemaCatalog.GetType(child).getDescribe().fields.getMap().Values)
         {
             var field = token.getDescribe();
-            if (field.isCascadeDelete() && !fields.Contains(field.getName())) fields.add(field.getName());
+            if (field.InternalCascade && !fields.Contains(field.getName())) fields.add(field.getName());
         }
 
         return fields;
@@ -219,7 +231,11 @@ public static partial class DataCompatRuntime
     internal static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone)
     {
         var orders = OrderDerived.Parents(records);
+        var parents = StandardRecordDefaults.Parents(records);
+        var sets = DuplicateRuleRuntime.SetsOf(records);
         var results = RelationshipDml.Delete(records, allOrNone, DeleteCascade);
+        DuplicateRuleRuntime.Recount(sets);
+        if (results != null && results.Any(x => x != null && x.isSuccess())) StandardRecordDefaults.Refresh(parents);
         OrderDerived.Refresh(orders);
         return results;
     }

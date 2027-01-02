@@ -6,7 +6,7 @@ namespace Apex.System;
 
 // Runs approval processes defined in metadata. All instance state lives in
 // the in-memory database, so resets and savepoints cover it.
-public static class ApprovalRuntime
+public static partial class ApprovalRuntime
 {
     private const string StepKey = "MoxygenApprovalStep";
 
@@ -100,6 +100,8 @@ public static class ApprovalRuntime
             };
             FieldUpdates[objectName + "." + update.Name] = update;
         }
+
+        RegisterRules(objectName, root);
     }
 
     public static void Seed()

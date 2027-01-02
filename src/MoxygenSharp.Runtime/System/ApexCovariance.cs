@@ -166,7 +166,8 @@ public static partial class ApexCovariance
     internal static IApexView RootOf(IApexView view) => view.Group?.Root ?? view;
 
     internal static bool SameCollection(object left, object right) =>
-        left is IApexView a && right is IApexView b && a.Group != null && ReferenceEquals(a.Group, b.Group);
+        left is IApexView a && right is IApexView b && a.Group != null && ReferenceEquals(a.Group, b.Group)
+        || left != null && right != null && ReferenceEquals(IterableOrigin.Of(left), IterableOrigin.Of(right));
 
     // Implicit conversion at an assignment, argument or return.
     public static T Up<T>(object value) where T : class
@@ -176,6 +177,7 @@ public static partial class ApexCovariance
         if (value is IApexView view && IsCollection(typeof(T)))
         {
             var root = RootOf(view);
+            CheckIds(root, typeof(T));
             var strict = view.Group?.Strict ?? (root.CollectionType == typeof(T) || CanUpcast(root.CollectionType, typeof(T)));
             if (view.Group == null && !strict) return (T)Copy(view, typeof(T));
             return (T)Link(view, typeof(T), strict);
@@ -192,7 +194,7 @@ public static partial class ApexCovariance
         if (value is IApexView) return Up<List<T>>(value);
         var list = new List<T>();
         foreach (var item in Enumerate(value)) list.add((T)Loose(item, typeof(T)));
-        return list;
+        return IterableOrigin.Track(list, value);
     }
 
     // Iterator<X> viewed as Iterator<Y>.
@@ -222,10 +224,11 @@ public static partial class ApexCovariance
     {
         if (value == null) return null;
         var target = typeof(T);
+        if (value is not T) value = IterableOrigin.Of(value);
         if (value is not IApexView view)
         {
             if (value is T exact) return exact;
-            if (value is IEnumerable items && value is not string && value is not IDictionary && Definition(target) == typeof(List<>))
+            if (value is IEnumerable items && value is not string && value is not IDictionary && value is not IApexCollection && Definition(target) == typeof(List<>))
             {
                 var list = (IList)Activator.CreateInstance(target);
                 var element = target.GetGenericArguments()[0];
@@ -238,6 +241,7 @@ public static partial class ApexCovariance
 
         var root = RootOf(view);
         if (root.CollectionType == target) return (T)root;
+        CheckIds(root, target);
         var existing = view.Group?.Find(target);
         if (existing != null) return (T)existing;
         if (target == typeof(List<AggregateResult>) && root is IList records && root.CollectionType == typeof(List<SObject>) &&
@@ -260,6 +264,7 @@ public static partial class ApexCovariance
     public static bool Is<T>(object value) where T : class
     {
         if (value == null) return false;
+        if (value is not IApexView && IterableOrigin.Of(value) is var origin && !ReferenceEquals(origin, value)) return Is<T>(origin);
         if (value is not IApexView view) return value is T;
         var root = RootOf(view);
         var target = typeof(T);

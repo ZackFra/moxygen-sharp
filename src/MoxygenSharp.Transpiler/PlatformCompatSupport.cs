@@ -113,7 +113,7 @@ internal static class PlatformCompatSupport
             }
         }
 
-        foreach (var (suffix, method) in new[] { (".permissionsetgroup-meta.xml", "RegisterGroup"), (".app-meta.xml", "RegisterApp"), (".queue-meta.xml", "RegisterQueue") })
+        foreach (var (suffix, method) in new[] { (".permissionsetgroup-meta.xml", "RegisterGroup"), (".app-meta.xml", "RegisterApp"), (".queue-meta.xml", "RegisterQueue"), (".group-meta.xml", "RegisterPublicGroup"), (".notiftype-meta.xml", "RegisterNotificationType") })
         {
             foreach (var file in dirs.SelectMany(d => Directory.GetFiles(d, "*" + suffix, SearchOption.AllDirectories)).Distinct().OrderBy(f => f, StringComparer.Ordinal))
             {

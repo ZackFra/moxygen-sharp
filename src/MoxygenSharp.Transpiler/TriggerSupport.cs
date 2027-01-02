@@ -34,6 +34,7 @@ public static class TriggerSupport
         }
 
         var body = source.Substring(open + 1, close - open - 1);
+        var methods = Wide6BCompat.HoistTriggerMethods(ref body);
         if (Regex.IsMatch(body, @"\b(private|public|static|final)\b", RegexOptions.IgnoreCase))
         {
             var masked = SourceScanner.Mask(body, false);
@@ -51,7 +52,7 @@ public static class TriggerSupport
         var name = match.Groups[1].Value;
         // Triggers live in their own namespace, so one may share its name with an object or class.
         var className = taken != null && taken(name) ? name + "__trigger" : name;
-        var classSource = "public class " + className + " {\n    public static void run() {\n" + body + "\n    }\n}\n";
+        var classSource = "public class " + className + " {\n    public static void run() {\n" + body + "\n    }\n" + methods + "}\n";
         return new TriggerSource
         {
             Name = name,

@@ -15,8 +15,11 @@ public static class ApexParse
 
     public static decimal Decimal(object value) => global::Apex.System.Decimal.valueOf(Strict(Need(value), "decimal"));
     public static int Integer(string value) => global::Apex.System.Integer.valueOf(Strict(Need(value), "integer"));
-    public static int Integer(object value) => global::Apex.System.Integer.valueOf(Strict(value, "integer"));
-    public static long Long(object value) => global::Apex.System.Long.valueOf(Strict(Need(value), "long"));
+    public static int Integer(object value) => global::Apex.System.Integer.valueOf(OrgCCompat.Whole(Strict(value, "integer")));
+    // The Object overloads of Integer.valueOf and Double.valueOf return null for null.
+    public static ApexInteger IntegerOrNull(object value) => ApexBoxing.Unbox(value) is null ? null : Integer(value);
+    public static ApexDouble DoubleOrNull(object value) => ApexBoxing.Unbox(value) is null ? null : Double(value);
+    public static long Long(object value) => global::Apex.System.Long.valueOf(OrgCCompat.Whole(Strict(Need(value), "long")));
     public static double Double(string value) => global::Apex.System.Double.valueOf(Need(value));
     public static double Double(object value) => global::Apex.System.Double.valueOf(value);
     public static bool Boolean(object value) => ApexBoxing.Unbox(Need(value)) is var raw && (raw is bool b ? b : string.Equals(Convert.ToString(raw), "true", StringComparison.OrdinalIgnoreCase));

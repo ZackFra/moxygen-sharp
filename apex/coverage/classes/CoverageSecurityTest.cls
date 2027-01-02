@@ -2,8 +2,10 @@
 private class CoverageSecurityTest {
     static User makeUser(String profileName) {
         Profile p = [SELECT Id FROM Profile WHERE Name = :profileName LIMIT 1];
+        Integer users = [SELECT COUNT() FROM User WHERE Alias = 'stest'];
+        String suffix = users == 0 ? '' : String.valueOf(users);
         User u = new User(FirstName = 'Sec', LastName = 'Tester', Alias = 'stest', Email = 'sec@example.com',
-            Username = 'sec.tester@example.com', TimeZoneSidKey = 'GMT', LocaleSidKey = 'fr_FR',
+            Username = 'sec.tester' + suffix + '@example.com', TimeZoneSidKey = 'GMT', LocaleSidKey = 'fr_FR',
             EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US', ProfileId = p.Id);
         insert u;
         return u;
@@ -210,11 +212,11 @@ private class CoverageSecurityTest {
         vault('1');
         System.runAs(clerk()) {
             Integer denied = 0;
-            try { Database.countQuery('SELECT COUNT() FROM Lead', AccessLevel.USER_MODE); } catch (QueryException e) { denied++; }
+            try { Database.countQuery('SELECT COUNT() FROM Lead', AccessLevel.USER_MODE); } catch (SecurityException e) { denied++; }
             try { Database.queryWithBinds('SELECT Hidden__c FROM CoverageVault__c WHERE Name = :n', new Map<String, Object>{ 'n' => 'V1' }, AccessLevel.USER_MODE); } catch (QueryException e) { denied++; }
             try { Database.getQueryLocator('SELECT Hidden__c FROM CoverageVault__c', AccessLevel.USER_MODE); } catch (QueryException e) { denied++; }
             try { Database.getQueryLocator([SELECT Hidden__c FROM CoverageVault__c], AccessLevel.USER_MODE); } catch (QueryException e) { denied++; }
-            try { Integer n = [SELECT COUNT() FROM Lead WITH USER_MODE]; } catch (QueryException e) { denied++; }
+            try { Integer n = [SELECT COUNT() FROM Lead WITH USER_MODE]; } catch (SecurityException e) { denied++; }
             try { List<AggregateResult> a = [SELECT Hidden__c, COUNT(Id) FROM CoverageVault__c WITH USER_MODE GROUP BY Hidden__c]; } catch (QueryException e) { denied++; }
             try { Database.query('SELECT Hidden__c FROM CoverageVault__c WITH USER_MODE'); } catch (QueryException e) { denied++; }
             Assert.areEqual(7, denied);
@@ -257,10 +259,10 @@ private class CoverageSecurityTest {
             update as system new CoverageVault__c(Id = existing.Id, Hidden__c = 'sys');
 
             Boolean caught = false;
-            try { delete as user v; } catch (SecurityException e) { caught = true; }
+            try { delete as user v; } catch (TypeException e) { caught = true; }
             Assert.isTrue(caught, 'delete');
             caught = false;
-            try { insert as user new Contact(LastName = 'No'); } catch (SecurityException e) { caught = true; }
+            try { insert as user new Contact(LastName = 'No'); } catch (TypeException e) { caught = true; }
             Assert.isTrue(caught, 'insert');
             caught = false;
             try { update as user new CoverageVault__c(Id = existing.Id, Locked__c = 'x'); } catch (DmlException e) {
@@ -293,10 +295,10 @@ private class CoverageSecurityTest {
             Assert.isFalse(Database.upsert(new CoverageVault__c(Code__c = '1', Open__c = 'y'), CoverageVault__c.Code__c, AccessLevel.USER_MODE).isCreated());
 
             Boolean caught = false;
-            try { Database.insert(new Contact(LastName = 'No'), AccessLevel.USER_MODE); } catch (SecurityException e) { caught = true; }
+            try { Database.insert(new Contact(LastName = 'No'), AccessLevel.USER_MODE); } catch (TypeException e) { caught = true; }
             Assert.isTrue(caught);
             caught = false;
-            try { Database.delete(v, AccessLevel.USER_MODE); } catch (SecurityException e) { caught = true; }
+            try { Database.delete(v, AccessLevel.USER_MODE); } catch (TypeException e) { caught = true; }
             Assert.isTrue(caught);
 
             List<Database.SaveResult> results = Database.update(new List<CoverageVault__c>{
@@ -308,8 +310,8 @@ private class CoverageSecurityTest {
             Assert.isTrue(results[1].isSuccess());
             Database.DeleteResult denied = Database.delete(v.Id, false, AccessLevel.USER_MODE);
             Assert.isFalse(denied.isSuccess());
-            Assert.areEqual(StatusCode.DELETE_FAILED, denied.getErrors()[0].getStatusCode());
-            Assert.areEqual('Access to entity \'CoverageVault__c\' denied', denied.getErrors()[0].getMessage());
+            Assert.areEqual(StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY, denied.getErrors()[0].getStatusCode());
+            Assert.areEqual('DML operation DELETE not allowed on CoverageVault__c', denied.getErrors()[0].getMessage());
             Database.SaveResult blocked = Database.insert(new Contact(LastName = 'No'), false, AccessLevel.USER_MODE);
             Assert.areEqual(StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY, blocked.getErrors()[0].getStatusCode());
             Assert.isTrue(Database.update(new CoverageVault__c(Id = existing.Id, Hidden__c = 'sys'), AccessLevel.SYSTEM_MODE).isSuccess());

@@ -235,7 +235,7 @@ public static partial class ApexEnums
 {
     public static T ValueOf<T>(string name) where T : struct, Enum
     {
-        if (name == null) throw new NullPointerException("Argument cannot be null.");
+        if (name == null) throw new NoSuchElementException("No enum value found called null");
         foreach (var value in Enum.GetValues<T>())
         {
             if (string.Equals(value.ToString(), name, StringComparison.OrdinalIgnoreCase)) return value;
@@ -252,6 +252,8 @@ public static class ApexStdlib
     {
         left = ApexBoxing.Unbox(left);
         right = ApexBoxing.Unbox(right);
+        if (left is not IApexCollection) left = IterableOrigin.Of(left);
+        if (right is not IApexCollection) right = IterableOrigin.Of(right);
         if (left != null && right != null && !ReferenceEquals(left, right) && left is not string && !left.GetType().IsValueType &&
             (left is IApexCollection || left.GetType().Assembly != typeof(ApexStdlib).Assembly))
         {

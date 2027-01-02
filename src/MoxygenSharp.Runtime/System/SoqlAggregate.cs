@@ -145,7 +145,9 @@ public static class SoqlAggregate
             {
                 var m = OrderPattern.Match(item);
                 if (!m.Success) throw new Unsupported();
-                order.Add((ParseExpr(plan, m.Groups["expr"].Value, false), SoqlCompat.Same(m.Groups["dir"].Value, "DESC"), SoqlCompat.Same(m.Groups["nulls"].Value, "LAST")));
+                var key = ParseExpr(plan, m.Groups["expr"].Value, false);
+                var desc = SoqlCompat.Same(m.Groups["dir"].Value, "DESC");
+                order.Add((key, desc, SoqlCompat.Same(m.Groups["nulls"].Value, "LAST") || desc && key.Fn == null && plan.Mode == null && OrgACompat.NullsLastDescending(key.Field)));
             }
         }
 
@@ -191,7 +193,7 @@ public static class SoqlAggregate
         foreach (var g in groups)
         {
             var result = new AggregateResult();
-            foreach (var e in plan.Selected) result.put(e.Alias, Value(plan, g, e));
+            foreach (var e in plan.Selected) result.put(e.Alias, e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : Value(plan, g, e));
             results.Add(result);
         }
         return results;

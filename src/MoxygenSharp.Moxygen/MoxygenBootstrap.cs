@@ -272,7 +272,8 @@ public static class MoxygenBootstrap
 
     private static void PrepareQuery(string query)
     {
-        if (SecurityRuntime.PrepareQuery(query)) { LoadProfile(); SecurityRuntime.FillUserPermissions(query); SecurityRuntime.PrepareProfileAssignments(query); SecurityRuntime.FillAssignmentState(query); SecurityRuntime.FillPrincipalAccess(query); }
+        if (SecurityRuntime.PrepareQuery(query)) { LoadProfile(); SecurityRuntime.FillUserPermissions(query); SecurityRuntime.PrepareProfileAssignments(query); SecurityRuntime.FillAssignmentState(query); SecurityRuntime.FillPrincipalAccess(query); SecurityRuntime.FillClassAccess(query); }
+        SharingRuntime.FillRoleGroups(query);
         if (query != null && query.Contains("Process", StringComparison.OrdinalIgnoreCase))
         {
             ApprovalRuntime.Seed();
@@ -735,6 +736,17 @@ public static class MoxygenBootstrap
             record.put("CreatedDate", job.CreatedDate);
             record.put("CreatedById", SecurityRuntime.DefaultUserId);
             UpsertSetupRecord(record);
+            if (job.WorkerId == null) continue;
+            var worker = new AsyncApexJob
+            {
+                Id = job.WorkerId, Status = job.Status, JobType = "BatchApexWorker", ApexClassId = record.ApexClassId,
+                ExtendedStatus = job.ExtendedStatus, JobItemsProcessed = job.JobItemsProcessed, TotalJobItems = job.TotalJobItems,
+                NumberOfErrors = job.NumberOfErrors, CompletedDate = job.CompletedDate
+            };
+            worker.put("ParentJobId", job.Id);
+            worker.put("CreatedDate", job.CreatedDate);
+            worker.put("CreatedById", SecurityRuntime.DefaultUserId);
+            UpsertSetupRecord(worker);
         }
     }
 
@@ -765,10 +777,11 @@ public static class MoxygenBootstrap
                 NextFireTime = trigger.NextFireTime,
                 PreviousFireTime = trigger.PreviousFireTime,
                 StartTime = trigger.StartTime,
+                CreatedDate = trigger.StartTime,
                 CronExpression = trigger.CronExpression,
                 TimeZoneSidKey = DefaultTimeZone.Id,
                 TimesTriggered = trigger.TimesTriggered,
-                OwnerId = UserInfo.getUserId()
+                OwnerId = trigger.OwnerId ?? UserInfo.getUserId()
             };
             UpsertSetupRecord(record);
         }
@@ -887,6 +900,7 @@ public static class MoxygenBootstrap
         organization.put("LanguageLocaleKey", "en_US");
         organization.put("TimeZoneSidKey", DefaultTimeZone.Id);
         organization.put("DefaultLocaleSidKey", "en_US");
+        SharingRuntime.FillOrganization(organization);
         UpsertSetupRecord(organization);
         organizationLoaded = true;
     }

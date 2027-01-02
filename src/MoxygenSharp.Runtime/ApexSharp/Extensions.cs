@@ -4,7 +4,7 @@ namespace Apex.ApexSharp.Extensions;
 
 public static partial class StringExtensions
 {
-    public static string trim(this string value) => value?.Trim();
+    public static string trim(this string value) => global::Apex.System.OrgCCompat.Trim(value);
     public static string toLowerCase(this string value) => value?.ToLowerInvariant();
     public static string toUpperCase(this string value) => value?.ToUpperInvariant();
     public static bool contains(this string value, string other) => value != null && other != null && value.Contains(other);
@@ -63,21 +63,15 @@ public static partial class StringExtensions
     {
         if (value == null) throw new NullPointerException();
         if (other == null) throw new NullPointerException();
-        if (value.Length == 0) return other.Length == 0 ? 0 : -1;
-        if (start < 0) return -1;
-        if (start >= value.Length) start = value.Length - 1;
-        return value.LastIndexOf(other, start, StringComparison.Ordinal);
+        return global::Apex.System.Wide6ECompat.LastIndexOf(value, other, start, StringComparison.Ordinal);
     }
     public static int lastIndexOfIgnoreCase(this string value, string other) => lastIndexOfIgnoreCase(value, other, value?.Length ?? 0);
     public static int lastIndexOfIgnoreCase(this string value, string other, int start)
     {
         if (value == null || other == null) return -1;
-        if (value.Length == 0) return other.Length == 0 ? 0 : -1;
-        if (start < 0) return -1;
-        if (start >= value.Length) start = value.Length - 1;
-        return value.LastIndexOf(other, start, StringComparison.OrdinalIgnoreCase);
+        return global::Apex.System.Wide6ECompat.LastIndexOf(value, other, start, StringComparison.OrdinalIgnoreCase);
     }
-    public static string replace(this string value, string oldValue, string newValue) => value.Replace(oldValue, newValue);
+    public static string replace(this string value, string oldValue, string newValue) => oldValue is { Length: 0 } && newValue != null ? global::Apex.System.Wide6ECompat.ReplaceEmpty(value, newValue) : value.Replace(oldValue, newValue);
     public static string replaceAll(this string value, string pattern, string replacement) => global::System.Text.RegularExpressions.Regex.Replace(value, Apex.System.JavaRegexClasses.Translate(pattern), replacement);
     public static string replaceFirst(this string value, string pattern, string replacement)
     {
@@ -118,8 +112,8 @@ public static partial class StringExtensions
         parts.add(value.Substring(start));
         return parts;
     }
-    public static string left(this string value, int length) => value == null ? null : value.Substring(0, global::System.Math.Min(length, value.Length));
-    public static string right(this string value, int length) => value == null ? null : value.Substring(global::System.Math.Max(0, value.Length - length));
+    public static string left(this string value, int length) => value == null ? null : value.Substring(0, global::System.Math.Clamp(length, 0, value.Length));
+    public static string right(this string value, int length) => value == null ? null : value.Substring(value.Length - global::System.Math.Clamp(length, 0, value.Length));
     public static string substringAfter(this string value, string token)
     {
         var idx = value.IndexOf(token);
@@ -174,8 +168,8 @@ public static partial class StringExtensions
     public static string escapeHtml3(this string value) => EscapeHtml(value);
     public static string unescapeHtml4(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, true);
     public static string unescapeHtml3(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, false);
-    public static string escapeXml(this string value) => EscapeHtml(value);
-    public static string unescapeXml(this string value) => UnescapeHtml(value);
+    public static string escapeXml(this string value) => global::Apex.System.OrgCCompat.EscapeXml(value);
+    public static string unescapeXml(this string value) => UnescapeHtml(value?.Replace("&apos;", "'"));
     public static string escapeCsv(this string value)
     {
         if (value == null) return null;
@@ -343,13 +337,12 @@ public static partial class StringExtensions
             {
                 '\\' => "\\\\",
                 '"' => "\\\"",
-                '\'' => "\\'",
                 '\n' => "\\n",
                 '\r' => "\\r",
                 '\t' => "\\t",
                 '\b' => "\\b",
                 '\f' => "\\f",
-                _ => ch < 32 || ch > 126 ? "\\u" + ((int)ch).ToString("x4") : ch.ToString()
+                _ => ch < 32 || ch > 126 ? "\\u" + ((int)ch).ToString("X4") : ch.ToString()
             });
         }
 
@@ -440,9 +433,9 @@ public static class PrimitiveExtensions
     public static decimal? abs(this decimal? value) => value == null ? null : abs(value.Value);
     public static decimal pow(this decimal value, int exponent)
     {
+        if (exponent < 0 || exponent > 999999999) throw new MathException("Exponent is out of range");
         if (exponent == 0) return 1m;
-        var negative = exponent < 0;
-        var exp = negative ? -exponent : exponent;
+        var exp = exponent;
         var result = 1m;
         var factor = value;
         while (exp > 0)
@@ -452,15 +445,11 @@ public static class PrimitiveExtensions
             exp >>= 1;
         }
 
-        return negative ? 1m / result : result;
+        return result;
     }
     public static int scale(this decimal value) => (decimal.GetBits(value)[3] >> 16) & 0x7F;
     public static int? scale(this decimal? value) => value == null ? null : scale(value.Value);
-    public static int precision(this decimal value)
-    {
-        var text = stripTrailingZeros(value).abs().ToString(global::System.Globalization.CultureInfo.InvariantCulture).Replace(".", string.Empty).TrimStart('0');
-        return text.Length == 0 ? 1 : text.Length;
-    }
+    public static int precision(this decimal value) => global::Apex.System.OrgCCompat.Precision(value);
     public static decimal stripTrailingZeros(this decimal value)
     {
         var text = value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
@@ -537,6 +526,7 @@ public static class ApexCast
         {
             return default;
         }
+        if (value is not T) value = Apex.System.IterableOrigin.Of(value);
 
         if (ApexBoxing.Underlying(typeof(T)) is { } raw && raw.IsInstanceOfType(value)) return (T)ApexBoxing.Wrap(value, typeof(T));
         if (value is T typed)

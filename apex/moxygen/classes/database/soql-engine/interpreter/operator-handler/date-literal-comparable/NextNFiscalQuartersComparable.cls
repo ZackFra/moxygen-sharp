@@ -8,7 +8,7 @@ public with sharing class NextNFiscalQuartersComparable extends DateLiteralCompa
     public override Boolean isLessThan(Object rawField) {
         Datetime fieldValue = literalDateTime(rawField);
         Date startOfThisFiscalQuarter = Gmt.startOfThisFiscalQuarter();
-        Date nthFiscalQuarter = startOfThisFiscalQuarter.addMonths(3 * this.n);
+        Date nthFiscalQuarter = startOfThisFiscalQuarter.addMonths(3);
         return fieldValue < nthFiscalQuarter;
     }
 

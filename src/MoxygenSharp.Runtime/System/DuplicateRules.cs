@@ -7,7 +7,7 @@ using M = System.Math;
 namespace Apex.System;
 
 // Duplicate rules and matching rules defined in metadata.
-public static class DuplicateRuleRuntime
+public static partial class DuplicateRuleRuntime
 {
     private const int MaxMatches = 100;
     private const string DefaultMessage = "Use one of these records?";
@@ -49,6 +49,7 @@ public static class DuplicateRuleRuntime
         {
             ObjectName = fullName.Substring(0, dot),
             Name = fullName.Substring(dot + 1),
+            Label = Read(root, "masterLabel"),
             Active = Is(Read(root, "isActive"), "true"),
             Order = int.TryParse(Read(root, "sortOrder"), out var order) ? order : int.MaxValue,
             Message = Read(root, "alertText"),
@@ -95,7 +96,7 @@ public static class DuplicateRuleRuntime
     private static Rule[] ActiveFor(string type) => Rules.Where(r => r.Active && Is(r.ObjectName, type)).ToArray();
 
     internal static bool HasRules(IEnumerable<SObject> records) =>
-        Rules.Count > 0 && records != null && records.Any(r => r != null && Rules.Any(d => d.Active && Is(d.ObjectName, r.ApiName)));
+        records != null && records.Any(r => r != null && (StandardOnDml(r) || Rules.Count > 0 && Rules.Any(d => d.Active && Is(d.ObjectName, r.ApiName))));
 
     // ---------- DML ----------
 
@@ -116,7 +117,7 @@ public static class DuplicateRuleRuntime
         var failed = false;
         foreach (var row in rows)
         {
-            var rules = ActiveFor(row.Record.ApiName);
+            var rules = EnforcedFor(row.Record);
             if (rules.Length == 0) continue;
             var stored = CorpusApiRuntime.Stored(row.Id) ?? row.Record;
             var header = row.Record.getOptions()?.duplicateRuleHeader;
@@ -150,6 +151,7 @@ public static class DuplicateRuleRuntime
             var ids = row.Report.getMatchResults().SelectMany(m => m.getMatchRecords()).Select(m => m.getRecord().Id).Prepend(row.Id).Distinct().ToArray();
             var set = NewRow("DuplicateRecordSet");
             set.PutInternal("RecordCount", ids.Length);
+            LinkRule(set, row.Report);
             LocalDatabase.StoreHandler(set);
             foreach (var id in ids)
             {
@@ -214,7 +216,7 @@ public static class DuplicateRuleRuntime
         foreach (var record in records)
         {
             if (record == null) throw new NullPointerException("Attempt to de-reference a null object");
-            var rules = ActiveFor(record.ApiName);
+            var rules = FindableFor(record.ApiName);
             if (rules.Length == 0) throw new HandledException("No active duplicate rules are defined for the " + record.ApiName + " object type.");
             var result = new Datacloud.FindDuplicatesResult();
             foreach (var rule in rules)
@@ -496,7 +498,7 @@ public static class DuplicateRuleRuntime
 
     private sealed class Rule
     {
-        public string ObjectName, Name, Message, FilterLogic;
+        public string ObjectName, Name, Label, Message, FilterLogic;
         public bool Active, EnforceSharing;
         public int Order;
         public Action Insert, Update;

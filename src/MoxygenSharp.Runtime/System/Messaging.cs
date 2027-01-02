@@ -155,6 +155,7 @@ public partial class Messaging
 
     public static List<SendEmailResult> sendEmail(SingleEmailMessage[] messages, bool allOrNothing)
     {
+        if (messages == null) throw new IllegalArgumentException("null is not a valid list.");
         var list = new List<SingleEmailMessage>();
         if (messages != null)
         {
@@ -169,6 +170,7 @@ public partial class Messaging
 
     public static List<SendEmailResult> sendEmail(List<SingleEmailMessage> messages, bool allOrNothing)
     {
+        if (messages == null) throw new IllegalArgumentException("null is not a valid list.");
         Limits.recordEmailInvocation();
         EnsureSingleEmailDay();
         var results = new List<SendEmailResult>();
@@ -185,7 +187,9 @@ public partial class Messaging
                 var limitFailure = EvaluateSingleEmailLimits(message, pendingBillable);
                 if (limitFailure == null && message != null && message.getTargetObjectId() == null &&
                     AddressCount(message.getToAddresses()) + AddressCount(message.getCcAddresses()) + AddressCount(message.getBccAddresses()) == 0)
-                    limitFailure = MassEmailFailure("REQUIRED_FIELD_MISSING", "SendEmail failed. First exception on row 0; first error: REQUIRED_FIELD_MISSING, Add a recipient (To, CC, or BCC) to send an email.: []");
+                    limitFailure = MassEmailFailure("REQUIRED_FIELD_MISSING", allOrNothing ? "SendEmail failed. First exception on row 0; first error: REQUIRED_FIELD_MISSING, Add a recipient (To, CC, or BCC) to send an email.: []" : "Add a recipient (To, CC, or BCC) to send an email.");
+                if (limitFailure == null && !allOrNothing && message?.getTargetObjectId() is { Length: 15 or 18 } target && target.StartsWith("003") && CorpusApiRuntime.IsDeletedHandler != null && LoadRecord(ID.valueOf(target)) == null)
+                    limitFailure = MassEmailFailure("INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id");
                 if (limitFailure != null)
                 {
                     results.add(limitFailure);
@@ -341,7 +345,6 @@ public partial class Messaging
 
     public class SingleEmailMessage : Email
     {
-        public string subject { get; set; }
         public string plainTextBody { get; set; }
         public string htmlBody { get; set; }
         public List<string> toAddresses { get; set; } = new();
@@ -354,7 +357,6 @@ public partial class Messaging
         public string inReplyTo { get; set; }
         public string references { get; set; }
         public string templateName { get; set; }
-        public string emailPriority { get; set; } = "Normal";
         public string optOutPolicy { get; set; } = "SEND";
         public bool treatBodiesAsTemplate { get; set; }
         public bool treatTargetObjectAsRecipient { get; set; } = true;
@@ -363,8 +365,6 @@ public partial class Messaging
         public List<ID> documentAttachments { get; set; } = new();
         public List<string> entityAttachments { get; set; } = new();
 
-        public void setSubject(string value) => subject = value;
-        public string getSubject() => subject;
         public void setPlainTextBody(string value) => plainTextBody = value;
         public string getPlainTextBody() => plainTextBody;
         public void setHtmlBody(string value) => htmlBody = value;
@@ -394,8 +394,6 @@ public partial class Messaging
         public string getCharset() => charset;
         public void setInReplyTo(string value) => inReplyTo = value;
         public string getInReplyTo() => inReplyTo;
-        public void setEmailPriority(string value) => emailPriority = value;
-        public string getEmailPriority() => emailPriority;
         public void setReferences(string value) => references = value;
         public string getReferences() => references;
         public void setTemplateName(string value) => templateName = value;
@@ -871,7 +869,7 @@ public partial class Messaging
             Status = "Completed",
             Description = message.getPlainTextBody() ?? message.getHtmlBody()
         };
-        Database.insert(task);
+        StandardRecordDefaults.Lenient(() => Database.insert(task));
     }
 
     private static void ApplyTemplateIfNeeded(SingleEmailMessage message)
@@ -1192,7 +1190,7 @@ public partial class Messaging
         // TypeFromId falls back to Account for unknown prefixes. Keep that
         // fallback from treating an unrecognized id as a real Account.
         var prefix = value.Substring(0, 3);
-        var type = id.getSObjectType();
+        var type = SchemaCatalog.TypeFromId(id);
         var typeName = type?.getDescribe()?.getName();
         if (string.Equals(typeName, "Account", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(prefix, "001", StringComparison.Ordinal))

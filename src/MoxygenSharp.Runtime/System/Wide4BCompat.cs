@@ -267,6 +267,10 @@ namespace Apex.System
         {
             foreach (var name in names)
             {
+                if (string.Equals(name, "UserType", global::System.StringComparison.OrdinalIgnoreCase) && rows[0].ApiName == "User")
+                    foreach (var row in rows) if (row != null && row.GetStoredField("UserType") == null) row.PutInternal("UserType", "Standard");
+                if (string.Equals(name, "UsesStartDateAsFiscalYearName", global::System.StringComparison.OrdinalIgnoreCase) && rows[0].ApiName == "Organization")
+                    foreach (var row in rows) if (row != null && row.GetStoredField("UsesStartDateAsFiscalYearName") == null) row.PutInternal("UsesStartDateAsFiscalYearName", false);
                 if (!string.Equals(name, "DoNotCall", global::System.StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(name, "HasOptedOutOfEmail", global::System.StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(name, "HasOptedOutOfFax", global::System.StringComparison.OrdinalIgnoreCase)) continue;

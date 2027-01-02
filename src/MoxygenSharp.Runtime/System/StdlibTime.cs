@@ -67,7 +67,9 @@ public class TimeZone
         if (id.Length == 0) return null;
         try
         {
-            return TimeZoneInfo.FindSystemTimeZoneById(id);
+            var zone = TimeZoneInfo.FindSystemTimeZoneById(id);
+            // .NET matches ids it has already loaded regardless of case; Java does not.
+            return zone.Id != id && string.Equals(zone.Id, id, StringComparison.OrdinalIgnoreCase) ? null : zone;
         }
         catch (global::System.Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
         {

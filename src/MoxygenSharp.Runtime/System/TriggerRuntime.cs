@@ -52,7 +52,7 @@ public static partial class TriggerDispatcher
         RecordTypeRuntime.AssignInsertDefaults(records);
         FieldConstraints.ApplyDefaults(records);
         StateCountryPicklists.PrepareInsert(records);
-        return SharingRuntime.Dml(records, allOrNone, "insert", (r, a) => Execute(r, a, "insert", handler));
+        return SharingRuntime.Dml(records, allOrNone, "insert", (r, a) => PublishDocuments(r, Execute(r, a, "insert", handler), a));
     }
 
     public static List<Database.SaveResult> Update(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.SaveResult>> handler)
@@ -72,11 +72,11 @@ public static partial class TriggerDispatcher
         SharingRuntime.Dml(records, allOrNone, "delete", (r, a) => Execute(r, a, "delete", handler));
 
     public static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UndeleteResult>> handler) =>
-        Execute(records, allOrNone, "undelete", handler);
+        SharingRuntime.Dml(records, allOrNone, "undelete", (r, a) => Execute(r, a, "undelete", handler));
 
     private static bool HasRelevant(List<SObject> records, string operation)
     {
-        if (FlowRuntime.HasTriggers(records, operation)) return true;
+        if (FlowRuntime.HasTriggers(records, operation) || ApprovalRuntime.HasWorkflow(records, operation)) return true;
         if (!HasTriggers || records == null)
         {
             return false;

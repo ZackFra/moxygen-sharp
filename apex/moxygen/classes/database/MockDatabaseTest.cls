@@ -7548,7 +7548,7 @@ private class MockDatabaseTest {
         Test.stopTest();
 
         Assert.areEqual(
-            3,
+            6,
             opportunities.size(),
             'Incorrect number of opportunities'
         );

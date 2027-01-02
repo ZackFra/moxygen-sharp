@@ -45,7 +45,8 @@ internal sealed partial class StandardFieldRewriter
     {
         if (Declared.Count > 0) return;
         var objects = string.Join("\n", new[] { "SObjects/StandardObjects", "SObjects/SecurityObjects", "SObjects/NameExtras", "SObjects/GeneratedObjects" }.Select(Resource))
-            + "\n" + Resource("System/MergeTriggers").Split("namespace Apex.System")[0];
+            + "\n" + Resource("System/MergeTriggers").Split("namespace Apex.System")[0]
+            + "\n" + Resource("System/Wide6CCompat").Split("namespace Apex.System")[0];
         var heads = Regex.Matches(objects, @"public (?:partial )?class (\w+)").Cast<Match>().ToList();
         for (var i = 0; i < heads.Count; i++)
         {
@@ -198,6 +199,14 @@ internal sealed partial class StandardFieldRewriter
             {
                 closes.Add((next.Groups[1].Index, next.Groups[1].Index, spelled));
                 removed.Add((next.Groups[1].Index, next.Groups[1].Index + next.Groups[1].Length));
+            }
+            else if (!rel.Children && next.Success && !next.Groups[2].Success && StandardSpelling(rel.Target, next.Groups[1].Value) is { } fixedName)
+            {
+                var g = next.Groups[1];
+                closes.Add((g.Index, g.Index, fixedName));
+                removed.Add((g.Index, g.Index + g.Length));
+                masked = masked.Substring(0, g.Index) + fixedName + masked.Substring(g.Index + g.Length);
+                next = NextAccess.Match(masked, after);
             }
             var safe = match.Groups[1].Length > 0;
             var custom = rel.Name.EndsWith("__r", StringComparison.OrdinalIgnoreCase);

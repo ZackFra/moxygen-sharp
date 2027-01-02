@@ -57,7 +57,8 @@ public static partial class CustomObjectSupport
         roots = roots.ToList();
         var objects = new Dictionary<string, CustomObject>(StringComparer.OrdinalIgnoreCase);
         GlobalValueSetSupport.Load(roots);
-        var standard = DiscoverStandard(roots);
+        apexSources = apexSources?.ToList();
+        var standard = DiscoverStandard(roots, apexSources);
         foreach (var root in roots.Where(Directory.Exists))
         {
             foreach (var meta in Directory.GetFiles(root, "*.object-meta.xml", SearchOption.AllDirectories))
@@ -111,6 +112,7 @@ public static partial class CustomObjectSupport
 
         // Fields declared in metadata are not objects, even where `Obj__c.Field__c.getDescribe()` looks like a type.
         var declaredFields = new HashSet<string>(objects.Values.Concat(standard).SelectMany(o => o.Fields).Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
+        var declared = new HashSet<string>(objects.Keys, StringComparer.OrdinalIgnoreCase);
         foreach (var source in apexSources)
         {
             var text = source ?? string.Empty;
@@ -126,6 +128,7 @@ public static partial class CustomObjectSupport
             }
         }
 
+        Wide7BCompat.FindPhantoms(declared, objects.Keys, apexSources);
         var schema = new Dictionary<string, CustomObject>(objects, StringComparer.OrdinalIgnoreCase);
         foreach (var item in standard)
         {
@@ -269,6 +272,7 @@ public static partial class CustomObjectSupport
             builder.AppendLine("    public " + custom.Name + "() : base(\"" + custom.Name + "\") { }");
             builder.AppendLine("    public static SObjectType SObjectType => SchemaCatalog.GetType(\"" + custom.Name + "\");");
             builder.Append(ShareMembers(custom, objects));
+            builder.Append(HistoryMembers(custom, objects));
             builder.Append(ChangeEventMembers(custom));
             if (metadata)
             {
@@ -329,7 +333,7 @@ public static partial class CustomObjectSupport
             {
                 foreach (var field in child.Fields)
                 {
-                    if (string.IsNullOrWhiteSpace(field.ReferenceTo) || string.IsNullOrWhiteSpace(field.RelationshipName) || IsShare(child.Name))
+                    if (string.IsNullOrWhiteSpace(field.ReferenceTo) || string.IsNullOrWhiteSpace(field.RelationshipName) || IsShare(child.Name) || IsHistory(child.Name))
                     {
                         continue;
                     }
