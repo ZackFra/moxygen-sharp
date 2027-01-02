@@ -45,6 +45,16 @@ internal static partial class StandardRecordDefaults
         error ??= TooLong(r);
         if (error != null || !Lookups.TryGetValue(r.ApiName, out var lookups)) return error;
 
+        if (CheckLookups(r, prior, lookups, false) is { } broken) return broken;
+
+        if (r.ApiName == "Account" && Changed(r, prior, "OwnerId") is { } owner && owner.to15().StartsWith("005") &&
+            owner.to15() != SecurityRuntime.DefaultUserId.to15() && CorpusApiRuntime.Stored(owner) == null)
+            return Err(StatusCode.INVALID_CROSS_REFERENCE_KEY, "invalid cross reference id");
+        return null;
+    }
+
+    private static Database.Error CheckLookups(SObject r, SObject prior, (string Field, string Prefix, string Label)[] lookups, bool typeOnly)
+    {
         foreach (var (field, expected, label) in lookups)
         {
             if (Changed(r, prior, field) is not { } id) continue;
@@ -57,6 +67,7 @@ internal static partial class StandardRecordDefaults
                 _ => prefix != expected,
             };
             if (wrong) return Err(StatusCode.FIELD_INTEGRITY_EXCEPTION, label + ": id value of incorrect type: " + ID.valueOf(full), field);
+            if (typeOnly) continue;
             if (expected == null && prefix is not ("001" or "003" or "006" or "500" or "00Q")) continue;
             if (CorpusApiRuntime.IsDeleted(id)) return Err(StatusCode.ENTITY_IS_DELETED, "entity is deleted");
             if (CorpusApiRuntime.Stored(id) != null) continue;
@@ -65,9 +76,6 @@ internal static partial class StandardRecordDefaults
                 : Err(StatusCode.INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY, "insufficient access rights on cross-reference id: " + full);
         }
 
-        if (r.ApiName == "Account" && Changed(r, prior, "OwnerId") is { } owner && owner.to15().StartsWith("005") &&
-            owner.to15() != SecurityRuntime.DefaultUserId.to15() && CorpusApiRuntime.Stored(owner) == null)
-            return Err(StatusCode.INVALID_CROSS_REFERENCE_KEY, "invalid cross reference id");
         return null;
     }
 

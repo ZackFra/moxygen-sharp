@@ -13,6 +13,7 @@ MOXYGEN_ORG_CACHE names a shared cache used when --cache is absent.
 snippets locally, without an org, and prints the ones that no longer match.
 --json FILE writes every comparison as a JSON line. --since FILE keeps only the snippets that
 differed in such an earlier FILE, and --grep REGEX keeps the snippets that match.
+--mask-ids replaces record Ids in both results with <ID>, so messages that quote an Id can match and be recorded.
 --record-max N records at most N evenly spaced new matches.
 With MOXYGEN_ORG_CACHE set, each comparison is appended to CACHE.gaps.jsonl; --gaps [REGEX]
 lists the cached snippets whose latest local result differed, ready to rerun with -f.
@@ -128,6 +129,13 @@ def evaluate_cached(root, snippets, version, cached, jobs):
     return results
 
 
+def mask(value):
+    if isinstance(value, Status):
+        return value
+    return re.sub(r"(?<![A-Za-z0-9_])0[0-9A-Za-z]{14}(?:[A-Za-z0-9]{3})?(?![A-Za-z0-9_])",
+                  lambda m: "<ID>" if len(re.findall(r"\d", m.group())) >= 4 else m.group(), value)
+
+
 def read_jsonl(name):
     return [json.loads(l) for l in open(name) if l.strip()] if os.path.exists(name) else []
 
@@ -152,6 +160,7 @@ def main():
     ap.add_argument("--since")
     ap.add_argument("--grep")
     ap.add_argument("--record-max", type=int)
+    ap.add_argument("--mask-ids", action="store_true")
     ap.add_argument("--gaps", nargs="?", const="")
     a = ap.parse_args()
     if a.gaps is not None:
@@ -162,15 +171,20 @@ def main():
         print(f"{len(gaps)} of {len(latest)} known snippets differ", file=sys.stderr)
         return 0
     if a.replay:
-        cases = {}
+        cases, masked = {}, set()
         for name in a.replay:
             for line in open(name):
                 if line.strip():
                     c = json.loads(line)
                     cases[c["snippet"]] = c["org"]
+                    if c.get("mask"):
+                        masked.add(c["snippet"])
         snippets = list(cases)
         root = os.path.dirname(os.path.abspath(__file__))
         results = evaluate_cached(root, dict(enumerate(snippets)), a.api_version, {i: cases[s] for i, s in enumerate(snippets)}, a.jobs)
+        for i, s in enumerate(snippets):
+            if s in masked:
+                results[i] = (results[i][0], mask(results[i][1]))
         bad = [i for i in results if results[i][0] != results[i][1]]
         for i in bad:
             print("DIFF  " + " ".join(snippets[i].split()))
@@ -217,6 +231,8 @@ def main():
         with open(a.cache + f".{os.getpid()}", "w") as out:
             json.dump(cache, out, indent=0)
         os.replace(a.cache + f".{os.getpid()}", a.cache)
+    if a.mask_ids:
+        results = {i: (mask(o), mask(l)) for i, (o, l) in results.items()}
     rows = [{"snippet": body(s), "org": results[i][0], "local": results[i][1]} for i, s in enumerate(snippets)]
     lines = "".join(json.dumps(c) + "\n" for c in rows)
     if a.json:
@@ -233,7 +249,7 @@ def main():
                 new[body(s)] = org
         with open(a.record, "a") as out:
             for k, org in spread(list(new.items()), a.record_max):
-                out.write(json.dumps({"snippet": k, "org": org}) + "\n")
+                out.write(json.dumps({"snippet": k, "org": org, **({"mask": True} if a.mask_ids else {})}) + "\n")
     differ = 0
     for i, s in enumerate(snippets):
         org, local = results[i]

@@ -61,6 +61,22 @@ internal static partial class StandardRecordDefaults
     // Lengths and labels observed on a live org.
     private static readonly (string Owner, string Field, int Max, string Label)[] MoreLengths =
     {
+        ("Contact", "Phone", 40, "Business Phone"),
+        ("Contact", "MobilePhone", 40, "Mobile Phone"),
+        ("Contact", "HomePhone", 40, "Home Phone"),
+        ("Contact", "OtherPhone", 40, "Other Phone"),
+        ("Contact", "Fax", 40, "Business Fax"),
+        ("Contact", "AssistantPhone", 40, "Asst. Phone"),
+        ("Contact", "AssistantName", 40, "Assistant's Name"),
+        ("Lead", "Phone", 40, "Phone"),
+        ("Lead", "MobilePhone", 40, "Mobile Phone"),
+        ("Lead", "Fax", 40, "Fax"),
+        ("Lead", "Website", 255, "Website"),
+        ("Account", "Fax", 40, "Account Fax"),
+        ("Account", "Website", 255, "Website"),
+        ("Account", "TickerSymbol", 20, "Ticker Symbol"),
+        ("Account", "Sic", 20, "SIC Code"),
+        ("Case", "SuppliedPhone", 40, "Phone"),
         ("Case", "Subject", 255, "Subject"), ("Case", "SuppliedName", 80, "Name"), ("Case", "SuppliedCompany", 80, "Company"),
         ("Task", "Subject", 255, "Subject"), ("Event", "Subject", 255, "Subject"), ("Event", "Location", 255, "Location"),
         ("Contact", "Title", 128, "Title"), ("Contact", "Department", 80, "Department"), ("Lead", "Title", 128, "Title"),

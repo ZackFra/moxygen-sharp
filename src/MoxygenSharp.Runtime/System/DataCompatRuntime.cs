@@ -92,6 +92,9 @@ public static partial class DataCompatRuntime
         || record.ApiName == "PermissionSetAssignment");
 
     internal static Database.Error CheckRequired(SObject record, bool inserting) =>
+        StandardRecordDefaults.Ranked(record, inserting, FirstFailure(record, inserting));
+
+    private static Database.Error FirstFailure(SObject record, bool inserting) =>
         StandardRecordDefaults.CheckFirst(record, inserting)
         ?? StandardRecordDefaults.CheckNeeds(record, inserting)
         ?? Wide22BDml.Reword(record, inserting, CheckCore(record, inserting))
