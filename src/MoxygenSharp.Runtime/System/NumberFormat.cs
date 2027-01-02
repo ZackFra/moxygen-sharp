@@ -51,7 +51,7 @@ internal static class NumberFormat
     {
         var locale = UserInfo.getLocale();
         if (string.IsNullOrEmpty(locale) || locale == "en_US") return Us;
-        try { return CultureInfo.GetCultureInfo(locale.Replace('_', '-')).NumberFormat; }
+        try { return Wide17CLocale.Numbers(locale) ?? CultureInfo.GetCultureInfo(locale.Replace('_', '-')).NumberFormat; }
         catch (CultureNotFoundException) { return Us; }
     }
 }

@@ -203,7 +203,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Coverage-17
 
-- `cursor/moxygen-coverage-17-3b68`: stricter assertions and platform API behavior checked against the org. Local coverage NUnit: 1,252. 3,059 of 3,072 default tests, 2,006 of 2,081 `wide3` tests (up from 1,979), 4,901 of 5,213 `wide4` tests (up from 4,797), and 6,314 of 6,562 `wide5` tests pass. 348 of 401 platform API probes match the org, up from 147.
+- `cursor/moxygen-coverage-17-3b68`: stricter assertions and platform API behavior checked against the org. Local coverage NUnit: 1,269. 3,059 of 3,072 default tests, 2,006 of 2,081 `wide3` tests (up from 1,979), 4,901 of 5,213 `wide4` tests (up from 4,797), and 6,314 of 6,562 `wide5` tests pass. 348 of 401 platform API probes match the org, up from 147.
 - Failed assertions can no longer be caught, compare strings case-sensitively, and use the org's messages. `String.join` and `String.valueOf` print booleans, doubles, and dates as the org does.
 - `Crypto` supports AES-CBC aliases and AES256-GCM. HTTP callouts, cursors, savepoints, `Test.setCreatedDate`, `PageReference`, and the Visualforce controllers follow the org's checks.
 - Async jobs keep their user, expired and namespaced permissions are honored, and numeric fields keep their precision. Event-triggered flows see `EventBus.TriggerContext`. Quote totals and syncing are approximated.
@@ -232,6 +232,8 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Custom field and object describe flags, geolocation describe, `Type` resolution and `newInstance`, platform cache validation, custom setting and custom metadata rules, and SOQL and DML limit counting.
 - `break` inside `switch` leaves the loop, operator expressions in `String.valueOf`, null handling in compound assignment and conditions, stricter numeric casts, value-based `Set<SObject>`, and more accurate stack traces.
 - `Limits.getHeapSize()` reports a growing estimate, the org URL uses a `.my.salesforce.com` host, and notification types from metadata carry their audit and channel fields.
+- Custom-object inserts keep defaults off the caller's record, formula fields read the value the record holds, and dynamic SOQL rejects invalid queries with org messages.
+- `ApexPages` messages and redirects, `StandardSetController` filters, REST headers, `Site` defaults, JWT and `UserManagement`, approval errors, `Test.loadData` validation, `stripInaccessible` copies, and locale date formatting.
 - `scripts/corpus-pick.sh` reruns only projects whose source matches a pattern, and `scripts/corpus-known.txt` lists failures already investigated. `scripts/corpus-rebase.sh` folds newer results into a baseline, and `scripts/org-eval.py` accepts `--local`, `--brief`, and `MOXYGEN_ORG_CACHE`.
 - Remaining gaps: Decimal division keeps 28 digits where the org keeps 33. Formula `NOW()` stays at whole seconds. `FeatureManagement`, `Site`, `Network`, cache partitions, certificates, and approval locks are still approximations.
 

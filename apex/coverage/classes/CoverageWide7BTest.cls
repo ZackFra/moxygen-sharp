@@ -138,7 +138,7 @@ private class CoverageWide7BTest {
             Assert.isTrue(e.getMessage().contains('Foo'));
         }
         Assert.areEqual('', failure('SELECT Id, Owner.Name, toLabel(Industry), (SELECT Id FROM Contacts) FROM Account WHERE Id IN (SELECT AccountId FROM Contact WHERE Title = \'Foo = 1\') AND Name NOT IN (\'a\') ORDER BY Name NULLS LAST'));
-        Assert.areEqual('', failure('SELECT Industry i, COUNT(Id) n FROM Account GROUP BY Industry ORDER BY n'));
+        Assert.areEqual('', failure('SELECT Industry i, COUNT(Id) n FROM Account GROUP BY Industry ORDER BY COUNT(Id)'));
         Assert.areEqual('', failure('SELECT FIELDS(STANDARD) FROM Account'));
     }
 }

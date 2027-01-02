@@ -252,8 +252,8 @@ namespace Apex.System
     {
         public static partial class SessionManagement
         {
-            public static PageReference finishLoginFlow() => new("/home/home.jsp");
-            public static PageReference finishLoginFlow(string startUrl) => new(startUrl ?? "/home/home.jsp");
+            public static PageReference finishLoginFlow() => new("/");
+            public static PageReference finishLoginFlow(string startUrl) => new(startUrl ?? "/");
         }
     }
 }

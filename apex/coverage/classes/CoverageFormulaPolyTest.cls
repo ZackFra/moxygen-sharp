@@ -12,6 +12,7 @@ private class CoverageFormulaPolyTest {
         Task opportunityTask = new Task(Subject = 'Opportunity What', Status = 'Not Started', WhatId = opportunity.Id);
         insert opportunityTask;
 
+        Formula.recalculateFormulas(new List<SObject>{ accountTask });
         Assert.areEqual('Poly Account Triggered', accountTask.get('WhatName__c'), 'in-memory account what name');
 
         Task foundAccount = [SELECT WhatName__c, LowerWhatName__c FROM Task WHERE Id = :accountTask.Id];

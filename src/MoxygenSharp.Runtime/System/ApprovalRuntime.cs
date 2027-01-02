@@ -182,7 +182,7 @@ public static partial class ApprovalRuntime
                         error.message + ": [" + string.Join(", ", error.getFields()) + "]";
                 }
 
-                var failed = new Approval.ProcessResult { success = false, entityId = (requests[i] as Approval.ProcessSubmitRequest)?.getObjectId() };
+                var failed = new Approval.ProcessResult { success = false, actorIds = null };
                 failed.errors.add(error);
                 results.add(failed);
             }
@@ -210,8 +210,8 @@ public static partial class ApprovalRuntime
 
     private static Approval.ProcessResult Submit(Approval.ProcessSubmitRequest request)
     {
-        var id = request.getObjectId() ?? throw Fail(StatusCode.REQUIRED_FIELD_MISSING, "missing required field");
-        var record = Find(id) ?? throw Fail(StatusCode.INVALID_CROSS_REFERENCE_KEY, "invalid cross reference id");
+        var id = request.getObjectId() ?? throw Missing("objectId");
+        var record = Find(id) ?? throw Fail("INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY", "insufficient access rights on cross-reference id");
         if (record.IsDeleted)
         {
             throw Fail(StatusCode.ENTITY_IS_DELETED, "entity is deleted");
@@ -234,7 +234,7 @@ public static partial class ApprovalRuntime
             d.Active && Is(d.ObjectName, record.ApiName) &&
             (!named || Matches(d, requested.Trim())) &&
             CanSubmit(d, record, submitter) &&
-            ((named && request.getSkipEntryCriteria()) || Evaluate(d.Criteria, record)));
+            ((named && request.getSkipEntryCriteria() == true) || Evaluate(d.Criteria, record)));
         if (definition == null)
         {
             throw Fail(StatusCode.NO_APPLICABLE_PROCESS, "No applicable approval process was found.");
@@ -268,12 +268,12 @@ public static partial class ApprovalRuntime
 
     private static Approval.ProcessResult Act(Approval.ProcessWorkitemRequest request)
     {
-        var id = request.getWorkitemId() ?? throw Fail(StatusCode.REQUIRED_FIELD_MISSING, "missing required field");
-        var action = new[] { "Approve", "Reject", "Removed" }.FirstOrDefault(a => Is(a, request.getAction()));
+        var id = request.getWorkitemId() ?? throw Missing("workitemId");
+        var action = new[] { "Approve", "Reject", "Removed" }.FirstOrDefault(a => a == request.getAction());
         if (action == null)
         {
             throw string.IsNullOrWhiteSpace(request.getAction())
-                ? Fail(StatusCode.REQUIRED_FIELD_MISSING, "missing required field")
+                ? Missing("action")
                 : Fail(StatusCode.INVALID_OPERATION, "Illegal transition type");
         }
 
@@ -421,7 +421,7 @@ public static partial class ApprovalRuntime
                     var next = run.Request.getNextApproverIds()?.Where(id => id != null).ToList();
                     if (next == null || next.Count == 0)
                     {
-                        throw Fail(StatusCode.REQUIRED_FIELD_MISSING, "missing required field");
+                        throw Missing("nextApproverIds");
                     }
 
                     foreach (var id in next)
@@ -544,7 +544,8 @@ public static partial class ApprovalRuntime
             entityId = run.Instance.TargetObjectId,
             instanceId = run.Instance.Id,
             instanceStatus = run.Instance.Status,
-            actorIds = new List<ID>(Workitems(run.Instance.Id).Select(w => w.ActorId)),
+            actorIds = Workitems(run.Instance.Id).Any() ? new List<ID>(Workitems(run.Instance.Id).Select(w => w.ActorId)) : null,
+            errors = null,
             newWorkitemIds = run.Created
         };
     }

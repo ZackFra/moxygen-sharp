@@ -82,7 +82,7 @@ public partial class Database
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
         SObject.MarkQueried(query, rows);
-        foreach (var row in rows) row?.ScaleMetadataNumbers();
+        foreach (var row in rows) { row?.ScaleMetadataNumbers(); row?.KeepRelatedLive(); }
         return new QueryRows(rows) { QueriedType = rows.size() == 0 ? SoqlCompat.Parse(query)?.From : null };
     }
 
@@ -138,7 +138,7 @@ public partial class Database
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
-        try { return InsertAll(records, allOrNone); }
+        try { return Wide16BDml.Keep(records, () => InsertAll(records, allOrNone)); }
         catch (DmlException e) when (e.TagRows(records)) { throw; }
     }
 
@@ -173,7 +173,9 @@ public partial class Database
         return update(record, options != null ? options.OptAllOrNone ?? false : AllOrNone(record, true));
     }
     public static List<SaveResult> update(List<SObject> records) => update(records, true);
-    public static List<SaveResult> update(List<SObject> records, bool allOrNone)
+    public static List<SaveResult> update(List<SObject> records, bool allOrNone) => Wide16BDml.Keep(records, () => UpdateAll(records, allOrNone));
+
+    private static List<SaveResult> UpdateAll(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckUpdate(records, allOrNone);
@@ -280,7 +282,7 @@ public partial class Database
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
     {
-        try { return UpsertAll(records, allOrNone); }
+        try { return Wide16BDml.Keep(records, () => UpsertAll(records, allOrNone)); }
         catch (DmlException e) when (e.TagRows(records)) { throw; }
     }
 

@@ -277,7 +277,7 @@ public static partial class Test
     public static bool isRunningTest() => Running;
     public static void startTest() { Limits.EnterTest(); }
     public static void stopTest() { Limits.LeaveTest(); }
-    public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page;
+    public static void setCurrentPage(PageReference page) => ApexPages.CurrentPage = page ?? throw new NullPointerException("Null passed into Test.setCurrentPage()");
     public static void setCurrentPageReference(PageReference page) => setCurrentPage(page);
     public static void setCreatedDate(ID recordId, Datetime createdDate)
     {
@@ -289,8 +289,8 @@ public static partial class Test
         LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate.WholeSecond());
     }
     public static List<ID> FixedSearchResults { get; set; }
-    public static void setFixedSearchResults(List<ID> ids) => FixedSearchResults = ids;
-    public static void setFixedSearchResults(ID[] ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids);
+    public static void setFixedSearchResults(List<ID> ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids.Distinct());
+    public static void setFixedSearchResults(ID[] ids) => FixedSearchResults = ids == null ? null : new List<ID>(ids.Distinct());
     public static List<SObject> loadData(SObjectType type, string resourceName) => StaticDataLoader.Load(type, resourceName);
     public static ID getStandardPricebookId()
     {

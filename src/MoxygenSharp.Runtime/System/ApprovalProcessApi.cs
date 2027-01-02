@@ -19,12 +19,12 @@ public static partial class Approval
         public List<ID> getNextApproverIds() => nextApproverIds;
     }
 
-    public class ProcessSubmitRequest : ProcessRequest
+    public partial class ProcessSubmitRequest : ProcessRequest
     {
         private ID objectId;
         private ID submitterId;
         private string processDefinitionNameOrId;
-        private bool skipEntryCriteria;
+        private bool? skipEntryCriteria;
 
         public void setObjectId(ID value) => objectId = value;
         public ID getObjectId() => objectId;
@@ -33,10 +33,10 @@ public static partial class Approval
         public void setProcessDefinitionNameOrId(string value) => processDefinitionNameOrId = value;
         public string getProcessDefinitionNameOrId() => processDefinitionNameOrId;
         public void setSkipEntryCriteria(bool value) => skipEntryCriteria = value;
-        public bool getSkipEntryCriteria() => skipEntryCriteria;
+        public bool? getSkipEntryCriteria() => skipEntryCriteria;
     }
 
-    public class ProcessWorkitemRequest : ProcessRequest
+    public partial class ProcessWorkitemRequest : ProcessRequest
     {
         private ID workitemId;
         private string action;
@@ -47,7 +47,7 @@ public static partial class Approval
         public string getAction() => action;
     }
 
-    public class ProcessResult
+    public partial class ProcessResult
     {
         public bool success { get; set; }
         public ID entityId { get; set; }
@@ -69,7 +69,7 @@ public static partial class Approval
     public static ProcessResult process(ProcessRequest request) => process(request, true);
     public static ProcessResult process(ProcessRequest request, bool allOrNone)
     {
-        Require(request);
+        if (request == null) throw new ListException("DML statement found null SObject at position 0");
         return process(new List<ProcessRequest> { request }, allOrNone)[0];
     }
 

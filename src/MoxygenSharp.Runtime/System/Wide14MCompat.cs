@@ -244,10 +244,10 @@ public static class Wide14MCompat
     internal static Date ParseDate(string value)
     {
         if (value == null) throw new NullPointerException("Argument cannot be null.");
-        return Day(ShortDay.Match(value), out var day) ? new Date(day) : throw new TypeException("Invalid date: " + value);
+        return Wide17CLocale.ParseDate(value) ?? (Day(ShortDay.Match(value), out var day) ? new Date(day) : throw new TypeException("Invalid date: " + value));
     }
 
-    internal static Datetime ParseDatetime(string value) => ParseMoment(ShortMoment, value);
+    internal static Datetime ParseDatetime(string value) => Wide17CLocale.ParseMoment(value) ?? ParseMoment(ShortMoment, value);
 
     public static Datetime ParseLegacyDatetime(string value) => ParseMoment(LegacyMoment, value);
 
@@ -300,7 +300,7 @@ public static class Wide14MCompat
 
     // Datetime.format() uses the short US form.
     public static string DatetimeText(Datetime value) =>
-        Clock(value ?? throw new NullPointerException("Attempt to de-reference a null object"), false);
+        Wide17CLocale.MomentText(value, false) ?? Clock(value ?? throw new NullPointerException("Attempt to de-reference a null object"), false);
 
     public static string LegacyDatetimeText(Datetime value) =>
         Clock(value ?? throw new NullPointerException("Attempt to de-reference a null object"), false, " ");
@@ -309,5 +309,5 @@ public static class Wide14MCompat
         Clock(value ?? throw new NullPointerException("Attempt to de-reference a null object"), true, " ") + " " + ApexStdlib.apexFormat(value, "z");
 
     internal static string DatetimeLongText(Datetime value) =>
-        Clock(value, true) + " " + ApexStdlib.apexFormat(value, "z");
+        Wide17CLocale.MomentText(value, true) ?? Clock(value, true) + " " + ApexStdlib.apexFormat(value, "z");
 }

@@ -289,6 +289,7 @@ public static partial class TriggerDispatcher
             else row.View = row.Record;
             if (!after) Isolate(row, operation);
 
+            if (!ReferenceEquals(row.View, row.Record)) row.View.LiveFormulas = true;
             if (after || operation == "delete") row.View.FreezeForTrigger();
             row.Old?.FreezeForTrigger();
         }

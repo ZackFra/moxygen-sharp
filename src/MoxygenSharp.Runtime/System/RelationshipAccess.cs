@@ -119,6 +119,7 @@ public static partial class RelationshipAccess
         if (record == null || record is T) return (T)record;
         if (Activator.CreateInstance(typeof(T)) is not T typed) return null;
         foreach (var pair in record.getPopulatedFieldsAsMap()) typed.put(pair.Key, pair.Value);
+        typed.LiveFormulas = record.LiveFormulas;
         foreach (var pair in record.GetParents()) typed.putSObject(pair.Key, pair.Value);
         foreach (var pair in record.GetChildren()) typed.putSObjects(pair.Key, pair.Value);
         return typed;

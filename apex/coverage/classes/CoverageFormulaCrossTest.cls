@@ -10,6 +10,7 @@ private class CoverageFormulaCrossTest {
         child.Account__c = parent.Id;
         insert child;
 
+        Formula.recalculateFormulas(new List<SObject>{ child });
         Assert.areEqual('FormulaParent Triggered', child.AccountName__c, 'in-memory parent name');
 
         CoverageFormula__c found = [SELECT AccountName__c, LowerAccountName__c FROM CoverageFormula__c WHERE Id = :child.Id];

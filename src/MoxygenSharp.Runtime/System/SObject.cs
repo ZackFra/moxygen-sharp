@@ -4,9 +4,9 @@ namespace Apex.System;
 
 public partial class SObject
 {
-    private readonly Dictionary<string, object> fields = new(ProjectNamespace.Comparer);
-    private readonly Dictionary<string, SObject> parents = new(ProjectNamespace.Comparer);
-    private readonly Dictionary<string, List<SObject>> children = new(ProjectNamespace.Comparer);
+    private Dictionary<string, object> fields = new(ProjectNamespace.Comparer);
+    private Dictionary<string, SObject> parents = new(ProjectNamespace.Comparer);
+    private Dictionary<string, List<SObject>> children = new(ProjectNamespace.Comparer);
 
     public SObject() : this("SObject") { }
 
@@ -109,6 +109,7 @@ public partial class SObject
 
         if (FormulaRuntime.IsCalculated(ApiName, fieldName))
         {
+            if (HeldFormula(fieldName, out var held)) return held;
             return FormulaRuntime.Read(this, fieldName);
         }
 

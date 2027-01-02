@@ -282,28 +282,4 @@ public partial class Database
 public static partial class Security
 {
     // Audit fields are never writable, even for unrestricted users.
-    private static SObjectAccessDecision StripAudit(AccessType type, List<SObject> records)
-    {
-        if (type == AccessType.READABLE || records.Count == 0) return new SObjectAccessDecision(records);
-        static bool Audit(string f) => !string.Equals(f, "Id", StringComparison.OrdinalIgnoreCase) && SecurityRuntime.AuditFields.Contains(f);
-        if (!records.Any(r => r != null && r.FlatFields.Any(p => p.Value != null && Audit(p.Key)))) return new SObjectAccessDecision(records);
-        var output = new List<SObject>();
-        var removed = new Map<string, Set<string>>();
-        var modified = new Set<int>();
-        for (var i = 0; i < records.Count; i++)
-        {
-            var r = records[i];
-            var drop = r?.FlatFields.Where(p => p.Value != null && Audit(p.Key)).Select(p => p.Key).ToArray();
-            if (drop == null || drop.Length == 0) { output.Add(r); continue; }
-            var copy = r.CopyRecord();
-            foreach (var pair in r.GetParents()) copy.putSObject(pair.Key, pair.Value);
-            foreach (var pair in r.GetChildren()) copy.putSObjects(pair.Key, pair.Value);
-            var set = removed.get(r.ApiName);
-            if (set == null) removed.put(r.ApiName, set = new Set<string>());
-            foreach (var f in drop) { copy.DropField(f); set.add(SecurityRuntime.AuditFields.First(a => SecurityRuntime.Same(a, f))); }
-            modified.add(i);
-            output.Add(copy);
-        }
-        return new SObjectAccessDecision(output, removed, modified);
-    }
 }

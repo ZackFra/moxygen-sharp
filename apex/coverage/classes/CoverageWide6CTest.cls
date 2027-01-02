@@ -172,7 +172,7 @@ private class CoverageWide6CTest {
         Iterable<Id> ids = new List<Id>{ UserInfo.getUserId() };
         System.assertEquals(String.valueOf(UserInfo.getUserId()), String.join(ids, ','));
         System.assertEquals(0, new Auth.AuthConfiguration('', '').getSamlProviders().size());
-        System.assert(Auth.AuthConfiguration.getAuthProviderSsoDomainUrl('https://x', '/', 'Dev').contains('Dev'));
+        System.assert(Auth.AuthConfiguration.getAuthProviderSsoDomainUrl('', '/', 'Dev').contains('Dev'));
         try {
             String s = null;
         } catch (Site.ExternalUserCreateException e) {

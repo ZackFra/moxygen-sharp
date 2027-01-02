@@ -56,13 +56,13 @@ namespace Apex.System
     {
         public string remoteAddress { get; set; }
         public string resourcePath { get; set; }
-        public void addHeader(string name, string value) => headers.put(name, value);
+        public void addHeader(string name, string value) => Wide17CCompat.Header(headers, name, value);
         public void addParameter(string name, string value) => @params.put(name, value);
     }
 
     public partial class RestResponse
     {
-        public void addHeader(string name, string value) => headers.put(name, value);
+        public void addHeader(string name, string value) => Wide17CCompat.Header(headers, name, value);
     }
 
     // Static resource bodies embedded at transpile time.

@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public class Version
+public partial class Version
 {
     private readonly int majorValue;
     private readonly int minorValue;
@@ -8,15 +8,15 @@ public class Version
 
     public Version(int major, int minor)
     {
-        majorValue = major;
-        minorValue = minor;
+        majorValue = Wide17CCompat.VersionPart(major, "Major version");
+        minorValue = Wide17CCompat.VersionPart(minor, "Minor version");
     }
 
     public Version(int major, int minor, int patch)
     {
-        majorValue = major;
-        minorValue = minor;
-        patchValue = patch;
+        majorValue = Wide17CCompat.VersionPart(major, "Major version");
+        minorValue = Wide17CCompat.VersionPart(minor, "Minor version");
+        patchValue = Wide17CCompat.VersionPart(patch, "Patch");
     }
 
     public int major() => majorValue;

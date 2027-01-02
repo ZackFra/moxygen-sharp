@@ -126,9 +126,18 @@ internal static class AsyncCompatSupport
     // Embeds static resources so Test.loadData finds them wherever the assembly runs.
     public static string EmitResources(IEnumerable<string> roots, IEnumerable<string> sources)
     {
-        if (!sources.Any(s => s.Contains("loadData", StringComparison.OrdinalIgnoreCase))) return null;
         var calls = new StringBuilder();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var load = sources.Any(s => s.Contains("loadData", StringComparison.OrdinalIgnoreCase));
+        if (sources.Any(s => s.Contains("forResource", StringComparison.OrdinalIgnoreCase)))
+            foreach (var folder in roots.Where(Directory.Exists).SelectMany(r => Directory.EnumerateDirectories(r, "staticresources", SearchOption.AllDirectories)))
+                foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
+                {
+                    var leaf = Path.GetFileName(entry);
+                    var resource = leaf.EndsWith(".resource-meta.xml") ? leaf[..^18] : Directory.Exists(entry) ? leaf : Path.GetFileNameWithoutExtension(entry);
+                    calls.AppendLine($"        Wide17CCompat.RegisterResource({DescribeMetadataSupport.Literal(resource)});");
+                }
+        if (load)
         foreach (var root in roots.Where(Directory.Exists))
         {
             foreach (var folder in Directory.EnumerateDirectories(root, "staticresources", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))

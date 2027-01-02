@@ -177,6 +177,7 @@ public static partial class SoqlAggregate
         if (order.Count > 0)
         {
             var sorted = groups.Select(g => (Group: g, Values: order.Select(o => Value(plan, g, o.Expr)).ToArray())).ToList();
+            var ranks = order.Select(o => RanksOf(o.Expr)).ToArray();
             var comparer = Comparer<(Group Group, object[] Values)>.Create((a, b) =>
             {
                 for (var i = 0; i < order.Count; i++)
@@ -185,7 +186,7 @@ public static partial class SoqlAggregate
                     if (x == null && y == null) continue;
                     if (x == null) return order[i].NullsLast ? 1 : -1;
                     if (y == null) return order[i].NullsLast ? -1 : 1;
-                    var c = SoqlCompat.Compare(x, y);
+                    var c = CompareBy(ranks[i], x, y);
                     if (c != 0) return order[i].Desc ? -c : c;
                 }
                 return 0;
@@ -280,9 +281,10 @@ public static partial class SoqlAggregate
             case "avg": return values.Count == 0 ? null : values.Sum(SoqlCompat.Number) / values.Count;
         }
         object best = null;
+        var ranks = values.Count > 1 ? RanksOf(e) : null;
         foreach (var v in values)
         {
-            if (best == null || (e.Fn == "max" ? SoqlCompat.Compare(v, best) > 0 : SoqlCompat.Compare(v, best) < 0)) best = v;
+            if (best == null || (e.Fn == "max" ? CompareBy(ranks, v, best) > 0 : CompareBy(ranks, v, best) < 0)) best = v;
         }
         return best != null && SoqlCompat.IsNumber(best) ? SoqlCompat.Number(best) : best;
     }

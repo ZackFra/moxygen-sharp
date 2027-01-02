@@ -92,8 +92,8 @@ public partial class SObjectType
 
 public static partial class Security
 {
-    public static SObjectAccessDecision stripInaccessible(AccessType? accessType, List<SObject> records) => stripInaccessible(ApexEnumMethods.Required(accessType), records);
-    public static SObjectAccessDecision stripInaccessible(AccessType? accessType, List<SObject> records, bool enforceRootObjectCRUD) => stripInaccessible(ApexEnumMethods.Required(accessType), records, enforceRootObjectCRUD);
+    public static SObjectAccessDecision stripInaccessible(AccessType? accessType, List<SObject> records) => stripInaccessible((accessType ?? throw new NullPointerException("Argument cannot be null.")), records);
+    public static SObjectAccessDecision stripInaccessible(AccessType? accessType, List<SObject> records, bool enforceRootObjectCRUD) => stripInaccessible((accessType ?? throw new NullPointerException("Argument cannot be null.")), records, enforceRootObjectCRUD);
 }
 
 public partial class System

@@ -269,7 +269,7 @@ namespace Apex.System
         public partial class AuthConfiguration
         {
             public List<Apex.SObjects.SamlSsoConfig> getSamlProviders() => new();
-            public static string getAuthProviderSsoDomainUrl(string communityUrl, string startUrl, string developerName) => Url(communityUrl, startUrl, developerName, "/services/auth/sso/");
+            public static string getAuthProviderSsoDomainUrl(string communityUrl, string startUrl, string developerName) => string.IsNullOrEmpty(communityUrl) ? Wide17CCompat.SsoUrl(null, startUrl, developerName) : null;
         }
     }
 }

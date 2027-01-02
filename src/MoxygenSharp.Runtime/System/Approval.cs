@@ -34,7 +34,7 @@ public static partial class Approval
 
     public static Map<ID, bool> isLocked(List<ID> ids)
     {
-        Require(ids);
+        if (ids == null) throw new TypeException("List is null");
         var statuses = new Map<ID, bool>();
         foreach (var id in ids)
         {
@@ -49,8 +49,8 @@ public static partial class Approval
 
     public static bool isLocked(SObject record)
     {
-        Require(record);
-        return record.Id != null && LockedIds.Contains(record.Id);
+        if (record == null) throw new NullPointerException("Attempt to de-reference a null object");
+        return LockedIds.Contains(RecordId(record, 0));
     }
 
     public static Map<ID, bool> isLocked(List<SObject> records)
@@ -262,7 +262,7 @@ public static partial class Approval
     {
         Require(record);
         var ids = new List<ID>();
-        ids.add(record.Id);
+        ids.add(RecordId(record, 0));
         return ids;
     }
 
@@ -278,7 +278,7 @@ public static partial class Approval
         var ids = new List<ID>();
         foreach (var record in records)
         {
-            ids.add(record?.Id);
+            ids.add(RecordId(record, ids.Count));
         }
 
         return ids;
@@ -288,7 +288,7 @@ public static partial class Approval
     {
         if (value == null)
         {
-            throw new NullPointerException();
+            throw new NullPointerException("Argument 1 cannot be null");
         }
     }
 

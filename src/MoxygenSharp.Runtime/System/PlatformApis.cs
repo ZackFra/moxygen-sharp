@@ -108,21 +108,17 @@ public static partial class StaticDataLoader
     public static List<SObject> Load(SObjectType type, string resourceName)
     {
         var rows = new List<SObject>();
-        if (type == null)
-        {
-            return rows;
-        }
+        if (type == null) throw new NullPointerException("sObject type token cannot be null");
+        if (resourceName == null) throw new NullPointerException("staticResourceName cannot be null");
 
         var lines = Lines(resourceName).Where(line => !string.IsNullOrWhiteSpace(line)).ToList();
-        if (lines.Count < 2)
-        {
-            return rows;
-        }
+        if (lines.Count < 2) throw new StringException("Static Resource has no content: " + resourceName);
 
         var headers = SplitCsv(lines[0]);
         var keys = new List<string>();
         var links = new List<(SObject Row, string Field, string Key)>();
         var owner = type.ToString();
+        CheckHeaders(owner, headers);
         for (var i = 1; i < lines.Count; i++)
         {
             var values = SplitCsv(lines[i]);
@@ -152,7 +148,7 @@ public static partial class StaticDataLoader
 
         if (rows.size() > 0)
         {
-            StandardRecordDefaults.Lenient(() => Database.insert(rows));
+            Insert(rows);
         }
 
         for (var i = 0; i < rows.Count; i++) if (keys[i] != null && rows[i].Id != null) Keys[owner + ":" + keys[i]] = rows[i].Id;
@@ -161,6 +157,7 @@ public static partial class StaticDataLoader
             if (Loaded(owner, key) is { } target) { row.put(field, target); if (!relinked.Contains(row)) relinked.Add(row); }
         if (relinked.Count > 0) StandardRecordDefaults.Lenient(() => Database.update(relinked));
 
+        FillStored(rows);
         return rows;
     }
 
@@ -263,8 +260,8 @@ public static partial class StaticDataLoader
 
 public static partial class Site
 {
-    public static string getName() => "local";
-    public static string getDomain() => "moxygen-sharp.local";
+    public static string getName() => null;
+    public static string getDomain() => null;
     public static bool isLoginEnabled() => false;
 }
 
@@ -293,7 +290,7 @@ public static class RestContext
 public static partial class Network
 {
     public static ID getNetworkId() => null;
-    public static PageReference communitiesLanding() => new PageReference("");
+    public static PageReference communitiesLanding() => null;
 }
 
 public static partial class FeatureManagement

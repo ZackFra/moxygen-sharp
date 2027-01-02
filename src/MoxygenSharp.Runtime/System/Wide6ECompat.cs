@@ -242,7 +242,7 @@ namespace Apex.System
 namespace Apex.System
 {
     // Passwordless registration needs an Experience Cloud site, which local runs do not have.
-    public static class UserManagement
+    public static partial class UserManagement
     {
         public static string initSelfRegistration(Auth.VerificationMethod method, SObject user) => throw new NoAccessException("Failed to get network info.");
         public static Auth.VerificationResult verifySelfRegistration(Auth.VerificationMethod method, string identifier, string code, string startUrl) => new(null, false, "Failed to get network info.");

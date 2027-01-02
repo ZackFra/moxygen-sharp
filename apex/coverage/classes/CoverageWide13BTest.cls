@@ -59,7 +59,8 @@ private class CoverageWide13BTest {
 
         Case k = new Case(Subject = 'n', Contact = new Contact(Email = 'jo@example.com'));
         insert k;
-        Assert.isNotNull(k.ContactId);
+        Assert.isNull(k.ContactId);
+        Assert.isNotNull([SELECT ContactId FROM Case WHERE Id = :k.Id].ContactId);
         Assert.areEqual('Foreign key external ID: no@example.com not found for field Email in entity Contact',
             error(Database.insert(new Case(Subject = 'n', Contact = new Contact(Email = 'no@example.com')), false)));
 

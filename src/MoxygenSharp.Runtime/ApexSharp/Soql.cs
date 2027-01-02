@@ -12,6 +12,7 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
+        Wide16BSoql.CheckCounts(soql, binds);
         var records = binds.size() == 0
             ? Database.query(soql)
             : Database.queryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);
@@ -30,6 +31,7 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
+        Wide16BSoql.CheckCounts(soql, binds);
         return binds.size() == 0
             ? Database.aggregateQuery(soql)
             : Database.aggregateQueryWithBinds(soql, binds);
@@ -40,6 +42,7 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = SecurityEnforcement.Prepare(soql, Apex.System.System.AccessLevel.SYSTEM_MODE, true);
         var binds = BuildBinds(ref soql, parameters);
+        Wide16BSoql.CheckCounts(soql, binds);
         return binds.size() == 0
             ? Database.countQuery(soql)
             : Database.countQueryWithBinds(soql, binds, Apex.System.System.AccessLevel.SYSTEM_MODE);

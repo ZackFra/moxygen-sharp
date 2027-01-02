@@ -1,6 +1,6 @@
 namespace Apex.System;
 
-public class SObjectAccessDecision
+public partial class SObjectAccessDecision
 {
     private readonly List<SObject> records;
     private readonly Map<string, Set<string>> removed;
@@ -30,8 +30,7 @@ public static partial class Security
         if (records.FirstOrDefault(r => r != null)?.ApiName == "AggregateResult")
             throw new InvalidParameterValueException("AggregateResult SObject types are not supported");
         var grant = SecurityRuntime.Current();
-        // Unrestricted users keep the records they passed in.
-        if (grant == null || records.Count == 0) return StripAudit(accessType, records);
+        if (grant == null || records.Count == 0) return StripUnrestricted(accessType, records);
 
         var stripper = new Stripper(grant, accessType);
         var root = records.FirstOrDefault(r => r != null);

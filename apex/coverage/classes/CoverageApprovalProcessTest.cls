@@ -59,7 +59,7 @@ private class CoverageApprovalProcessTest {
         Assert.isTrue(submitted.isSuccess());
         Assert.areEqual('Pending', submitted.getInstanceStatus());
         Assert.areEqual(rec.Id, submitted.getEntityId());
-        Assert.areEqual(0, submitted.getErrors().size());
+        Assert.isNull(submitted.getErrors());
         Assert.areEqual(UserInfo.getUserId(), submitted.getActorIds()[0]);
         Assert.isTrue(Approval.isLocked(rec.Id));
         CoverageApproval__c stored = load(rec.Id);

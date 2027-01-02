@@ -81,7 +81,7 @@ public static class OrgCCompat
     // Date.format() uses the short US form.
     public static string DateText(Date value) =>
         value == null ? throw new NullPointerException("Attempt to de-reference a null object")
-            : value.month().ToString(CultureInfo.InvariantCulture) + "/" + value.day().ToString(CultureInfo.InvariantCulture) + "/" + value.year().ToString(CultureInfo.InvariantCulture);
+            : Wide17CLocale.DateText(value) ?? value.month().ToString(CultureInfo.InvariantCulture) + "/" + value.day().ToString(CultureInfo.InvariantCulture) + "/" + value.year().ToString(CultureInfo.InvariantCulture);
 
     public static string CollectionText(object value) =>
         value == null ? throw new NullPointerException("Attempt to de-reference a null object") : ApexText.Format(value);

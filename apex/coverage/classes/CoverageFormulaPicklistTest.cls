@@ -7,6 +7,7 @@ private class CoverageFormulaPicklistTest {
         openRecord.Status__c = 'Open';
         insert openRecord;
 
+        Formula.recalculateFormulas(new List<SObject>{ openRecord });
         Assert.areEqual(true, openRecord.IsOpen__c, 'in-memory open picklist');
         Assert.areEqual('Open', openRecord.StatusText__c, 'in-memory text of picklist api value');
         Assert.areEqual('Opened', openRecord.StatusCase__c, 'in-memory case of open picklist');
@@ -81,6 +82,7 @@ private class CoverageFormulaPicklistTest {
         selected.Channels__c = 'Email;Phone';
         insert selected;
 
+        Formula.recalculateFormulas(new List<SObject>{ selected });
         Assert.areEqual(true, selected.HasEmail__c, 'in-memory INCLUDES Email');
         Assert.areEqual(false, selected.HasChat__c, 'in-memory INCLUDES Chat is false');
 
@@ -121,6 +123,7 @@ private class CoverageFormulaPicklistTest {
         String expectedAccountId = String.valueOf(parent.Id);
         Assert.areEqual(18, expectedId.length(), 'stored record id is 18 characters');
         Assert.areEqual(18, expectedAccountId.length(), 'stored account id is 18 characters');
+        Formula.recalculateFormulas(new List<SObject>{ linked });
         Assert.areEqual(expectedId, linked.SafeId__c, 'in-memory CASESAFEID of Id');
         Assert.areEqual(expectedAccountId, linked.SafeAccountId__c, 'in-memory CASESAFEID of lookup');
 
@@ -146,6 +149,7 @@ private class CoverageFormulaPicklistTest {
         desk.Label__c = 'Desk Lamp';
         insert desk;
 
+        Formula.recalculateFormulas(new List<SObject>{ desk });
         Assert.areEqual(true, desk.BeginsLabel__c, 'in-memory BEGINS');
         Assert.areEqual(true, desk.ContainsLabel__c, 'in-memory CONTAINS');
 

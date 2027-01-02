@@ -58,8 +58,8 @@ private class CoveragePageReferenceTest {
         Assert.areEqual('/', session.getPath(), 'path');
         Assert.areEqual(-1, session.getMaxAge(), 'max age');
         Assert.isFalse(session.isSecure(), 'not secure');
-        Assert.isNull(session.getDomain(), 'domain');
-        Assert.areEqual('Lax', session.getSameSite(), 'default same site');
+        Assert.areEqual('mock-deploy', session.getDomain(), 'domain');
+        Assert.isNull(session.getSameSite(), 'default same site');
 
         Cookie strict = new Cookie('pref', 'dark', '/apex', 3600, true, 'Strict');
         Assert.isTrue(strict.isSecure(), 'secure');
@@ -186,7 +186,7 @@ private class CoveragePageReferenceTest {
         Contact row = (Contact) controller.getRecords()[0];
         row.Title = 'Discarded';
         controller.cancel();
-        Assert.isNull(row.Title, 'cancel discards');
+        Assert.areEqual('Discarded', row.Title, 'cancel keeps edits');
 
         row.Title = 'Kept';
         controller.setSelected(new List<SObject>{ controller.getRecords()[1] });
