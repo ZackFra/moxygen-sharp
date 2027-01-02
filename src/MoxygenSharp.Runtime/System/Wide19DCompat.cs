@@ -130,6 +130,8 @@ internal static partial class StandardRecordDefaults
     {
         ("AuthorApex", "ModifyMetadata " + Setup),
         ("ConvertLeads", "EditTask"),
+        ("EditBrandTemplates", Setup),
+        ("ManageCategories", Setup),
         ("CreateCustomizeReports", "RunReports"),
         ("CreateDashboardFolders", "CreateCustomizeDashboards"),
         ("CreateReportFolders", "CreateCustomizeReports RunReports"),
@@ -200,6 +202,6 @@ internal static partial class StandardRecordDefaults
             var missing = needs.Where(n => !Holds(n)).ToArray();
             if (missing.Length > 0) return Integrity($"Permission {name} depends on permission(s): {string.Join(", ", missing)}");
         }
-        return null;
+        return CheckObjectNeeds(inserting ? null : r.Id, Holds);
     }
 }

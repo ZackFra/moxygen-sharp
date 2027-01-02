@@ -68,7 +68,7 @@ public partial class Database
         query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
-        try { rows = SharingRuntime.Query(Wide13BSoql.Wrap(Wide12BSoql.Wrap(LocalDatabase.QueryHandler)), query, unbound, accessLevel) ?? new List<SObject>(); }
+        try { rows = SharingRuntime.Query(Wide21BAccess.Wrap(Wide13BSoql.Wrap(Wide12BSoql.Wrap(LocalDatabase.QueryHandler))), query, unbound, accessLevel) ?? new List<SObject>(); }
         catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide9CCompat.NotSelect(query) is { } token) { throw new QueryException("unexpected token: '" + token + "'"); }
         catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && (Wide4ECompat.Malformed(query) || Wide9BCompat.DoubledOperator(query))) { throw new QueryException(e.Message); }
         catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
@@ -77,7 +77,7 @@ public partial class Database
             foreach (var row in aggregateQueryWithBinds(query, binds)) aggregates.add(row);
             return aggregates;
         }
-        ConfigCompat.RecordQuery(query, rows.size() + (query.Contains('(') ? rows.Sum(r => r?.ChildRowCount() ?? 0) : 0));
+        ConfigCompat.RecordQuery(query, rows.size() + (query.Contains('(') && !Limits.InLocator ? rows.Sum(r => r?.ChildRowCount() ?? 0) : 0));
         ActivityAccountRuntime.ApplyQuery(rows);
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
@@ -102,6 +102,7 @@ public partial class Database
 
     public static int countQuery(string query)
     {
+        EventBusRuntime.CheckQueryable(query);
         using var sharing = SharingRuntime.Enter(query, Apex.System.System.AccessLevel.SYSTEM_MODE);
         query = SecurityEnforcement.Strip(query);
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) : Database.query(query).size();
@@ -119,6 +120,7 @@ public partial class Database
     }
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
+        EventBusRuntime.CheckQueryable(query);
         query = SecurityEnforcement.Prepare(query, accessLevel);
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), accessLevel) : Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
@@ -130,7 +132,7 @@ public partial class Database
     }
 
     public static SaveResult insert(SObject record) => insert(record, AllOrNone(record, true));
-    public static SaveResult insert(SObject record, bool allOrNone) => insert(new List<SObject> { record }, allOrNone).get(0);
+    public static SaveResult insert(SObject record, bool allOrNone) { EventBusRuntime.CheckInsert(record); return insert(new List<SObject> { record }, allOrNone).get(0); }
     public static SaveResult insert(SObject record, DMLOptions options)
     {
         ApplyOptions(record, options);
@@ -145,6 +147,7 @@ public partial class Database
 
     private static List<SaveResult> InsertAll(List<SObject> records, bool allOrNone)
     {
+        if (EventBusRuntime.InsertSkippingEvents(records, kept => InsertAll(kept, allOrNone)) is { } mixed) return mixed;
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckInsert(records, allOrNone);
         SetupReferences.CheckInsert(records, allOrNone);
@@ -354,7 +357,7 @@ public partial class Database
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
     {
         var records = new List<SObject>();
-        foreach (var id in ids) records.add(LocalDatabase.GetById(id));
+        foreach (var id in ids) records.add(LocalDatabase.GetById(id) is { ApiName: "CaseComment" } ? throw new TypeException("Invalid id: " + id) : LocalDatabase.GetById(id));
         if (!allOrNone && UndeleteKnown(ids, records) is { } partial) return partial;
         if (allOrNone && AnyUnknown(ids, records)) return UndeleteIds(ids, true, System.AccessLevel.SYSTEM_MODE);
         return undelete(records, allOrNone);
@@ -610,7 +613,7 @@ public partial class Database
     }
 
     public static Savepoint setSavepoint() => Track(EventBusRuntime.Savepoint());
-    public static void rollback(Savepoint savepoint) { Unwind(savepoint, false); EventBusRuntime.Rollback(savepoint); }
+    public static void rollback(Savepoint savepoint) { Unwind(savepoint, false); EventBusRuntime.Rollback(savepoint); AsyncRuntime.RollbackTo(savepoint); }
 
     public partial class QueryLocator
     {
@@ -620,10 +623,10 @@ public partial class Database
         public QueryLocator(string query, Func<List<SObject>> source) { Query = query; this.source = source; }
         public string getQuery() => Query;
         public List<SObject> records() => Evaluate();
-        public QueryLocatorIterator iterator() => new(records());
+        public QueryLocatorIterator iterator() => Reader();
     }
 
-    public class QueryLocatorIterator : Iterator<SObject>
+    public partial class QueryLocatorIterator : Iterator<SObject>
     {
         public QueryLocatorIterator(IEnumerable<SObject> source) : base(source) { }
     }
@@ -863,13 +866,13 @@ public partial class Database
     public static QueryLocator getQueryLocator(IEnumerable<SObject> rows, Apex.System.System.AccessLevel accessLevel) => getQueryLocator(rows);
 
     public static ID executeBatch(object batch) => executeBatch(batch, 200);
-    public static ID executeBatch(object batch, int? scope) => executeBatch(batch, scope ?? 200);
+    public static ID executeBatch(object batch, int? scope) => executeBatch(batch, Wide21DCompat.BatchSize(scope));
     public static ID executeBatch(object batch, int scope)
     {
         batch = Wide6BCompat.Unwrap(batch) ?? throw new NullPointerException("Argument 'batchable' cannot be null");
         Wide12CCompat.CheckBatch(scope);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
-        Limits.recordQueueable();
+        Limits.RecordAsyncCall();
         AsyncRuntime.HoldOverflow(jobId);
         if (Wide12CCompat.HoldsBatch) return jobId;
         batch = JobCopy.Of(batch);
@@ -900,7 +903,9 @@ public partial class Database
             Wide6BCompat.TrackBatch("START");
             if (AsyncRuntime.Find(jobId) is { } tracked) tracked.Status = "Preparing";
             var submitted = batch is Stateful ? null : JobCopy.Of(batch);
-            var start = AsyncCompat.BatchMethod(batch, "start")?.Invoke(batch, new object[] { context });
+            var starter = AsyncCompat.BatchMethod(batch, "start");
+            var start = starter?.Invoke(batch, new object[] { context });
+            Wide21DCompat.CheckStart(start, starter != null);
             var rows = AsyncCompat.BatchRows(start);
             if (submitted != null) JobCopy.Restore(batch, submitted);
             else JobCopy.DropTransient(batch);

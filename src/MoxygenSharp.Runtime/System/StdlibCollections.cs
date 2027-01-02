@@ -293,6 +293,7 @@ public static partial class ApexValues
             (Time a, Time b) => a == b ? 0 : a < b ? -1 : 1,
             (ID a, ID b) => string.CompareOrdinal(a.ToString(), b.ToString()),
             (string a, string b) => string.CompareOrdinal(a, b),
+            (double a, double b) when double.IsNaN(a) || double.IsNaN(b) => double.IsNaN(a).CompareTo(double.IsNaN(b)),
             _ => Comparer<object>.Default.Compare(left, right)
         };
     }

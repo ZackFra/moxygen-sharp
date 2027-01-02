@@ -82,6 +82,7 @@ public static partial class ApexPages
         public StandardSetController(Database.QueryLocator queryLocator)
             : this((IEnumerable<SObject>)(queryLocator ?? throw new NullPointerException("Argument 1 cannot be null")).records())
         {
+            fromLocator = true;
             if (apiName == null)
             {
                 var match = global::System.Text.RegularExpressions.Regex.Match(queryLocator.Query ?? string.Empty,
@@ -93,7 +94,7 @@ public static partial class ApexPages
             }
         }
 
-        public List<SObject> getRecords() => new(records.Skip((pageNumber - 1) * pageSize).Take(pageSize));
+        public List<SObject> getRecords() => Page();
         public List<SObject> getSelected() => selected.clone();
         public void setSelected(IEnumerable<SObject> selectedRecords) => selected = new List<SObject>(Wide9MCompat.Arg(selectedRecords, 1));
 
@@ -101,7 +102,7 @@ public static partial class ApexPages
         public void setPageSize(int pageSize)
         {
             pageSize = global::System.Math.Max(1, pageSize);
-            if (pageSize != this.pageSize) { Unmodified(); pageNumber = 1; }
+            if (pageSize != this.pageSize) { Unmodified(); pageNumber = 1; Moved(); }
             this.pageSize = pageSize;
         }
 
@@ -109,17 +110,19 @@ public static partial class ApexPages
         public void setPageNumber(int pageNumber)
         {
             var target = pageNumber < 1 || pageNumber > LastPage() ? 1 : pageNumber;
-            if (target != this.pageNumber) Unmodified();
+            var moved = target != this.pageNumber;
+            if (moved) Unmodified();
             this.pageNumber = target;
+            if (moved) Moved();
         }
         public bool getCompleteResult() => true;
-        public int getResultSize() => records.Count;
-        public bool getHasNext() => pageNumber < LastPage();
-        public bool getHasPrevious() => pageNumber > 1;
+        public int getResultSize() { Load(); return records.Count; }
+        public bool getHasNext() { Load(); return pageNumber < LastPage(); }
+        public bool getHasPrevious() { Load(); return pageNumber > 1; }
         public void first() { Unmodified(); pageNumber = 1; }
-        public void last() { Unmodified(); pageNumber = LastPage(); }
-        public void next() { if (getHasNext()) { Unmodified(); pageNumber++; } }
-        public void previous() { if (getHasPrevious()) { Unmodified(); pageNumber--; } }
+        public void last() { Unmodified(); pageNumber = LastPage(); Moved(); }
+        public void next() { if (getHasNext()) { Unmodified(); pageNumber++; Moved(); } }
+        public void previous() { if (getHasPrevious()) { Unmodified(); pageNumber--; Moved(); } }
 
         public SObject getRecord() => prototype ??= NewPrototype();
 

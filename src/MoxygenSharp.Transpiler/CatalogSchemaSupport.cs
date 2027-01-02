@@ -214,6 +214,7 @@ internal static partial class CatalogSchemaSupport
         AddLateFields(sources);
         AddLifeSciences(sources);
         AddIndustryFields(roots, sources);
+        FindAccessUse(sources);
 
         var masked = sources.Select(s => SourceScanner.Mask(s ?? "", false)).ToList();
         foreach (var m in masked) foreach (Match d in Declared.Matches(m)) project.UserTypes.Add(d.Groups[1].Value);
@@ -506,6 +507,7 @@ internal static partial class CatalogSchemaSupport
             foreach (var (rel, target) in new[] { ("Tasks", "Task"), ("Events", "Event") })
                 if (project.Objects.ContainsKey(target) && !HasMember(o, rel) && !o.Entry.Children.Any(c => IC.Equals(c.Name, rel)))
                     o.ExtraChildren.Add(new StandardCatalog.Child(rel, target, "WhatId", false));
+        AddAccessMember(o);
         foreach (var c in ChildrenOf(o))
         {
             if (c.Name.Contains("__") || HasMember(o, c.Name)) continue;

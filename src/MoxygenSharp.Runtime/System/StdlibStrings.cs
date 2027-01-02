@@ -13,7 +13,6 @@ public static partial class String
         var sb = new StringBuilder();
         foreach (var c in charArray)
         {
-            if (c < 0) throw new StringException("Not a valid Unicode code point: " + c);
             sb.Append((char)c);
         }
 
@@ -85,10 +84,10 @@ public static class StdlibStringExtensions
         return "..." + v.Substring(v.Length - (max - 3));
     }
 
-    public static int indexOfAny(this string v, string chars) => string.IsNullOrEmpty(Req(v)) || string.IsNullOrEmpty(chars) ? -1 : v.IndexOfAny(chars.ToCharArray());
+    public static int indexOfAny(this string v, string chars) => string.IsNullOrEmpty(Req(v)) | string.IsNullOrEmpty(Wide13AText.Arg(chars)) ? -1 : v.IndexOfAny(chars.ToCharArray());
     public static int indexOfAnyBut(this string v, string chars)
     {
-        if (string.IsNullOrEmpty(Req(v)) || string.IsNullOrEmpty(chars)) return -1;
+        if (string.IsNullOrEmpty(Req(v)) | string.IsNullOrEmpty(Wide13AText.Arg(chars))) return -1;
         for (var i = 0; i < v.Length; i++) if (chars.IndexOf(v[i]) < 0) return i;
         return -1;
     }
@@ -105,7 +104,7 @@ public static class StdlibStringExtensions
     public static int indexOfDifference(this string v, string other)
     {
         Req(v);
-        if (other == null) return 0;
+        Wide13AText.Arg(other);
         if (v == other) return -1;
         var i = 0;
         while (i < v.Length && i < other.Length && v[i] == other[i]) i++;
@@ -150,7 +149,7 @@ public static class StdlibStringExtensions
     public static string overlay(this string v, string overlay, int start, int end)
     {
         Req(v);
-        overlay ??= "";
+        Wide13AText.Arg(overlay);
         start = global::System.Math.Clamp(start, 0, v.Length);
         end = global::System.Math.Clamp(end, 0, v.Length);
         if (start > end) (start, end) = (end, start);
@@ -158,10 +157,10 @@ public static class StdlibStringExtensions
     }
 
     public static string removeStartIgnoreCase(this string v, string remove) =>
-        !string.IsNullOrEmpty(remove) && Req(v).StartsWith(remove, StringComparison.OrdinalIgnoreCase) ? v.Substring(remove.Length) : Req(v);
+        !string.IsNullOrEmpty(Wide13AText.Arg(remove)) && Req(v).StartsWith(remove, StringComparison.OrdinalIgnoreCase) ? v.Substring(remove.Length) : Req(v);
     public static string removeEndIgnoreCase(this string v, string remove) =>
-        !string.IsNullOrEmpty(remove) && Req(v).EndsWith(remove, StringComparison.OrdinalIgnoreCase) ? v.Substring(0, v.Length - remove.Length) : Req(v);
-    public static string repeat(this string v, string separator, int count) => count <= 0 ? "" : string.Join(separator ?? "", Enumerable.Repeat(Req(v), count));
+        !string.IsNullOrEmpty(Wide13AText.Arg(remove)) && Req(v).EndsWith(remove, StringComparison.OrdinalIgnoreCase) ? v.Substring(0, v.Length - remove.Length) : Req(v);
+    public static string repeat(this string v, string separator, int count) => count <= 0 ? "" : string.Join(Wide13AText.Arg(separator), Enumerable.Repeat(Req(v), count));
     public static string replaceOnce(this string v, string target, string replacement)
     {
         if (string.IsNullOrEmpty(Req(v)) || string.IsNullOrEmpty(target) || replacement == null) return v;
@@ -212,7 +211,7 @@ public static class StdlibStringExtensions
     public static int getLevenshteinDistance(this string v, string other, int threshold)
     {
         if (threshold < 0) throw new StringException("Threshold must not be negative");
-        var d = Apex.ApexSharp.Extensions.StringExtensions.getLevenshteinDistance(v, other);
+        var d = Apex.ApexSharp.Extensions.StringExtensions.getLevenshteinDistance(v, Wide13AText.Arg(other));
         return d <= threshold ? d : -1;
     }
 
@@ -269,6 +268,7 @@ public static class ApexStdlib
             return ApexValues.Same(left, right);
         }
 
+        if ((left is double || right is double) && Wide21CCompat.Same(left, right) is { } same) return same;
         return Apex.ApexSharp.Extensions.ApexEquals.Eq(left, right);
     }
 
@@ -297,14 +297,14 @@ public static class ApexStdlib
 
     public static void apexSort<T>(this List<T> list, Comparator<T> comparator)
     {
-        if (comparator == null) throw new NullPointerException("Argument cannot be null.");
+        if (comparator == null) throw new NullPointerException("Argument cannot be null");
         list.StableSort(comparator.compare);
     }
 
     public static void apexSort(this object value, params object[] args) => Fallback(value, "sort", args);
 
     public static string apexFormat(this Datetime value, string pattern) => (value ?? throw new NullPointerException()).format(pattern, UserClock.Zone?.getID() ?? "GMT");
-    public static string apexFormat(this Datetime value, string pattern, string zone) => (value ?? throw new NullPointerException()).format(pattern, zone);
+    public static string apexFormat(this Datetime value, string pattern, string zone) => (value ?? throw new NullPointerException()).format(pattern, Wide13AText.Arg(zone));
     public static string apexFormatGmt(this Datetime value, string pattern) => (value ?? throw new NullPointerException()).format(pattern, "GMT");
     public static string apexFormat(this Date value, string pattern) => SimpleDateFormat.Format(value.toDateTime(), pattern, TimeZone.getTimeZone("GMT"));
     public static dynamic apexFormat(this object value, params object[] args) => Fallback(value, "format", args);

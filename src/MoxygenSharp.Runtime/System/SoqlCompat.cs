@@ -300,6 +300,7 @@ public static partial class SoqlCompat
         binds = Binds(binds);
         Wide10CCompat.FillUserTypes(soql);
         soql = ProjectNamespace.LocalPrefixFilter(soql, binds);
+        soql = PrepareInLists(soql);
         soql = PrepareWide12B(PrepareDateFilters(Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds), binds), binds);
         // Without translations toLabel() returns the stored value.
         if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
@@ -520,6 +521,7 @@ public static partial class SoqlCompat
 
     public static void ValidateOffset(string soql)
     {
+        EventBusRuntime.CheckQueryable(soql);
         if (soql == null || soql.IndexOf("offset", StringComparison.OrdinalIgnoreCase) < 0) return;
         var shape = Parse(soql);
         if (shape != null && long.TryParse(shape.Get("OFFSET")?.Trim(), out var offset) && offset > 2000)

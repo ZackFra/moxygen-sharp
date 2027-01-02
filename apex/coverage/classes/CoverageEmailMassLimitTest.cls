@@ -146,7 +146,7 @@ private class CoverageEmailMassLimitTest {
     private static Messaging.MassEmailMessage massMail(List<Id> targetIds) {
         Messaging.MassEmailMessage mail = new Messaging.MassEmailMessage();
         if ([SELECT COUNT() FROM EmailTemplate] == 0) {
-            EmailTemplate massTemplate = new EmailTemplate(Name = 'Mass', DeveloperName = 'Mass_T', Subject = 's', Body = 'b');
+            EmailTemplate massTemplate = new EmailTemplate(FolderId = UserInfo.getUserId(), Name = 'Mass', DeveloperName = 'Mass_T', Subject = 's', Body = 'b');
             insert massTemplate;
         }
         mail.setTemplateId([SELECT Id FROM EmailTemplate LIMIT 1].Id);

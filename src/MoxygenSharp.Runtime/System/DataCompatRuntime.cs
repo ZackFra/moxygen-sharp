@@ -67,8 +67,8 @@ public static partial class DataCompatRuntime
         ["Quote"] = new[] { "Name", "OpportunityId" },
         ["QuoteLineItem"] = new[] { "QuoteId", "Quantity" },
         ["CaseComment"] = new[] { "ParentId" },
-        ["Note"] = new[] { "Title", "ParentId" },
-        ["Attachment"] = new[] { "Name", "ParentId", "Body" },
+        ["Note"] = new[] { "ParentId", "Title" },
+        ["Attachment"] = new[] { "ParentId", "Name", "Body" },
         ["Group"] = new[] { "Name" },
         ["Entitlement"] = new[] { "Name", "AccountId" },
         ["ServiceContract"] = new[] { "Name" },
@@ -82,6 +82,7 @@ public static partial class DataCompatRuntime
         || StandardRecordDefaults.Checked(record)
         || StandardRecordDefaults.CheckedMore(record)
         || StandardRecordDefaults.CheckedRanges(record)
+        || StandardRecordDefaults.CheckedNeeds(record)
         || DuplicateRuleRuntime.IsSetData(record)
         || RecipesCompat.ChecksFiles(record)
         || RecipesCompat.ChecksFileRules(record)
@@ -92,6 +93,7 @@ public static partial class DataCompatRuntime
 
     internal static Database.Error CheckRequired(SObject record, bool inserting) =>
         StandardRecordDefaults.CheckFirst(record, inserting)
+        ?? StandardRecordDefaults.CheckNeeds(record, inserting)
         ?? CheckCore(record, inserting)
         ?? DuplicateRuleRuntime.CheckSetData(record, inserting)
         ?? StandardRecordDefaults.CheckOrgRules(record, inserting)
@@ -176,6 +178,7 @@ public static partial class DataCompatRuntime
             StandardRecordDefaults.AfterOrgSave(stored, updating);
             StandardRecordDefaults.AfterMoreSave(stored, updating);
             StandardRecordDefaults.AfterRangeSave(record, stored, updating);
+            StandardRecordDefaults.AfterNeedsSave(stored, updating);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;
@@ -232,6 +235,8 @@ public static partial class DataCompatRuntime
         ["CampaignMember"] = new[] { "CampaignId", "LeadId", "ContactId" },
         ["CampaignMemberStatus"] = new[] { "CampaignId" },
         ["PricebookEntry"] = new[] { "Pricebook2Id", "Product2Id" },
+        ["Order"] = new[] { "AccountId", "ContractId" },
+        ["EntitySubscription"] = new[] { "ParentId" },
         ["OrderItem"] = new[] { "OrderId" },
         ["Quote"] = new[] { "OpportunityId" },
         ["QuoteLineItem"] = new[] { "QuoteId" },
@@ -266,7 +271,7 @@ public static partial class DataCompatRuntime
         var orders = OrderDerived.Parents(records);
         var parents = StandardRecordDefaults.Parents(records);
         var sets = DuplicateRuleRuntime.SetsOf(records);
-        var results = Wide10CDelete.Delete(records, allOrNone, (r, a) => RelationshipDml.Delete(r, a, DeleteCascade));
+        var results = DeleteWithEffects(records, allOrNone);
         DuplicateRuleRuntime.Recount(sets);
         if (results != null && results.Any(x => x != null && x.isSuccess())) StandardRecordDefaults.Refresh(parents);
         OrderDerived.Refresh(orders);
@@ -292,7 +297,7 @@ public static partial class DataCompatRuntime
                 foreach (var field in fields)
                 {
                     var parent = AsId(row.GetStoredField(field));
-                    if (parent == null) continue;
+                    if (parent == null || Outlives(row, field)) continue;
                     children ??= new Dictionary<ID, List<SObject>>();
                     if (!children.TryGetValue(parent, out var list)) children[parent] = list = new List<SObject>();
                     list.add(row);
@@ -326,7 +331,7 @@ public static partial class DataCompatRuntime
         return results;
     }
 
-    internal static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone) { var r = RelationshipDml.Undelete(UndeleteCascade(records, allOrNone)); RecipesCompat.SyncNoteDeletion(); return r; }
+    internal static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone) { var r = UndeleteWithEffects(records, allOrNone); RecipesCompat.SyncNoteDeletion(); return r; }
 
     private static List<Database.UndeleteResult> UndeleteCascade(List<SObject> records, bool allOrNone)
     {

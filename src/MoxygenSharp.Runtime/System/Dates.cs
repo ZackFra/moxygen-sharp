@@ -47,7 +47,7 @@ public sealed partial class Date : IComparable<Date>
         if (value == null) throw new NullPointerException("Argument cannot be null.");
         throw new TypeException("Invalid date: " + value);
     }
-    public static Date valueOf(object value) => value is Date d ? d : value is Datetime dt ? dt.date() : valueOf(Convert.ToString(value));
+    public static Date valueOf(object value) => value == null ? null : value is Date d ? d : value is Datetime dt ? dt.date() : valueOf(Convert.ToString(value));
     public static Date parse(string value) => Wide14MCompat.ParseDate(value);
     public static int daysInMonth(int year, int month) => Wide13AText.DaysInMonth(year, month);
     public static bool isLeapYear(int year) => Wide13AText.Leap(year);
@@ -60,11 +60,11 @@ public sealed partial class Date : IComparable<Date>
     public Date addYears(int years) => Of(WideDates.AddMonths(value, shift, years * 12));
     public Date toStartOfMonth() => new(new global::System.DateTime(value.Year, value.Month, 1), shift);
     public Date toStartOfWeek() => addDays(-(int)value.DayOfWeek);
-    public int daysBetween(Date other) => (int)(other.Ordinal - Ordinal);
+    public int daysBetween(Date other) => (int)(Wide13AText.Arg(other).Ordinal - Ordinal);
     public int dayOfYear() => value.DayOfYear;
     public int daysInMonth() => global::System.DateTime.DaysInMonth(value.Year, month());
     public bool isSameDay(Date other) => Wide13AText.Arg(other) != null && value == other.value && shift == other.shift;
-    public int monthsBetween(Date other) => ((other.RealYear - RealYear) * 12) + other.month() - month();
+    public int monthsBetween(Date other) => ((Wide13AText.Arg(other).RealYear - RealYear) * 12) + other.month() - month();
     public string format() => shift == 0 ? value.ToString("yyyy-MM-dd") : WideDates.Text(value, shift, "yyyy-MM-dd");
     public string format(string pattern) => value.ToString(ToNetPattern(pattern));
     public int compareTo(Date other) => CompareTo(other);
@@ -114,21 +114,21 @@ public sealed partial class Time
     public int minute() => Minute;
     public int second() => Second;
     public int millisecond() => Millisecond;
-    public Time addHours(int hours) => addMilliseconds(hours * 3600000);
-    public Time addMinutes(int minutes) => addMilliseconds(minutes * 60000);
-    public Time addSeconds(int seconds) => addMilliseconds(seconds * 1000);
+    public Time addHours(int hours) => Wide21CCompat.Shift(this, hours * 3600000L);
+    public Time addMinutes(int minutes) => Wide21CCompat.Shift(this, minutes * 60000L);
+    public Time addSeconds(int seconds) => Wide21CCompat.Shift(this, seconds * 1000L);
     public Time addMilliseconds(int milliseconds)
     {
         const int day = 86400000;
-        var total = stamp() + milliseconds;
+        long total = (long)stamp() + milliseconds;
         total %= day;
         if (total < 0) total += day;
-        var ms = total % 1000;
+        var ms = (int)(total % 1000);
         total /= 1000;
-        var sec = total % 60;
+        var sec = (int)(total % 60);
         total /= 60;
-        var min = total % 60;
-        var hour = total / 60;
+        var min = (int)(total % 60);
+        var hour = (int)(total / 60);
         return new Time(hour, min, sec, ms);
     }
     public string toString() => Hour.ToString("00") + ":" + Minute.ToString("00") + ":" + Second.ToString("00") + "." + Millisecond.ToString("000") + "Z";
@@ -157,7 +157,7 @@ public sealed partial class Datetime : IComparable<Datetime>
     public static Datetime newInstance(long milliseconds) => FromMs(milliseconds);
     public static Datetime newInstance(Date date, Time time) => UserClock.FromLocal(newInstanceGmt(date, time));
     public static Datetime newInstanceGmt(Date date, Time time) =>
-        new(new global::System.DateTime(date.toDateTime().Year, date.month(), date.day(), time.hour(), time.minute(), time.second(), time.millisecond(), global::System.DateTimeKind.Utc), date.shift);
+        new(new global::System.DateTime(Wide13AText.Arg(date).toDateTime().Year, date.month(), date.day(), Wide13AText.Arg(time).hour(), time.minute(), time.second(), time.millisecond(), global::System.DateTimeKind.Utc), date.shift);
     public static Datetime newInstanceGmt(int year, int month, int day) => newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(0, 0, 0, 0));
     public static Datetime newInstanceGmt(int year, int month, int day, int hour, int minute, int second) =>
         QueueableState.Rolled(newInstanceGmt(year, month, day), hour, minute, second);

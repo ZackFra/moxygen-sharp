@@ -102,7 +102,7 @@ public partial class System
 
     public static ID enqueueJob(Queueable job, AsyncOptions options)
     {
-        if (options?.MaximumQueueableStackDepth is <= 0) throw new AsyncException("Maximum stack depth must be greater than zero.");
+        Wide21DCompat.CheckOptions(options);
         return AsyncCompat.Enqueue(options, () => CorpusApiRuntime.EnqueueWith(options, () => EnqueueChained(job, options?.MinimumQueueableDelayInMinutes)));
     }
 }

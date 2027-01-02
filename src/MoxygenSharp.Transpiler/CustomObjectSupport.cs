@@ -274,6 +274,7 @@ public static partial class CustomObjectSupport
             builder.AppendLine("    public static SObjectType SObjectType => SchemaCatalog.GetType(\"" + custom.Name + "\");");
             builder.Append(ShareMembers(custom, objects));
             builder.Append(HistoryMembers(custom, objects));
+            builder.Append(AccessMember(custom));
             builder.Append(ChangeEventMembers(custom));
             if (metadata)
             {

@@ -101,7 +101,8 @@ public static partial class SecurityRuntime
     private static ID LicenseFor(SObject profile, ID fallback)
     {
         var name = Convert.ToString(profile.GetStoredField("Name"));
-        if (!Same(name, "Standard Platform User") && !Same(name, "StandardAul")) return fallback;
+        var declared = DeclaredLicense(name);
+        if (!Same(declared, "Salesforce Platform") && !Same(name, "Standard Platform User") && !Same(name, "StandardAul")) return DeclaredLicenseFor(declared, fallback);
         var id = ID.valueOf("100000000000002");
         if (Stored(id) == null)
         {

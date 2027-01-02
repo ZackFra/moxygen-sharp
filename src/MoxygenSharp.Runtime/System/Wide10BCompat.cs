@@ -99,7 +99,7 @@ internal static partial class StandardRecordDefaults
                 break;
             case "Campaign" when !updating:
                 foreach (var f in CampaignTotals) Fill(r, f, 0);
-                foreach (var f in CampaignHierarchy) Fill(r, "Hierarchy" + f, Num(r, f));
+                foreach (var f in CampaignHierarchy) if (InHierarchy(r, f)) Fill(r, "Hierarchy" + f, Num(r, f));
                 break;
         }
     }
@@ -207,12 +207,12 @@ internal static partial class StandardRecordDefaults
             {
                 var k = at.Id.to15();
                 if (!sums.TryGetValue(k, out var sum)) sums[k] = sum = new();
-                foreach (var f in CampaignHierarchy) sum[f] = sum.GetValueOrDefault(f) + Num(c, f);
+                foreach (var f in CampaignHierarchy) if (InHierarchy(c, f)) sum[f] = sum.GetValueOrDefault(f) + Num(c, f);
                 at = DataCompatRuntime.AsId(at.GetStoredField("ParentId")) is { } up ? campaigns.GetValueOrDefault(up.to15()) : null;
             }
         }
         foreach (var (key, c) in campaigns)
-            foreach (var f in CampaignHierarchy) Put(c, "Hierarchy" + f, sums[key][f]);
+            foreach (var f in CampaignHierarchy) Put(c, "Hierarchy" + f, sums[key].TryGetValue(f, out var total) ? total : null);
     }
 
     // A converted lead's new opportunity belongs to the lead's latest campaign.

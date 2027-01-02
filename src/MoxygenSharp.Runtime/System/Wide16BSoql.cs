@@ -370,6 +370,7 @@ internal static partial class Wide16BSoql
                 if (Name.IsMatch(name) && !SoqlCompat.TryBind(binds, name, out _)) throw new QueryException($"Key '{name}' does not exist in the bindMap");
             }
         CheckCounts(soql, binds);
+        CheckBindTypes(soql, binds);
     }
 
     internal static void CheckCounts(string soql, Map<string, object> binds)

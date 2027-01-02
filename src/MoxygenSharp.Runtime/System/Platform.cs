@@ -17,7 +17,7 @@ public static partial class Limits
     public static int getCpuTime() => 0;
     public static int getLimitCpuTime() => IsAsync && !CorpusApiRuntime.InFinalizer ? 60000 : 10000;
     public static int getHeapSize() => HeapEstimate();
-    public static int getLimitHeapSize() => IsAsync ? 12000000 : 10000000;
+    public static int getLimitHeapSize() => IsAsync ? 25000000 : 10000000;
     public static int getCallouts() => callouts;
     public static int getLimitCallouts() => Wide15CCompat.CalloutLimit;
     public static int getFutureCalls() => futureCalls;
@@ -25,7 +25,7 @@ public static partial class Limits
     public static int getQueueableJobs() => queueableJobs;
     public static int getLimitQueueableJobs() => IsAsync ? 1 : 50;
     public static int getAsyncCalls() => asyncCalls;
-    public static int getLimitAsyncCalls() => 200;
+    public static int getLimitAsyncCalls() => AsyncCallLimit;
     public static int getSoslQueries() => soslQueries;
     public static int getLimitSoslQueries() => 20;
     public static int getEmailInvocations() => emailInvocations;
@@ -68,7 +68,7 @@ public static partial class Limits
 
     public static void recordQueueable() => queueableJobs++;
 
-    public static void recordFuture() => futureCalls++;
+    public static void recordFuture() => CountFuture();
 
     public static void reset()
     {

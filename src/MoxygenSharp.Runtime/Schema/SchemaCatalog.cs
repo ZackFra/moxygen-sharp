@@ -97,6 +97,7 @@ public static partial class SchemaCatalog
         RegisterFeatureLicenseFields();
         RegisterEntityParticle();
         AddCompoundAddresses();
+        AddWide21BFields();
     }
 
     public static Map<string, SObjectType> GlobalDescribe()

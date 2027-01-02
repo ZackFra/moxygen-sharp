@@ -524,12 +524,13 @@ public static partial class Wide8ACompat
 {
     internal static int ContentHash(object value)
     {
+        if (Wide15ADecimal.ShiftOf(value) is var shift and > 0) return Wide21CCompat.ElementHash(decimal.Truncate((decimal)ApexBoxing.Unbox(value) / (decimal)global::System.Math.Pow(10, shift)) + 0m, -shift);
         value = ApexBoxing.Unbox(value);
         return value switch
         {
             SObject record => record.ContentHash(),
             IApexCollection collection => collection.hashCode(),
-            _ => ApexHash.Of(value)
+            _ => Wide21CCompat.ElementHash(value)
         };
     }
 }
@@ -548,7 +549,7 @@ public partial class Set<T>
 {
     public int hashCode()
     {
-        var hash = 0;
+        var hash = 1;
         foreach (var item in this) hash = unchecked(hash + Wide8ACompat.ContentHash(item));
         return hash;
     }
@@ -558,7 +559,7 @@ public partial class Map<TKey, TValue>
 {
     public int hashCode()
     {
-        var hash = 0;
+        var hash = 1;
         foreach (var pair in Entries()) hash = unchecked(hash + (Wide8ACompat.ContentHash(pair.Key) ^ Wide8ACompat.ContentHash(pair.Value)));
         return hash;
     }

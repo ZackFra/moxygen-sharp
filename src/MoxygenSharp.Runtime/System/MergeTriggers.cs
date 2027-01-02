@@ -8,7 +8,7 @@ namespace Apex.SObjects
 namespace Apex.System
 {
     // MasterRecordId is visible only to after-delete triggers during a merge.
-    internal static class MergeTriggers
+    internal static partial class MergeTriggers
     {
         private static (ID Loser, ID Winner)? pending;
 

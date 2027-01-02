@@ -199,7 +199,7 @@ private class CoverageEmailOptOutTest {
         insert new List<Contact>{ allowed, optedOut };
 
         Messaging.MassEmailMessage mail = new Messaging.MassEmailMessage();
-        EmailTemplate massTemplate = new EmailTemplate(Name = 'Mass', DeveloperName = 'Mass_T', Subject = 's', Body = 'b');
+        EmailTemplate massTemplate = new EmailTemplate(FolderId = UserInfo.getUserId(), Name = 'Mass', DeveloperName = 'Mass_T', Subject = 's', Body = 'b');
         insert massTemplate;
         mail.setTemplateId(massTemplate.Id);
         mail.setTargetObjectIds(new Id[] { optedOut.Id, allowed.Id });

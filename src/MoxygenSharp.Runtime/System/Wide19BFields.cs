@@ -31,8 +31,8 @@ public static partial class SoqlCompat
     internal static List<string> StandardFields(string target)
     {
         var ranks = target.EndsWith("__c", StringComparison.OrdinalIgnoreCase) ? CustomOrder : OrgACompat.DescribeOrder(target);
-        var names = FieldsOf(target).Values.Select(t => t.getDescribe()).Where(f => !f.isCustom()).Select(f => f.getName()).Distinct(StringComparer.OrdinalIgnoreCase);
-        return new List<string>(ranks == null ? names : names.OrderBy(n => ranks.TryGetValue(n, out var r) ? r : int.MaxValue));
+        var names = FieldsOf(target).Values.Select(t => t.getDescribe()).Where(f => !f.isCustom()).Select(f => f.getName()).Distinct(StringComparer.OrdinalIgnoreCase).Where(n => !Ownerless(target, n));
+        return new List<string>(ranks == null ? names : names.OrderBy(n => ranks.TryGetValue(n, out var r) ? r : Rank(ranks, n)));
     }
 
     private static List<string> ExpandFields(Shape shape, string target, List<string> items)

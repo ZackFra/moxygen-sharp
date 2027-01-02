@@ -144,6 +144,7 @@ public static class MoxygenBootstrap
             if (!userLoaded && id != null && id == SecurityRuntime.DefaultUserId) LoadCurrentUser();
             var type = id == null ? null : SchemaCatalog.TypeFromId(id);
             if (type != null && DataStore.getAllBySot(type) == null) return null;
+            if (type != null && id.ToString().StartsWith("00a", StringComparison.Ordinal)) return DataStore.getAllBySot(type).get(id);
             return DataStore.getById(id);
         };
         LocalDatabase.StoreHandler = record => DataStore.put(record);
@@ -747,6 +748,8 @@ public static class MoxygenBootstrap
                 NumberOfErrors = job.NumberOfErrors, CompletedDate = job.CompletedDate
             };
             worker.put("ParentJobId", job.Id);
+            worker.put("LastProcessed", job.LastProcessed);
+            worker.put("LastProcessedOffset", job.LastProcessedOffset);
             worker.put("CreatedDate", job.CreatedDate);
             worker.put("CreatedById", SecurityRuntime.DefaultUserId);
             UpsertSetupRecord(worker);
@@ -782,10 +785,11 @@ public static class MoxygenBootstrap
                 StartTime = trigger.StartTime,
                 CreatedDate = trigger.StartTime,
                 CronExpression = trigger.CronExpression,
-                TimeZoneSidKey = DefaultTimeZone.Id,
+                TimeZoneSidKey = trigger.TimeZone ?? DefaultTimeZone.Id,
                 TimesTriggered = trigger.TimesTriggered,
                 OwnerId = trigger.OwnerId ?? UserInfo.getUserId()
             };
+            record.put("CreatedById", record.OwnerId);
             UpsertSetupRecord(record);
         }
     }

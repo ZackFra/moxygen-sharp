@@ -53,6 +53,7 @@ internal static partial class Wide12CCompat
     internal static void CheckBatch(int scope)
     {
         if (scope < 1) throw new InvalidParameterValueException("batchSize must be greater than or equal to one");
+        AsyncRuntime.CheckFlexQueue();
         if (AsyncRuntime.IsFuture || InBatchWork)
             throw new AsyncException("Database.executeBatch cannot be called from a batch start, batch execute, or future method.");
     }
@@ -61,7 +62,7 @@ internal static partial class Wide12CCompat
 
     internal static void CheckQueueableLimit()
     {
-        if (Limits.getLimitQueueableJobs() == 1 && Limits.EnqueuedJobs >= 1)
+        if ((Limits.getLimitQueueableJobs() == 1 || Test.Running) && Limits.EnqueuedJobs >= Limits.getLimitQueueableJobs())
             throw new LimitException("Too many queueable jobs added to the queue: " + (Limits.EnqueuedJobs + 1));
     }
 
@@ -81,7 +82,7 @@ internal static partial class Wide12CCompat
             job.Status = "Processing";
             job.TotalJobItems = chunks;
         }
-        if (start is Database.QueryLocator && rows > 0) AsyncRuntime.AddWorker(jobId);
+        if (start is Database.QueryLocator && rows > 0) { AsyncRuntime.AddWorker(jobId); AsyncRuntime.RecordProgress(jobId, null, 0); }
         NextPhase();
     }
 
@@ -139,7 +140,7 @@ public static partial class Limits
 {
     // Only enqueueJob calls count toward the one-job limit of asynchronous contexts.
     internal static int EnqueuedJobs;
-    internal static void RecordEnqueued() { EnqueuedJobs++; queueableJobs++; }
+    internal static void RecordEnqueued() { EnqueuedJobs++; queueableJobs++; asyncCalls++; }
     internal static void ForgetEnqueued() => EnqueuedJobs = 0;
     internal static void NextPhase() => reset();
 }

@@ -2255,7 +2255,7 @@ public static class ApexTranspiler
     private static string RewriteDoubleNumericLiterals(string code, DoubleLiteralContext shared = null)
     {
         var masked = MaskStrings(code, out var strings);
-        masked = ApexDoubleSuffixRegex.Replace(masked, "$1m");
+        masked = ApexDoubleSuffixRegex.Replace(Wide21CCompat.Mark(masked), "$1m");
         var context = shared ?? new DoubleLiteralContext();
         if (shared == null)
         {

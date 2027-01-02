@@ -47,11 +47,11 @@ internal sealed partial class Wide19MOrder
     }
 
     // Parent rows lead with Id, follow the select list and leave out null fields.
-    private static Wide19MOrder Parent(string owner, string rel, List<string> paths)
+    private static Wide19MOrder Parent(string owner, string rel, List<string> paths, string known = null)
     {
-        var refs = SoqlCompat.Relationship(owner, rel)?.getReferenceTo();
-        if (refs is not { Count: 1 }) return null;
-        var target = refs[0].ToString();
+        var refs = known == null ? SoqlCompat.Relationship(owner, rel)?.getReferenceTo() : null;
+        if (known == null && refs is not { Count: 1 }) return null;
+        var target = known ?? refs[0].ToString();
         var schema = SoqlCompat.FieldsOf(target);
         if (schema == null) return null;
         var order = new Wide19MOrder { Chosen = new(ProjectNamespace.Comparer) { "Id" }, HideNulls = true };

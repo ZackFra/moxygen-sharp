@@ -56,6 +56,7 @@ public static partial class EventBusRuntime
         {
             if (error.statusCode == StatusCode.REQUIRED_FIELD_MISSING && error.fields is { Count: > 0 }) error.message = "You must enter a value: " + string.Join(", ", error.fields);
             else if (error.statusCode == StatusCode.STRING_TOO_LONG) error.message = "Value too long for field";
+            else if (error.statusCode == StatusCode.NUMBER_OUTSIDE_VALID_RANGE) error.message = "Invalid number";
         }
     }
 
@@ -70,6 +71,7 @@ public static partial class EventBusRuntime
             Counters[copy.ApiName] = (prefix, count + 1);
             EventIds.AddOrUpdate(copy, new StrongBox<ID>(EventId(copy.ApiName, count + 1)));
         }
+        else if (StandardEventPrefix(copy.ApiName) is { } known) result.id = ID.valueOf(known + "xx" + (index + 1).ToString("0000000000")).ToString();
         result.errors.add(new Database.Error { statusCode = WithCallback ? StatusCode.OPERATION_WITH_CALLBACK_ENQUEUED : StatusCode.OPERATION_ENQUEUED, message = uuid });
         return result;
     }

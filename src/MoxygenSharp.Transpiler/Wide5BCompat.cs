@@ -181,6 +181,7 @@ public static partial class CustomObjectSupport
             if (src == null || !src.Contains("__History", StringComparison.OrdinalIgnoreCase)) continue;
             foreach (Match m in HistoryUse.Matches(SourceScanner.Mask(src, false))) stems.Add(m.Groups[1].Value);
         }
+        AddQueriedHistories(objects, sources, stems);
         foreach (var stem in stems)
         {
             var parent = objects.FirstOrDefault(o => o.Name.Equals(stem + "__c", StringComparison.OrdinalIgnoreCase));

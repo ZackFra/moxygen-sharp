@@ -192,6 +192,7 @@ internal static partial class CatalogSchemaSupport
     // Fields of newer agent objects that the bundled catalog lacks.
     private static readonly (string Object, string Field, string Type, string Target)[] LateFields =
     {
+        ("Lead", "LastTransferDate", "DATETIME", null),
         ("GenAiPlannerDefinition", "LinkedBotVersionId", "REFERENCE", "BotVersion"),
         ("GenAiPluginInstructionDef", "DeveloperName", "STRING", null),
         ("GenAiPluginInstructionDef", "MasterLabel", "STRING", null),

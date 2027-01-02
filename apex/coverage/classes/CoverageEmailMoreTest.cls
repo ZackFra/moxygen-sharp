@@ -19,7 +19,7 @@ private class CoverageEmailMoreTest {
 
     @IsTest
     static void moreEmailFieldsRoundTripThroughSend() {
-        EmailTemplate template = new EmailTemplate(Name = 'More', DeveloperName = 'More_T', Subject = 's', Body = 'b');
+        EmailTemplate template = new EmailTemplate(FolderId = UserInfo.getUserId(), Name = 'More', DeveloperName = 'More_T', Subject = 's', Body = 'b');
         insert template;
         Id templateId = template.Id;
         Id documentId = '015000000000001';

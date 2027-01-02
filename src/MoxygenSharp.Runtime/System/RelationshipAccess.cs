@@ -29,6 +29,7 @@ public partial class SObject
             }
             else if (parent.Id != null)
             {
+                if (ApiName == "Asset" && Id == null) { assignedParents.Remove(relationship); continue; }
                 if (get(field.getName()) == null) put(field.getName(), parent.Id);
             }
             else
@@ -120,6 +121,7 @@ public static partial class RelationshipAccess
         if (Activator.CreateInstance(typeof(T)) is not T typed) return null;
         foreach (var pair in record.getPopulatedFieldsAsMap()) typed.put(pair.Key, pair.Value);
         typed.LiveFormulas = record.LiveFormulas;
+        typed.CopyRelated(record);
         foreach (var pair in record.GetParents()) typed.putSObject(pair.Key, pair.Value);
         foreach (var pair in record.GetChildren()) typed.putSObjects(pair.Key, pair.Value);
         return typed;

@@ -1594,7 +1594,7 @@ public static partial class ApexMath
     public static long mod(int a, ApexLong b) => Wide16ACompat.Mod((long)a, (long)ApexLong.V(b));
     public static long mod(ApexLong a, int? b) => Wide16ACompat.Mod((long)ApexLong.V(a), (long)ApexBoxing.V(b));
     public static long mod(int? a, ApexLong b) => Wide16ACompat.Mod((long)ApexBoxing.V(a), (long)ApexLong.V(b));
-    public static long mod(ApexLong a, ApexLong b) => Wide16ACompat.Mod((long)ApexLong.V(a), (long)ApexLong.V(b));
+    public static long mod(ApexLong a, ApexLong b) => Wide16ACompat.Mod(Wide19CCompat.A(a), Wide19CCompat.A(b));
     public static long mod(ApexLong a, long b) => Wide16ACompat.Mod((long)ApexLong.V(a), (long)b);
     public static long mod(long a, ApexLong b) => Wide16ACompat.Mod((long)a, (long)ApexLong.V(b));
     public static long mod(ApexLong a, long? b) => Wide16ACompat.Mod((long)ApexLong.V(a), (long)ApexBoxing.V(b));

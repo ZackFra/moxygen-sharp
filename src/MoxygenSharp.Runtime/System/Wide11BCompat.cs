@@ -10,7 +10,9 @@ public static partial class Wide8ACompat
         StandardClears["Contact"] = new[] { "ReportsToId" };
         StandardClears["Case"] = new[] { "ParentId" };
         StandardClears["Campaign"] = new[] { "ParentId" };
-        StandardClears["Opportunity"] = new[] { "CampaignId" };
+        StandardClears["Opportunity"] = new[] { "CampaignId", "ContractId" };
+        StandardClears["Asset"] = new[] { "Product2Id", "ParentId", "ContactId" };
+        StandardClears["Order"] = new[] { "OpportunityId" };
     }
 }
 
@@ -48,7 +50,7 @@ public static partial class DataCompatRuntime
             {
                 ID parent;
                 try { parent = AsId(row.GetStoredField(f)); } catch (global::System.Exception) { continue; }
-                if (parent == null || !seen.Add(parent)) continue;
+                if (parent == null || Outlives(row, f) || !seen.Add(parent)) continue;
                 if (earlier.Contains(parent)) return true;
                 queue.Enqueue(parent);
             }
@@ -188,9 +190,10 @@ public partial class Database
                 continue;
             }
             first[id] = i;
-            if (!DataCompatRuntime.WasCascaded(id)) continue;
-            if (allOrNone) throw TriggerDispatcher.DmlFailure("undelete", i, id.ToString(), NotInBin());
-            (preset ??= new UndeleteResult[records.Count])[i] = Wide11BCompat.Failed<UndeleteResult>(NotInBin(), id);
+            var refusal = DataCompatRuntime.UndeleteRefusal(id) ?? (DataCompatRuntime.WasCascaded(id) ? NotInBin() : null);
+            if (refusal == null) continue;
+            if (allOrNone) throw TriggerDispatcher.DmlFailure("undelete", i, id.ToString(), refusal);
+            (preset ??= new UndeleteResult[records.Count])[i] = Wide11BCompat.Failed<UndeleteResult>(refusal, id);
         }
         if (preset == null) return UndeleteRows(records, allOrNone);
         var results = Wide11BCompat.Splice(records, preset, kept => UndeleteRows(kept, allOrNone));

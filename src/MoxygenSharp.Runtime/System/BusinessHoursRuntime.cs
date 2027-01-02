@@ -1191,6 +1191,7 @@ internal static class BusinessHoursRuntime
         }
 
         var interval = AsInt(merged.get("RecurrenceInterval"));
+        if (interval == null && type is "RecursYearly" or "RecursYearlyNth" or "RecursEveryWeekday") interval = 1;
         if (interval == null || interval < 1)
         {
             return "Required fields are missing: [RecurrenceInterval]";

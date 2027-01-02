@@ -70,6 +70,7 @@ internal static partial class Wide16BSoql
 
     private static bool UnknownChild(string target, string name)
     {
+        if (target is "Task" or "Event" && SoqlCompat.Same(name, "Histories")) return true;
         if (!Checkable(target, name) || SharedChildren.Contains(name)) return false;
         if (name.Contains("__")) return !Wide18BSchema.MayRelate(name);
         if (target.Contains("__")) return !AnyChild.Value.Contains(name);

@@ -123,7 +123,7 @@ namespace Apex.System
         internal static void Refresh(HashSet<ID> orders)
         {
             if (orders == null) return;
-            var totals = orders.ToDictionary(o => o, _ => 0m);
+            var totals = orders.ToDictionary(o => o, _ => 0.00m);
             foreach (var line in CorpusApiRuntime.All("OrderItem"))
                 if (DataCompatRuntime.AsId(line.GetStoredField("OrderId")) is { } parent && totals.ContainsKey(parent)) totals[parent] += Amount(line.GetStoredField("TotalPrice"));
             foreach (var (id, total) in totals) CorpusApiRuntime.Stored(id)?.put("TotalAmount", total);

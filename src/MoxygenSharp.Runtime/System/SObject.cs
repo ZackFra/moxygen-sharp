@@ -105,6 +105,7 @@ public partial class SObject
 
         if (stripped != null) CheckStripped(fieldName);
         if (selected != null) CheckSelected(fieldName);
+        else if (related != null) CheckRelated(fieldName);
         if (formattedFields != null && formattedFields.TryGetValue(fieldName, out var formatted)) return formatted;
 
         if (FormulaRuntime.IsCalculated(ApiName, fieldName))
@@ -272,6 +273,7 @@ public partial class SObject
             return parent;
         }
 
+        if (selected != null || related != null) CheckParentSelected(relationshipName);
         var fieldName = relationshipName.EndsWith("__r", StringComparison.OrdinalIgnoreCase)
             ? relationshipName.Substring(0, relationshipName.Length - 3) + "__c"
             : relationshipName + "Id";

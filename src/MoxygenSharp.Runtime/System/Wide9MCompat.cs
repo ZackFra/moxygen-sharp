@@ -73,6 +73,7 @@ internal static class Wide9MCompat
     internal static void Abort(string text)
     {
         if (text == null) throw new StringException("jobId expression cannot be 'null'");
+        Limits.RecordAbort();
         AsyncRuntime.Abort(JobId(text));
     }
 
@@ -86,6 +87,7 @@ public partial class Database
     private static Savepoint Track(Savepoint savepoint)
     {
         UserSavepoints.Add(savepoint);
+        AsyncRuntime.MarkSavepoint(savepoint);
         return savepoint;
     }
 
@@ -94,7 +96,7 @@ public partial class Database
     {
         Wide9MCompat.Arg(savepoint, 1);
         var at = UserSavepoints.IndexOf(savepoint);
-        if (at < 0) throw new TypeException("Savepoint does not exist in this context");
+        if (at < 0) { if (!release) Limits.recordDml(0); throw new TypeException("Savepoint does not exist in this context"); }
         if (!release) at++;
         UserSavepoints.RemoveRange(at, UserSavepoints.Count - at);
     }

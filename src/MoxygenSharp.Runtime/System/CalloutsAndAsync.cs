@@ -205,7 +205,7 @@ public enum AsyncJobKind
     Scheduled
 }
 
-public sealed class TrackedAsyncJob
+public sealed partial class TrackedAsyncJob
 {
     public ID Id { get; init; }
     public string JobType { get; init; }
@@ -222,7 +222,7 @@ public sealed class TrackedAsyncJob
     public ID WorkerId { get; set; }
 }
 
-public sealed class TrackedCronTrigger
+public sealed partial class TrackedCronTrigger
 {
     public ID Id { get; init; }
     public ID CronJobDetailId { get; init; }
@@ -232,7 +232,7 @@ public sealed class TrackedCronTrigger
     public string State { get; set; }
     public Datetime NextFireTime { get; set; }
     public Datetime PreviousFireTime { get; set; }
-    public Datetime StartTime { get; init; }
+    public Datetime StartTime { get; set; }
     public int TimesTriggered { get; set; }
     public bool Aborted { get; set; }
     public ID OwnerId { get; init; }
@@ -261,6 +261,7 @@ public static partial class AsyncRuntime
     public static void Reset()
     {
         Jobs.Clear();
+        ForgetMarks();
         Nested.Clear();
         History.Clear();
         CronTriggers.Clear();
@@ -418,6 +419,7 @@ public static partial class AsyncRuntime
         if (matchedTrigger != null)
         {
             if (matchedTrigger.Aborted) throw new StringException("Job does not exist or is already aborted.");
+            BeforeAbort(jobId);
             matchedTrigger.Aborted = true;
             matchedTrigger.NextFireTime = null;
             AbortJob(matchedTrigger.AsyncJobId);
@@ -436,6 +438,7 @@ public static partial class AsyncRuntime
                 throw new StringException("You can't abort scheduled apex jobs by calling system.abortjob with an AsyncApexJob ID. You must call system.abortjob with the parent CronTrigger ID.");
             }
 
+            BeforeAbort(job.Id);
             AbortJob(job.Id);
             return;
         }
@@ -567,7 +570,7 @@ public static partial class AsyncRuntime
         _ => kind.ToString()
     };
 
-    private sealed class QueuedJob
+    private sealed partial class QueuedJob
     {
         public ID Id { get; init; }
         public Action Action { get; init; }

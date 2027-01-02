@@ -170,22 +170,23 @@ public static partial class EventBusRuntime
         if (deferred > 0) Limits.recordDml(deferred);
 
         var checks = new FieldConstraints.Batch();
-        var index = -1;
+        runType = null;
         foreach (var source in events)
         {
             if (source == null) throw new NullPointerException("Argument cannot be null.");
-            index++;
             var copy = source.CopyRecord();
             FieldConstraints.ApplyDefaults(new List<SObject> { copy });
             var errors = checks.Check(copy, null);
             Reword(copy, errors);
             Wide8ACompat.CheckStandardEvent(copy, errors);
+            CheckStandardNeeds(copy, errors);
             if (errors.Count > 0)
             {
                 results.add(new Database.SaveResult { success = false, errors = errors });
                 continue;
             }
 
+            copy.ScaleEventNumbers();
             var uuid = copy.get("EventUuid") as string ?? Guid.NewGuid().ToString();
             copy.PutInternal("EventUuid", uuid);
             copy.PutInternal("ReplayId", (++replay).ToString(CultureInfo.InvariantCulture));
@@ -193,7 +194,7 @@ public static partial class EventBusRuntime
             copy.PutInternal("CreatedDate", Datetime.now());
             queue.Add(new Pending { Event = copy, Sequence = ++sequence, AfterCommit = AfterCommit(copy.ApiName) });
             Published++;
-            results.add(Enqueued(source, copy, uuid, index));
+            results.add(Enqueued(source, copy, uuid, NextIndex(copy.ApiName)));
         }
 
         if (deliver && !Test.Running && Current == null) DeliverAll();
@@ -212,7 +213,13 @@ public static partial class EventBusRuntime
         if (savepoint == null) return;
         Limits.recordDml(0);
         Limits.MarkPendingWork();
-        Restore(savepoint);
+        // Inside a test, published events survive a rollback whatever their publish behavior.
+        if (!Test.Running) Restore(savepoint);
+        else
+        {
+            Database.InternalRollback(savepoint);
+            if (Marks.TryGetValue(savepoint, out var mark)) queue.RemoveAll(p => p.Change && p.Sequence > mark.Value);
+        }
     }
 
     private static Savepoint Mark()

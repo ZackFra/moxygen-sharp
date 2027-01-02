@@ -163,6 +163,7 @@ private class CoverageEmailTemplateTest {
         EmailTemplate template = new EmailTemplate(
             Name = name,
             DeveloperName = developerName,
+            FolderId = UserInfo.getUserId(),
             Subject = subject,
             Body = body
         );

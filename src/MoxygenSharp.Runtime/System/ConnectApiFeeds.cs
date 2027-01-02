@@ -102,7 +102,8 @@ public static class ChatterFeeds
         var record = new Apex.SObjects.FeedItem { Body = text, Type = "TextPost" };
         if (feedElement?.subjectId != null && feedElement.subjectId != "me") record.put("ParentId", (ID)feedElement.subjectId);
         else record.put("ParentId", (ID)UserInfo.getUserId());
-        var saved = Database.insert(record);
+        Database.SaveResult saved = null;
+        Apex.System.StandardRecordDefaults.Lenient(() => saved = Database.insert(record));
         return new FeedItem { id = saved.getId(), body = new FeedBody { text = text, isRichText = input?.isRichText ?? false }, createdDate = Datetime.now(), feedElementType = FeedElementType.FeedItem, visibility = input?.visibility ?? default, url = "/services/data/v60.0/chatter/feed-elements/" + saved.getId() };
     }
 
@@ -114,7 +115,8 @@ public static class ChatterFeeds
         var record = new Apex.SObjects.FeedComment();
         record.put("FeedItemId", (ID)feedElementId);
         record.put("CommentBody", text);
-        var saved = Database.insert(record);
+        Database.SaveResult saved = null;
+        Apex.System.StandardRecordDefaults.Lenient(() => saved = Database.insert(record));
         return new Comment { id = saved.getId(), body = new FeedBody { text = text }, createdDate = Datetime.now() };
     }
 

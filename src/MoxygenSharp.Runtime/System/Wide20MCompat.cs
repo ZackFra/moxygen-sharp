@@ -241,7 +241,7 @@ internal static partial class StandardRecordDefaults
         else if (value is Datetime stamp) { if (stamp.yearGmt() is >= 1700 and <= 4000) return null; at = stamp; }
         else return null;
         var t = at.toDateTime();
-        return t.ToString("ddd MMM dd HH:mm:ss 'GMT' ", CultureInfo.InvariantCulture) + at.yearGmt().ToString(CultureInfo.InvariantCulture);
+        return Weekday(t) + t.ToString(" MMM dd HH:mm:ss 'GMT' ", CultureInfo.InvariantCulture) + at.yearGmt().ToString(CultureInfo.InvariantCulture);
     }
 
     private static Database.Error BadDate(SObject r, string key, object value, SObject prior)

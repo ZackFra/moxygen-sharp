@@ -39,7 +39,7 @@ public static class Wide13ACompat
 
     private static readonly G.HashSet<string> BareUnsupported = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Profile", "Organization", "ApexClass", "ApexTrigger", "UserLicense", "Report", "FlowDefinitionView", "OrgWideEmailAddress", "LoginGeo",
+        "Profile", "Organization", "ApexClass", "ApexTrigger", "UserLicense", "Report", "FlowDefinitionView", "OrgWideEmailAddress", "LoginGeo", "ApexPage", "ApexComponent",
     };
 
     // A count that runs in user mode by default fails like an inline one.

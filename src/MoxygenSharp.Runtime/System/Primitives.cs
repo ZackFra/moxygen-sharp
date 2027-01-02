@@ -83,7 +83,7 @@ public static partial class String
 public static class StringExtensions
 {
     public static string rightPad(this string value, int length) => (value ?? string.Empty).PadRight(length);
-    public static string rightPad(this string value, int length, string pad) => MessageFormat.RightPad(value ?? string.Empty, length, pad);
+    public static string rightPad(this string value, int length, string pad) => MessageFormat.RightPad(value ?? string.Empty, length, Wide13AText.Arg(pad));
 }
 
 public static partial class Math
@@ -497,7 +497,7 @@ public partial class System
     public static void assertEquals(object expected, object actual) => ApexAssert.areEqual(expected, actual);
     public static void assertEquals(object expected, object actual, object message) => ApexAssert.areEqual(expected, actual, message);
     public static void assertNotEquals(object expected, object actual) => ApexAssert.areNotEqual(expected, actual);
-    public static IDisposable runAs(SObject user) => SecurityRuntime.RunAs(user);
+    public static IDisposable runAs(SObject user) { var scope = SecurityRuntime.RunAs(user); Limits.RecordRunAs(); return scope; }
 }
 
 public enum LoggingLevel { NONE, INTERNAL, FINEST, FINER, FINE, DEBUG, INFO, WARN, ERROR }

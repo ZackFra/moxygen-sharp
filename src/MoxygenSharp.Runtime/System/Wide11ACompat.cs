@@ -65,7 +65,7 @@ public static class Wide11ACompat
         string => 6, Datetime => 7, _ => -1
     };
 
-    private static int Kind(object v) => v switch { int or long or short or byte => 0, decimal => 1, _ => 2 };
+    private static int Kind(object v) => v switch { long => 2, int or short or byte => 1, decimal => 0, _ => -1 };
 
     // Handles the sorts that plain comparison gets wrong: enums and lists of mixed types.
     internal static bool Sort<T>(List<T> list)
@@ -94,7 +94,7 @@ public static class Wide11ACompat
             if (rx != ry) return rx.CompareTo(ry);
             if (rx == 5)
             {
-                if (Kind(x) != Kind(y)) return 0;
+                if (Kind(x) != Kind(y)) return Kind(x) != 0 && Kind(y) != 0 ? Kind(x).CompareTo(Kind(y)) : 0;
                 return Convert.ToDecimal(x).CompareTo(Convert.ToDecimal(y));
             }
             return ApexValues.Compare(x, y);

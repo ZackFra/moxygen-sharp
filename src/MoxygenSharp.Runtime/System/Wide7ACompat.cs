@@ -132,7 +132,7 @@ internal static partial class SecurityEnforcement
     private static void CheckCount(SecurityRuntime.Grant grant, string target, string list, bool inline)
     {
         if (inline && BareCount.IsMatch(list) && !SecurityRuntime.Can(grant, target, AccessOp.Read))
-            throw new SecurityException($"Access to entity '{target}' denied");
+            throw CountDenied(target);
     }
 
     private static string FieldsMessage(string target) => $"Operation failed due to fields being inaccessible on Sobject {target}, check errors on Exception or Result!";

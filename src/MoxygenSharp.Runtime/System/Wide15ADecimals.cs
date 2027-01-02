@@ -18,7 +18,7 @@ public sealed partial class ApexDecimal
 }
 
 // Negative-scale Decimal arithmetic with java.math.BigDecimal semantics.
-public static class Wide15ADecimal
+public static partial class Wide15ADecimal
 {
     private static readonly ConditionalWeakTable<object, StrongBox<int>> Tags = new();
     private static volatile bool any;

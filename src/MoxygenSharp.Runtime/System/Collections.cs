@@ -364,6 +364,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     public string toString() => ApexText.Format(this);
     public bool equals(object other)
     {
+        if (other is not Map<TKey, TValue> && other is IApexCollection) return ((IApexCollection)this).ApexEquals(other);
         if (other is not Map<TKey, TValue> map || map.Count != Count) return false;
         foreach (var pair in Entries())
         {

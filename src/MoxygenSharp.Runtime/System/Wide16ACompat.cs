@@ -179,7 +179,7 @@ public partial class List<T>
 
     internal void Changed() => Changes++;
 
-    public Iterator<T> CheckedIterator() => new(this) { Check = Watch() };
+    public Iterator<T> CheckedIterator() => new(Wide21CCompat.Live(this)) { Check = Watch() };
 
     private Action Watch()
     {

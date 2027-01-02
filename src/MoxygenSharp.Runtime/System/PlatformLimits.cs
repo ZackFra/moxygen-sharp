@@ -49,6 +49,7 @@ public static partial class Limits
         publishImmediateDml = 0;
         mobilePushApexCalls = 0;
         pendingWork = false;
+        runAsCalls = 0;
     }
 
     internal static void RecordPublishImmediate()
@@ -112,7 +113,7 @@ public static partial class Limits
     {
         queries, dmlStatements, queryRows, dmlRows, callouts, futureCalls, queueableJobs, asyncCalls, soslQueries,
         emailInvocations, aggregateQueries, queryLocatorRows, publishImmediateDml, mobilePushApexCalls, pendingWork ? 1 : 0,
-        cursors, cursorRows, paginationCursors, paginationRows, cursorFetches, EnqueuedJobs
+        cursors, cursorRows, paginationCursors, paginationRows, cursorFetches, EnqueuedJobs, runAsCalls
     };
 
     private static void Restore(int[] s)
@@ -123,6 +124,7 @@ public static partial class Limits
         pendingWork = s[14] == 1;
         (cursors, cursorRows, paginationCursors, paginationRows, cursorFetches) = (s[15], s[16], s[17], s[18], s[19]);
         EnqueuedJobs = s[20];
+        runAsCalls = s[21];
     }
 
     internal static void ForgetTest() { beforeTest = null; testPhase = 0; Database.ForgetSavepoints(); }
@@ -184,6 +186,7 @@ public partial class Database
         // getQueryLocator consumes one SOQL query when it is called.
         internal QueryLocator Counted()
         {
+            EventBusRuntime.CheckQueryable(Query);
             Limits.recordQuery(0);
             try { evaluated = Limits.RunLocator(source ?? (() => Database.query(Query))); }
             catch (LimitException) { throw; }

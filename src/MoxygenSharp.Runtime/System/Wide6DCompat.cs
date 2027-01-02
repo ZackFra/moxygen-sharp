@@ -320,7 +320,7 @@ public static class Wide6DCompat
     internal static SObjectType TypeOf(ID id)
     {
         // CaseComment Ids have no Apex type.
-        if (id.to15().Length == 0 || id.to15().StartsWith("00a", StringComparison.Ordinal)) throw new SObjectException("Cannot locate Apex Type for ID: " + id);
+        if (id.to15().Length == 0 || id.to15().StartsWith("00a", StringComparison.Ordinal) && !SecurityRuntime.InEngine) throw new SObjectException("Cannot locate Apex Type for ID: " + id);
         return SchemaCatalog.TypeFromId(id);
     }
 }

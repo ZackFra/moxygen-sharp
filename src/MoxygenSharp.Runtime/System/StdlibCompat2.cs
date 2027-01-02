@@ -332,48 +332,7 @@ internal static class MessageFormat
     }
 
     // '' is a quote. A paired quote hides placeholders. An unpaired quote stays literal.
-    public static string Format<T>(string pattern, List<T> args)
-    {
-        if (args == null || pattern == null) return pattern;
-        var sb = new StringBuilder(pattern.Length);
-        var quoted = false;
-        for (var i = 0; i < pattern.Length; i++)
-        {
-            var c = pattern[i];
-            if (c == '\'')
-            {
-                if (i + 1 < pattern.Length && pattern[i + 1] == '\'') { sb.Append('\''); i++; }
-                else if (quoted) quoted = false;
-                else if (HasClosingQuote(pattern, i + 1)) quoted = true;
-                else sb.Append('\'');
-                continue;
-            }
-
-            if (c == '{' && !quoted)
-            {
-                var end = pattern.IndexOf('}', i + 1);
-                if (end < 0 && pattern.IndexOf('\'', 0, i) < 0) throw new StringException("Unmatched '{' braces in message \"" + pattern + "\"");
-                if (end > i)
-                {
-                    var spec = pattern.Substring(i + 1, end - i - 1).Trim();
-                    if (int.TryParse(spec, NumberStyles.None, CultureInfo.InvariantCulture, out var index))
-                    {
-                        if (index < args.Count) sb.Append(Text(args[index]));
-                        else sb.Append('{').Append(index).Append('}');
-                        i = end;
-                        continue;
-                    }
-
-                    if (Regex.IsMatch(spec, @"^[A-Za-z_]\w*$"))
-                        throw new StringException("This method is not available in MessageFormat objects that use alphanumeric argument names.");
-                }
-            }
-
-            sb.Append(c);
-        }
-
-        return sb.ToString();
-    }
+    public static string Format<T>(string pattern, List<T> args) => Wide21CFormat.Format(pattern, args, Text, HasClosingQuote);
 
     private static bool HasClosingQuote(string pattern, int from)
     {
@@ -387,12 +346,12 @@ internal static class MessageFormat
         return false;
     }
 
-    // MessageFormat renders numbers without trailing fractional zeros.
     private static string Text(object value) => ApexBoxing.Unbox(value) switch
     {
         null => "null",
         Date day => day.format() + " 00:00:00",
-        decimal d => Wide15ADecimal.TextOf(value) ?? d.ToString("0.############################", CultureInfo.InvariantCulture),
+        decimal d => Wide15ADecimal.TextOf(value) ?? DoubleDecimal.Text(d),
+        double f => DoubleFormat.Text(f),
         bool b => b ? "true" : "false",
         SObject record => ApexText.Format(record),
         System.AccessLevel level => Wide11ACompat.LevelText(level),

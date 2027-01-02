@@ -126,6 +126,7 @@ internal static class SimpleDateFormat
     public static string Format(DT utc, string pattern, TimeZone zone)
     {
         if (pattern == null) throw new NullPointerException("Argument cannot be null.");
+        Wide21CCompat.Checked(pattern);
         var offset = zone.OffsetAt(utc);
         var t = utc + offset;
         var sb = new StringBuilder();
@@ -191,7 +192,7 @@ internal static class SimpleDateFormat
             case 'm': return Num(t.Minute, n);
             case 's': return Num(t.Second, n);
             case 'S': return Num(t.Millisecond, n);
-            case 'z': return (n < 4 ? zone.ShortName(utc) : null) ?? zone.DisplayName(zone.IsDaylight(utc), n >= 4);
+            case 'z': return (n < 4 ? zone.ShortName(utc) : null) ?? (n >= 4 ? Wide21CCompat.ZoneName(zone.getID()) : null) ?? zone.DisplayName(zone.IsDaylight(utc), n >= 4);
             case 'Z': return TimeZone.Offset(offset, "");
             case 'X':
                 if (offset == TimeSpan.Zero) return "Z";
