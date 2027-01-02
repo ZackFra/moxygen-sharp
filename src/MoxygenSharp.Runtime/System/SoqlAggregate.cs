@@ -153,7 +153,7 @@ public static partial class SoqlAggregate
                 if (!m.Success) throw new Unsupported();
                 var key = ParseExpr(plan, m.Groups["expr"].Value, false);
                 var desc = SoqlCompat.Same(m.Groups["dir"].Value, "DESC");
-                order.Add((key, desc, SoqlCompat.Same(m.Groups["nulls"].Value, "LAST") || desc && key.Fn == null && plan.Mode == null && OrgACompat.NullsLastDescending(key.Field)));
+                order.Add((key, desc, key.Fn == null && plan.Mode == null && OrgACompat.NullsLastDescending(key.Field) ? desc : SoqlCompat.Same(m.Groups["nulls"].Value, "LAST")));
             }
         }
 

@@ -90,6 +90,7 @@ public partial class SObject
         var names = SoqlCompat.Split(shape.Select).Where(n => Regex.IsMatch(n, @"^[A-Za-z_]\w*$")).ToArray();
         foreach (var row in rows) if (row != null) { row.QueriedFields = names; row.NoteQueriedInputs(names); }
         DefaultQueriedFlags(names, rows);
+        FillUserLicenseFlags(names, rows);
     }
 }
 

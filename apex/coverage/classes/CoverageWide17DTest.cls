@@ -147,7 +147,9 @@ private class CoverageWide17DTest {
         User u = makeUser('a', 'Standard User');
         User other = makeUser('b', 'Standard User');
         User fresh = draft('c', 'Standard User');
-        grant(u, new PermissionSet(PermissionsManageUsers = true));
+        PermissionSet manager = new PermissionSet(PermissionsManageUsers = true);
+        for (String needed : 'AssignPermissionSets DelegatedTwoFactor FreezeUsers ManageInternalUsers ManageIpAddresses ManageLoginAccessPolicies ManagePasswordPolicies ManageProfilesPermissionsets ManageRoles ManageSharing MonitorLoginHistory ResetPasswords ViewAllUsers ViewRoles ViewSetup'.split(' ')) manager.put('Permissions' + needed, true);
+        grant(u, manager);
         System.runAs(u) {
             Assert.areEqual('RCUD', crud(PermissionSetAssignment.SObjectType));
             Assert.areEqual('RCUD', crud(PermissionSet.SObjectType));

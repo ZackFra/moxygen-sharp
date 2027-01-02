@@ -2273,9 +2273,9 @@ public static class ApexTranspiler
 
     private static void SeedRuntimeDoubleMethods(DoubleLiteralContext context)
     {
-        AddDoubleMethod(context, "floor", "double");
-        AddDoubleMethod(context, "ceil", "double");
-        AddDoubleMethod(context, "round", "double");
+        AddDoubleMethod(context, "floor", "decimal");
+        AddDoubleMethod(context, "ceil", "decimal");
+        AddDoubleMethod(context, "round", "decimal");
         AddDoubleMethod(context, "mod", "double", "double");
         AddDoubleMethod(context, "abs", "double");
         AddDoubleMethod(context, "abs", "decimal");
@@ -2440,7 +2440,7 @@ public static class ApexTranspiler
             for (var argIndex = 0; argIndex < args.Count; argIndex++)
             {
                 args[argIndex] = RewriteDoubleMethodArguments(args[argIndex], context);
-                if (ShouldUseDoubleArgument(context, name, args.Count, argIndex))
+                if (ShouldUseDoubleArgument(context, name, args.Count, argIndex) && !Wide19CCompat.KeepsDecimal(code, start, name))
                 {
                     args[argIndex] = ToDoubleNumericLiterals(args[argIndex]);
                 }

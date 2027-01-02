@@ -76,6 +76,7 @@ public static partial class DataCompatRuntime
 
     internal static bool HasRequired(SObject record) => record?.ApiName != null && (
         Required.ContainsKey(record.ApiName)
+        || record.ApiName == "PermissionSet"
         || record.ApiName == "Contact" && record.GetStoredField("ReportsToId") != null
         || RelationshipDml.HasMasters(record)
         || StandardRecordDefaults.Checked(record)
@@ -100,6 +101,7 @@ public static partial class DataCompatRuntime
         ?? RecipesCompat.CheckFile(record, inserting)
         ?? RecipesCompat.CheckFileRules(record, inserting)
         ?? StandardRecordDefaults.CheckReferences(record, inserting)
+        ?? StandardRecordDefaults.CheckPermissionNeeds(record, inserting)
         ?? StandardRecordDefaults.CheckOwnerExists(record, inserting);
 
     private static Database.Error CheckCore(SObject record, bool inserting)

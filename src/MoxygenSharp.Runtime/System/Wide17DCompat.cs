@@ -24,7 +24,7 @@ public static partial class SecurityRuntime
     };
 
     private static readonly HashSet<string> UserLicenseFlags = new(
-        "InteractionUser JigsawProspectingUser KnowledgeUser MarketingUser OfflineUser SFContentUser SiteforceContributorUser SiteforcePublisherUser SupportUser WorkDotComUserFeature"
+        "CallCenterAutoLogin InteractionUser JigsawProspectingUser KnowledgeUser MarketingUser OfflineUser SFContentUser SiteforceContributorUser SiteforcePublisherUser SupportUser WorkDotComUserFeature"
             .Split(' ').Select(n => "UserPermissions" + n), StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<string> AdminUserFields = new(StringComparer.OrdinalIgnoreCase)
@@ -37,6 +37,7 @@ public static partial class SecurityRuntime
     {
         d.DeclaresPermissions = root.Elements().Any(e => e.Name.LocalName == "userPermissions");
         d.License = Text(root, "userLicense");
+        ReadWide19DAccess(d, root);
     }
 
     private static void AddWide17DAccess(Grant grant, SObject set, Definition d)
@@ -45,6 +46,7 @@ public static partial class SecurityRuntime
         if (KnownProfiles.Contains(d.Name)) grant.AdminKnown = true;
         else if (d.DeclaresPermissions && ProfileUserType(d.Name) == "Standard" && d.License is null or "Salesforce" or "Salesforce Platform" or "Force.com - App Subscription")
             grant.AdminKnown = true;
+        AddWide19DAccess(grant, d);
     }
 
     private static bool Manages(Grant g, string permission) => g.Holds("ManageUsers") || g.Holds(permission);
@@ -161,10 +163,10 @@ public static partial class SharingRuntime
     internal static List<T> Wide17DDml<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> run) where T : Database.SaveResult, new()
     {
         if (records == null || records.Count == 0 || nested > 0 || operation == "undelete" || !Wide17DTarget(records[0]) || StandardRecordDefaults.LenientWrites)
-            return Dml(records, allOrNone, operation, run);
-        var grant = SecurityRuntime.HasRunAsUser ? SecurityRuntime.Current() : null;
-        if (grant != null && !grant.AdminKnown) return Dml(records, allOrNone, operation, run);
-        if (grant == null && (operation is not ("update" or "upsert") || records[0].ApiName != "User")) return Dml(records, allOrNone, operation, run);
+            return Wide19DDml(records, allOrNone, operation, run);
+        var grant = SecurityRuntime.HasRunAsUser ? SecurityRuntime.Effective() : null;
+        if (grant != null && !grant.AdminKnown) return Wide19DDml(records, allOrNone, operation, run);
+        if (grant == null && (operation is not ("update" or "upsert") || records[0].ApiName != "User")) return Wide19DDml(records, allOrNone, operation, run);
 
         Database.Error[] errors = null;
         for (var i = 0; i < records.Count; i++)
@@ -175,9 +177,9 @@ public static partial class SharingRuntime
             if (allOrNone) throw TriggerDispatcher.DmlFailure(operation, i, records[i].Id?.ToString(), error);
             (errors ??= new Database.Error[records.Count])[i] = error;
         }
-        if (errors == null) return Dml(records, allOrNone, operation, run);
+        if (errors == null) return Wide19DDml(records, allOrNone, operation, run);
         var allowed = new List<SObject>(records.Where((_, i) => errors[i] == null));
-        var done = allowed.Count > 0 ? Dml(allowed, false, operation, run) : new List<T>();
+        var done = allowed.Count > 0 ? Wide19DDml(allowed, false, operation, run) : new List<T>();
         var results = new List<T>();
         var next = 0;
         foreach (var error in errors)

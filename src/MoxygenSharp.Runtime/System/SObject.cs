@@ -336,7 +336,7 @@ public partial class SObject
         }
         foreach (var pair in parents) if (pair.Value != null || clearedParents?.Contains(pair.Key) == true) map.put(pair.Key, pair.Value);
         foreach (var pair in children) if (pair.Value != null && pair.Value.Count > 0) map.put(pair.Key, pair.Value);
-        return map;
+        return Listed(map);
     }
 
     public IEnumerable<KeyValuePair<string, SObject>> GetParents() => parents;

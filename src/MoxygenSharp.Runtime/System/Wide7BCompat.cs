@@ -310,6 +310,7 @@ public static partial class Wide7BCompat
             foreach (var item in SoqlCompat.Split(order)) if (Ordered.Match(item) is { Success: true } o) Check(o.Groups[1].Value);
 
         CheckRelations(target, shape);
+        CheckRelatedColumns(target, shape, false);
         if (Valid.Count > 5000) Valid.Clear();
         Valid.TryAdd(soql, true);
     }

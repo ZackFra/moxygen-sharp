@@ -94,6 +94,7 @@ public static partial class SchemaCatalog
         RegisterAssignmentRule();
         RegisterSecurityObjects();
         RegisterGeneratedSchema();
+        RegisterFeatureLicenseFields();
         RegisterEntityParticle();
         AddCompoundAddresses();
     }

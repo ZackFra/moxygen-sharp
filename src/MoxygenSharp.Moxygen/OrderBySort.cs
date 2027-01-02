@@ -45,7 +45,7 @@ public static class OrderBySort
                     result = dx.getTime().CompareTo(dy.getTime());
                 }
                 else if (x is Date ex && y is Date ey) result = ex.CompareTo(ey);
-                else if (x is string sx && y is string sy) result = ranks[i] != null ? Wide10BSort.Compare(ranks[i], sx, sy) : string.Compare(sx, sy, global::System.StringComparison.OrdinalIgnoreCase);
+                else if (x is string sx && y is string sy) result = ranks[i] != null ? Wide10BSort.Compare(ranks[i], sx, sy) : Wide19BCollation.Compare(sx, sy);
                 else
                 {
                     if (ApexEquals.Eq(x, y)) continue;

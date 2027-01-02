@@ -5,7 +5,7 @@ namespace Apex.System;
 // The order in which Apex lists the fields of a queried row: the select list order, with an
 // implicit Id after the plain fields (or at the first subquery). Subquery rows lead with the
 // foreign key and Id.
-internal sealed class Wide19MOrder
+internal sealed partial class Wide19MOrder
 {
     private static readonly Regex Path = new(@"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$", RegexOptions.Compiled);
     private static readonly Regex Wrapped = new(@"^(?:toLabel|format|convertCurrency|convertTimezone)\s*\(\s*([A-Za-z_][\w.]*)\s*\)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -19,7 +19,7 @@ internal sealed class Wide19MOrder
 
     internal static Wide19MOrder Of(string soql, string target = null, string key = null)
     {
-        var shape = SoqlCompat.Parse(soql);
+        var shape = SoqlCompat.Parse(SoqlCompat.ExpandedFields(soql, target));
         if (shape == null || shape.Has("GROUP BY")) return null;
         target ??= shape.From;
         var schema = SoqlCompat.FieldsOf(target);
@@ -44,6 +44,11 @@ internal sealed class Wide19MOrder
                 continue;
             }
             if (Wrapped.Match(text) is { Success: true } call) text = call.Groups[1].Value;
+            else if (text.Contains('(') && Aliased.Match(text) is { Success: true } aliased)
+            {
+                (order.Sources ??= new(ProjectNamespace.Comparer)).Add(aliased.Groups[1].Value);
+                continue;
+            }
             if (!Path.IsMatch(text)) return null;
             var parts = text.Split('.');
             var at = parts.Length > 1 && (SoqlCompat.Same(parts[0], shape.Alias) || SoqlCompat.Same(parts[0], shape.From)) ? 1 : 0;
@@ -55,7 +60,10 @@ internal sealed class Wide19MOrder
                 continue;
             }
             var rel = SoqlCompat.Relationship(target, parts[at]);
+            if (rel == null && SoqlCompat.Same(parts[at], "UserRecordAccess")) continue;
             if (rel == null) return null;
+            order.NoteImplied(rel.getName());
+            order.NoteParent(parts[at], string.Join(".", parts, at + 1, parts.Length - at - 1));
             Add(rel.getName());
         }
         if (!order.Chosen.Contains("Id"))
@@ -64,6 +72,7 @@ internal sealed class Wide19MOrder
             names.Insert(subAt < 0 ? names.Count : subAt, "Id");
         }
         order.Names = names.ToArray();
+        order.Finish(target, schema, names);
         if (key == null)
         {
             order.Target = target;
@@ -75,6 +84,8 @@ internal sealed class Wide19MOrder
 
     internal Map<string, object> Arrange(Map<string, object> map)
     {
+        if (InHashOrder) return HashArranged(map);
+        if (HideNulls || Implied != null || Sources != null || Addresses != null) return ArrangeListed(map);
         var shown = new Map<string, object>();
         shown.EnsureCapacity(map.Count);
         foreach (var n in Names) if (map.TryGetValue(n, out var v)) shown.put(n, v);
@@ -104,7 +115,8 @@ public partial class SObject
     internal static void OrderQueried(string soql, List<SObject> rows)
     {
         if (rows.Count == 0 || rows[0] == null || rows[0].ApiName == null || rows[0].ApiName == "AggregateResult") return;
-        var order = Wide19MOrder.Of(ProjectNamespace.LocalQuery(soql), rows[0].ApiName);
+        var local = ProjectNamespace.LocalQuery(soql);
+        var order = Wide19MOrder.Of(local, rows[0].ApiName) ?? Wide19MOrder.Loose(local, rows[0].ApiName);
         if (order == null) return;
         foreach (var row in rows) row?.Adopt(order);
     }
@@ -114,6 +126,7 @@ public partial class SObject
         var id = GetStoredField("Id");
         if (id == null || ReferenceEquals(this, SoqlCompat.Stored(id))) return;
         FieldOrder = order;
+        AdoptParents(order);
         if (order.Children == null) return;
         foreach (var (name, list) in children)
         {

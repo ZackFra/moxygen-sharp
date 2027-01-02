@@ -65,6 +65,7 @@ internal static partial class Wide16BSoql
             if (!count && bare && !SoqlCompat.Same(shape.From, "UserRecordAccess")) throw new QueryException("use countQuery() for [select count()...] queries");
             if (shape.Alias == null && Known(shape.From) is { } target)
             {
+                CheckEdges(target, shape);
                 CheckRelations(target, shape, false);
                 if (shape.Get("WHERE") is { } where) Where(target, where);
                 Grouping(target, shape);
@@ -176,7 +177,7 @@ internal static partial class Wide16BSoql
         if (joined)
         {
             if (negated || leadingNot) throw new QueryException("'NOT' operator cannot be combined with semi/anti join subqueries");
-            if (nested) throw new QueryException("Semi join sub-selects are only allowed at the top level WHERE expressions and not in nested WHERE expressions.");
+            if (nested && !LoneJoin(masked, start, end)) throw new QueryException("Semi join sub-selects are only allowed at the top level WHERE expressions and not in nested WHERE expressions.");
             if (or) throw new QueryException("Semi join sub-selects are not allowed with the 'OR' operator");
         }
         foreach (var (a, b, n) in groups) CheckLogic(masked, a + 1, b, nested || seen != null, negated || n);
@@ -440,5 +441,5 @@ public static partial class SoqlAggregate
         e.Fn is null or "min" or "max" && (e.Fn == null || e.Arg?.Fn == null) ? Wide11BSoql.Ranks(e.Field) : null;
 
     private static int CompareBy(Dictionary<string, int> ranks, object x, object y) =>
-        ranks != null && x is string a && y is string b ? Wide10BSort.Compare(ranks, a, b) : SoqlCompat.Compare(x, y);
+        x is string a && y is string b ? (ranks != null ? Wide10BSort.Compare(ranks, a, b) : Wide19BCollation.Compare(a, b)) : SoqlCompat.Compare(x, y);
 }

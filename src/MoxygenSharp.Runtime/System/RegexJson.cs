@@ -1215,7 +1215,7 @@ public static partial class JSON
                         }
                         else if (row is Map<string, object> childMap)
                         {
-                            var typeName = "SObject";
+                            var typeName = userRead ? SoqlCompat.Child(sobj.ApiName, key)?.getChildSObject().ToString() ?? "SObject" : "SObject";
                             if (childMap.get("attributes") is Map<string, object> attributes && attributes.get("type") is string named)
                             {
                                 typeName = named;
@@ -1257,6 +1257,7 @@ public static partial class JSON
             if (Wide15ADecimal.ShiftOf(value) > 0) value = (decimal)value;
             sobj.put(key, UserField(sobj, key, value));
         }
+        if (userRead) sobj.NoteJsonOrder(map.keySet().Any(k => string.Equals(k, "attributes", StringComparison.OrdinalIgnoreCase)));
     }
 
     // Numeric fields accept their value as a JSON string.
@@ -1318,6 +1319,7 @@ public static partial class JSON
         {
             case null: return null;
             case ApexDecimal or decimal when apexOrder: return Wide15ANumber.Of(value);
+            case ApexDouble or double when apexOrder && ApexBoxing.Unbox(value) is double nf && !double.IsFinite(nf): return Wide15ANumber.Raw(DoubleFormat.Text(nf));
             case ApexValue wrapped: return wrapped.Raw;
             case SObject sobj:
                 var dict = new Dictionary<string, object>(sobj.FlatFields.Count + 1);
@@ -1330,12 +1332,19 @@ public static partial class JSON
                 }
                 foreach (var parent in sobj.GetParents())
                 {
+                    if (apexOrder && sobj.OmitsInJson(parent.Key, parent.Value)) continue;
                     dict[parent.Key] = ToPlain(parent.Value, visiting, suppressApexObjectNulls);
                 }
 
                 foreach (var child in sobj.GetChildren())
                 {
-                    dict[child.Key] = new Dictionary<string, object>
+                    if (apexOrder && sobj.OmitsInJson(child.Key, child.Value)) continue;
+                    dict[child.Key] = apexOrder ? new Dictionary<string, object>
+                    {
+                        ["totalSize"] = child.Value?.size() ?? 0,
+                        ["done"] = true,
+                        ["records"] = ToPlain(child.Value, visiting, suppressApexObjectNulls)
+                    } : new Dictionary<string, object>
                     {
                         ["records"] = ToPlain(child.Value, visiting, suppressApexObjectNulls),
                         ["totalSize"] = child.Value?.size() ?? 0,
@@ -1344,7 +1353,7 @@ public static partial class JSON
                 }
 
                 dict["attributes"] = attributes;
-                return dict;
+                return apexOrder ? sobj.JsonListed(dict) : dict;
             case System.AccessLevel when apexOrder:
                 throw new JSONException("Type unsupported in JSON: common.apex.methods.AccessLevelEnum");
             case Type or Pattern or Matcher or Exception when apexOrder:

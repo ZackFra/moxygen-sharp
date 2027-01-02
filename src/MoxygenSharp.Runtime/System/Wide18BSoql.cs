@@ -159,8 +159,11 @@ namespace Apex.ApexSharp
         {
             var binds = ResolveBinds(ref soql, scope, locals);
             if (locals is { Length: >= 2 } && locals[^2] as string == "#declared" && locals[^1] is string declared)
+            {
+                CheckDottedBinds(soql, scope, declared);
                 Apex.System.Wide16BSoql.CheckResolved(soql, declared, name =>
                     Apex.System.SoqlCompat.TryBind(binds, name, out _) || TryResolve(new[] { name }, new Dictionary<string, object>(), scope, out _) || MentionsMember(scope, name));
+            }
             return binds;
         }
 

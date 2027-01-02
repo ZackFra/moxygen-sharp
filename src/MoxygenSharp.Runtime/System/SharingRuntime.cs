@@ -80,7 +80,7 @@ public static partial class SharingRuntime
         var model = ModelOf(name);
         if (model == null) return null;
         if (model.Name is "Note" or "Attachment") return "ReadWrite";
-        return model.Text ?? (model.Name == "User" ? "Read" : null);
+        return model.Text ?? (model.Name == "User" ? "Read" : ReportedModel(model.Name));
     }
 
     private static Model Build(string name)
@@ -94,8 +94,9 @@ public static partial class SharingRuntime
             if ((isCustom || Standard.ContainsKey(owner)) && SchemaCatalog.Contains(owner))
             {
                 model.Kind = Kind.Share;
-                model.Parent = isCustom ? "ParentId" : owner + "Id";
-                model.ShareAccess = isCustom ? "AccessLevel" : owner + "AccessLevel";
+                var generic = isCustom || GenericShare(SecurityRuntime.Canonical(owner));
+                model.Parent = generic ? "ParentId" : owner + "Id";
+                model.ShareAccess = generic ? "AccessLevel" : owner + "AccessLevel";
                 model.Share = owner;
                 return model;
             }
@@ -151,8 +152,9 @@ public static partial class SharingRuntime
         if (SchemaCatalog.Contains(share))
         {
             model.Share = share;
-            model.ShareParent = custom ? "ParentId" : name + "Id";
-            model.ShareAccess = custom ? "AccessLevel" : name + "AccessLevel";
+            var generic = custom || GenericShare(name);
+            model.ShareParent = generic ? "ParentId" : name + "Id";
+            model.ShareAccess = generic ? "AccessLevel" : name + "AccessLevel";
         }
 
         return model;
@@ -191,7 +193,7 @@ public static partial class SharingRuntime
                     if (crud.HasFlag(Crud.ModifyAll)) return ShareLevel.All;
                     var parent = SecurityRuntime.Stored(Id(record, model.Parent));
                     // A contact without an account is private to its owner.
-                    if (parent == null) return SecurityRuntime.FieldOf(model.Name, "OwnerId") == null || Owns(record) ? ShareLevel.All : Grant.ViewAllData || crud.HasFlag(Crud.ViewAll) ? ShareLevel.Read : ShareLevel.None;
+                    if (parent == null) return SecurityRuntime.FieldOf(model.Name, "OwnerId") == null || (model.Name == "Contact" ? Id(record, "OwnerId") is not { } holder || holder == User : Owns(record)) ? ShareLevel.All : Grant.ViewAllData || crud.HasFlag(Crud.ViewAll) ? ShareLevel.Read : ShareLevel.None;
                     var level = Of(parent, ModelOf(parent.ApiName), depth + 1);
                     if (level >= ShareLevel.Edit || (model.WriteNeedsRead && level >= ShareLevel.Read)) return ShareLevel.Delete;
                     return Grant.ViewAllData || crud.HasFlag(Crud.ViewAll) ? ShareLevel.Read : level;
@@ -201,8 +203,8 @@ public static partial class SharingRuntime
             var access = SecurityRuntime.ObjectAccess(Grant, model.Name);
             if (access.HasFlag(Crud.ModifyAll) || model.Default == ShareLevel.All) return ShareLevel.All;
             var owner = Id(record, "OwnerId");
-            if (owner == null || owner == User || Below(owner)) return ShareLevel.All;
-            if (owner.to15().StartsWith("00G", StringComparison.Ordinal) && Groups().Contains(owner)) return ShareLevel.All;
+            if (owner == null || owner == User || Inherits(record, model, owner)) return ShareLevel.All;
+            if (owner.to15().StartsWith("00G", StringComparison.Ordinal) && InGroup(owner)) return ShareLevel.All;
 
             var result = model.Name == "Contact" && Id(record, "AccountId") == null ? ShareLevel.None : model.Default;
             if (result < ShareLevel.Read && (Grant.ViewAllData || access.HasFlag(Crud.ViewAll))) result = ShareLevel.Read;
@@ -233,7 +235,7 @@ public static partial class SharingRuntime
                 var target = Id(row, "UserOrGroupId");
                 var parent = Id(row, model.ShareParent);
                 if (target == null || parent == null) continue;
-                if (target != User && !(target.to15().StartsWith("00G", StringComparison.Ordinal) ? Groups().Contains(target) : Below(target))) continue;
+                if (target != User && !(target.to15().StartsWith("00G", StringComparison.Ordinal) ? InGroup(target) : Below(target))) continue;
                 var level = Convert.ToString(row.Peek(model.ShareAccess))?.ToLowerInvariant() switch
                 {
                     "read" => ShareLevel.Read, "edit" => ShareLevel.Edit, "all" => ShareLevel.All, _ => ShareLevel.None
@@ -461,6 +463,7 @@ public static partial class SharingRuntime
         var held = nested;
         var heldMode = userMode;
         nested = 0;
+        Parked.Clear();
         userMode = false;
         try { body(); }
         finally { nested = held; userMode = heldMode; }
@@ -527,6 +530,7 @@ public static partial class SharingRuntime
 
     private static void SeedOwners(Model model)
     {
+        ParkShares(model);
         Recalculate(model);
         if (model.Default >= ShareLevel.Edit) return;
         var existing = new Dictionary<ID, SObject>();

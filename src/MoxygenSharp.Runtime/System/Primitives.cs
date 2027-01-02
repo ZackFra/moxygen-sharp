@@ -94,7 +94,7 @@ public static partial class Math
     public static int max(int a, int b) => global::System.Math.Max(a, b);
     public static int min(int a, int b) => global::System.Math.Min(a, b);
     public static decimal max(decimal a, decimal b) => global::System.Math.Max(a, b);
-    public static decimal min(decimal a, decimal b) => global::System.Math.Min(a, b);
+    public static decimal min(decimal a, decimal b) => b < a ? b : a;
     public static decimal? max(decimal? a, decimal b) => a == null ? b : global::System.Math.Max(a.Value, b);
     public static decimal? min(decimal? a, decimal b) => a == null ? b : global::System.Math.Min(a.Value, b);
     public static decimal? max(decimal? a, decimal? b) => a == null ? b : b == null ? a : global::System.Math.Max(a.Value, b.Value);
@@ -108,9 +108,9 @@ public static partial class Math
     public static double ceil(double value) => global::System.Math.Ceiling(value);
     public static decimal ceil(decimal value) => global::System.Math.Ceiling(value);
     public static double round(double value) => DecimalMath.Round(value);
-    public static int round(decimal value) => (int)DecimalMath.Round(value);
+    public static int round(decimal value) => unchecked((int)DecimalMath.Round(value));
     public static double random() => global::System.Random.Shared.NextDouble();
-    public static double sqrt(double value) => global::System.Math.Sqrt(value);
+    public static double sqrt(double value) => Wide19CCompat.Sqrt(value);
     public static double pow(double value, double exponent) => global::System.Math.Pow(value, exponent);
     public static int signum(int value) => global::System.Math.Sign(value);
     public static int signum(long value) => global::System.Math.Sign(value);
@@ -123,8 +123,8 @@ public static partial class Math
     public static double sin(double value) => global::System.Math.Sin(value);
     public static double cos(double value) => global::System.Math.Cos(value);
     public static double tan(double value) => global::System.Math.Tan(value);
-    public static double asin(double value) => global::System.Math.Asin(value);
-    public static double acos(double value) => global::System.Math.Acos(value);
+    public static double asin(double value) => Wide19CCompat.Asin(value);
+    public static double acos(double value) => Wide19CCompat.Acos(value);
     public static double atan(double value) => global::System.Math.Atan(value);
     public static double atan2(double y, double x) => global::System.Math.Atan2(y, x);
     public static long abs(long value) => value == long.MinValue ? value : global::System.Math.Abs(value);

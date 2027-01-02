@@ -1,7 +1,7 @@
 namespace Apex.System;
 
 // Describe flags, defaults and picklists of common standard objects as a default org reports them.
-internal static class OrgACompat
+internal static partial class OrgACompat
 {
     [Flags]
     internal enum F

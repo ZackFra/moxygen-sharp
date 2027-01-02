@@ -161,8 +161,8 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 public static class GenericRows
 {
     public static string Text(object value) => value is ID id ? id.ToString() : (string)value;
-    public static ApexInteger Int(object value) => ApexBoxing.Unbox(value) is { } v ? Integer.valueOf(v) : null;
-    public static ApexInteger Int(string value) => Integer.valueOf(value);
+    public static ApexInteger Int(object value) => ApexBoxing.Unbox(value) is { } v ? Wide19CCompat.AssignedInteger(v) : null;
+    public static ApexInteger Int(string value) => Wide19CCompat.AssignedInteger(value);
     public static List<SObject> Of(List<SObject> rows) { rows.Untyped = true; return rows; }
 }
 

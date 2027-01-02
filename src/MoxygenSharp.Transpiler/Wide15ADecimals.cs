@@ -119,7 +119,7 @@ internal static class Wide15ADecimals
                     if (m.GetSymbolInfo(outer).Symbol is not IMethodSymbol callee || callee.IsGenericMethod) return false;
                     if (IsDec(info.ConvertedType)) return true;
                     return info.ConvertedType?.SpecialType == SpecialType.System_Object && (callee.ContainingType.Name, callee.Name) is
-                        ("ApexText", "ValueOf") or ("ApexInstanceOf", "Text") or ("JSON", "UserSerialize") or ("JSON", "UserSerializePretty") or ("JSONGenerator", "writeNumber") or ("JSONGenerator", "writeNumberField");
+                        ("ApexText", "ValueOf") or ("ApexInstanceOf", "Text") or ("JSON", "UserSerialize") or ("JSON", "UserSerializePretty") or ("JSONGenerator", "writeNumber") or ("JSONGenerator", "writeNumberField") || callee.Locations.Any(l => l.IsInSource);
                 case MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax call } ma when ma.Expression == x:
                     return ma.Name.Identifier.ValueText is "scale" or "precision" or "toString" &&
                         m.GetSymbolInfo(call).Symbol is IMethodSymbol { IsExtensionMethod: true };

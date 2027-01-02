@@ -68,7 +68,7 @@ public static partial class Wide7BCompat
             var left = join.Groups["left"].Value;
             var a = Points(target, SoqlCompat.Field(target, left));
             var b = Points(sub.From, field);
-            if (a != null && b != null && !SoqlCompat.Same(a, b) && Core.Contains(a) && Core.Contains(b))
+            if (a != null && b != null && !SoqlCompat.Same(a, b) && (Core.Contains(a) || a == "User") && (Core.Contains(b) || b == "User"))
                 throw new QueryException($"The selected field '{sub.Select}' in the subquery and the left operand field in the where expression in the outer query '{left}' should point to the same object type");
         }
     }

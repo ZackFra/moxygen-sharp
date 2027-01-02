@@ -361,9 +361,9 @@ public static class PrimitiveExtensions
     public static decimal? setScale(this decimal? value, int scale, RoundingMode mode) => value == null ? null : setScale(value.Value, scale, mode);
     public static decimal divide(this decimal value, decimal divisor, int scale) => DecimalMath.Divide(value, divisor, Wide15ADecimal.CheckScale(scale), RoundingMode.HALF_EVEN);
     public static decimal? divide(this decimal? value, decimal divisor, int scale) => value == null ? null : divide(value.Value, divisor, scale);
-    public static decimal round(this decimal value) => decimal.Round(value, 0, MidpointRounding.ToEven);
-    public static decimal? round(this decimal? value) => value == null ? null : round(value.Value);
-    public static decimal round(this decimal value, RoundingMode mode) => setScale(value, 0, mode);
+    public static long round(this decimal value) => Wide19CCompat.Round(value);
+    public static long? round(this decimal? value) => value == null ? null : round(value.Value);
+    public static long round(this decimal value, RoundingMode mode) => Wide19CCompat.Round(value, mode);
     // Out-of-range values keep their low 32 bits, as java.math.BigDecimal.intValue does.
     public static int intValue(this decimal value)
     {
@@ -372,8 +372,8 @@ public static class PrimitiveExtensions
         return unchecked((int)(uint)((whole % 4294967296m + 4294967296m) % 4294967296m));
     }
     public static int? intValue(this decimal? value) => value == null ? null : intValue(value.Value);
-    public static long longValue(this decimal value) => (long)value;
-    public static long? longValue(this decimal? value) => value == null ? null : (long)value.Value;
+    public static long longValue(this decimal value) => Wide19CCompat.ToLong(value);
+    public static long? longValue(this decimal? value) => value == null ? null : longValue(value.Value);
     public static double doubleValue(this decimal value) => (double)value;
     public static string toPlainString(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
     public static string format(this decimal value) => global::Apex.System.NumberFormat.Format(value);
@@ -382,7 +382,7 @@ public static class PrimitiveExtensions
     public static string format(this double value) => global::Apex.System.NumberFormat.Format(value);
     public static int intValue(this double value) => (int)value;
     public static long longValue(this double value) => (long)value;
-    public static long round(this double value) => (long)global::System.Math.Round(value, MidpointRounding.AwayFromZero);
+    public static long round(this double value) => Wide19CCompat.Round(value);
     public static int intValue(this long value) => (int)value;
     public static int intValue(this int value) => value;
     public static long longValue(this int value) => value;

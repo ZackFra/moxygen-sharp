@@ -224,6 +224,7 @@ public static partial class CorpusApiRuntime
         if (!Rx.IsMatch(where, @"\bUserId\b", I)) throw new QueryException("Where clause must contain UserId = [single ID]");
         if (!Rx.IsMatch(where, @"\bRecordId\b", I)) throw new QueryException("Where clause must contain either RecordId = [single ID] or RecordId IN [list of IDs]");
         Wide11ACompat.CheckAccessQuery(soql, where);
+        CheckAccessLimits(soql, where, binds);
         var m = AccessFilter.Match(soql);
         if (!m.Success) return soql;
         var operand = m.Groups[1];

@@ -446,7 +446,7 @@ public static partial class SecurityRuntime
         {
             var set = Stored(id);
             if (set == null) continue;
-            if (IsTrue(set, "PermissionsModifyAllData")) { grant.Full = true; return grant; }
+            if (IsTrue(set, "PermissionsModifyAllData")) { grant.Full = true; HoldModifyAllData(grant); }
             if (IsTrue(set, "PermissionsViewAllData")) grant.ViewAllData = true;
             if (BySet.TryGetValue(id, out var d) && d.Standard) { standard = true; standardDefinition = d; }
             AddWide7Access(grant, set, d);
@@ -493,6 +493,8 @@ public static partial class SecurityRuntime
             }
         }
 
+        if (grant.ModifyAllData) OpenModifyAllData(grant);
+
         return grant;
     }
 
@@ -535,6 +537,7 @@ public static partial class SecurityRuntime
             return (inherited & Crud.Edit) != 0 ? Crud.All : inherited & Crud.Read;
         }
 
+        if (grant.ModifyAllData && Wide19DAccess(grant, name) is { } open) return open;
         if (Governed(name)) return grant.ViewAllData ? Crud.Read | Crud.ViewAll : Crud.None;
         if (Wide17DAccess(grant, name) is { } admin) return admin;
         if (ExtraAccess(grant, name) is { } extra) return extra;
@@ -548,7 +551,7 @@ public static partial class SecurityRuntime
 
     internal static bool Can(Grant grant, string name, AccessOp op) => grant == null || (ObjectAccess(grant, name) & Bit(op)) != 0;
 
-    internal static bool Can(string name, AccessOp op) => current == null || Can(Current(), name, op);
+    internal static bool Can(string name, AccessOp op) => current == null || Can(Effective(), name, op);
 
     private static readonly HashSet<string> SystemFields = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -602,6 +605,7 @@ public static partial class SecurityRuntime
     internal static bool HasFieldGrant(Grant grant, string target, DescribeFieldResult field, AccessOp op)
     {
         if (grant != null && Wide17DField(grant, target, field, op) is { } admin) return admin;
+        if (grant is { Minimum: true } && Wide19DField(grant, target, field) is { } hidden) return hidden;
         if (grant != null && UserFieldGrant(grant, target, field, op) is { } held) return held;
         if (grant == null || !IsPermissionable(target, field)) return true;
         if (op == AccessOp.Read && grant.ViewAllFields.Count > 0 && grant.ViewAllFields.Contains(target)) return true;
@@ -616,7 +620,7 @@ public static partial class SecurityRuntime
     internal static bool CanField(DescribeFieldResult field, AccessOp op)
     {
         if (current == null) return true;
-        var grant = Current();
+        var grant = Effective();
         if (grant == null) return true;
         if (op != AccessOp.Read && AuditFields.Contains(field.getName())) return false;
         return CanField(grant, field, op);

@@ -21,6 +21,7 @@ internal static class DoubleDecimal
 
     public static decimal From(double value)
     {
+        Wide19CCompat.CheckFinite(value);
         var fallback = (decimal)value;
         if (value == 0) return 0.0m;
         var text = value.ToString("R", CultureInfo.InvariantCulture);

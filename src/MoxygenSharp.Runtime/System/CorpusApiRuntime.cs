@@ -522,8 +522,9 @@ public static partial class CorpusApiRuntime
                     var viewer = grant == null ? null : new SharingRuntime.Viewer(user, grant) { UserMode = true };
                     foreach (var id in ids.Where(i => !users.Contains(i) || targets.Contains(i)))
                     {
-                        if (IsDeleted(id)) { RevokeAccess(user, id); continue; }
+                        if (IsDeleted(id)) { if (targets.Contains(id)) NoAccess(user, id); else RevokeAccess(user, id); continue; }
                         if (Stored(id) is not { } record) { if (targets.Contains(id)) NoAccess(user, id); continue; }
+                        if (Wide19DAccess(user, id, record, grant)) continue;
                         var crud = SecurityRuntime.ObjectAccess(grant, record.ApiName);
                         // Every user can read their own User record.
                         var read = crud.HasFlag(Crud.Read) || id == user;

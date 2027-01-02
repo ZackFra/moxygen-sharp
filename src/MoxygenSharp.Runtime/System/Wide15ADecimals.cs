@@ -113,16 +113,16 @@ public static class Wide15ADecimal
     public static int Precision(ApexDecimal d) => d?.Shift > 0 ? BigInteger.Abs(Parts(d).U).ToString(CultureInfo.InvariantCulture).Length : P.precision(ApexDecimal.V(d));
 
     public static ApexDecimal Neg(ApexDecimal d) => Make(-ApexDecimal.V(d), d.Shift);
-    public static ApexDecimal Abs(ApexDecimal d) => Make(global::System.Math.Abs(ApexDecimal.V(d)), d.Shift);
-    public static ApexDecimal Max(ApexDecimal a, ApexDecimal b) => ApexDecimal.V(a) >= ApexDecimal.V(b) ? a : b;
-    public static ApexDecimal Min(ApexDecimal a, ApexDecimal b) => ApexDecimal.V(a) <= ApexDecimal.V(b) ? a : b;
+    public static ApexDecimal Abs(ApexDecimal d) => Make(global::System.Math.Abs(Wide19CCompat.A(d)), d.Shift);
+    public static ApexDecimal Max(ApexDecimal a, ApexDecimal b) => Wide19CCompat.A(a) >= Wide19CCompat.A(b) ? a : b;
+    public static ApexDecimal Min(ApexDecimal a, ApexDecimal b) => Wide19CCompat.A(a) <= Wide19CCompat.A(b) ? a : b;
 
     public static ApexDecimal SetScale(ApexDecimal d, int scale) => SetScale(d, scale, RoundingMode.HALF_EVEN);
     public static ApexDecimal SetScale(ApexDecimal d, int scale, RoundingMode mode) => Make(P.setScale(ApexDecimal.V(d), scale, mode), -scale);
-    public static ApexDecimal SetScale(ApexDecimal d, int scale, RoundingMode? mode) => SetScale(d, scale, ApexEnumMethods.Required(mode));
+    public static ApexDecimal SetScale(ApexDecimal d, int scale, RoundingMode? mode) => SetScale(d, scale, Wide19CCompat.A(mode));
     public static ApexDecimal Divide(ApexDecimal d, decimal by, int scale) => Divide(d, by, scale, RoundingMode.HALF_EVEN);
     public static ApexDecimal Divide(ApexDecimal d, decimal by, int scale, RoundingMode mode) => Make(DecimalMath.Divide(ApexDecimal.V(d), by, CheckScale(scale), mode), -scale);
-    public static ApexDecimal Divide(ApexDecimal d, decimal by, int scale, RoundingMode? mode) => Divide(d, by, scale, ApexEnumMethods.Required(mode));
+    public static ApexDecimal Divide(ApexDecimal d, decimal by, int scale, RoundingMode? mode) => Divide(d, by, scale, Wide19CCompat.A(mode));
 
     public static ApexDecimal Strip(ApexDecimal d)
     {
@@ -191,6 +191,7 @@ internal sealed class Wide15ANumber
     private readonly string text;
     private Wide15ANumber(string t) { text = t; }
     public override string ToString() => text;
+    internal static Wide15ANumber Raw(string t) => new(t);
 
     internal static object Of(object value)
     {

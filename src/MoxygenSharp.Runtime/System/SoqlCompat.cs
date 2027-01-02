@@ -471,33 +471,15 @@ public static partial class SoqlCompat
             }
         }
 
+        if (shape.Has("ORDER BY") && (soql = TidyOrder(soql, shape, target)) != shape.Text) shape = Parse(soql);
         if (shape.Has("ORDER BY") && (soql = PicklistNulls(soql, shape, target)) != shape.Text) shape = Parse(soql);
         if (!child && shape.Has("WHERE") && soql.Contains("false", StringComparison.OrdinalIgnoreCase))
             soql = UnsetFlags(soql, shape, target);
 
         if (!AnyFields.IsMatch(shape.Select) || FieldsOf(target) == null) return soql;
         var items = Split(shape.Select);
-        var explicitNames = new HashSet<string>(items.Where(i => !FieldsCall.IsMatch(i)), StringComparer.OrdinalIgnoreCase);
-        var output = new List<string>();
-        var expanded = false;
-        foreach (var item in items)
-        {
-            var call = FieldsCall.Match(item);
-            if (!call.Success) { output.Add(item); continue; }
-            expanded = true;
-            var kind = call.Groups[1].Value.ToUpperInvariant();
-            if (kind is not ("ALL" or "CUSTOM" or "STANDARD")) throw new QueryException("Invalid FIELDS() argument: " + call.Groups[1].Value);
-            // Apex supports only FIELDS(STANDARD); the other forms are for API queries.
-            if (kind != "STANDARD") throw new QueryException("The SOQL FIELDS function is not supported with an unbounded set of fields in this API.");
-            foreach (var token in FieldsOf(target).Values)
-            {
-                var field = token.getDescribe();
-                if (field.isCustom()) continue;
-                if (explicitNames.Add(field.getName())) output.Add(field.getName());
-            }
-        }
-        if (!expanded) return soql;
-        if (output.Count == 0) output.Add("Id");
+        var output = ExpandFields(shape, target, items);
+        if (output == null) return soql;
         return "SELECT " + string.Join(", ", output) + " FROM " + shape.From + soql.Substring(shape.FromEnd);
     }
 
