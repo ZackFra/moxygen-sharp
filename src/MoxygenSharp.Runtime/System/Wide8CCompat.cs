@@ -259,7 +259,7 @@ namespace Apex.System
             "Contact.IsEmailBounced", "Lead.ConvertedDate", "Lead.ConvertedAccountId", "Lead.ConvertedContactId", "Lead.ConvertedOpportunityId",
         };
 
-        public object UserPut(string name, object value) { CheckEditable(name); return put(name, value); }
+        public object UserPut(string name, object value) { CheckEditable(name); CheckMutingPut(name); return put(name, value); }
         public object UserPut(SObjectField field, object value) { CheckTokenOwner(field); return UserPut(field.getDescribe().getName(), value); }
 
         // Fields the platform derives cannot be assigned through put.
@@ -283,7 +283,7 @@ namespace Apex.System
         {
             var outer = userRead;
             userRead = true;
-            try { return Deserialize(json, apexType, strict); }
+            try { return Wide10ACompat.Mark(Deserialize(json, apexType, strict)); }
             finally { userRead = outer; }
         }
 

@@ -126,7 +126,7 @@ public partial class Map<TKey, TValue> : IApexCollection
 {
     public Map<TKey, TValue> deepClone()
     {
-        var copy = new Map<TKey, TValue>(Comparer);
+        var copy = new Map<TKey, TValue>(Comparer) { Declared = Declared };
         foreach (var pair in Entries()) copy[pair.Key] = ApexValues.CloneRecord(pair.Value, true, false, false);
         return copy;
     }

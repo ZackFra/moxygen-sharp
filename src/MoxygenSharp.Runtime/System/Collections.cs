@@ -352,7 +352,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
     }
 
     public Set<TKey> keySet() => new(AllKeys);
-    public List<TValue> values() => views is { Strict: true } && views.Root.ElementType != typeof(TValue) ? ApexCovariance.Values<TValue>(views.Root) : new(AllValues) { Untyped = typeof(TValue) == typeof(SObject) && !TypedValues };
+    public List<TValue> values() => views is { Strict: true } && views.Root.ElementType != typeof(TValue) ? ApexCovariance.Values<TValue>(views.Root) : new(AllValues) { Untyped = typeof(TValue) == typeof(SObject) && !TypedValues, Declared = Declared };
     public int size() => Count;
     public bool isEmpty() => Count == 0;
     public void clear() { Clear(); Sync(); }

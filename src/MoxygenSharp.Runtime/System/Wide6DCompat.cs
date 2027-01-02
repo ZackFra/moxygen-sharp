@@ -18,6 +18,7 @@ public partial class List<T> : IJobCopyable
         var copy = this is QueryRows rows ? (List<T>)(object)new QueryRows { QueriedType = rows.QueriedType }
             : this is QueryList<T> query ? new QueryList<T> { Strict = query.Strict } : new List<T>();
         copy.Untyped = Untyped;
+        copy.Declared = Declared;
         copy.OpaqueSearch = OpaqueSearch;
         return copy;
     }
@@ -41,7 +42,7 @@ public partial class Set<T> : IJobCopyable
 
 public partial class Map<TKey, TValue> : IJobCopyable
 {
-    object IJobCopyable.EmptyCopy() => new Map<TKey, TValue>(Comparer) { TypedValues = TypedValues };
+    object IJobCopyable.EmptyCopy() => new Map<TKey, TValue>(Comparer) { TypedValues = TypedValues, Declared = Declared };
 
     void IJobCopyable.FillCopy(object source, Func<object, object> copy)
     {

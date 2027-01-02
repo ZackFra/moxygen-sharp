@@ -435,10 +435,11 @@ public static partial class SecurityRuntime
             if (!Expired(row) && DataCompatRuntime.AsId(row.get("AssigneeId")) == current.Id && DataCompatRuntime.AsId(row.get("PermissionSetId")) is { } id)
             {
                 sets.Add(id);
-                sets.UnionWith(CorpusApiRuntime.GroupMembers(id));
+                ExpandGroup(grant, id, sets);
             }
         }
 
+        if (grant.Full) return grant;
         var standard = false;
         Definition standardDefinition = null;
         foreach (var id in sets)

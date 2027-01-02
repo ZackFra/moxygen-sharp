@@ -229,7 +229,7 @@ namespace Apex.System
     {
         internal static Database.Error CheckAssignment(SObject r, bool inserting) =>
             inserting && r.ApiName == "PermissionSetAssignment" && DataCompatRuntime.AsId(r.GetStoredField("PermissionSetId")) is { } set && CorpusApiRuntime.IsDeleted(set)
-                ? Err(StatusCode.FIELD_INTEGRITY_EXCEPTION, "Permission set doesn't exist") : null;
+                ? Err(StatusCode.FIELD_INTEGRITY_EXCEPTION, "Permission set doesn't exist") : CheckPermissionRow(r, inserting);
     }
 
     internal static class Wide6EZones

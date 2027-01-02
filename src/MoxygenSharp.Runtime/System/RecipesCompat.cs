@@ -108,6 +108,7 @@ public static partial class RecipesCompat
     public static void RegisterGroup(string name, string xml)
     {
         var root = XDocument.Parse(xml).Root;
+        RememberMuting(name, root);
         Groups[name] = (Text(root, "label") ?? name, Text(root, "description"),
             root.Elements().Where(e => e.Name.LocalName == "permissionSets").Select(e => e.Value.Trim()).ToArray());
     }
@@ -151,6 +152,7 @@ public static partial class RecipesCompat
                 if (sets.TryGetValue(set, out var id))
                     Put("PermissionSetGroupComponent", Prefix("PermissionSetGroupComponent"), ++c, ("PermissionSetGroupId", group.Id), ("PermissionSetId", id));
         }
+        SeedMuting();
     }
 
     internal static void Prepare(string soql)

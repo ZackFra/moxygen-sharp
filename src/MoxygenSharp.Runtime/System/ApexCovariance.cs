@@ -99,6 +99,7 @@ public partial class List<T> : IApexView, Iterable<T>
     // A clone keeps the runtime type of the original.
     internal List<T> SameShape(List<T> copy)
     {
+        copy.Declared = Declared;
         if (views == null || !views.Strict || ReferenceEquals(views.Root, this)) return copy;
         var root = views.Root.NewEmpty();
         root.CopyFrom(copy);
@@ -145,6 +146,7 @@ public partial class Map<TKey, TValue> : IApexView
 
     internal Map<TKey, TValue> SameShape(Map<TKey, TValue> copy)
     {
+        copy.Declared = Declared;
         if (views == null || !views.Strict || ReferenceEquals(views.Root, this)) return copy;
         var root = views.Root.NewEmpty();
         root.CopyFrom(copy);
@@ -277,7 +279,7 @@ public static partial class ApexCovariance
 
     private enum Fit { None, Up, Down, Loose }
 
-    private static Fit Classify(IApexView root, ClrType target)
+    private static Fit ClassifyLoose(IApexView root, ClrType target)
     {
         var source = root.CollectionType;
         if (Definition(source) != Definition(target)) return Fit.None;

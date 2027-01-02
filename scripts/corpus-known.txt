@@ -43,3 +43,5 @@ salesforce-paymenthighway|new Date() is invalid
 sf-quality-search-lwc|empty source file
 MindMentor|Logger and labels are missing
 hlth-ivf|static start() method
+access-explainer|fake Id collides with the default user
+soql-sosl-query-builder|org contradicts the test

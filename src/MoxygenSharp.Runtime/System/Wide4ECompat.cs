@@ -275,6 +275,9 @@ namespace Apex.System
             if (groupSet == null || LocalDatabase.StoreHandler == null) return;
             SecurityRuntime.Seed();
             var members = GroupMembers(groupSet).ToHashSet();
+            var muting = MutingSets(groupSet);
+            members.ExceptWith(muting);
+            var muted = MutedEntities(muting);
             var rows = All("SetupEntityAccess").ToList();
             var have = rows.Where(r => DataCompatRuntime.AsId(r.GetStoredField("ParentId")) == groupSet)
                 .Select(r => DataCompatRuntime.AsId(r.GetStoredField("SetupEntityId"))).ToHashSet();
@@ -282,7 +285,7 @@ namespace Apex.System
             {
                 if (!members.Contains(DataCompatRuntime.AsId(row.GetStoredField("ParentId")))) continue;
                 var entity = DataCompatRuntime.AsId(row.GetStoredField("SetupEntityId"));
-                if (entity == null || !have.Add(entity)) continue;
+                if (entity == null || muted.Contains(entity.to15()) || !have.Add(entity)) continue;
                 Store("SetupEntityAccess", ("ParentId", groupSet), ("SetupEntityId", entity), ("SetupEntityType", row.GetStoredField("SetupEntityType")));
             }
         }

@@ -159,8 +159,8 @@ public static class ApexReference
     {
         left = ApexBoxing.Unbox(left);
         right = ApexBoxing.Unbox(right);
-        if (ReferenceEquals(left, right)) return true;
-        if (left == null || right == null) return false;
+        if (ReferenceEquals(left, right)) return !Wide10ACompat.Boxed(left);
+        if (left == null || right == null || Wide10ACompat.ByReference(left, right)) return false;
         if (ApexCovariance.SameCollection(left, right)) return true;
         if (left is string || right is string || left is ID || right is ID)
         {

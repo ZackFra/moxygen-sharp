@@ -434,7 +434,7 @@ public partial class Type
             return SchemaCatalog.NewSObject(name);
         }
 
-        return Construct();
+        return Wide10ACompat.Mark(Construct());
     }
 
     public string getName() => name;

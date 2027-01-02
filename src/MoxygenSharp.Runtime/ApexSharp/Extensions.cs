@@ -517,7 +517,7 @@ public static class ApexLists
 public static class ApexCast
 {
     // An Id held in an Object can be cast to String.
-    public static string ToString(object value) => value is ID id ? id.ToString() : (string)value;
+    public static string ToString(object value) => value is ID id ? id.ToString() : (string)Apex.System.Wide10ACompat.Original(value);
 
     public static T To<T>(object value)
     {
@@ -538,7 +538,7 @@ public static class ApexCast
         if (typeof(T) == typeof(string) && value is ID id) return (T)(object)id.ToString();
         if (typeof(T) == typeof(ID) && value is string idText) return (T)(object)ID.valueOf(idText);
 
-        throw new Apex.System.TypeException("Invalid conversion from runtime type " + CastSource(value) + " to " + ApexTypeName(typeof(T)));
+        throw new Apex.System.TypeException("Invalid conversion from runtime type " + CastSource(Apex.System.Wide10ACompat.Original(value)) + " to " + ApexTypeName(typeof(T)));
     }
 
     public static string RuntimeTypeName(object value)

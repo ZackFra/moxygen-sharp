@@ -74,7 +74,7 @@ public static partial class DataCompatRuntime
         ["ServiceContract"] = new[] { "Name" },
     };
 
-    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || record.ApiName == "Contact" && record.GetStoredField("ReportsToId") != null || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || StandardRecordDefaults.CheckedMore(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null || StandardRecordDefaults.MayFailReferences(record));
+    internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || record.ApiName == "Contact" && record.GetStoredField("ReportsToId") != null || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record) || StandardRecordDefaults.CheckedMore(record) || DuplicateRuleRuntime.IsSetData(record) || RecipesCompat.ChecksFiles(record) || StandardRecordDefaults.CheckAssignment(record, true) != null || StandardRecordDefaults.MayFailReferences(record) || record.ApiName == "PermissionSetAssignment");
 
     internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? DuplicateRuleRuntime.CheckSetData(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckMore(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting) ?? RecipesCompat.CheckFile(record, inserting) ?? StandardRecordDefaults.CheckReferences(record, inserting);
 

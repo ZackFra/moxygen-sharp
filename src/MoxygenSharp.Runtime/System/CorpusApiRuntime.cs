@@ -148,7 +148,7 @@ public static partial class Test
         foreach (var text in permissionSetGroupIds ?? throw new NullPointerException("Argument cannot be null."))
         {
             var group = CorpusApiRuntime.Stored(DataCompatRuntime.AsId(text));
-            if (group?.ApiName != "PermissionSetGroup") throw new IllegalArgumentException("Invalid permission set group ID: " + text);
+            if (group?.ApiName != "PermissionSetGroup") throw CorpusApiRuntime.BadGroupId(text);
             group.put("Status", "Updated");
             CorpusApiRuntime.AggregateGroupAccess(CorpusApiRuntime.GroupPermissionSet(group));
         }
@@ -318,6 +318,7 @@ public static partial class CorpusApiRuntime
     {
         RecipesCompat.AfterSave(record, record.Id ?? id);
         Wide4CDerived.AfterSave(record, record.Id ?? id);
+        AfterGroupSave(record, record.Id ?? id);
         switch (record.ApiName)
         {
             case "Event":
@@ -356,6 +357,8 @@ public static partial class CorpusApiRuntime
 
     internal static void ExpandPermissionGroup(ID permissionSet, HashSet<string> assigned)
     {
+        var muting = MutingSets(permissionSet);
+        if (muting.Count > 0) { AggregateGroupAccess(GroupPermissionSet(Stored(DataCompatRuntime.AsId(Stored(permissionSet).GetStoredField("PermissionSetGroupId"))))); return; }
         foreach (var member in GroupMembers(permissionSet)) assigned.Add(member.to15());
     }
 
@@ -522,7 +525,7 @@ public static partial class CorpusApiRuntime
                     foreach (var id in ids.Where(i => !users.Contains(i) || targets.Contains(i)))
                     {
                         if (IsDeleted(id)) { RevokeAccess(user, id); continue; }
-                        if (Stored(id) is not { } record) continue;
+                        if (Stored(id) is not { } record) { if (targets.Contains(id)) NoAccess(user, id); continue; }
                         var crud = SecurityRuntime.ObjectAccess(grant, record.ApiName);
                         // Every user can read their own User record.
                         var read = crud.HasFlag(Crud.Read) || id == user;

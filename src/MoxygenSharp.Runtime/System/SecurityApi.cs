@@ -37,7 +37,7 @@ public static partial class Security
         var root = records.FirstOrDefault(r => r != null);
         if (enforceRootObjectCRUD && root != null && !stripper.Allows(root))
         {
-            throw new NoAccessException($"No access to entity: {root.ApiName}");
+            throw new NoAccessException("No access to entity");
         }
 
         var output = new List<SObject>();

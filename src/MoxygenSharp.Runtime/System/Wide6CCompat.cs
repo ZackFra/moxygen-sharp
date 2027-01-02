@@ -72,7 +72,7 @@ namespace Apex.System
         // Metadata relationships hold a FieldDefinition row id locally, where the org holds its DurableId.
         public static string ParticleDurableIds(string soql, ref Map<string, object> binds)
         {
-            if (soql == null || soql.IndexOf("EntityParticle", StringComparison.OrdinalIgnoreCase) < 0 || !SoqlCompat.Same(DataCompatRuntime.FromObject(soql), "EntityParticle")) return soql;
+            if (soql == null || soql.IndexOf("EntityParticle", StringComparison.OrdinalIgnoreCase) < 0 || !SoqlCompat.Same(DataCompatRuntime.FromObject(soql), "EntityParticle")) return AccessQuery(soql, ref binds);
             static string Durable(object v)
             {
                 var text = v?.ToString();

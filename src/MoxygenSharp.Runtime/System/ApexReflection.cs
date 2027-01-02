@@ -4,7 +4,7 @@ using ClrType = global::System.Type;
 namespace Apex.System;
 
 // Type.forName and Type.newInstance as user Apex sees them. Moxygen keeps the lenient Type.forName.
-public static class ApexReflection
+public static partial class ApexReflection
 {
     private static readonly Dictionary<string, (ClrType Type, string Name)> Primitives = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -53,6 +53,7 @@ public static class ApexReflection
                 }
             }
 
+            IndexSourceNames(index);
             users = index;
             indexed = assemblies.Length;
             return index;
@@ -77,7 +78,7 @@ public static class ApexReflection
     private static Type User(string name)
     {
         if (!Users().TryGetValue(name, out var t)) return null;
-        return new Type(t, ApexExceptions.QualifiedName(t));
+        return new Type(t, SourceName(t));
     }
 
     internal static bool IsSchemaType(string name) => SchemaTypes.Contains(name);
@@ -182,7 +183,7 @@ public partial class Type
         type == typeof(HTTPCalloutMock) ? "System.HttpCalloutMock" :
         type.Assembly == typeof(Type).Assembly && typeof(Exception).IsAssignableFrom(type) ? ApexExceptions.TypeName(type) :
         type.IsGenericType && type.Assembly == typeof(Type).Assembly && type.GetGenericTypeDefinition() is var def && (def == typeof(List<>) || def == typeof(Set<>) || def == typeof(Map<,>)) ? ApexCovariance.Name(type) :
-        type.IsNested && type.Assembly != typeof(Type).Assembly ? ApexExceptions.QualifiedName(type) :
+        type.IsNested && type.Assembly != typeof(Type).Assembly ? ApexReflection.SourceName(type) :
         type.Assembly == typeof(Type).Assembly && type.Namespace == "Apex.System" && !type.IsNested && !type.IsGenericType &&
             type != typeof(Date) && type != typeof(Datetime) && type != typeof(Time) && type != typeof(Blob) && type != typeof(ID) &&
             !typeof(SObject).IsAssignableFrom(type) && !ApexReflection.IsSchemaType(type.Name) ? "System." + type.Name : type.Name;

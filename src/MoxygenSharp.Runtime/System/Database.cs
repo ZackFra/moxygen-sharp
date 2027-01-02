@@ -320,6 +320,7 @@ public partial class Database
             failed[0].id = id.ToString();
             return failed[0];
         }
+        if (record == null && id != null && allOrNone) return DeleteIds(new List<ID> { id }, true, System.AccessLevel.SYSTEM_MODE).get(0);
         return delete(record, allOrNone);
     }
     public static List<DeleteResult> delete(List<SObject> records) => delete(records, true);
@@ -338,12 +339,13 @@ public partial class Database
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         return UndeleteRows(records, allOrNone);
     }
-    public static UndeleteResult undelete(ID id, bool allOrNone) => allOrNone ? undelete(LocalDatabase.GetById(id), allOrNone) : undelete(new List<ID> { id }, false).get(0);
+    public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(new List<ID> { id }, allOrNone).get(0);
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
     {
         var records = new List<SObject>();
         foreach (var id in ids) records.add(LocalDatabase.GetById(id));
         if (!allOrNone && UndeleteKnown(ids, records) is { } partial) return partial;
+        if (allOrNone && AnyUnknown(ids, records)) return UndeleteIds(ids, true, System.AccessLevel.SYSTEM_MODE);
         return undelete(records, allOrNone);
     }
     public static List<DeleteResult> delete(List<ID> ids, bool allOrNone)
@@ -351,6 +353,7 @@ public partial class Database
         var records = new List<SObject>();
         foreach (var id in ids) records.add(LocalDatabase.GetById(id));
         if (!allOrNone && DeleteKnown(ids, records) is { } partial) return partial;
+        if (allOrNone && AnyUnknown(ids, records)) return DeleteIds(ids, true, System.AccessLevel.SYSTEM_MODE);
         return DeleteRecords(records, allOrNone, true);
     }
 

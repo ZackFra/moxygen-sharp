@@ -218,7 +218,7 @@ public partial class Database
         for (var i = 0; i < records.Count; i++)
         {
             if (records[i] != null) { merged.add(restored.get(cursor++)); continue; }
-            var failed = new UndeleteResult { success = false };
+            var failed = new UndeleteResult { success = false, id = ids[i].ToString() };
             failed.errors.add(new Error { statusCode = "UNDELETE_FAILED", message = "Entity is not in the recycle bin" });
             merged.add(failed);
         }
