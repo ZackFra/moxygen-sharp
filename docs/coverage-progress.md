@@ -203,12 +203,14 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Coverage-17
 
-- `cursor/moxygen-coverage-17-3b68`: stricter assertions and platform API behavior checked against the org. Local coverage NUnit: 1,083. 3,059 of 3,072 default tests, 2,006 of 2,081 `wide3` tests (up from 1,979), 4,901 of 5,213 `wide4` tests (up from 4,797), and 6,314 of 6,562 `wide5` tests pass. 348 of 401 platform API probes match the org, up from 147.
+- `cursor/moxygen-coverage-17-3b68`: stricter assertions and platform API behavior checked against the org. Local coverage NUnit: 1,086. 3,059 of 3,072 default tests, 2,006 of 2,081 `wide3` tests (up from 1,979), 4,901 of 5,213 `wide4` tests (up from 4,797), and 6,314 of 6,562 `wide5` tests pass. 348 of 401 platform API probes match the org, up from 147.
 - Failed assertions can no longer be caught, compare strings case-sensitively, and use the org's messages. `String.join` and `String.valueOf` print booleans, doubles, and dates as the org does.
 - `Crypto` supports AES-CBC aliases and AES256-GCM. HTTP callouts, cursors, savepoints, `Test.setCreatedDate`, `PageReference`, and the Visualforce controllers follow the org's checks.
 - Async jobs keep their user, expired and namespaced permissions are honored, and numeric fields keep their precision. Event-triggered flows see `EventBus.TriggerContext`. Quote totals and syncing are approximated.
 - Life Sciences objects, `AppMenuItem`, and `ContentWorkspaceDoc` are available. `ContentDocumentLink` requires both ids, and `QueryLocator` rows reject reads of unqueried fields.
-- Remaining gaps: `FeatureManagement`, `Site`, `Network`, cache partitions, certificates, and approval locks are still approximations.
+- 192 of 213 language and standard library probes match the org, up from 149. `+=` on a null string writes `null`, dividing a Double by zero throws, `List.add(index, x)` requires an existing index, and adding or removing during iteration is fatal. `String.escapeSingleQuotes` escapes backslashes, and malformed JSON and regex errors use the org's wording.
+- `scripts/corpus-pick.sh` reruns only projects whose source matches a pattern, and `scripts/corpus-known.txt` lists failures already investigated.
+- Remaining gaps: Decimal division keeps 28 digits where the org keeps 33, and negative Decimal scales print in plain form. `FeatureManagement`, `Site`, `Network`, cache partitions, certificates, and approval locks are still approximations.
 
 ## Next slice
 

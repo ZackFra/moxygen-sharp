@@ -76,7 +76,7 @@ public static partial class String
     public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
     public static string join(Set<string> values, string separator) => join<string>(values, separator);
     public static string join(Iterable<string> values, string separator) => global::System.String.Join(separator, values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<string>());
-    public static string escapeSingleQuotes(string value) => value?.Replace("'", "\\'");
+    public static string escapeSingleQuotes(string value) => value?.Replace("\\", "\\\\").Replace("'", "\\'");
     public static string format(string pattern, List<object> args) => MessageFormat.Format(pattern, args);
 }
 

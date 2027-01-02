@@ -43,7 +43,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     }
 
     public void add(T item) { item = ApexBoxing.UnboxItem(item); Store(item); Add(item); Sync(); }
-    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); if (index < 0 || index > Count) throw new ArgumentOutOfRangeException("index", index, "List index out of bounds: " + index); Insert(index, item); Sync(); }
+    public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException("index", index, "List index out of bounds: " + index); Insert(index, item); Sync(); }
     public void addAll(IEnumerable<T> items)
     {
         if (items != null)

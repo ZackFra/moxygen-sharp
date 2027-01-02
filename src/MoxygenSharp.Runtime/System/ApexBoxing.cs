@@ -312,7 +312,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static double operator +(ApexInteger a, ApexDouble b) => (double)(ApexInteger.V(a)) + ApexDouble.V(b);
     public static double operator -(ApexInteger a, ApexDouble b) => (double)(ApexInteger.V(a)) - ApexDouble.V(b);
     public static double operator *(ApexInteger a, ApexDouble b) => (double)(ApexInteger.V(a)) * ApexDouble.V(b);
-    public static double operator /(ApexInteger a, ApexDouble b) => (double)(ApexInteger.V(a)) / ApexDouble.V(b);
+    public static double operator /(ApexInteger a, ApexDouble b) => Wide10MCompat.Divide((double)(ApexInteger.V(a)), ApexDouble.V(b));
     public static double operator %(ApexInteger a, ApexDouble b) => (double)(ApexInteger.V(a)) % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexInteger a, ApexDouble b) => !(a is null || b is null) && (double)(a.v) < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexInteger a, ApexDouble b) => !(a is null || b is null) && (double)(a.v) > b.v;
@@ -323,7 +323,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static double operator +(ApexDouble a, ApexInteger b) => ApexDouble.V(a) + (double)(ApexInteger.V(b));
     public static double operator -(ApexDouble a, ApexInteger b) => ApexDouble.V(a) - (double)(ApexInteger.V(b));
     public static double operator *(ApexDouble a, ApexInteger b) => ApexDouble.V(a) * (double)(ApexInteger.V(b));
-    public static double operator /(ApexDouble a, ApexInteger b) => ApexDouble.V(a) / (double)(ApexInteger.V(b));
+    public static double operator /(ApexDouble a, ApexInteger b) => Wide10MCompat.Divide(ApexDouble.V(a), (double)(ApexInteger.V(b)));
     public static double operator %(ApexDouble a, ApexInteger b) => ApexDouble.V(a) % (double)(ApexInteger.V(b));
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, ApexInteger b) => !(a is null || b is null) && a.v < (double)(b.v);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, ApexInteger b) => !(a is null || b is null) && a.v > (double)(b.v);
@@ -334,7 +334,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static double operator +(ApexInteger a, double b) => (double)(ApexInteger.V(a)) + b;
     public static double operator -(ApexInteger a, double b) => (double)(ApexInteger.V(a)) - b;
     public static double operator *(ApexInteger a, double b) => (double)(ApexInteger.V(a)) * b;
-    public static double operator /(ApexInteger a, double b) => (double)(ApexInteger.V(a)) / b;
+    public static double operator /(ApexInteger a, double b) => Wide10MCompat.Divide((double)(ApexInteger.V(a)), b);
     public static double operator %(ApexInteger a, double b) => (double)(ApexInteger.V(a)) % b;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexInteger a, double b) => !(a is null) && (double)(a.v) < b;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexInteger a, double b) => !(a is null) && (double)(a.v) > b;
@@ -345,7 +345,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static double operator +(double a, ApexInteger b) => a + (double)(ApexInteger.V(b));
     public static double operator -(double a, ApexInteger b) => a - (double)(ApexInteger.V(b));
     public static double operator *(double a, ApexInteger b) => a * (double)(ApexInteger.V(b));
-    public static double operator /(double a, ApexInteger b) => a / (double)(ApexInteger.V(b));
+    public static double operator /(double a, ApexInteger b) => Wide10MCompat.Divide(a, (double)(ApexInteger.V(b)));
     public static double operator %(double a, ApexInteger b) => a % (double)(ApexInteger.V(b));
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(double a, ApexInteger b) => !(b is null) && a < (double)(b.v);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(double a, ApexInteger b) => !(b is null) && a > (double)(b.v);
@@ -356,7 +356,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static double operator +(ApexInteger a, double? b) => (double)(ApexInteger.V(a)) + ApexBoxing.V(b);
     public static double operator -(ApexInteger a, double? b) => (double)(ApexInteger.V(a)) - ApexBoxing.V(b);
     public static double operator *(ApexInteger a, double? b) => (double)(ApexInteger.V(a)) * ApexBoxing.V(b);
-    public static double operator /(ApexInteger a, double? b) => (double)(ApexInteger.V(a)) / ApexBoxing.V(b);
+    public static double operator /(ApexInteger a, double? b) => Wide10MCompat.Divide((double)(ApexInteger.V(a)), ApexBoxing.V(b));
     public static double operator %(ApexInteger a, double? b) => (double)(ApexInteger.V(a)) % ApexBoxing.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexInteger a, double? b) => !(a is null || !b.HasValue) && (double)(a.v) < b.Value;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexInteger a, double? b) => !(a is null || !b.HasValue) && (double)(a.v) > b.Value;
@@ -367,7 +367,7 @@ public sealed class ApexInteger : ApexValue, IEquatable<ApexInteger>, IComparabl
     public static double operator +(double? a, ApexInteger b) => ApexBoxing.V(a) + (double)(ApexInteger.V(b));
     public static double operator -(double? a, ApexInteger b) => ApexBoxing.V(a) - (double)(ApexInteger.V(b));
     public static double operator *(double? a, ApexInteger b) => ApexBoxing.V(a) * (double)(ApexInteger.V(b));
-    public static double operator /(double? a, ApexInteger b) => ApexBoxing.V(a) / (double)(ApexInteger.V(b));
+    public static double operator /(double? a, ApexInteger b) => Wide10MCompat.Divide(ApexBoxing.V(a), (double)(ApexInteger.V(b)));
     public static double operator %(double? a, ApexInteger b) => ApexBoxing.V(a) % (double)(ApexInteger.V(b));
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(double? a, ApexInteger b) => !(!a.HasValue || b is null) && a.Value < (double)(b.v);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(double? a, ApexInteger b) => !(!a.HasValue || b is null) && a.Value > (double)(b.v);
@@ -607,7 +607,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static double operator +(ApexLong a, ApexDouble b) => (double)(ApexLong.V(a)) + ApexDouble.V(b);
     public static double operator -(ApexLong a, ApexDouble b) => (double)(ApexLong.V(a)) - ApexDouble.V(b);
     public static double operator *(ApexLong a, ApexDouble b) => (double)(ApexLong.V(a)) * ApexDouble.V(b);
-    public static double operator /(ApexLong a, ApexDouble b) => (double)(ApexLong.V(a)) / ApexDouble.V(b);
+    public static double operator /(ApexLong a, ApexDouble b) => Wide10MCompat.Divide((double)(ApexLong.V(a)), ApexDouble.V(b));
     public static double operator %(ApexLong a, ApexDouble b) => (double)(ApexLong.V(a)) % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexLong a, ApexDouble b) => !(a is null || b is null) && (double)(a.v) < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexLong a, ApexDouble b) => !(a is null || b is null) && (double)(a.v) > b.v;
@@ -618,7 +618,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static double operator +(ApexDouble a, ApexLong b) => ApexDouble.V(a) + (double)(ApexLong.V(b));
     public static double operator -(ApexDouble a, ApexLong b) => ApexDouble.V(a) - (double)(ApexLong.V(b));
     public static double operator *(ApexDouble a, ApexLong b) => ApexDouble.V(a) * (double)(ApexLong.V(b));
-    public static double operator /(ApexDouble a, ApexLong b) => ApexDouble.V(a) / (double)(ApexLong.V(b));
+    public static double operator /(ApexDouble a, ApexLong b) => Wide10MCompat.Divide(ApexDouble.V(a), (double)(ApexLong.V(b)));
     public static double operator %(ApexDouble a, ApexLong b) => ApexDouble.V(a) % (double)(ApexLong.V(b));
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, ApexLong b) => !(a is null || b is null) && a.v < (double)(b.v);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, ApexLong b) => !(a is null || b is null) && a.v > (double)(b.v);
@@ -629,7 +629,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static double operator +(ApexLong a, double b) => (double)(ApexLong.V(a)) + b;
     public static double operator -(ApexLong a, double b) => (double)(ApexLong.V(a)) - b;
     public static double operator *(ApexLong a, double b) => (double)(ApexLong.V(a)) * b;
-    public static double operator /(ApexLong a, double b) => (double)(ApexLong.V(a)) / b;
+    public static double operator /(ApexLong a, double b) => Wide10MCompat.Divide((double)(ApexLong.V(a)), b);
     public static double operator %(ApexLong a, double b) => (double)(ApexLong.V(a)) % b;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexLong a, double b) => !(a is null) && (double)(a.v) < b;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexLong a, double b) => !(a is null) && (double)(a.v) > b;
@@ -640,7 +640,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static double operator +(double a, ApexLong b) => a + (double)(ApexLong.V(b));
     public static double operator -(double a, ApexLong b) => a - (double)(ApexLong.V(b));
     public static double operator *(double a, ApexLong b) => a * (double)(ApexLong.V(b));
-    public static double operator /(double a, ApexLong b) => a / (double)(ApexLong.V(b));
+    public static double operator /(double a, ApexLong b) => Wide10MCompat.Divide(a, (double)(ApexLong.V(b)));
     public static double operator %(double a, ApexLong b) => a % (double)(ApexLong.V(b));
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(double a, ApexLong b) => !(b is null) && a < (double)(b.v);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(double a, ApexLong b) => !(b is null) && a > (double)(b.v);
@@ -651,7 +651,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static double operator +(ApexLong a, double? b) => (double)(ApexLong.V(a)) + ApexBoxing.V(b);
     public static double operator -(ApexLong a, double? b) => (double)(ApexLong.V(a)) - ApexBoxing.V(b);
     public static double operator *(ApexLong a, double? b) => (double)(ApexLong.V(a)) * ApexBoxing.V(b);
-    public static double operator /(ApexLong a, double? b) => (double)(ApexLong.V(a)) / ApexBoxing.V(b);
+    public static double operator /(ApexLong a, double? b) => Wide10MCompat.Divide((double)(ApexLong.V(a)), ApexBoxing.V(b));
     public static double operator %(ApexLong a, double? b) => (double)(ApexLong.V(a)) % ApexBoxing.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexLong a, double? b) => !(a is null || !b.HasValue) && (double)(a.v) < b.Value;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexLong a, double? b) => !(a is null || !b.HasValue) && (double)(a.v) > b.Value;
@@ -662,7 +662,7 @@ public sealed class ApexLong : ApexValue, IEquatable<ApexLong>, IComparable<Apex
     public static double operator +(double? a, ApexLong b) => ApexBoxing.V(a) + (double)(ApexLong.V(b));
     public static double operator -(double? a, ApexLong b) => ApexBoxing.V(a) - (double)(ApexLong.V(b));
     public static double operator *(double? a, ApexLong b) => ApexBoxing.V(a) * (double)(ApexLong.V(b));
-    public static double operator /(double? a, ApexLong b) => ApexBoxing.V(a) / (double)(ApexLong.V(b));
+    public static double operator /(double? a, ApexLong b) => Wide10MCompat.Divide(ApexBoxing.V(a), (double)(ApexLong.V(b)));
     public static double operator %(double? a, ApexLong b) => ApexBoxing.V(a) % (double)(ApexLong.V(b));
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(double? a, ApexLong b) => !(!a.HasValue || b is null) && a.Value < (double)(b.v);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(double? a, ApexLong b) => !(!a.HasValue || b is null) && a.Value > (double)(b.v);
@@ -998,7 +998,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(ApexDouble a, int b) => ApexDouble.V(a) + (double)(b);
     public static double operator -(ApexDouble a, int b) => ApexDouble.V(a) - (double)(b);
     public static double operator *(ApexDouble a, int b) => ApexDouble.V(a) * (double)(b);
-    public static double operator /(ApexDouble a, int b) => ApexDouble.V(a) / (double)(b);
+    public static double operator /(ApexDouble a, int b) => Wide10MCompat.Divide(ApexDouble.V(a), (double)(b));
     public static double operator %(ApexDouble a, int b) => ApexDouble.V(a) % (double)(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, int b) => !(a is null) && a.v < (double)(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, int b) => !(a is null) && a.v > (double)(b);
@@ -1009,7 +1009,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(int a, ApexDouble b) => (double)(a) + ApexDouble.V(b);
     public static double operator -(int a, ApexDouble b) => (double)(a) - ApexDouble.V(b);
     public static double operator *(int a, ApexDouble b) => (double)(a) * ApexDouble.V(b);
-    public static double operator /(int a, ApexDouble b) => (double)(a) / ApexDouble.V(b);
+    public static double operator /(int a, ApexDouble b) => Wide10MCompat.Divide((double)(a), ApexDouble.V(b));
     public static double operator %(int a, ApexDouble b) => (double)(a) % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(int a, ApexDouble b) => !(b is null) && (double)(a) < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(int a, ApexDouble b) => !(b is null) && (double)(a) > b.v;
@@ -1020,7 +1020,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(ApexDouble a, int? b) => ApexDouble.V(a) + (double)(ApexBoxing.V(b));
     public static double operator -(ApexDouble a, int? b) => ApexDouble.V(a) - (double)(ApexBoxing.V(b));
     public static double operator *(ApexDouble a, int? b) => ApexDouble.V(a) * (double)(ApexBoxing.V(b));
-    public static double operator /(ApexDouble a, int? b) => ApexDouble.V(a) / (double)(ApexBoxing.V(b));
+    public static double operator /(ApexDouble a, int? b) => Wide10MCompat.Divide(ApexDouble.V(a), (double)(ApexBoxing.V(b)));
     public static double operator %(ApexDouble a, int? b) => ApexDouble.V(a) % (double)(ApexBoxing.V(b));
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, int? b) => !(a is null || !b.HasValue) && a.v < (double)(b.Value);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, int? b) => !(a is null || !b.HasValue) && a.v > (double)(b.Value);
@@ -1031,7 +1031,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(int? a, ApexDouble b) => (double)(ApexBoxing.V(a)) + ApexDouble.V(b);
     public static double operator -(int? a, ApexDouble b) => (double)(ApexBoxing.V(a)) - ApexDouble.V(b);
     public static double operator *(int? a, ApexDouble b) => (double)(ApexBoxing.V(a)) * ApexDouble.V(b);
-    public static double operator /(int? a, ApexDouble b) => (double)(ApexBoxing.V(a)) / ApexDouble.V(b);
+    public static double operator /(int? a, ApexDouble b) => Wide10MCompat.Divide((double)(ApexBoxing.V(a)), ApexDouble.V(b));
     public static double operator %(int? a, ApexDouble b) => (double)(ApexBoxing.V(a)) % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(int? a, ApexDouble b) => !(!a.HasValue || b is null) && (double)(a.Value) < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(int? a, ApexDouble b) => !(!a.HasValue || b is null) && (double)(a.Value) > b.v;
@@ -1042,7 +1042,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(ApexDouble a, long b) => ApexDouble.V(a) + (double)(b);
     public static double operator -(ApexDouble a, long b) => ApexDouble.V(a) - (double)(b);
     public static double operator *(ApexDouble a, long b) => ApexDouble.V(a) * (double)(b);
-    public static double operator /(ApexDouble a, long b) => ApexDouble.V(a) / (double)(b);
+    public static double operator /(ApexDouble a, long b) => Wide10MCompat.Divide(ApexDouble.V(a), (double)(b));
     public static double operator %(ApexDouble a, long b) => ApexDouble.V(a) % (double)(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, long b) => !(a is null) && a.v < (double)(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, long b) => !(a is null) && a.v > (double)(b);
@@ -1053,7 +1053,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(long a, ApexDouble b) => (double)(a) + ApexDouble.V(b);
     public static double operator -(long a, ApexDouble b) => (double)(a) - ApexDouble.V(b);
     public static double operator *(long a, ApexDouble b) => (double)(a) * ApexDouble.V(b);
-    public static double operator /(long a, ApexDouble b) => (double)(a) / ApexDouble.V(b);
+    public static double operator /(long a, ApexDouble b) => Wide10MCompat.Divide((double)(a), ApexDouble.V(b));
     public static double operator %(long a, ApexDouble b) => (double)(a) % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(long a, ApexDouble b) => !(b is null) && (double)(a) < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(long a, ApexDouble b) => !(b is null) && (double)(a) > b.v;
@@ -1064,7 +1064,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(ApexDouble a, long? b) => ApexDouble.V(a) + (double)(ApexBoxing.V(b));
     public static double operator -(ApexDouble a, long? b) => ApexDouble.V(a) - (double)(ApexBoxing.V(b));
     public static double operator *(ApexDouble a, long? b) => ApexDouble.V(a) * (double)(ApexBoxing.V(b));
-    public static double operator /(ApexDouble a, long? b) => ApexDouble.V(a) / (double)(ApexBoxing.V(b));
+    public static double operator /(ApexDouble a, long? b) => Wide10MCompat.Divide(ApexDouble.V(a), (double)(ApexBoxing.V(b)));
     public static double operator %(ApexDouble a, long? b) => ApexDouble.V(a) % (double)(ApexBoxing.V(b));
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, long? b) => !(a is null || !b.HasValue) && a.v < (double)(b.Value);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, long? b) => !(a is null || !b.HasValue) && a.v > (double)(b.Value);
@@ -1075,7 +1075,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(long? a, ApexDouble b) => (double)(ApexBoxing.V(a)) + ApexDouble.V(b);
     public static double operator -(long? a, ApexDouble b) => (double)(ApexBoxing.V(a)) - ApexDouble.V(b);
     public static double operator *(long? a, ApexDouble b) => (double)(ApexBoxing.V(a)) * ApexDouble.V(b);
-    public static double operator /(long? a, ApexDouble b) => (double)(ApexBoxing.V(a)) / ApexDouble.V(b);
+    public static double operator /(long? a, ApexDouble b) => Wide10MCompat.Divide((double)(ApexBoxing.V(a)), ApexDouble.V(b));
     public static double operator %(long? a, ApexDouble b) => (double)(ApexBoxing.V(a)) % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(long? a, ApexDouble b) => !(!a.HasValue || b is null) && (double)(a.Value) < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(long? a, ApexDouble b) => !(!a.HasValue || b is null) && (double)(a.Value) > b.v;
@@ -1086,7 +1086,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(ApexDouble a, ApexDouble b) => ApexDouble.V(a) + ApexDouble.V(b);
     public static double operator -(ApexDouble a, ApexDouble b) => ApexDouble.V(a) - ApexDouble.V(b);
     public static double operator *(ApexDouble a, ApexDouble b) => ApexDouble.V(a) * ApexDouble.V(b);
-    public static double operator /(ApexDouble a, ApexDouble b) => ApexDouble.V(a) / ApexDouble.V(b);
+    public static double operator /(ApexDouble a, ApexDouble b) => Wide10MCompat.Divide(ApexDouble.V(a), ApexDouble.V(b));
     public static double operator %(ApexDouble a, ApexDouble b) => ApexDouble.V(a) % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, ApexDouble b) => !(a is null || b is null) && a.v < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, ApexDouble b) => !(a is null || b is null) && a.v > b.v;
@@ -1095,7 +1095,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(ApexDouble a, double b) => ApexDouble.V(a) + b;
     public static double operator -(ApexDouble a, double b) => ApexDouble.V(a) - b;
     public static double operator *(ApexDouble a, double b) => ApexDouble.V(a) * b;
-    public static double operator /(ApexDouble a, double b) => ApexDouble.V(a) / b;
+    public static double operator /(ApexDouble a, double b) => Wide10MCompat.Divide(ApexDouble.V(a), b);
     public static double operator %(ApexDouble a, double b) => ApexDouble.V(a) % b;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, double b) => !(a is null) && a.v < b;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, double b) => !(a is null) && a.v > b;
@@ -1106,7 +1106,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(double a, ApexDouble b) => a + ApexDouble.V(b);
     public static double operator -(double a, ApexDouble b) => a - ApexDouble.V(b);
     public static double operator *(double a, ApexDouble b) => a * ApexDouble.V(b);
-    public static double operator /(double a, ApexDouble b) => a / ApexDouble.V(b);
+    public static double operator /(double a, ApexDouble b) => Wide10MCompat.Divide(a, ApexDouble.V(b));
     public static double operator %(double a, ApexDouble b) => a % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(double a, ApexDouble b) => !(b is null) && a < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(double a, ApexDouble b) => !(b is null) && a > b.v;
@@ -1117,7 +1117,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(ApexDouble a, double? b) => ApexDouble.V(a) + ApexBoxing.V(b);
     public static double operator -(ApexDouble a, double? b) => ApexDouble.V(a) - ApexBoxing.V(b);
     public static double operator *(ApexDouble a, double? b) => ApexDouble.V(a) * ApexBoxing.V(b);
-    public static double operator /(ApexDouble a, double? b) => ApexDouble.V(a) / ApexBoxing.V(b);
+    public static double operator /(ApexDouble a, double? b) => Wide10MCompat.Divide(ApexDouble.V(a), ApexBoxing.V(b));
     public static double operator %(ApexDouble a, double? b) => ApexDouble.V(a) % ApexBoxing.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(ApexDouble a, double? b) => !(a is null || !b.HasValue) && a.v < b.Value;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(ApexDouble a, double? b) => !(a is null || !b.HasValue) && a.v > b.Value;
@@ -1128,7 +1128,7 @@ public sealed class ApexDouble : ApexValue, IEquatable<ApexDouble>, IComparable<
     public static double operator +(double? a, ApexDouble b) => ApexBoxing.V(a) + ApexDouble.V(b);
     public static double operator -(double? a, ApexDouble b) => ApexBoxing.V(a) - ApexDouble.V(b);
     public static double operator *(double? a, ApexDouble b) => ApexBoxing.V(a) * ApexDouble.V(b);
-    public static double operator /(double? a, ApexDouble b) => ApexBoxing.V(a) / ApexDouble.V(b);
+    public static double operator /(double? a, ApexDouble b) => Wide10MCompat.Divide(ApexBoxing.V(a), ApexDouble.V(b));
     public static double operator %(double? a, ApexDouble b) => ApexBoxing.V(a) % ApexDouble.V(b);
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator <(double? a, ApexDouble b) => !(!a.HasValue || b is null) && a.Value < b.v;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public static bool operator >(double? a, ApexDouble b) => !(!a.HasValue || b is null) && a.Value > b.v;

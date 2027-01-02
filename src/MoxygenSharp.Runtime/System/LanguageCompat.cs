@@ -44,6 +44,7 @@ public static class ApexExceptions
         if (error is FinalException or UnexpectedException or AssertException) return false;
         if (error is Exception) return error is T;
         if (error is Clr.OutOfMemoryException or Clr.StackOverflowException or Clr.Threading.ThreadAbortException) return false;
+        if (Wide10MCompat.Modified(error)) return false;
         var ns = error.GetType().Namespace ?? "";
         if (ns.StartsWith("NUnit", StringComparison.Ordinal)) return false;
         return Map(error) is T;
@@ -64,6 +65,7 @@ public static class ApexExceptions
         {
             Clr.ArgumentOutOfRangeException { ParamName: "index", ActualValue: int at } => new ListException("List index out of bounds: " + at),
             Clr.IndexOutOfRangeException or Clr.ArgumentOutOfRangeException => new ListException(message),
+            Clr.InvalidOperationException when Wide10MCompat.Modified(error) => new FinalException(Wide10MCompat.ModifiedMessage),
             Clr.DivideByZeroException => new MathException("Divide by 0"),
             Clr.OverflowException => new MathException(message),
             Clr.InvalidCastException => new TypeException(ApexText.CastMessage(global::System.Text.RegularExpressions.Regex.Replace(message, @"Apex\.System\.Apex(Integer|Long|Decimal|Double|Boolean)\b", "$1"), error)),

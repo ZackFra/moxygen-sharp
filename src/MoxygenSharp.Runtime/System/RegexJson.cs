@@ -42,7 +42,7 @@ public class Pattern
                 // Java accepts a backslash before any punctuation mark.
                 var relaxed = Regex.Replace(key, @"\\([^A-Za-z0-9\s])", m => "_@%!=,;:/~'<>&`\"".Contains(m.Groups[1].Value) ? m.Groups[1].Value : m.Value);
                 try { return new Regex(relaxed); }
-                catch (ArgumentException e) { throw Wide5AObject.RegexError(text, e) ?? new StringException("Invalid regex: " + e.Message); }
+                catch (ArgumentException e) { throw Wide5AObject.RegexError(text, e) ?? Wide10MCompat.RegexError(text, e) ?? new StringException("Invalid regex: " + e.Message); }
             }
         });
     }
@@ -881,6 +881,7 @@ public static partial class JSON
                 return FromElement(first.RootElement);
             }
             if (ex is JsonException && json != null && string.IsNullOrWhiteSpace(json)) throw new JSONException("no content to map to Object due to end of input", ex);
+            if (ex is JsonException && Wide10MCompat.JsonError(json) is { } malformed) throw new JSONException(malformed, ex);
             if (ex is JsonException && JsonEndOfInput.Describe(json) is { } truncated) throw new JSONException(truncated, ex);
             throw new JSONException(ex.Message, ex);
         }
@@ -910,6 +911,7 @@ public static partial class JSON
         }
         if (apexType == null) return untyped;
         var target = apexType.clr();
+        if (target != null && untyped is string && (Nullable.GetUnderlyingType(target) ?? target) is { IsEnum: true } builtIn && builtIn.Assembly == typeof(JSONException).Assembly) throw new JSONException("Malformed JSON: Expected '{' at the beginning of object");
         if (target != null && target.IsGenericType && untyped != null)
         {
             var generic = target.GetGenericTypeDefinition();
@@ -1088,6 +1090,7 @@ public static partial class JSON
 
         if (underlying.IsEnum)
         {
+            if (value is string bad && !Enum.TryParse(underlying, bad, true, out _)) throw new JSONException("The type " + ApexExceptions.TypeName(underlying) + " does not have an enum value " + bad);
             return value is string enumName ? Enum.Parse(underlying, enumName, true) : Enum.ToObject(underlying, value);
         }
 

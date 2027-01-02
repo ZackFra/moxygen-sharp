@@ -314,7 +314,7 @@ public static partial class TriggerDispatcher
             foreach (var match in matches)
             {
                 try { SharingRuntime.InTrigger(match.Body); }
-                catch (global::System.Exception error) when ((error is FinalException || ApexExceptions.Matches<Exception>(error)) && error is not (LimitException or AssertException))
+                catch (global::System.Exception error) when ((error is FinalException || Wide10MCompat.Modified(error) || ApexExceptions.Matches<Exception>(error)) && error is not (LimitException or AssertException))
                 {
                     var apex = ApexExceptions.Map(error);
                     var failure = new Database.Error

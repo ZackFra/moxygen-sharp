@@ -41,14 +41,15 @@ public static class SoqlWide3
     {
         soql = Space(soql);
         // The engine parser does not read escaped quotes inside literals, so they travel as binds.
-        if (binds != null && soql.Contains("\\'"))
+        static bool Escaped(string t) => t.Contains("\\'") || t.Contains("\\\\");
+        if (binds != null && Escaped(soql))
         {
             var text = soql;
             var k = 0;
-            static string Unescape(string lit) => Regex.Replace(lit.Substring(1, lit.Length - 2), @"\\(.)", e => e.Groups[1].Value switch { "n" => "\n", "r" => "\r", "t" => "\t", "%" => "\\%", "_" => "\\_", var c => c });
+            static string Unescape(string lit, bool like = false) => Regex.Replace(lit.Substring(1, lit.Length - 2), @"\\(.)", e => e.Groups[1].Value switch { "\\" when like => "\\\\", "n" => "\n", "r" => "\r", "t" => "\t", "%" => "\\%", "_" => "\\_", var c => c });
             soql = text = InList.Replace(text, m =>
             {
-                if (!m.Value.Contains("\\'")) return m.Value;
+                if (!Escaped(m.Value)) return m.Value;
                 var name = "mxtext" + k++;
                 var values = new List<string>();
                 foreach (Match item in Literal.Matches(m.Groups[2].Value)) values.Add(Unescape(item.Value));
@@ -57,9 +58,9 @@ public static class SoqlWide3
             });
             soql = Literal.Replace(text, m =>
             {
-                if (!m.Value.Contains("\\'") || !Regex.IsMatch(text.Substring(0, m.Index), @"(?:(?:=|!=|<>|<=|>=|<|>|\blike)\s*)$", RegexOptions.IgnoreCase)) return m.Value;
+                if (!Escaped(m.Value) || !Regex.IsMatch(text.Substring(0, m.Index), @"(?:(?:=|!=|<>|<=|>=|<|>|\blike)\s*)$", RegexOptions.IgnoreCase)) return m.Value;
                 var name = "mxtext" + k++;
-                binds[name] = Unescape(m.Value);
+                binds[name] = Unescape(m.Value, text.Substring(0, m.Index).TrimEnd().EndsWith("like", StringComparison.OrdinalIgnoreCase));
                 return ":" + name;
             });
         }

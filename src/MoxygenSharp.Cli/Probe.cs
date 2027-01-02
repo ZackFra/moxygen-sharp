@@ -489,6 +489,7 @@ internal static class Probe
                     catch (Exception ex)
                     {
                         var inner = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                        inner = Apex.System.Wide10MCompat.Reported(inner);
                         error = $"{method.Name}: {inner.GetType().Name}: {Flatten(Describe(inner))}";
                         break;
                     }

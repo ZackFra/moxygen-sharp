@@ -6,11 +6,11 @@ public partial class Exception : global::System.Exception
 
     public Exception() { ExceptionOrigin.Capture(this); }
     public Exception(string message) : base(message) { _apexMessage = message; ExceptionOrigin.Capture(this); }
-    public Exception(global::System.Exception inner) : base(inner?.Message, inner) { _apexMessage = inner?.Message; ExceptionOrigin.Capture(this); }
+    public Exception(global::System.Exception inner) : base(inner is Exception ? null : inner?.Message, inner) { _apexMessage = inner is Exception ? null : inner?.Message; ExceptionOrigin.Capture(this); }
     public Exception(string message, global::System.Exception inner) : base(message, inner) { _apexMessage = message; ExceptionOrigin.Capture(this); }
 
     public override string Message => _apexMessage ?? base.Message;
-    public virtual string getMessage() => _apexMessage == null && InnerException == null && base.Message.StartsWith("Exception of type '", StringComparison.Ordinal) ? "Script-thrown exception" : Message;
+    public virtual string getMessage() => _apexMessage == null && InnerException is null or Exception && base.Message.StartsWith("Exception of type '", StringComparison.Ordinal) ? "Script-thrown exception" : Message;
     public void setMessage(string message) { _apexMessage = message; }
     public virtual List<SObjectField> getDmlFields(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
     public virtual int getNumDml() => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");

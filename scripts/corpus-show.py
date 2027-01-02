@@ -11,10 +11,18 @@ ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDe
 ap.add_argument("path", type=Path)
 ap.add_argument("pattern", nargs="?", default="")
 ap.add_argument("--per", type=int, default=5)
+ap.add_argument("--skip-known", action="store_true", help="hide projects listed in scripts/corpus-known.txt")
 a = ap.parse_args()
+known = set()
+if a.skip_known:
+    for line in (Path(__file__).parent / "corpus-known.txt").read_text().splitlines():
+        if line and not line.startswith("#"):
+            known.add(line.split("|")[0])
 rx = re.compile(a.pattern, re.I)
 files = [a.path] if a.path.is_file() else sorted(a.path.glob("*.json"))
 for f in files:
+    if f.stem in known:
+        continue
     r = json.loads(f.read_text())
     tests = r.get("tests") or []
     out = []
