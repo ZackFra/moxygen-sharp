@@ -1373,3 +1373,314 @@
 {"snippet": "List<Account> ac=new List<Account>{new Account(Name='A',Site='s1'),new Account(Name='B',Site='s2'),new Account(Name='C')}; insert ac; insert new List<Contact>{new Contact(LastName='x',AccountId=ac[0].Id,Title='t1',Birthdate=Date.newInstance(2000,1,1)),new Contact(LastName='y',AccountId=ac[0].Id,Title='t2'),new Contact(LastName='z',AccountId=ac[1].Id,Title='t1')}; return Database.query('SELECT Account.Nope FROM Contact');", "org": "throws System.QueryException: No such column 'Nope' on entity 'Account'. If you are attempting to use a custom field, be sure to append the '__c' after the custom field name. Please reference your WSDL or the describe call for the appropriate names."}
 {"snippet": "List<Account> ac=new List<Account>{new Account(Name='A',Site='s1'),new Account(Name='B',Site='s2'),new Account(Name='C')}; insert ac; insert new List<Contact>{new Contact(LastName='x',AccountId=ac[0].Id,Title='t1',Birthdate=Date.newInstance(2000,1,1)),new Contact(LastName='y',AccountId=ac[0].Id,Title='t2'),new Contact(LastName='z',AccountId=ac[1].Id,Title='t1')}; return Database.query('SELECT Nope.Name FROM Contact');", "org": "throws System.QueryException: Didn't understand relationship 'Nope' in field path. If you are attempting to use a custom relationship, be sure to append the '__r' after the custom relationship name. Please reference your WSDL or the describe call for the appropriate names."}
 {"snippet": "List<Account> ac=new List<Account>{new Account(Name='A',Site='s1'),new Account(Name='B',Site='s2'),new Account(Name='C')}; insert ac; insert new List<Contact>{new Contact(LastName='x',AccountId=ac[0].Id,Title='t1',Birthdate=Date.newInstance(2000,1,1)),new Contact(LastName='y',AccountId=ac[0].Id,Title='t2'),new Contact(LastName='z',AccountId=ac[1].Id,Title='t1')}; Contact k=[SELECT account.name FROM Contact WHERE LastName='x']; return k.Account.Name;", "org": "A"}
+{"snippet": "return 'abc'.center(8,'*');", "org": "**abc***"}
+{"snippet": "return 'abc'.center(8);", "org": " abc "}
+{"snippet": "return 'abc'.center(2);", "org": "abc"}
+{"snippet": "return 'abc'.leftPad(6,'xy');", "org": "xyxabc"}
+{"snippet": "return 'abc'.rightPad(6,'xy');", "org": "abcxyx"}
+{"snippet": "return 'abc'.abbreviate(4);", "org": "abc"}
+{"snippet": "return 'abcdefgh'.abbreviate(6);", "org": "abc..."}
+{"snippet": "return 'abcdefgh'.abbreviate(6,3);", "org": "abc..."}
+{"snippet": "return 'abcdefgh'.abbreviate(3);", "org": "throws System.StringException: Minimum abbreviation width is 4"}
+{"snippet": "return 'abc'.charAt(1);", "org": "98"}
+{"snippet": "return 'abc'.charAt(5);", "org": "throws System.StringException: Specified index is invalid."}
+{"snippet": "return 'abc'.codePointAt(1);", "org": "98"}
+{"snippet": "return 'abc'.codePointBefore(1);", "org": "97"}
+{"snippet": "return 'abc'.codePointCount(0,3);", "org": "3"}
+{"snippet": "return 'abc'.offsetByCodePoints(0,2);", "org": "2"}
+{"snippet": "return 'abc'.getChars();", "org": "(97, 98, 99)"}
+{"snippet": "return 'abc'.getLevenshteinDistance('abd');", "org": "1"}
+{"snippet": "return 'abc'.getLevenshteinDistance('xyz',1);", "org": "-1"}
+{"snippet": "return 'abc'.difference('abd');", "org": "d"}
+{"snippet": "return 'abc'.deleteWhitespace();", "org": "abc"}
+{"snippet": "return ' a  b '.normalizeSpace();", "org": "a b"}
+{"snippet": "return 'a\\nb'.removeEnd('b');", "org": "a "}
+{"snippet": "return 'abc'.removeEndIgnoreCase('C');", "org": "ab"}
+{"snippet": "return 'abc'.removeStartIgnoreCase('A');", "org": "bc"}
+{"snippet": "return 'abcabc'.replaceFirst('b','x');", "org": "axcabc"}
+{"snippet": "return 'a1b2'.replaceAll('\\\\d','#');", "org": "a#b#"}
+{"snippet": "return 'a1b2'.replaceAll('(\\\\w)(\\\\d)','$2$1');", "org": "1a2b"}
+{"snippet": "return 'a.b'.replace('.','-');", "org": "a-b"}
+{"snippet": "return 'abc'.reverse();", "org": "cba"}
+{"snippet": "return 'a,b,,c,,'.split(',');", "org": "(a, b, , c)"}
+{"snippet": "return 'a,b,c'.split(',',2);", "org": "(a, b,c)"}
+{"snippet": "return 'abc'.split('');", "org": "(a, b, c)"}
+{"snippet": "return ',a'.split(',');", "org": "(, a)"}
+{"snippet": "return 'a1b22c'.splitByCharacterType();", "org": "(a, 1, b, 22, c)"}
+{"snippet": "return 'fooBarBAZ'.splitByCharacterTypeCamelCase();", "org": "(foo, Bar, BAZ)"}
+{"snippet": "return 'abc'.substring(1,5);", "org": "throws System.StringException: Ending position out of bounds: 5"}
+{"snippet": "return 'abc'.substring(2,1);", "org": "throws System.StringException: Ending position out of bounds: 1"}
+{"snippet": "return 'abc'.substring(-1);", "org": "throws System.StringException: Starting position out of bounds: -1"}
+{"snippet": "return 'abc'.mid(1,10);", "org": "bc"}
+{"snippet": "return 'abc'.mid(5,1);", "org": ""}
+{"snippet": "return 'abc'.left(10);", "org": "abc"}
+{"snippet": "return 'abc'.right(10);", "org": "abc"}
+{"snippet": "return 'abc'.left(-1);", "org": ""}
+{"snippet": "return 'abc'.indexOf('c',5);", "org": "-1"}
+{"snippet": "return 'abc'.indexOf('');", "org": "0"}
+{"snippet": "return 'abcabc'.indexOf('b',2);", "org": "4"}
+{"snippet": "return 'abcabc'.lastIndexOf('b',3);", "org": "1"}
+{"snippet": "return 'abcabc'.lastIndexOfChar(98);", "org": "4"}
+{"snippet": "return 'abc'.indexOfAny('xc');", "org": "2"}
+{"snippet": "return 'abc'.indexOfAnyBut('ab');", "org": "2"}
+{"snippet": "return 'abc'.indexOfDifference('abd');", "org": "2"}
+{"snippet": "return 'abc'.indexOfIgnoreCase('B');", "org": "1"}
+{"snippet": "return 'abc'.countMatches('b');", "org": "1"}
+{"snippet": "return 'abc'.containsNone('x');", "org": "true"}
+{"snippet": "return 'abc'.containsOnly('abc');", "org": "true"}
+{"snippet": "return 'abc'.containsWhitespace();", "org": "false"}
+{"snippet": "return 'abc'.equalsIgnoreCase(null);", "org": "false"}
+{"snippet": "return 'abc'.compareTo('abd');", "org": "-1"}
+{"snippet": "return 'abc'.compareTo('B');", "org": "31"}
+{"snippet": "return 'abc'.endsWithIgnoreCase('C');", "org": "true"}
+{"snippet": "return 'abc'.isAllLowerCase();", "org": "true"}
+{"snippet": "return 'abc'.isAllUpperCase();", "org": "false"}
+{"snippet": "return 'a1'.isAlpha();", "org": "false"}
+{"snippet": "return 'a b'.isAlphaSpace();", "org": "true"}
+{"snippet": "return 'a1'.isAlphanumeric();", "org": "true"}
+{"snippet": "return 'a1 '.isAlphanumericSpace();", "org": "true"}
+{"snippet": "return 'a'.isAsciiPrintable();", "org": "true"}
+{"snippet": "return '12'.isNumeric();", "org": "true"}
+{"snippet": "return '1 2'.isNumericSpace();", "org": "true"}
+{"snippet": "return ' '.isWhitespace();", "org": "true"}
+{"snippet": "return ''.isAlpha();", "org": "false"}
+{"snippet": "return 'aBc'.swapCase();", "org": "AbC"}
+{"snippet": "return 'abc'.overlay('XY',1,2);", "org": "aXYc"}
+{"snippet": "return 'ab'.repeat(3);", "org": "ababab"}
+{"snippet": "return 'ab'.repeat(',',3);", "org": "ab,ab,ab"}
+{"snippet": "return 'ab'.repeat(0);", "org": ""}
+{"snippet": "return 'abc'.stripHtmlTags();", "org": "abc"}
+{"snippet": "return '<b>a</b>&amp;b'.stripHtmlTags();", "org": "a&b"}
+{"snippet": "return 'a\"b'.escapeCsv();", "org": "\"a\"\"b\""}
+{"snippet": "return '\"a\"\"b\"'.unescapeCsv();", "org": "a\"b"}
+{"snippet": "return 'a\\'b<'.escapeEcmaScript();", "org": "a\\'b\\x3c"}
+{"snippet": "return 'a\\\\nb'.unescapeEcmaScript();", "org": "a b"}
+{"snippet": "return '<a&>'.escapeHtml3();", "org": "&lt;a&amp;&gt;"}
+{"snippet": "return '<a&>\u00e9'.escapeHtml4();", "org": "&lt;a&amp;&gt;&eacute;"}
+{"snippet": "return '&lt;a&gt;'.unescapeHtml4();", "org": "<a>"}
+{"snippet": "return 'a\\nb'.escapeJava();", "org": "a\\nb"}
+{"snippet": "return 'a\\\\u0041'.unescapeJava();", "org": "aA"}
+{"snippet": "return 'a\"\\'<'.escapeXml();", "org": "a&quot;&apos;&lt;"}
+{"snippet": "return '&apos;'.unescapeXml();", "org": "'"}
+{"snippet": "return 'a_b'.substringAfter('_');", "org": "b"}
+{"snippet": "return 'a_b_c'.substringAfterLast('_');", "org": "c"}
+{"snippet": "return 'a_b_c'.substringBefore('_');", "org": "a"}
+{"snippet": "return 'a_b_c'.substringBeforeLast('_');", "org": "a_b"}
+{"snippet": "return 'a[b]c'.substringBetween('[',']');", "org": "b"}
+{"snippet": "return 'a[b]'.substringBetween('a');", "org": "null"}
+{"snippet": "return 'abc'.substringAfter('x');", "org": ""}
+{"snippet": "return 'abc'.substringBefore('x');", "org": "abc"}
+{"snippet": "return 'abc'.uncapitalize();", "org": "abc"}
+{"snippet": "return 'abc'.capitalize();", "org": "Abc"}
+{"snippet": "return String.fromCharArray(new List<Integer>{65,66});", "org": "AB"}
+{"snippet": "return String.getCommonPrefix(new List<String>{'abc','abd'});", "org": "ab"}
+{"snippet": "return String.format('{0}', new List<Object>{1234.5});", "org": "1234.5"}
+{"snippet": "return String.isBlank(' ');", "org": "true"}
+{"snippet": "return String.isEmpty(null);", "org": "true"}
+{"snippet": "return Integer.valueOf('9999999999');", "org": "throws System.TypeException: Invalid integer: 9999999999"}
+{"snippet": "return Integer.valueOf(12.7);", "org": "12"}
+{"snippet": "return Long.valueOf('9999999999');", "org": "9999999999"}
+{"snippet": "return Boolean.valueOf('TRUE');", "org": "true"}
+{"snippet": "return Boolean.valueOf('yes');", "org": "false"}
+{"snippet": "return Boolean.valueOf(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return Decimal.valueOf('abc');", "org": "throws System.TypeException: Invalid decimal: abc"}
+{"snippet": "return Double.valueOf('1.5e2');", "org": "150.0"}
+{"snippet": "return (1234567).format();", "org": "1,234,567"}
+{"snippet": "return (12345678901L).format();", "org": "12,345,678,901"}
+{"snippet": "return Math.mod(-7,3);", "org": "-1"}
+{"snippet": "return Math.mod(7,-3);", "org": "1"}
+{"snippet": "return Math.mod(7,0);", "org": "throws System.MathException: Divide by 0"}
+{"snippet": "return Math.round(2.5);", "org": "2"}
+{"snippet": "return Math.round(-2.5);", "org": "-2"}
+{"snippet": "return Math.roundToLong(-2.5);", "org": "-2"}
+{"snippet": "return Math.rint(2.5);", "org": "2.0"}
+{"snippet": "return Math.signum(-3.0);", "org": "-1.0"}
+{"snippet": "return Math.pow(2,10);", "org": "1024.0"}
+{"snippet": "return Math.cbrt(27);", "org": "3.0"}
+{"snippet": "return Math.log10(1000);", "org": "3.0"}
+{"snippet": "return Math.max(1,2L);", "org": "2"}
+{"snippet": "return Math.min(1.5,2);", "org": "1.5"}
+{"snippet": "return Math.abs(-2147483647);", "org": "2147483647"}
+{"snippet": "return Time.newInstance(25,61,61,1001);", "org": "02:02:02.001Z"}
+{"snippet": "return Time.newInstance(10,0,0,0).addHours(15);", "org": "01:00:00.000Z"}
+{"snippet": "return Time.newInstance(10,0,0,0).addMinutes(-700);", "org": "22:20:00.000Z"}
+{"snippet": "return Time.newInstance(10,20,30,400).millisecond();", "org": "400"}
+{"snippet": "return Date.newInstance(2024,13,1);", "org": "2025-01-01 00:00:00"}
+{"snippet": "return Date.newInstance(2024,2,30);", "org": "2024-03-01 00:00:00"}
+{"snippet": "return Date.newInstance(2024,1,31).addMonths(1);", "org": "2024-02-29 00:00:00"}
+{"snippet": "return Date.newInstance(2024,2,29).addYears(1);", "org": "2025-02-28 00:00:00"}
+{"snippet": "return Date.newInstance(2024,3,15).toStartOfWeek();", "org": "2024-03-10 00:00:00"}
+{"snippet": "return Date.newInstance(2024,3,15).toStartOfMonth();", "org": "2024-03-01 00:00:00"}
+{"snippet": "return Date.newInstance(2024,3,15).daysBetween(Date.newInstance(2023,3,15));", "org": "-366"}
+{"snippet": "return Date.newInstance(2024,3,31).monthsBetween(Date.newInstance(2024,4,1));", "org": "1"}
+{"snippet": "return Date.newInstance(2024,3,15).isSameDay(Date.newInstance(2024,3,15));", "org": "true"}
+{"snippet": "return Date.daysInMonth(2024,2);", "org": "29"}
+{"snippet": "return Date.isLeapYear(1900);", "org": "false"}
+{"snippet": "return Date.parse('3/15/2024');", "org": "2024-03-15 00:00:00"}
+{"snippet": "return Date.parse('2024-03-15');", "org": "throws System.TypeException: Invalid date: 2024-03-15"}
+{"snippet": "return Date.valueOf('2024-03-15 10:00:00');", "org": "2024-03-15 00:00:00"}
+{"snippet": "return Date.valueOf('bad');", "org": "throws System.TypeException: Invalid date: bad"}
+{"snippet": "return Date.newInstance(2024,3,5).format();", "org": "3/5/2024"}
+{"snippet": "return Datetime.newInstanceGmt(2024,3,5,14,7,9).formatGmt('EEE, d MMM yyyy hh:mm:ss a z');", "org": "Tue, 5 Mar 2024 02:07:09 PM GMT"}
+{"snippet": "return Datetime.newInstanceGmt(2024,3,5,14,7,9).formatGmt('yyyy-MM-dd\\'T\\'HH:mm:ss.SSSXXX');", "org": "2024-03-05T14:07:09.000Z"}
+{"snippet": "return Datetime.newInstanceGmt(2024,3,5,14,7,9).format('yyyy-MM-dd HH:mm z','Asia/Tokyo');", "org": "2024-03-05 23:07 JST"}
+{"snippet": "return Datetime.newInstanceGmt(2024,3,5,14,7,9).formatGmt('D w W u F G k K');", "org": "65 10 2 2 1 AD 14 2"}
+{"snippet": "return Datetime.newInstanceGmt(2024,3,5,14,7,9).formatGmt('MMMM EEEE');", "org": "March Tuesday"}
+{"snippet": "return Datetime.newInstanceGmt(2024,3,5,14,7,9).getTime();", "org": "1709647629000"}
+{"snippet": "return Datetime.valueOfGmt('2024-03-05 14:07:09');", "org": "2024-03-05 14:07:09"}
+{"snippet": "return Datetime.valueOfGmt('2024-03-05T14:07:09');", "org": "throws System.TypeException: Invalid date/time: 2024-03-05T14:07:09"}
+{"snippet": "return Datetime.newInstance(1709647629000L);", "org": "2024-03-05 14:07:09"}
+{"snippet": "return TimeZone.getTimeZone('America/New_York').getOffset(Datetime.newInstanceGmt(2024,7,1));", "org": "-14400000"}
+{"snippet": "return TimeZone.getTimeZone('America/New_York').getDisplayName();", "org": "(GMT-05:00) Eastern Standard Time (America/New_York)"}
+{"snippet": "return TimeZone.getTimeZone('Nope/Zone').getID();", "org": "GMT"}
+{"snippet": "return EncodingUtil.base64Encode(Blob.valueOf('hello?'));", "org": "aGVsbG8/"}
+{"snippet": "return EncodingUtil.base64Decode('aGVsbG8=').toString();", "org": "hello"}
+{"snippet": "return EncodingUtil.base64Decode('!!');", "org": "throws System.StringException: Unrecognized base64 character: !"}
+{"snippet": "return EncodingUtil.convertToHex(Blob.valueOf('hi'));", "org": "6869"}
+{"snippet": "return EncodingUtil.convertFromHex('6869').toString();", "org": "hi"}
+{"snippet": "return EncodingUtil.convertFromHex('6');", "org": "throws System.InvalidParameterValueException: input string must be an even number of characters long, but was 1"}
+{"snippet": "return EncodingUtil.urlEncode('a b&c/\u00e9~*','UTF-8');", "org": "a+b%26c%2F%C3%A9%7E*"}
+{"snippet": "return EncodingUtil.urlDecode('a+b%26c%C3%A9','UTF-8');", "org": "a b&c\u00e9"}
+{"snippet": "return EncodingUtil.urlDecode('%zz','UTF-8');", "org": "throws System.StringException: URLDecoder: Illegal hex characters in escape (%) pattern - Error at index 0 in: \"zz\""}
+{"snippet": "return Blob.valueOf('h\u00e9llo').size();", "org": "6"}
+{"snippet": "return EncodingUtil.convertFromHex('ff').toString();", "org": "throws System.StringException: BLOB is not a valid UTF-8 string"}
+{"snippet": "return Blob.toPdf('x').size()>0;", "org": "true"}
+{"snippet": "return EncodingUtil.convertToHex(Crypto.generateDigest('MD5',Blob.valueOf('a')));", "org": "0cc175b9c0f1b6a831c399e269772661"}
+{"snippet": "return EncodingUtil.convertToHex(Crypto.generateDigest('SHA3-256',Blob.valueOf('a')));", "org": "80084bf2fba02475726feb2cab2d8215eab14bc6bdd8bfb2c8151257032ecd8b"}
+{"snippet": "return EncodingUtil.convertToHex(Crypto.generateMac('HmacSHA256',Blob.valueOf('a'),Blob.valueOf('k')));", "org": "78da91511e675587f5b9df78bedebaf5560da2abb88162ee875dcdf744951d9e"}
+{"snippet": "return Crypto.generateDigest('NOPE',Blob.valueOf('a'));", "org": "throws System.SecurityException: NOPE MessageDigest not available"}
+{"snippet": "return 'a<br>b'.stripHtmlTags();", "org": "a b"}
+{"snippet": "return '<p>a</p><p>b</p>'.stripHtmlTags();", "org": "a b"}
+{"snippet": "return 'a &lt;b&gt; &nbsp;&quot;&#65;&#x42;&copy;&bogus;'.stripHtmlTags();", "org": "a <b> \"AB\u00a9&bogus;"}
+{"snippet": "return '<script>x()</script>a<style>p{}</style>'.stripHtmlTags();", "org": "a"}
+{"snippet": "return 'a<!-- c -->b'.stripHtmlTags();", "org": "ab"}
+{"snippet": "return 'a  b\\n c'.stripHtmlTags();", "org": "a b c"}
+{"snippet": "return '<div>a</div>b'.stripHtmlTags();", "org": "ab"}
+{"snippet": "return 'a < b > c'.stripHtmlTags();", "org": "a < b > c"}
+{"snippet": "return '<ul><li>a</li><li>b</li></ul>'.stripHtmlTags();", "org": "a b"}
+{"snippet": "return '<table><tr><td>a</td><td>b</td></tr></table>'.stripHtmlTags();", "org": "a b"}
+{"snippet": "return 'a<br/>b'.stripHtmlTags();", "org": "a b"}
+{"snippet": "return '<h1>a</h1>b'.stripHtmlTags();", "org": "ab"}
+{"snippet": "return '  a  '.stripHtmlTags();", "org": "a"}
+{"snippet": "return '<img src=\"x\">a'.stripHtmlTags();", "org": "a"}
+{"snippet": "return '&amp;lt;'.stripHtmlTags();", "org": "&lt;"}
+{"snippet": "return '<a href=\"x>y\">t</a>'.stripHtmlTags();", "org": "t"}
+{"snippet": "return '!\"#$%&\\'()*+,-./:;<=>?@[\\\\]^_`{|}~'.escapeEcmaScript();", "org": "!\\\"#$%&\\'()*+,-.\\/:;\\x3c=\\x3e?@[\\\\]^_`{|}~"}
+{"snippet": "return '!\"#$%&\\'()*+,-./:;<=>?@[\\\\]^_`{|}~'.escapeJava();", "org": "!\\\"#$%&'()*+,-./:;<=>?@[\\\\]^_`{|}~"}
+{"snippet": "return 'a\\\\x3c\\\\u00e9\\\\/\\\\\\'\\\\101'.unescapeJava();", "org": "ax3c\u00e9/'A"}
+{"snippet": "return '&eacute;&euro;&apos;&#65;&#x42;&bogus;&amp;&nbsp;&#233;&lt'.unescapeHtml3();", "org": "\u00e9&euro;&apos;AB&bogus;& \u00e9&lt"}
+{"snippet": "return '&eacute;&euro;&apos;&#65;&#x42;&bogus;&amp;&nbsp;&#233;&lt'.unescapeHtml4();", "org": "\u00e9\u20ac&apos;AB&bogus;& \u00e9&lt"}
+{"snippet": "return '&eacute;&euro;&apos;&#65;&#x42;&bogus;&amp;&nbsp;&#233;&lt'.unescapeXml();", "org": "&eacute;&euro;'AB&bogus;&&nbsp;\u00e9&lt"}
+{"snippet": "return Date.parse('3/15/24');", "org": "2024-03-15 00:00:00"}
+{"snippet": "return Date.parse('03/15/2024');", "org": "2024-03-15 00:00:00"}
+{"snippet": "return Date.parse('3-15-2024');", "org": "throws System.TypeException: Invalid date: 3-15-2024"}
+{"snippet": "return Date.parse('13/1/2024');", "org": "throws System.TypeException: Invalid date: 13/1/2024"}
+{"snippet": "return Date.parse('2/30/2024');", "org": "throws System.TypeException: Invalid date: 2/30/2024"}
+{"snippet": "return Date.parse('3/15/2024 10:00');", "org": "throws System.TypeException: Invalid date: 3/15/2024 10:00"}
+{"snippet": "return Date.parse(' 3/15/2024');", "org": "2024-03-15 00:00:00"}
+{"snippet": "return Date.parse('Mar 15, 2024');", "org": "throws System.TypeException: Invalid date: Mar 15, 2024"}
+{"snippet": "return Date.parse('');", "org": "throws System.TypeException: Invalid date: "}
+{"snippet": "return Date.parse('3/15');", "org": "throws System.TypeException: Invalid date: 3/15"}
+{"snippet": "return Date.parse('2024/03/15');", "org": "throws System.TypeException: Invalid date: 2024/03/15"}
+{"snippet": "return Date.parse('3/15/2024x');", "org": "throws System.TypeException: Invalid date: 3/15/2024x"}
+{"snippet": "return Date.parse('1/1/99');", "org": "1999-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/50');", "org": "2050-01-01 00:00:00"}
+{"snippet": "return Date.parse('0/1/2024');", "org": "throws System.TypeException: Invalid date: 0/1/2024"}
+{"snippet": "return Date.parse('3.15.2024');", "org": "throws System.TypeException: Invalid date: 3.15.2024"}
+{"snippet": "return Datetime.parse('3/15/2024 10:00 AM');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024 10:00 AM"}
+{"snippet": "return Datetime.parse('3/15/2024, 10:00');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024, 10:00"}
+{"snippet": "return Datetime.parse('2024-03-15 10:00:00');", "org": "throws System.TypeException: Invalid date/time: 2024-03-15 10:00:00"}
+{"snippet": "return Datetime.parse('3/15/2024 22:00');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024 22:00"}
+{"snippet": "return Datetime.parse('3/15/2024');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024"}
+{"snippet": "return Datetime.parse('bad');", "org": "throws System.TypeException: Invalid date/time: bad"}
+{"snippet": "return Date.valueOf('2024-3-5');", "org": "2024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf('2024/03/05');", "org": "throws System.TypeException: Invalid date: 2024/03/05"}
+{"snippet": "return Date.valueOf('2024-02-30');", "org": "throws System.TypeException: Invalid date: 2024-02-30"}
+{"snippet": "return Date.valueOf('2024-03-05T10:00:00');", "org": "2024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf(' 2024-03-05');", "org": "2024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf('');", "org": "throws System.TypeException: Invalid date: "}
+{"snippet": "return Datetime.valueOfGmt('2024-03-05 10:00');", "org": "throws System.TypeException: Invalid date/time: 2024-03-05 10:00"}
+{"snippet": "return Datetime.valueOfGmt('2024-03-05');", "org": "throws System.TypeException: Invalid date/time: 2024-03-05"}
+{"snippet": "return Datetime.valueOfGmt('2024-03-05 10:00:00.123');", "org": "2024-03-05 10:00:00"}
+{"snippet": "return Datetime.valueOfGmt('bad');", "org": "throws System.TypeException: Invalid date/time: bad"}
+{"snippet": "return Datetime.valueOfGmt('2024-3-5 1:2:3');", "org": "2024-03-05 01:02:03"}
+{"snippet": "return 'abc'.charAt(-1);", "org": "throws System.StringException: Specified index is invalid."}
+{"snippet": "return 'abc'.charAt(3);", "org": "throws System.StringException: Specified index is invalid."}
+{"snippet": "return 'abc'.codePointAt(5);", "org": "throws System.StringException: Starting position out of bounds: 5"}
+{"snippet": "return 'abc'.codePointBefore(0);", "org": "throws System.StringException: Starting position out of bounds: 0"}
+{"snippet": "return 'abc'.codePointCount(0,5);", "org": "throws System.StringException: End position out of bounds: 5"}
+{"snippet": "return 'abc'.offsetByCodePoints(0,5);", "org": "throws System.StringException: Code point offset out of bounds: 5"}
+{"snippet": "return 'abc'.substring(3);", "org": ""}
+{"snippet": "return Date.parse('1/1/45');", "org": "2045-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/46');", "org": "2046-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/47');", "org": "2047-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/60');", "org": "1960-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/80');", "org": "1980-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/2024 ');", "org": "throws System.TypeException: Invalid date: 1/1/2024 "}
+{"snippet": "return Date.parse('1/1/202');", "org": "throws System.TypeException: Invalid date: 1/1/202"}
+{"snippet": "return Date.parse('1/1/20245');", "org": "throws System.TypeException: Invalid date: 1/1/20245"}
+{"snippet": "return Date.parse('01/01/024');", "org": "2024-01-01 00:00:00"}
+{"snippet": "return Date.parse('1 /1/2024');", "org": "throws System.TypeException: Invalid date: 1 /1/2024"}
+{"snippet": "return Date.parse('1/1/5');", "org": "2005-01-01 00:00:00"}
+{"snippet": "return Date.parse('-1/1/2024');", "org": "throws System.TypeException: Invalid date: -1/1/2024"}
+{"snippet": "return Date.parse('1/32/2024');", "org": "throws System.TypeException: Invalid date: 1/32/2024"}
+{"snippet": "return Date.parse('1/1/1500');", "org": "throws System.TypeException: Invalid date: 1/1/1500"}
+{"snippet": "return Datetime.parse('3/15/2024, 10:00AM');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024, 10:00AM"}
+{"snippet": "return Datetime.parse('3/15/2024, 10:00:30 AM');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024, 10:00:30 AM"}
+{"snippet": "return Datetime.parse('3/15/2024, 13:00 PM');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024, 13:00 PM"}
+{"snippet": "return Datetime.parse('3/15/2024, 10:00 AM x');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024, 10:00 AM x"}
+{"snippet": "return Datetime.parse('3/15/2024, 10:60 AM');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024, 10:60 AM"}
+{"snippet": "return Datetime.parse('2/30/2024, 10:00 AM');", "org": "throws System.TypeException: Invalid date/time: 2/30/2024, 10:00 AM"}
+{"snippet": "return Datetime.parse('');", "org": "throws System.TypeException: Invalid date/time: "}
+{"snippet": "return Datetime.parse(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return Date.parse(null);", "org": "throws System.NullPointerException: Argument cannot be null."}
+{"snippet": "return Date.valueOf('2024-3-5 10:00:00');", "org": "2024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf('2024-03-05x');", "org": "2024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf('03/05/2024');", "org": "throws System.TypeException: Invalid date: 03/05/2024"}
+{"snippet": "return Date.valueOf('2024-13-01');", "org": "throws System.TypeException: Invalid date: 2024-13-01"}
+{"snippet": "return Date.valueOf('20240305');", "org": "throws System.TypeException: Invalid date: 20240305"}
+{"snippet": "return Date.valueOf('2024-03-05 ');", "org": "2024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf('12024-03-05');", "org": "12024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf('2024-003-05');", "org": "2024-03-05 00:00:00"}
+{"snippet": "return 'abc'.codePointCount(-1,2);", "org": "throws System.StringException: Starting position out of bounds: -1"}
+{"snippet": "return 'abc'.codePointCount(2,1);", "org": "throws System.StringException: Starting position out of bounds: 2"}
+{"snippet": "return 'abc'.codePointCount(5,6);", "org": "throws System.StringException: End position out of bounds: 6"}
+{"snippet": "return 'abc'.codePointCount(4,4);", "org": "throws System.StringException: End position out of bounds: 4"}
+{"snippet": "return 'abc'.offsetByCodePoints(5,1);", "org": "throws System.StringException: Starting position out of bounds: 5"}
+{"snippet": "return 'abc'.offsetByCodePoints(1,-2);", "org": "throws System.StringException: Code point offset out of bounds: -2"}
+{"snippet": "return 'abc'.offsetByCodePoints(-1,1);", "org": "throws System.StringException: Starting position out of bounds: -1"}
+{"snippet": "return EncodingUtil.convertToHex(Blob.valueOf(String.fromCharArray(new List<Integer>{1,8,9,10,11,12,13,31,127,128,159,65534,65535}).escapeHtml4()));", "org": "0108090a0b0c0d1f7fc280c29fefbfbeefbfbf"}
+{"snippet": "return EncodingUtil.convertToHex(Blob.valueOf(String.fromCharArray(new List<Integer>{1,8,9,10,11,12,13,31,127,128,159,233,65534,65535}).escapeXml()));", "org": "0108090a0b0c0d1f7fc280c29fc3a9efbfbeefbfbf"}
+{"snippet": "return String.fromCharArray(new List<Integer>{306,338,352,376,402,710,732,977,978,982,8194,8201,8204,8206,8242,8254,8260,8472,8501,8592,8629,8704,8764,8773,8838,8901,8968,9674,9824}).escapeHtml4();", "org": "\u0132&OElig;&Scaron;&Yuml;&fnof;&circ;&tilde;&thetasym;&upsih;&piv;&ensp;&thinsp;&zwnj;&lrm;&prime;&oline;&frasl;&weierp;&alefsym;&larr;&crarr;&forall;&sim;&cong;&sube;&sdot;&lceil;&loz;&spades;"}
+{"snippet": "return String.fromCharArray(new List<Integer>{338,352,376,710,732}).escapeHtml3();", "org": "\u0152\u0160\u0178\u02c6\u02dc"}
+{"snippet": "return 'abc'.codePointAt(-1);", "org": "throws System.StringException: Starting position out of bounds: -1"}
+{"snippet": "return Datetime.newInstance(2024,3,5,14,7,9).format();", "org": "3/5/2024, 2:07 PM"}
+{"snippet": "return Datetime.newInstance(2024,3,5,0,7,9).format();", "org": "3/5/2024, 12:07 AM"}
+{"snippet": "return Datetime.parse(Datetime.newInstance(2024,3,5,14,7,0).format())==Datetime.newInstance(2024,3,5,14,7,0);", "org": "true"}
+{"snippet": "return Datetime.parse('3/15/2024, 10:00 AM ');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024, 10:00 AM "}
+{"snippet": "return Datetime.parse('3/15/2024 , 10:00 AM');", "org": "throws System.TypeException: Invalid date/time: 3/15/2024 , 10:00 AM"}
+{"snippet": "return Date.parse('1/1/55');", "org": "2055-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/56');", "org": "2056-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/57');", "org": "2057-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/58');", "org": "2058-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/59');", "org": "2059-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/51');", "org": "2051-01-01 00:00:00"}
+{"snippet": "return Date.parse('1/1/1699');", "org": "throws System.TypeException: Invalid date: 1/1/1699"}
+{"snippet": "return Date.parse('1/1/1700');", "org": "1700-01-01 00:00:00"}
+{"snippet": "return Date.parse('12/31/4000');", "org": "4000-12-31 00:00:00"}
+{"snippet": "return Date.parse('1/1/4001');", "org": "throws System.TypeException: Invalid date: 1/1/4001"}
+{"snippet": "return Date.parse('1/1/100');", "org": "throws System.TypeException: Invalid date: 1/1/100"}
+{"snippet": "return Date.parse('1/1/0999');", "org": "throws System.TypeException: Invalid date: 1/1/0999"}
+{"snippet": "return Date.parse('001/01/2024');", "org": "2024-01-01 00:00:00"}
+{"snippet": "return Date.valueOf('24-03-05');", "org": "0024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf('2024-03-051');", "org": "throws System.TypeException: Invalid date: 2024-03-051"}
+{"snippet": "return Date.valueOf('2024-03-5x');", "org": "2024-03-05 00:00:00"}
+{"snippet": "return Date.valueOf(' 2024-3-5');", "org": "2024-03-05 00:00:00"}
+{"snippet": "Object o='03/05/2024'; return Date.valueOf(o);", "org": "throws System.TypeException: Invalid date: 03/05/2024"}
+{"snippet": "Object o='2024-3-5 10:00'; return Date.valueOf(o);", "org": "throws System.TypeException: Invalid date: 2024-3-5 10:00"}
+{"snippet": "return '&#0;'.unescapeXml().getChars();", "org": "(0)"}
+{"snippet": "return '&#xD800;'.unescapeXml().getChars();", "org": "(55296)"}
+{"snippet": "return '&#X41;&#x1F600;'.unescapeXml().getChars();", "org": "(65, 55357, 56832)"}
+{"snippet": "return 'a\\\\400\\\\77\\\\8'.unescapeJava().getChars();", "org": "(97, 32, 48, 63, 56)"}
+{"snippet": "return 'a\\\\'.unescapeJava();", "org": "a"}
+{"snippet": "return 'a\\\\uu0041'.unescapeJava();", "org": "aA"}

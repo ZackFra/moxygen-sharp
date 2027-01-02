@@ -63,7 +63,7 @@ public static partial class SoqlFormat
     {
         null => null,
         Date d => OrgCCompat.DateText(d),
-        Datetime t => t.format(),
+        Datetime t => Wide14MCompat.DatetimeText(t),
         _ when SoqlCompat.IsNumber(value) => SoqlCompat.Number(value).ToString("#,##0.##########", Us),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)
     };

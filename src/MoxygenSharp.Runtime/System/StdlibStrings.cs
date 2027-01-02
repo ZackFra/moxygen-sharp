@@ -129,16 +129,17 @@ public static class StdlibStringExtensions
     public static int offsetByCodePoints(this string v, int index, int offset)
     {
         Req(v);
-        if (index < 0 || index > v.Length) throw new StringException("Index out of bounds: " + index);
+        if (index < 0 || index > v.Length) throw new StringException("Starting position out of bounds: " + index);
+        var asked = offset;
         for (; offset > 0; offset--)
         {
-            if (index >= v.Length) throw new StringException("Index out of bounds");
+            if (index >= v.Length) throw new StringException("Code point offset out of bounds: " + asked);
             index += char.IsHighSurrogate(v[index]) && index + 1 < v.Length && char.IsLowSurrogate(v[index + 1]) ? 2 : 1;
         }
 
         for (; offset < 0; offset++)
         {
-            if (index <= 0) throw new StringException("Index out of bounds");
+            if (index <= 0) throw new StringException("Code point offset out of bounds: " + asked);
             index--;
             if (char.IsLowSurrogate(v[index]) && index > 0 && char.IsHighSurrogate(v[index - 1])) index--;
         }

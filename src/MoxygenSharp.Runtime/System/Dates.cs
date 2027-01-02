@@ -48,17 +48,7 @@ public sealed partial class Date : IComparable<Date>
         throw new TypeException("Invalid date: " + value);
     }
     public static Date valueOf(object value) => value is Date d ? d : value is Datetime dt ? dt.date() : valueOf(Convert.ToString(value));
-    public static Date parse(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) throw new TypeException("Invalid date: " + value);
-        var culture = global::System.Globalization.CultureInfo.GetCultureInfo("en-US");
-        if (global::System.DateTime.TryParse(value, culture, global::System.Globalization.DateTimeStyles.None, out var parsed))
-        {
-            return new Date(parsed);
-        }
-
-        throw new TypeException("Invalid date: " + value);
-    }
+    public static Date parse(string value) => Wide14MCompat.ParseDate(value);
     public static int daysInMonth(int year, int month) => global::System.DateTime.DaysInMonth(year, month);
     public static bool isLeapYear(int year) => global::System.DateTime.IsLeapYear(year);
 
@@ -174,17 +164,7 @@ public sealed partial class Datetime : IComparable<Datetime>
     public static Datetime newInstance(int year, int month, int day, int hour, int minute, int second) =>
         UserClock.FromLocal(newInstanceGmt(year, month, day, hour, minute, second));
     public static Datetime valueOf(string value) => valueOfGmt(value);
-    public static Datetime parse(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) throw new TypeException("Invalid datetime: " + value);
-        var culture = global::System.Globalization.CultureInfo.GetCultureInfo("en-US");
-        if (global::System.DateTime.TryParse(value, culture, global::System.Globalization.DateTimeStyles.None, out var parsed))
-        {
-            return UserClock.FromLocal(new Datetime(parsed));
-        }
-
-        throw new TypeException("Invalid datetime: " + value);
-    }
+    public static Datetime parse(string value) => Wide14MCompat.ParseDatetime(value);
     public static Datetime parseGmt(string value) => valueOfGmt(value);
     public static Datetime valueOfGmt(string value)
     {
@@ -214,7 +194,7 @@ public sealed partial class Datetime : IComparable<Datetime>
     public int millisecondGmt() => value.Millisecond;
     public Time time() => Time.newInstance(Local.Hour, Local.Minute, value.Second, value.Millisecond);
     public Time timeGmt() => Time.newInstance(value.Hour, value.Minute, value.Second, value.Millisecond);
-    public string formatLong() => format();
+    public string formatLong() => Wide14MCompat.DatetimeLongText(this);
     public Datetime addDays(int days) => Shift(days * TimeSpan.TicksPerDay);
     public Datetime addHours(int hours) => Shift(hours * TimeSpan.TicksPerHour);
     public Datetime addMinutes(int minutes) => Shift(minutes * TimeSpan.TicksPerMinute);

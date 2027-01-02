@@ -23,8 +23,8 @@ public static class ApexParse
     public static double Double(string value) => Wide8CCompat.ParseDouble(Need(value));
     public static double Double(object value) => Wide8CCompat.ParseDouble(value);
     public static bool Boolean(object value) => ApexBoxing.Unbox(Need(value)) is var raw && (raw is bool b ? b : string.Equals(Convert.ToString(raw), "true", StringComparison.OrdinalIgnoreCase));
-    public static Date Date(string value) => global::Apex.System.Date.valueOf(Need(value));
-    public static Date Date(object value) => global::Apex.System.Date.valueOf(value);
+    public static Date Date(string value) => Wide14MCompat.DateValue(Need(value));
+    public static Date Date(object value) => Wide14MCompat.DateValue(value);
     public static Datetime Datetime(object value) => global::Apex.System.Datetime.valueOf(value);
     public static Datetime Datetime(string value) => global::Apex.System.Datetime.valueOf(Need(value));
 }

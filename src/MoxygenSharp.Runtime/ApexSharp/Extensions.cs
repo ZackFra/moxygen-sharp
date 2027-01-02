@@ -164,12 +164,12 @@ public static partial class StringExtensions
         if (extra > 0) padded = padded.Substring(0, padded.Length - extra);
         return padded + value;
     }
-    public static string escapeHtml4(this string value) => EscapeHtml(value);
-    public static string escapeHtml3(this string value) => EscapeHtml(value);
+    public static string escapeHtml4(this string value) => global::Apex.System.Wide14MCompat.EscapeHtml(value, true);
+    public static string escapeHtml3(this string value) => global::Apex.System.Wide14MCompat.EscapeHtml(value, false);
     public static string unescapeHtml4(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, true);
     public static string unescapeHtml3(this string value) => global::Apex.System.Wide4AHtml.Unescape(value, false);
     public static string escapeXml(this string value) => global::Apex.System.OrgCCompat.EscapeXml(value);
-    public static string unescapeXml(this string value) => UnescapeHtml(value?.Replace("&apos;", "'"));
+    public static string unescapeXml(this string value) => global::Apex.System.Wide14MCompat.UnescapeXml(value);
     public static string escapeCsv(this string value)
     {
         if (value == null) return null;
@@ -184,7 +184,7 @@ public static partial class StringExtensions
 
         return value;
     }
-    public static string escapeEcmaScript(this string value) => (value ?? string.Empty).Replace("\\", "\\\\").Replace("'", "\\'").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r");
+    public static string escapeEcmaScript(this string value) => global::Apex.System.Wide14MCompat.EscapeCode(value, true);
     public static int countMatches(this string value, string token) => string.IsNullOrEmpty(value) || string.IsNullOrEmpty(token) ? 0 : (value.Length - value.Replace(token, string.Empty).Length) / token.Length;
     public static bool startsWithIgnoreCase(this string value, string prefix) => value != null && prefix != null && value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     public static bool endsWithIgnoreCase(this string value, string suffix) => value != null && suffix != null && value.EndsWith(suffix, StringComparison.OrdinalIgnoreCase);
@@ -194,7 +194,7 @@ public static partial class StringExtensions
     public static string swapCase(this string value) => value == null ? null : new string(value.Select(ch => char.IsUpper(ch) ? char.ToLowerInvariant(ch) : char.ToUpperInvariant(ch)).ToArray());
     public static bool isAllLowerCase(this string value) => !string.IsNullOrEmpty(value) && value.All(ch => !char.IsLetter(ch) || char.IsLower(ch));
     public static bool isAllUpperCase(this string value) => !string.IsNullOrEmpty(value) && value.All(ch => !char.IsLetter(ch) || char.IsUpper(ch));
-    public static string stripHtmlTags(this string value) => value == null ? null : global::System.Text.RegularExpressions.Regex.Replace(value, "<[^>]*>", string.Empty);
+    public static string stripHtmlTags(this string value) => global::Apex.System.Wide14MCompat.StripHtml(value);
     public static string substringBetween(this string value, string open, string close)
     {
         if (value == null || open == null || close == null) return null;
@@ -216,7 +216,7 @@ public static partial class StringExtensions
     public static int charAt(this string value, int index)
     {
         if (value == null) throw new NullPointerException();
-        if (index < 0 || index >= value.Length) throw new StringException("Starting index out of bounds: " + index);
+        if (index < 0 || index >= value.Length) throw new StringException("Specified index is invalid.");
         return value[index];
     }
     public static string center(this string value, int size) => center(value, size, " ");
@@ -281,13 +281,13 @@ public static partial class StringExtensions
     public static int codePointAt(this string value, int index)
     {
         if (value == null) throw new NullPointerException();
-        if (index < 0 || index >= value.Length) throw new StringException("Index out of bounds: " + index);
+        if (index < 0 || index >= value.Length) throw new StringException("Starting position out of bounds: " + index);
         return char.ConvertToUtf32(value, index);
     }
     public static int codePointBefore(this string value, int index)
     {
         if (value == null) throw new NullPointerException();
-        if (index <= 0 || index > value.Length) throw new StringException("Index out of bounds: " + index);
+        if (index <= 0 || index > value.Length) throw new StringException("Starting position out of bounds: " + index);
         var prior = index - 1;
         if (prior > 0 && char.IsLowSurrogate(value[prior]) && char.IsHighSurrogate(value[prior - 1])) prior--;
         return char.ConvertToUtf32(value, prior);
@@ -295,7 +295,8 @@ public static partial class StringExtensions
     public static int codePointCount(this string value, int start, int end)
     {
         if (value == null) throw new NullPointerException();
-        if (start < 0 || end < start || end > value.Length) throw new StringException("Index out of bounds");
+        if (end > value.Length || end < 0) throw new StringException("End position out of bounds: " + end);
+        if (start < 0 || end < start) throw new StringException("Starting position out of bounds: " + start);
         var count = 0;
         for (var i = start; i < end; i++)
         {
@@ -327,48 +328,8 @@ public static partial class StringExtensions
 
         return prev[m];
     }
-    public static string escapeJava(this string value)
-    {
-        if (value == null) return null;
-        var builder = new global::System.Text.StringBuilder();
-        foreach (var ch in value)
-        {
-            builder.Append(ch switch
-            {
-                '\\' => "\\\\",
-                '"' => "\\\"",
-                '\n' => "\\n",
-                '\r' => "\\r",
-                '\t' => "\\t",
-                '\b' => "\\b",
-                '\f' => "\\f",
-                _ => ch < 32 || ch > 126 ? "\\u" + ((int)ch).ToString("X4") : ch.ToString()
-            });
-        }
-
-        return builder.ToString();
-    }
-    public static string unescapeJava(this string value)
-    {
-        if (value == null) return null;
-        return global::System.Text.RegularExpressions.Regex.Replace(value, @"\\u([0-9a-fA-F]{4})|\\(.)", match =>
-        {
-            if (match.Groups[1].Success)
-            {
-                return ((char)Convert.ToInt32(match.Groups[1].Value, 16)).ToString();
-            }
-
-            return match.Groups[2].Value switch
-            {
-                "n" => "\n",
-                "r" => "\r",
-                "t" => "\t",
-                "b" => "\b",
-                "f" => "\f",
-                var other => other
-            };
-        });
-    }
+    public static string escapeJava(this string value) => global::Apex.System.Wide14MCompat.EscapeCode(value, false);
+    public static string unescapeJava(this string value) => global::Apex.System.Wide14MCompat.UnescapeCode(value);
     public static string escapeUnicode(this string value)
     {
         if (value == null) return null;
@@ -390,8 +351,6 @@ public static partial class StringExtensions
         return builder.ToString().Substring(0, length);
     }
 
-    private static string EscapeHtml(string value) => (value ?? string.Empty).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&#39;");
-    private static string UnescapeHtml(string value) => (value ?? string.Empty).Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&amp;", "&");
 }
 
 public static class PrimitiveExtensions

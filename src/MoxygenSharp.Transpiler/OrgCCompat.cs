@@ -18,7 +18,8 @@ internal static class OrgCCompat
         {
             var text = tree.GetText();
             var source = text.ToString();
-            if (!source.Contains("format(") && !source.Contains("oString(") && !source.Contains(" is ") && !source.Contains("\"is") && !source.Contains(")is ") && !source.Contains("]is ") &&
+            var jdk = source.Contains(Wide14MCompat.Marker);
+            if (!jdk && !source.Contains("format(") && !source.Contains("oString(") && !source.Contains(" is ") && !source.Contains("\"is") && !source.Contains(")is ") && !source.Contains("]is ") &&
                 !source.Contains("ApexBoxing.ToInteger(") && !source.Contains("ApexBoxing.ToLong(")) return;
             SemanticModel model = null;
             var spans = new List<(int At, int Len, int Order, string Text)>();
@@ -58,6 +59,20 @@ internal static class OrgCCompat
                         spans.Add((access.SpanStart, access.Span.Length, 0, Rt + "OrgCCompat.Cast" + name[2..]));
                     continue;
                 }
+                if (jdk && args.Count == 1 && name == "parse" && access.Expression.ToString().EndsWith("Datetime"))
+                {
+                    model ??= compilation.GetSemanticModel(tree);
+                    if (model.GetSymbolInfo(call).Symbol is IMethodSymbol { IsStatic: true, ContainingType.Name: "Datetime" })
+                        spans.Add((access.SpanStart, access.Span.Length, 0, Rt + "Wide14MCompat.ParseLegacyDatetime"));
+                    continue;
+                }
+                if (jdk && args.Count == 0 && name == "formatLong")
+                {
+                    model ??= compilation.GetSemanticModel(tree);
+                    if (model.GetSymbolInfo(call).Symbol is IMethodSymbol { IsStatic: false, ContainingType.Name: "Datetime" })
+                        Wrap(call, access.Expression, "Wide14MCompat.LegacyDatetimeLongText");
+                    continue;
+                }
                 if (args.Count != 0 || name is not ("format" or "toString" or "ToString")) continue;
                 if (access.Expression is BaseExpressionSyntax) continue;
                 model ??= compilation.GetSemanticModel(tree);
@@ -68,6 +83,9 @@ internal static class OrgCCompat
                 {
                     case "format" when owner.Name == "Date":
                         Wrap(call, access.Expression, "OrgCCompat.DateText");
+                        break;
+                    case "format" when owner.Name == "Datetime":
+                        Wrap(call, access.Expression, jdk ? "Wide14MCompat.LegacyDatetimeText" : "Wide14MCompat.DatetimeText");
                         break;
                     case "toString" when owner.Name is "List" or "Set" or "Map":
                         Wrap(call, access.Expression, "OrgCCompat.CollectionText");
