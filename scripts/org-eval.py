@@ -17,6 +17,8 @@ differed in such an earlier FILE, and --grep REGEX keeps the snippets that match
 --record-max N records at most N evenly spaced new matches.
 With MOXYGEN_ORG_CACHE set, each comparison is appended to CACHE.gaps.jsonl; --gaps [REGEX]
 lists the cached snippets whose latest local result differed, ready to rerun with -f.
+--project DIR evaluates every snippet inside a copy of DIR, which may hold custom objects and other
+metadata, triggers and helper classes. --record then stores the fixture in the same file.
 --jobs (or MOXYGEN_GOLDEN_JOBS) sets how many replay batches run at once.
 Uses the same credentials as scripts/org-check.sh.
 """
@@ -24,6 +26,14 @@ from concurrent.futures import ThreadPoolExecutor
 import argparse, hashlib, json, os, re, subprocess, sys, tempfile
 
 MARK = "@@EVAL@@"
+FIXTURE = None  # Files of the --project fixture.
+
+
+def fixture_eval(files, snippets, version, cached):
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import org_project
+    return org_project.evaluate(files, snippets, version, cached, source, result, Status)
 
 
 def body(snippet):
@@ -85,6 +95,8 @@ def evaluate(root, snippets, version, cached, built=False):
     """Return {index: (org, local)} for the given {index: snippet} mapping."""
     if not snippets:
         return {}
+    if FIXTURE is not None:
+        return fixture_eval(FIXTURE, snippets, version, cached)
     with tempfile.TemporaryDirectory() as tmp:
         area = os.path.join(tmp, "cases", "eval")
         os.makedirs(area)
@@ -113,6 +125,8 @@ def evaluate(root, snippets, version, cached, built=False):
 
 def evaluate_cached(root, snippets, version, cached, jobs):
     """Evaluate locally in parallel batches against known org results."""
+    if FIXTURE is not None:
+        return fixture_eval(FIXTURE, snippets, version, cached)
     os.environ["PATH"] = os.path.expanduser("~/.dotnet") + os.pathsep + os.environ.get("PATH", "")
     os.environ["MSBUILDDISABLENODEREUSE"] = "1"
     build = subprocess.run(["dotnet", "build", os.path.join(root, "..", "src", "MoxygenSharp.Cli"), "--nologo", "-v", "quiet", "-clp:ErrorsOnly"], capture_output=True, text=True)
@@ -161,8 +175,19 @@ def main():
     ap.add_argument("--grep")
     ap.add_argument("--record-max", type=int)
     ap.add_argument("--mask-ids", action="store_true")
+    ap.add_argument("--project")
     ap.add_argument("--gaps", nargs="?", const="")
     a = ap.parse_args()
+    global FIXTURE
+    tag = ""
+    if a.project:
+        if not os.path.isdir(a.project):
+            ap.error(f"no such directory: {a.project}")
+        sys.dont_write_bytecode = True
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import org_project
+        FIXTURE = org_project.load(a.project)
+        tag = org_project.digest(FIXTURE)
     if a.gaps is not None:
         cache_file = a.cache or os.environ.get("MOXYGEN_ORG_CACHE") or ap.error("--gaps needs a cache")
         latest = {c["snippet"]: c for c in read_jsonl(cache_file + ".gaps.jsonl")}
@@ -171,19 +196,28 @@ def main():
         print(f"{len(gaps)} of {len(latest)} known snippets differ", file=sys.stderr)
         return 0
     if a.replay:
-        cases, masked = {}, set()
+        cases, masked, fixtures = {}, set(), {}
         for name in a.replay:
             for line in open(name):
                 if line.strip():
                     c = json.loads(line)
-                    cases[c["snippet"]] = c["org"]
+                    if "fixture" in c:
+                        fixtures[c["fixture"]] = c["files"]
+                        continue
+                    key = (c.get("project", ""), c["snippet"])
+                    cases[key] = c["org"]
                     if c.get("mask"):
-                        masked.add(c["snippet"])
-        snippets = list(cases)
+                        masked.add(key)
+        keys = list(cases)
+        snippets = [k[1] for k in keys]
         root = os.path.dirname(os.path.abspath(__file__))
-        results = evaluate_cached(root, dict(enumerate(snippets)), a.api_version, {i: cases[s] for i, s in enumerate(snippets)}, a.jobs)
-        for i, s in enumerate(snippets):
-            if s in masked:
+        results = {}
+        for group in sorted({k[0] for k in keys}):
+            FIXTURE = fixtures[group] if group else None
+            part = {i: snippets[i] for i, k in enumerate(keys) if k[0] == group}
+            results.update(evaluate_cached(root, part, a.api_version, {i: cases[keys[i]] for i in part}, a.jobs))
+        for i, k in enumerate(keys):
+            if k in masked:
                 results[i] = (results[i][0], mask(results[i][1]))
         bad = [i for i in results if results[i][0] != results[i][1]]
         for i in bad:
@@ -216,7 +250,7 @@ def main():
         return 0
     a.cache = a.cache or os.environ.get("MOXYGEN_ORG_CACHE")
     cache = json.load(open(a.cache)) if a.cache and os.path.exists(a.cache) else {}
-    keys = [hashlib.sha1(((a.api_version or "") + "\0" + body(s)).encode()).hexdigest() for s in snippets]
+    keys = [hashlib.sha1(((a.api_version or "") + ("@" + tag if tag else "") + "\0" + body(s)).encode()).hexdigest() for s in snippets]
     known = {i: cache[k] for i, k in enumerate(keys) if k in cache}
     batch = {i: snippets[i] for i in known}
     results = evaluate_cached(root, batch, a.api_version, known, a.jobs) if len(batch) > 100 else evaluate(root, batch, a.api_version, known)
@@ -237,19 +271,22 @@ def main():
     lines = "".join(json.dumps(c) + "\n" for c in rows)
     if a.json:
         open(a.json, "w").write(lines)
-    if a.cache and a.cache == os.environ.get("MOXYGEN_ORG_CACHE") and not a.api_version:
+    if a.cache and a.cache == os.environ.get("MOXYGEN_ORG_CACHE") and not a.api_version and not tag:
         with open(a.cache + ".gaps.jsonl", "a") as out:
             out.write(lines)
     if a.record:
-        seen = {json.loads(l)["snippet"] for l in open(a.record) if l.strip()} if os.path.exists(a.record) else set()
+        old = read_jsonl(a.record)
+        seen = {c["snippet"] for c in old if "snippet" in c and c.get("project", "") == tag}
         new = {}
         for i, s in enumerate(snippets):
             org, local = results[i]
             if org == local and not failed(org) and body(s) not in seen:
                 new[body(s)] = org
         with open(a.record, "a") as out:
+            if tag and new and not any(c.get("fixture") == tag for c in old):
+                out.write(json.dumps({"fixture": tag, "files": FIXTURE}) + "\n")
             for k, org in spread(list(new.items()), a.record_max):
-                out.write(json.dumps({"snippet": k, "org": org, **({"mask": True} if a.mask_ids else {})}) + "\n")
+                out.write(json.dumps({"snippet": k, "org": org, **({"mask": True} if a.mask_ids else {}), **({"project": tag} if tag else {})}) + "\n")
     differ = 0
     for i, s in enumerate(snippets):
         org, local = results[i]

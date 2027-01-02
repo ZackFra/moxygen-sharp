@@ -38,6 +38,7 @@ internal static partial class Wide16BSoql
         if (soql.Contains("count", StringComparison.OrdinalIgnoreCase) || count) Wide7BCompat.CheckQuery(soql);
         Check(soql, count);
         try { return run(); }
+        catch (global::System.Exception e) when (e.Message == "COUNT() and ORDER BY may not be used together") { throw new UnexpectedException(e.Message); }
         catch (global::System.Exception e) when (Reword(soql, e) is { } text) { throw new QueryException(text); }
     }
 

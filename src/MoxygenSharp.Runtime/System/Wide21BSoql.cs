@@ -105,6 +105,7 @@ internal static partial class Wide16BSoql
         if (!type.IsGenericType || bound is not IApexCollection) return null;
         var item = type.GetGenericArguments()[0];
         if (TypeName(item) is { } declared) return declared;
+        if (bound is List<object> { Declared: true } or Set<object> && ReferenceEquals(Wide10ACompat.Original(bound), bound)) return "ANY";
         foreach (var x in items)
         {
             var v = ApexBoxing.Unbox(x);

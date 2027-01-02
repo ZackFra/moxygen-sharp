@@ -104,8 +104,13 @@ public static partial class Soql
             }
 
             var safe = "p" + i;
+            if (parameters[i] is W24MNullSet && W24MNullFilter(rewritten, names[i]) is { } filter)
+            {
+                rewritten = filter;
+                continue;
+            }
             rewritten = rewritten.Substring(0, names[i].Index) + ":" + safe + rewritten.Substring(names[i].Index + names[i].Length);
-            binds.put(safe, ApexBoxing.UnboxDeep(parameters[i]));
+            binds.put(safe, ApexBoxing.UnboxDeep(parameters[i] is W24MNullSet ? null : parameters[i]));
         }
 
         soql = rewritten;

@@ -75,7 +75,12 @@ public static partial class SoqlCompat
             else if (TryBind(binds, m.Groups["bind"].Value, out var bound) && bound is global::System.Collections.IEnumerable list && bound is not string)
             {
                 var values = list.Cast<object>().Select(v => ApexBoxing.Unbox(v)).ToArray();
-                if (values.Length == 0 || !values.All(v => v is int or long)) continue;
+                if (values.Length == 0)
+                {
+                    edits.Add((m.Index, m.Length, m.Groups["not"].Success ? "Id != null" : "Id = null"));
+                    continue;
+                }
+                if (!values.All(v => v is int or long)) continue;
                 items = values.Select(v => Convert.ToString(v, global::System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             }
             else continue;
