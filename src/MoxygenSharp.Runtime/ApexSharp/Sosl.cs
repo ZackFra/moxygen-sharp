@@ -43,5 +43,5 @@ public static partial class Sosl
 
 public static partial class Search
 {
-    public static Apex.System.List<Apex.System.List<SObject>> query(string sosl) => Sosl.find(sosl);
+    public static Apex.System.List<Apex.System.List<SObject>> query(string sosl) => Sosl.find(Sosl.Checked(sosl));
 }

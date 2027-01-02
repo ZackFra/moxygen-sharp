@@ -22,7 +22,7 @@ internal static class StandardFieldDescribe
     private static readonly global::System.Collections.Concurrent.ConcurrentDictionary<string, string> Derived = new();
 
     internal static Entry Find(string o, string f) =>
-        o == null || f == null || o.Contains("__") || f.Contains("__") ? null : Data.Value.GetValueOrDefault(o + "." + f);
+        o == null || f == null || o.Contains("__") || f.Contains("__") ? null : Data.Value.GetValueOrDefault(o + "." + f) ?? SchemaCatalog.GatedEntry(o, f);
 
     internal static string Label(string o, string f)
     {

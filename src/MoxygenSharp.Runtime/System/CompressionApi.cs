@@ -4,7 +4,7 @@ using global::System.IO.Compression;
 
 namespace Apex.System;
 
-public static class Compression
+public static partial class Compression
 {
     public enum Level { DEFAULT_LEVEL, NO_COMPRESSION, BEST_SPEED, BEST_COMPRESSION }
     public enum Method { STORED, DEFLATED }
@@ -17,7 +17,7 @@ public static class Compression
         public ZipException(string message, global::System.Exception inner) : base(message, inner) { }
     }
 
-    public class ZipEntry
+    public partial class ZipEntry
     {
         private readonly string name, comment;
         private readonly long compressed, uncompressed;
@@ -43,7 +43,7 @@ public static class Compression
         public Blob getContent() => new(content);
     }
 
-    public class ZipWriter
+    public partial class ZipWriter
     {
         private readonly global::System.Collections.Generic.List<(string Name, byte[] Data)> entries = new();
         private Level level = Level.BEST_SPEED;
@@ -51,9 +51,9 @@ public static class Compression
 
         public void addEntry(string entryName, Blob data)
         {
-            if (entryName == null || data == null) throw new NullPointerException("Argument cannot be null.");
+            var bytes = Bytes(entryName, data);
             if (entries.Any(e => e.Name == entryName)) throw new ZipException($"Duplicate entry \"{entryName}\" specified");
-            entries.Add((entryName, data.bytes()));
+            entries.Add((entryName, bytes));
         }
 
         public void removeEntry(string entryName)
@@ -61,7 +61,7 @@ public static class Compression
             if (entries.RemoveAll(e => e.Name == entryName) == 0) throw new ZipException($"Entry \"{entryName}\" not found");
         }
 
-        public List<ZipEntry> getEntries() => new(entries.Select(e => new ZipEntry(e.Name, "", -1, e.Data.Length, method, Datetime.now(), e.Data)));
+        public List<ZipEntry> getEntries() => new(entries.Select(e => new ZipEntry(e.Name, null, -1, e.Data.Length, method, Datetime.now(), e.Data)));
         public Level getLevel() => level;
         public void setLevel(Level level) => this.level = level;
         public Method getMethod() => method;
@@ -97,7 +97,7 @@ public static class Compression
 
         public ZipReader(Blob data)
         {
-            if (data == null) throw new NullPointerException("Argument cannot be null.");
+            if (data == null) throw new ZipException("Could not load Zip Error reading Zip content from SeekableInMemoryByteChannel");
             var bytes = data.bytes();
             try
             {

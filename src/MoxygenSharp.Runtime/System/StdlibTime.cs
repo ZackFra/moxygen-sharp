@@ -5,7 +5,7 @@ using DT = global::System.DateTime;
 
 namespace Apex.System;
 
-public class TimeZone
+public partial class TimeZone
 {
     private static readonly ConcurrentDictionary<string, TimeZoneInfo> Zones = new();
     private static readonly Dictionary<string, (string Name, string Short)> Names = new()
@@ -54,7 +54,7 @@ public class TimeZone
                 }
             }
 
-            var zone = Zones.GetOrAdd(id, Resolve);
+            var zone = Zones.GetOrAdd(id, ResolveKnown);
             if (zone != null) return new TimeZone(id, zone);
         }
 
@@ -90,7 +90,7 @@ public class TimeZone
     public string getId() => id;
     public int getOffset(Datetime date)
     {
-        if (date == null) throw new NullPointerException("Argument cannot be null.");
+        if (date == null) throw new NullPointerException("Null argument for TimeZone.getOffset()");
         return (int)OffsetAt(date.toDateTime()).TotalMilliseconds;
     }
 
@@ -191,7 +191,7 @@ internal static class SimpleDateFormat
             case 'm': return Num(t.Minute, n);
             case 's': return Num(t.Second, n);
             case 'S': return Num(t.Millisecond, n);
-            case 'z': return zone.DisplayName(zone.IsDaylight(utc), n >= 4);
+            case 'z': return (n < 4 ? zone.ShortName(utc) : null) ?? zone.DisplayName(zone.IsDaylight(utc), n >= 4);
             case 'Z': return TimeZone.Offset(offset, "");
             case 'X':
                 if (offset == TimeSpan.Zero) return "Z";

@@ -334,21 +334,21 @@ internal static class UrlCodec
     }
 }
 
-public class Location
+public partial class Location
 {
     private readonly double? lat;
     private readonly double? lon;
 
     internal Location(double? latitude, double? longitude) { lat = latitude; lon = longitude; }
 
-    public static Location newInstance(double latitude, double longitude) => new(latitude, longitude);
-    public static Location newInstance(int latitude, int longitude) => new(latitude, longitude);
-    public static Location newInstance(decimal? latitude, decimal? longitude) => new((double)ApexBoxing.V(latitude), (double)ApexBoxing.V(longitude));
-    public static Location newInstance(decimal? latitude, decimal longitude) => new((double)ApexBoxing.V(latitude), (double)longitude);
-    public static Location newInstance(decimal latitude, decimal? longitude) => new((double)latitude, (double)ApexBoxing.V(longitude));
-    public static Location newInstance(decimal? latitude, double longitude) => new((double)ApexBoxing.V(latitude), longitude);
-    public static Location newInstance(double latitude, decimal? longitude) => new(latitude, (double)ApexBoxing.V(longitude));
-    public static Location newInstance(decimal latitude, decimal longitude) => new((double)latitude, (double)longitude);
+    public static Location newInstance(double latitude, double longitude) => Checked(latitude, longitude);
+    public static Location newInstance(int latitude, int longitude) => Checked(latitude, longitude);
+    public static Location newInstance(decimal? latitude, decimal? longitude) => Checked((double?)latitude, (double?)longitude);
+    public static Location newInstance(decimal? latitude, decimal longitude) => Checked((double?)latitude, (double)longitude);
+    public static Location newInstance(decimal latitude, decimal? longitude) => Checked((double)latitude, (double?)longitude);
+    public static Location newInstance(decimal? latitude, double longitude) => Checked((double?)latitude, longitude);
+    public static Location newInstance(double latitude, decimal? longitude) => Checked(latitude, (double?)longitude);
+    public static Location newInstance(decimal latitude, decimal longitude) => Checked((double)latitude, (double)longitude);
 
     internal static Location FromJson(Map<string, object> json)
     {
@@ -374,17 +374,11 @@ public class Location
     public double getLatitude() => latitude;
     public double getLongitude() => longitude;
 
-    public double getDistance(Location toLocation, string unit) => getDistance(this, toLocation, unit);
+    public double getDistance(Location toLocation, string unit) => getDistance(this, Wide9MCompat.Arg(toLocation, 1), Wide9MCompat.Arg(unit, 2));
 
     public static double getDistance(Location firstLocation, Location secondLocation, string unit)
     {
-        if (firstLocation == null || secondLocation == null) throw new NullPointerException("Argument cannot be null.");
-        var radius = (unit ?? "").ToLowerInvariant() switch
-        {
-            "mi" => 3958.7613,
-            "km" => 6371.0088,
-            _ => throw new InvalidParameterValueException("Invalid unit for getDistance: " + unit)
-        };
+        var radius = Radius(firstLocation, secondLocation, unit);
         const double rad = global::System.Math.PI / 180;
         var dLat = (secondLocation.latitude - firstLocation.latitude) * rad;
         var dLon = (secondLocation.longitude - firstLocation.longitude) * rad;
@@ -395,10 +389,10 @@ public class Location
 
     public override bool Equals(object obj) => obj is Location other && other.GetType() == GetType() && other.lat == lat && other.lon == lon;
     public override int GetHashCode() => HashCode.Combine(lat, lon);
-    public override string ToString() => $"System.Location[getLatitude={DoubleFormat.Format(latitude)};getLongitude={DoubleFormat.Format(longitude)};]";
+    public override string ToString() => $"System.Location[getLatitude={Coord(lat)};getLongitude={Coord(lon)};]";
 }
 
-public class Address : Location
+public partial class Address : Location
 {
     private readonly string streetValue, cityValue, stateValue, postalValue, countryValue, stateCodeValue, countryCodeValue, accuracyValue;
 
@@ -486,5 +480,4 @@ public class Address : Location
 
     public override bool Equals(object obj) => base.Equals(obj) && obj.ToString() == ToString();
     public override int GetHashCode() => ToString().GetHashCode();
-    public override string ToString() => string.Join(", ", new[] { streetValue, cityValue, stateValue, postalValue, countryValue }.Where(p => p != null));
 }

@@ -49,9 +49,9 @@ public static class VisualEditor
     }
 }
 
-public static class Invocable
+public static partial class Invocable
 {
-    public class Action
+    public partial class Action
     {
         public string type { get; set; }
         public string name { get; set; }
@@ -64,7 +64,6 @@ public static class Invocable
 
         private static Action Create(string type, string name, string version, bool standard)
         {
-            if (string.IsNullOrWhiteSpace(type) || string.IsNullOrWhiteSpace(name)) throw new IllegalArgumentException("Action type and name are required.");
             return new Action { type = type, name = name, version = version, standard = standard };
         }
 
@@ -102,36 +101,11 @@ public static class Invocable
         public List<Result> invoke()
         {
             var inputs = invocations.Count == 0 ? new List<Map<string, object>> { new() } : invocations;
-            if (!standard && string.Equals(type, "flow", StringComparison.OrdinalIgnoreCase)) return new(inputs.Select(RunFlow));
-            if (!standard && string.Equals(type, "apex", StringComparison.OrdinalIgnoreCase)) return RunApex(inputs);
-            return new(inputs.Select(_ => Fail("MISSING_RECORD", "Action name not found: " + name)));
+            return Dispatch(inputs);
         }
 
         private Result Ok(Map<string, object> outputs) => new() { action = this, success = true, outputParameters = outputs };
         private Result Fail(string code, string message) => new() { action = this, success = false, errors = new List<Error> { new() { code = code, message = message } } };
-
-        private Result RunFlow(Map<string, object> input)
-        {
-            var flow = FlowRuntime.Find(name);
-            if (flow == null) return Fail("MISSING_RECORD", "Action name not found: " + name);
-            try
-            {
-                return Request.Within(Quiddity.INVOCABLE_ACTION, () =>
-                {
-                    var interview = Flow.Interview.createInterview(flow.Name, input);
-                    interview.start();
-                    var outputs = new Map<string, object>();
-                    foreach (var v in flow.Variables.Values.Where(v => v.IsOutput)) outputs.put(v.Name, interview.getVariableValue(v.Name));
-                    outputs.put("Flow__InterviewStatus", "Finished");
-                    outputs.put("Flow__InterviewGuid", Guid.NewGuid().ToString());
-                    return Ok(outputs);
-                });
-            }
-            catch (global::System.Exception error) when (error is not LimitException)
-            {
-                return Fail("UNKNOWN_EXCEPTION", error.Message);
-            }
-        }
 
         private static bool Simple(ClrType t)
         {
@@ -174,8 +148,9 @@ public static class Invocable
                     if (outputType != null && Simple(outputType)) outputs.put("output", value);
                     else if (value != null)
                     {
-                        foreach (var f in outputType.GetFields(FlowValues.Members)) outputs.put(f.Name, f.GetValue(value));
-                        foreach (var p in outputType.GetProperties(FlowValues.Members)) outputs.put(p.Name, p.GetValue(value));
+                        var only = Annotated(outputType);
+                        foreach (var f in outputType.GetFields(FlowValues.Members)) if (!only || Declared(f)) outputs.put(f.Name, f.GetValue(value));
+                        foreach (var p in outputType.GetProperties(FlowValues.Members)) if (!only || Declared(p)) outputs.put(p.Name, p.GetValue(value));
                     }
 
                     results.Add(Ok(outputs));
@@ -185,12 +160,12 @@ public static class Invocable
             }
             catch (global::System.Exception error) when (error is not LimitException)
             {
-                var message = (error as TargetInvocationException)?.InnerException?.Message ?? error.Message;
-                return new(inputs.Select(_ => Fail("UNKNOWN_EXCEPTION", message)));
+                var inner = (error as TargetInvocationException)?.InnerException;
+                return new(inputs.Select(_ => inner != null ? Fail("APEX_FAILED", Wide18CFlow.ApexError(inner)) : Fail("UNKNOWN_EXCEPTION", error.Message)));
             }
         }
 
-        public class Result
+        public partial class Result
         {
             public Action action { get; set; }
             public bool success { get; set; }
@@ -202,7 +177,7 @@ public static class Invocable
             public Map<string, object> getOutputParameters() => outputParameters ??= new();
         }
 
-        public class Error
+        public partial class Error
         {
             public string code { get; set; }
             public string message { get; set; }

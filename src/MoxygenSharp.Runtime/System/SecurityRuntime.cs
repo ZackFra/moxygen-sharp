@@ -536,6 +536,7 @@ public static partial class SecurityRuntime
         }
 
         if (Governed(name)) return grant.ViewAllData ? Crud.Read | Crud.ViewAll : Crud.None;
+        if (Wide17DAccess(grant, name) is { } admin) return admin;
         if (ExtraAccess(grant, name) is { } extra) return extra;
         return ReadOnlySetup.Contains(name) ? Crud.Read : Crud.All;
     }
@@ -600,6 +601,7 @@ public static partial class SecurityRuntime
 
     internal static bool HasFieldGrant(Grant grant, string target, DescribeFieldResult field, AccessOp op)
     {
+        if (grant != null && Wide17DField(grant, target, field, op) is { } admin) return admin;
         if (grant != null && UserFieldGrant(grant, target, field, op) is { } held) return held;
         if (grant == null || !IsPermissionable(target, field)) return true;
         if (op == AccessOp.Read && grant.ViewAllFields.Count > 0 && grant.ViewAllFields.Contains(target)) return true;

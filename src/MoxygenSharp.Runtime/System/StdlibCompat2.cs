@@ -64,7 +64,7 @@ internal static class Sha3
     }
 }
 
-public class UUID
+public partial class UUID
 {
     private readonly ulong high;
     private readonly ulong low;
@@ -84,24 +84,12 @@ public class UUID
     {
         if (value == null) throw new NullPointerException("Argument cannot be null");
         var parts = value.Split('-');
-        if (value.Length > 36 || parts.Length != 5) throw new IllegalArgumentException("Invalid UUID string: " + value);
-        var n = parts.Select(Part).ToArray();
+        if (value.Length > 36) throw new IllegalArgumentException("UUID string too large");
+        if (parts.Length != 5) throw new IllegalArgumentException("Invalid UUID string: " + value);
+        var n = parts.Select(Group).ToArray();
         var high = ((n[0] & 0xffffffff) << 32) | ((n[1] & 0xffff) << 16) | (n[2] & 0xffff);
         var low = ((n[3] & 0xffff) << 48) | (n[4] & 0xffffffffffff);
         return new UUID(high, low);
-    }
-
-    private static ulong Part(string part)
-    {
-        if (part.Length == 0) throw new IllegalArgumentException("For input string: \"\" under radix 16");
-        ulong result = 0;
-        for (var i = 0; i < part.Length; i++)
-        {
-            if (!Uri.IsHexDigit(part[i])) throw new IllegalArgumentException($"Error at index {i} in: \"{part}\"");
-            result = unchecked(result * 16 + (ulong)Uri.FromHex(part[i]));
-        }
-
-        return result;
     }
 
     public override string ToString() => value;

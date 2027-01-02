@@ -240,7 +240,7 @@ internal sealed partial class FlowExecution
                         if (string.IsNullOrEmpty(next))
                         {
                             if (error is FlowException) throw;
-                            throw new FlowException("An unhandled fault has occurred in this flow. " + error.Message, error);
+                            throw Fault(kind, error);
                         }
                     }
 

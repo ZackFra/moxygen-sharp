@@ -166,6 +166,7 @@ public static partial class SecurityRuntime
             if (Stored(id) != null) continue;
             var added = new Apex.SObjects.Profile { Id = id, Name = name, DeveloperName = name.Replace(' ', '_') };
             added.put("UserType", "Standard");
+            LicenseNamedProfile(added);
             LocalDatabase.StoreHandler(added);
             emitProfile(StandardDefinition(name), id);
         }

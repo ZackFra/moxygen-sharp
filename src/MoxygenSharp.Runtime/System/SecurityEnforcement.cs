@@ -304,7 +304,7 @@ internal static partial class SecurityEnforcement
         if (!SecurityRuntime.Can(grant, target, op) || (dml == Dml.Merge && !SecurityRuntime.Can(grant, target, AccessOp.Delete)))
         {
             objectDenied = true;
-            return Refusal(grant, dml, target, record, new Database.Error
+            return Wide17DRefusal(grant, dml, target, Refusal(grant, dml, target, record, new Database.Error
             {
                 statusCode = dml switch
                 {
@@ -313,7 +313,7 @@ internal static partial class SecurityEnforcement
                     _ => StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY
                 },
                 message = $"Access to entity '{target}' denied"
-            }, typed);
+            }, typed));
         }
 
         if (op == AccessOp.Delete) return null;

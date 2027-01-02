@@ -41,6 +41,7 @@ public static partial class SecurityRuntime
     private static void ReadWide7Access(Definition d, XElement root)
     {
         ReadWide9Access(d, root);
+        ReadWide17DAccess(d, root);
         foreach (var node in root.Elements())
         {
             if (node.Name.LocalName == "objectPermissions" && Flag(node, "viewAllFields") && Text(node, "object") is { } target) d.ViewAllFields.Add(ProjectNamespace.Local(target));
@@ -51,6 +52,7 @@ public static partial class SecurityRuntime
     private static void AddWide7Access(Grant grant, SObject set, Definition d)
     {
         AddEventLogAccess(grant, set, d);
+        AddWide17DAccess(grant, set, d);
         if (set.GetStoredField("PermissionsViewSetup") is true) grant.ViewSetup = true;
         AddWide9Access(grant, set, d);
         if (d == null) return;

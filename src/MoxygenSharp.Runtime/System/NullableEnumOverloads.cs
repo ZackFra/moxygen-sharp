@@ -106,14 +106,14 @@ namespace Apex.ApexSharp
 {
 public static partial class Search
 {
-    public static Results query(string sosl, AccessLevel? accessLevel) => query(sosl, ApexEnumMethods.Required(accessLevel));
-    public static SearchResults find(string sosl, AccessLevel? accessLevel) => find(sosl, ApexEnumMethods.Required(accessLevel));
+    public static Results query(string sosl, AccessLevel? accessLevel) => query(sosl, Sosl.Level(sosl, accessLevel));
+    public static SearchResults find(string sosl, AccessLevel? accessLevel) => find(sosl, Sosl.Level(sosl, accessLevel));
 }
 
 public static partial class Soql
 {
-    public static Results dynamicSearch(string sosl, AccessLevel? level, object scope, params object[] locals) => dynamicSearch(sosl, ApexEnumMethods.Required(level), scope, locals);
-    public static Search.SearchResults dynamicFind(string sosl, AccessLevel? level, object scope, params object[] locals) => dynamicFind(sosl, ApexEnumMethods.Required(level), scope, locals);
+    public static Results dynamicSearch(string sosl, AccessLevel? level, object scope, params object[] locals) => dynamicSearch(sosl, Sosl.Level(sosl, level), scope, locals);
+    public static Search.SearchResults dynamicFind(string sosl, AccessLevel? level, object scope, params object[] locals) => dynamicFind(sosl, Sosl.Level(sosl, level), scope, locals);
     public static QueryRows dynamicQuery(string soql, AccessLevel? level, object scope, params object[] locals) => dynamicQuery(soql, ApexEnumMethods.Required(level), scope, locals);
     public static int dynamicCount(string soql, AccessLevel? level, object scope, params object[] locals) => dynamicCount(soql, ApexEnumMethods.Required(level), scope, locals);
     public static Database.QueryLocator dynamicLocator(string soql, AccessLevel? level, object scope, params object[] locals) => dynamicLocator(soql, ApexEnumMethods.Required(level), scope, locals);

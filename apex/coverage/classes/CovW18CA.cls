@@ -1,0 +1,1 @@
+public class CovW18CA { @InvocableMethod(label='A') public static List<Integer> go(List<String> l){ List<Integer> r=new List<Integer>(); for(String s:l){ if(s=='boom') throw new IllegalArgumentException('boomed'); r.add(s==null?-1:s.length()); } return r; } }

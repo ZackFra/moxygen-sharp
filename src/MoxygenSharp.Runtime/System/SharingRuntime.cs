@@ -393,6 +393,7 @@ public static partial class SharingRuntime
     public static Map<ID, SObject> Filter(SObjectType type, Map<ID, SObject> rows)
     {
         if (active == null || rows == null || type == null) return rows;
+        rows = FilterFiles(type, rows);
         var model = ModelOf(type.ToString());
         if (model == null || model.Kind == Kind.Open || (model.Kind is Kind.Owned or Kind.Activity && model.Default >= ShareLevel.Read && model.Name != "Contact")) return rows;
         var kept = new Map<ID, SObject>();
@@ -405,7 +406,10 @@ public static partial class SharingRuntime
 
     private static int nested;
 
-    internal static List<T> Dml<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> run) where T : Database.SaveResult, new()
+    internal static List<T> Dml<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> run) where T : Database.SaveResult, new() =>
+        operation == "insert" || records == null ? Shared(records, allOrNone, operation, run) : FileDml(records, allOrNone, operation, (r, a) => Shared(r, a, operation, run));
+
+    private static List<T> Shared<T>(List<SObject> records, bool allOrNone, string operation, Func<List<SObject>, bool, List<T>> run) where T : Database.SaveResult, new()
     {
         if (records == null || records.Count == 0) return run(records, allOrNone);
         if (operation == "insert")

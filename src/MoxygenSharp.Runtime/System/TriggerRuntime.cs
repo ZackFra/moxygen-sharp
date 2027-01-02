@@ -52,12 +52,12 @@ public static partial class TriggerDispatcher
         RecordTypeRuntime.AssignInsertDefaults(records);
         FieldConstraints.ApplyDefaults(records);
         StateCountryPicklists.PrepareInsert(records);
-        return SharingRuntime.Dml(records, allOrNone, "insert", (r, a) => PublishDocuments(r, Execute(r, a, "insert", handler), a));
+        return SharingRuntime.Wide17DDml(records, allOrNone, "insert", (r, a) => PublishDocuments(r, Execute(r, a, "insert", handler), a));
     }
 
     public static List<Database.SaveResult> Update(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.SaveResult>> handler)
     {
-        return SharingRuntime.Dml(records, allOrNone, "update", (r, a) => Execute(r, a, "update", handler));
+        return SharingRuntime.Wide17DDml(records, allOrNone, "update", (r, a) => Execute(r, a, "update", handler));
     }
 
     public static List<Database.UpsertResult> Upsert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UpsertResult>> handler)
@@ -65,11 +65,11 @@ public static partial class TriggerDispatcher
         RecordTypeRuntime.AssignInsertDefaultsForUpsert(records);
         FieldConstraints.ApplyDefaults(records);
         StateCountryPicklists.PrepareInsert(records);
-        return SharingRuntime.Dml(records, allOrNone, "upsert", (r, a) => Execute(r, a, "upsert", handler));
+        return SharingRuntime.Wide17DDml(records, allOrNone, "upsert", (r, a) => Execute(r, a, "upsert", handler));
     }
 
     public static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.DeleteResult>> handler) =>
-        SharingRuntime.Dml(records, allOrNone, "delete", (r, a) => Execute(r, a, "delete", handler));
+        SharingRuntime.Wide17DDml(records, allOrNone, "delete", (r, a) => Execute(r, a, "delete", handler));
 
     public static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UndeleteResult>> handler) =>
         SharingRuntime.Dml(records, allOrNone, "undelete", (r, a) => Execute(r, a, "undelete", handler));

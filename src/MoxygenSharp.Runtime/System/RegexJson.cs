@@ -1145,6 +1145,7 @@ public static partial class JSON
         }
 
         if (value is Map<string, object> place && underlying == typeof(Address)) return Address.FromJson(place);
+        if (value is string uid && underlying == typeof(UUID)) return UUID.fromString(uid);
         if (value is Map<string, object> spot && underlying == typeof(Location)) return Location.FromJson(spot);
         if (value is Map<string, object> && (underlying.IsInterface && underlying.Namespace == "Apex.System" && !underlying.IsGenericType || underlying.Assembly != typeof(JSON).Assembly)) Wide6BCompat.CheckConcrete(underlying);
         if (value is Map<string, object> nested && underlying.IsClass && underlying != typeof(string))
@@ -1349,6 +1350,8 @@ public static partial class JSON
             case Type or Pattern or Matcher or Exception when apexOrder:
                 CheckWritable(value);
                 return ToPlainApexObject(value, visiting, suppressApexObjectNulls);
+            case TimeZone or Compression.ZipEntry or Compression.ZipReader or Compression.ZipWriter when apexOrder:
+                throw UnsupportedWide18C(value);
             case JSONParser when apexOrder:
                 throw new JSONException("Type unsupported in JSON: common.apex.json.ApexJsonParser");
             case SObjectField or SObjectType:

@@ -97,19 +97,17 @@ public class DescribeColorResult
     public string getTheme() => Theme;
 }
 
-public static class QuickAction
+public static partial class QuickAction
 {
-    public static List<DescribeQuickActionResult> describeQuickActions(List<string> sObjectActions) => new();
-    public static List<DescribeAvailableQuickActionResult> describeAvailableQuickActions(string parentType) => new();
+    public static List<DescribeQuickActionResult> describeQuickActions(List<string> sObjectActions) => Describe(sObjectActions);
+    public static List<DescribeAvailableQuickActionResult> describeAvailableQuickActions(string parentType) => Available(parentType);
     public static QuickActionResult performQuickAction(QuickActionRequest request) => performQuickAction(request, true);
-    public static QuickActionResult performQuickAction(QuickActionRequest request, bool allOrNothing) => new() { contextId = request?.contextId };
+    public static QuickActionResult performQuickAction(QuickActionRequest request, bool allOrNothing) => Perform(request, allOrNothing, 0);
     public static List<QuickActionResult> performQuickActions(List<QuickActionRequest> requests) => performQuickActions(requests, true);
     public static List<QuickActionResult> performQuickActions(List<QuickActionRequest> requests, bool allOrNothing) =>
-        new(requests.Select(r => performQuickAction(r, allOrNothing)));
-    public static SObject retrieveQuickActionTemplate(string quickActionName, ID contextId) => null;
-    public static List<SObject> retrieveQuickActionTemplates(List<string> quickActionNames, ID contextId) => new();
+        new(Wide9MCompat.Arg(requests, 1).Select((r, i) => Perform(r, allOrNothing, i)));
 
-    public class DescribeAvailableQuickActionResult
+    public partial class DescribeAvailableQuickActionResult
     {
         public string actionEnumOrId { get; set; }
         public string label { get; set; }
@@ -121,7 +119,7 @@ public static class QuickAction
         public string getType() => type;
     }
 
-    public class DescribeQuickActionResult
+    public partial class DescribeQuickActionResult
     {
         public string accessLevelRequired { get; set; }
         public string actionEnumOrId { get; set; }
@@ -191,7 +189,7 @@ public static class QuickAction
         public string getField() => field;
     }
 
-    public class QuickActionRequest
+    public partial class QuickActionRequest
     {
         public string contextId { get; set; }
         public string quickActionName { get; set; }
@@ -204,7 +202,7 @@ public static class QuickAction
         public void setRecord(SObject value) => record = value;
     }
 
-    public class QuickActionResult
+    public partial class QuickActionResult
     {
         public string contextId { get; set; }
         public bool created { get; set; }

@@ -58,13 +58,7 @@ private class CoverageFlowTest {
             unknown = true;
         }
         Assert.isTrue(unknown);
-        Boolean hidden = false;
-        try {
-            run('Cov_Child', new Map<String, Object>{ 'text' => 'a' }).getVariableValue('text');
-        } catch (FlowException ex) {
-            hidden = true;
-        }
-        Assert.isTrue(hidden);
+        Assert.isNull(run('Cov_Child', new Map<String, Object>{ 'text' => 'a' }).getVariableValue('text'));
     }
 
     @IsTest

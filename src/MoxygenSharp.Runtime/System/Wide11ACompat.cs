@@ -407,5 +407,5 @@ public static partial class SecurityRuntime
         return SeesSetup(grant);
     }
 
-    internal static bool HiddenRelation(Grant grant, string target, DescribeFieldResult field) => UserFieldGrant(grant, target, field, AccessOp.Read) == false;
+    internal static bool HiddenRelation(Grant grant, string target, DescribeFieldResult field) => (Wide17DField(grant, target, field, AccessOp.Read) ?? UserFieldGrant(grant, target, field, AccessOp.Read)) == false;
 }

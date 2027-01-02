@@ -120,6 +120,7 @@ namespace Apex.System
 
         internal static void AfterFileSave(SObject record, SObject stored, bool updating)
         {
+            AfterFileRules(record, stored, updating);
             switch (stored.ApiName)
             {
                 case "ContentNote":

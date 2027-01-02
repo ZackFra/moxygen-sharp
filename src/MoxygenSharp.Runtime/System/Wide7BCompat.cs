@@ -265,6 +265,7 @@ public static partial class Wide7BCompat
         var describe = SchemaCatalog.GetType(shape.From).getDescribe();
         var target = describe.getName();
         var custom = target.EndsWith("__c", StringComparison.OrdinalIgnoreCase);
+        CheckFileName(target, shape.Select);
         if (custom ? ObjectMetadata.For(target) == null || ProjectNamespace.Prefix != null : OrgACompat.Object(target) == null) return;
         var fields = describe.fields.getMap();
 

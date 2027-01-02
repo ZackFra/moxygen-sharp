@@ -87,6 +87,7 @@ public static partial class Sosl
         var caps = new Apex.System.List<int>();
         var specs = SoqlCompat.Split(returning);
         CheckSpecs(specs, named != null || head.Groups["b"].Success);
+        Distinct(specs);
         foreach (var clause in specs)
         {
             var spec = Spec.Match(clause);
@@ -104,7 +105,7 @@ public static partial class Sosl
     private static Rows SearchObject(string target, string body, string term, string scope, Map<string, object> binds, AccessLevel level, bool dynamic = false)
     {
         var clauses = SoqlCompat.Clauses(body, SoqlCompat.Flat(DataCompatRuntime.Mask(body)), 0, out var first);
-        var fields = body.Substring(0, first).Trim();
+        var fields = ListView.Replace(body.Substring(0, first), "").Trim();
         string Get(string name) => clauses.FirstOrDefault(c => c.Name == name).Body;
         CheckReturning(target, fields, dynamic);
         var fixedIds = Test.FixedSearchResults;
@@ -167,14 +168,14 @@ public static partial class Sosl
 
 public static partial class Search
 {
-    public static Results query(string sosl, AccessLevel accessLevel) => Sosl.Execute(sosl, null, null, accessLevel, null);
+    public static Results query(string sosl, AccessLevel accessLevel) => Sosl.Execute(Sosl.Checked(sosl), null, null, accessLevel, null);
 
     public static SearchResults find(string sosl) => find(sosl, AccessLevel.SYSTEM_MODE);
 
     public static SearchResults find(string sosl, AccessLevel accessLevel)
     {
         var objects = new Apex.System.List<string>();
-        var rows = Sosl.Execute(sosl, null, null, accessLevel, objects);
+        var rows = Sosl.Execute(Sosl.Checked(sosl), null, null, accessLevel, objects);
         return new SearchResults(objects, rows);
     }
 
@@ -188,7 +189,7 @@ public static partial class Search
         }
 
         public Apex.System.List<SearchResult> get(string sObjectType) =>
-            sObjectType != null && byType.TryGetValue(sObjectType, out var found) ? found : new Apex.System.List<SearchResult>();
+            sObjectType != null && byType.TryGetValue(sObjectType, out var found) ? found : sObjectType == null || byType.Count == 0 ? new Apex.System.List<SearchResult>() : throw new NoDataFoundException($"You are trying to retrieve a SObject type that was not part of the search query [{sObjectType}]");
     }
 
     public partial class SearchResult
@@ -214,7 +215,7 @@ public static partial class Soql
     public static Results dynamicSearch(string sosl, AccessLevel level, object scope, params object[] locals)
     {
         var binds = Sosl.ResolveDynamic(ref sosl, (s) => { var b = ResolveBinds(ref s, scope, locals); return (s, b); });
-        return Sosl.Execute(sosl, null, binds, level, null);
+        return Sosl.Execute(Sosl.Checked(sosl), null, binds, level, null);
     }
 
     public static Search.SearchResults dynamicFind(string sosl, object scope, params object[] locals) => dynamicFind(sosl, AccessLevel.SYSTEM_MODE, scope, locals);
@@ -223,7 +224,7 @@ public static partial class Soql
     {
         var binds = Sosl.ResolveDynamic(ref sosl, (s) => { var b = ResolveBinds(ref s, scope, locals); return (s, b); });
         var objects = new Apex.System.List<string>();
-        var rows = Sosl.Execute(sosl, null, binds, level, objects);
+        var rows = Sosl.Execute(Sosl.Checked(sosl), null, binds, level, objects);
         return new Search.SearchResults(objects, rows);
     }
 }

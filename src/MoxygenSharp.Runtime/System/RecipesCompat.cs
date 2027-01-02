@@ -162,6 +162,7 @@ public static partial class RecipesCompat
         SeedLibraryRights(soql);
         SeedNotificationTypes(soql);
         PrepareNotes(soql);
+        SchemaCatalog.FillGated(soql);
         if (soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;
         foreach (var (name, label) in Apps.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
@@ -177,7 +178,7 @@ public static partial class RecipesCompat
     {
         null or "" => "UNKNOWN",
         "docx" => "WORD_X", "doc" => "WORD", "xlsx" => "EXCEL_X", "xls" => "EXCEL", "pptx" => "POWER_POINT_X", "ppt" => "POWER_POINT",
-        "txt" => "TEXT", "md" => "MARKDOWN", "eml" => "UNKNOWN", "mov" => "MOV", var e => e.ToUpperInvariant()
+        "txt" => "TEXT", "md" => "MARKDOWN", "eml" => "UNKNOWN", "mov" => "MOV", var e => KnownFileTypes.GetValueOrDefault(e) ?? e.ToUpperInvariant()
     };
 
     private static ID Insert(string type, params (string Field, object Value)[] values)

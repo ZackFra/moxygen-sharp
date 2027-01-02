@@ -82,6 +82,7 @@ public static partial class DataCompatRuntime
         || StandardRecordDefaults.CheckedMore(record)
         || DuplicateRuleRuntime.IsSetData(record)
         || RecipesCompat.ChecksFiles(record)
+        || RecipesCompat.ChecksFileRules(record)
         || StandardRecordDefaults.CheckAssignment(record, true) != null
         || StandardRecordDefaults.MayFailReferences(record)
         || StandardRecordDefaults.MayLackOwner(record)
@@ -94,6 +95,7 @@ public static partial class DataCompatRuntime
         ?? StandardRecordDefaults.CheckMore(record, inserting)
         ?? StandardRecordDefaults.CheckOwnerType(record, inserting)
         ?? RecipesCompat.CheckFile(record, inserting)
+        ?? RecipesCompat.CheckFileRules(record, inserting)
         ?? StandardRecordDefaults.CheckReferences(record, inserting)
         ?? StandardRecordDefaults.CheckOwnerExists(record, inserting);
 
@@ -206,6 +208,7 @@ public static partial class DataCompatRuntime
         ["FeedItem"] = new[] { "ParentId" },
         ["FeedComment"] = new[] { "FeedItemId" },
         ["ContentDocumentLink"] = new[] { "ContentDocumentId", "LinkedEntityId" },
+        ["ContentDistribution"] = new[] { "ContentDocumentId" },
         ["TopicAssignment"] = new[] { "TopicId", "EntityId" },
         ["OpportunityLineItem"] = new[] { "OpportunityId" },
         ["OpportunityContactRole"] = new[] { "OpportunityId", "ContactId" },
