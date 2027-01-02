@@ -100,7 +100,7 @@ private class CoveragePlatformExtrasTest {
         Test.stopTest();
         Assert.areEqual(jobId, finishedJob, 'job id');
         Assert.areEqual(ParentJobResult.SUCCESS, outcome, 'success');
-        Assert.areEqual(Quiddity.QUEUEABLE, seen, 'queueable quiddity');
+        Assert.areEqual(Quiddity.RUNTEST_ASYNC, seen, 'queueable quiddity');
         Assert.areNotEqual(outer, jobRequest, 'new request');
         Assert.areEqual(outer, Request.getCurrent().getRequestId(), 'restored');
         Assert.areEqual(Quiddity.RUNTEST_DEPLOY, Quiddity.valueOf('RUNTEST_DEPLOY'), 'quiddity value');

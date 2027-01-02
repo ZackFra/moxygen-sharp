@@ -49,8 +49,8 @@ public sealed partial class Date : IComparable<Date>
     }
     public static Date valueOf(object value) => value is Date d ? d : value is Datetime dt ? dt.date() : valueOf(Convert.ToString(value));
     public static Date parse(string value) => Wide14MCompat.ParseDate(value);
-    public static int daysInMonth(int year, int month) => global::System.DateTime.DaysInMonth(year, month);
-    public static bool isLeapYear(int year) => global::System.DateTime.IsLeapYear(year);
+    public static int daysInMonth(int year, int month) => Wide13AText.DaysInMonth(year, month);
+    public static bool isLeapYear(int year) => Wide13AText.Leap(year);
 
     public int year() => shift == 0 ? value.Year : WideDates.Era(RealYear);
     public int month() => value.Month;
@@ -63,7 +63,7 @@ public sealed partial class Date : IComparable<Date>
     public int daysBetween(Date other) => (int)(other.Ordinal - Ordinal);
     public int dayOfYear() => value.DayOfYear;
     public int daysInMonth() => global::System.DateTime.DaysInMonth(value.Year, month());
-    public bool isSameDay(Date other) => other != null && value == other.value && shift == other.shift;
+    public bool isSameDay(Date other) => Wide13AText.Arg(other) != null && value == other.value && shift == other.shift;
     public int monthsBetween(Date other) => ((other.RealYear - RealYear) * 12) + other.month() - month();
     public string format() => shift == 0 ? value.ToString("yyyy-MM-dd") : WideDates.Text(value, shift, "yyyy-MM-dd");
     public string format(string pattern) => value.ToString(ToNetPattern(pattern));

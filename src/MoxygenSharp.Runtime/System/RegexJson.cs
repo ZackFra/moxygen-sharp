@@ -837,7 +837,7 @@ public static partial class JSON
     public static string UserSerialize(object value, bool suppressApexObjectNulls)
     {
         apexOrder = true;
-        try { return serialize(value, suppressApexObjectNulls); }
+        try { return WriteUser(value, suppressApexObjectNulls); }
         finally { apexOrder = false; }
     }
     public static string UserSerializePretty(object value) => UserSerializePretty(value, false);
@@ -913,6 +913,7 @@ public static partial class JSON
         if (apexType == null) return untyped;
         var target = apexType.clr();
         if (TopLevel(untyped, apexType, target)) return null;
+        BeginRead(untyped, target);
         if (target != null && target.IsGenericType && untyped != null)
         {
             var generic = target.GetGenericTypeDefinition();
@@ -976,6 +977,7 @@ public static partial class JSON
         CheckRepeatedKeys(instance?.GetType(), fields, flags);
         foreach (var jsonKey in fields.keySet())
         {
+            if (jsonKey != null && SkipMember(instance, jsonKey, strict, flags)) continue;
             if (string.IsNullOrEmpty(jsonKey)) continue;
             var known = false;
             var member = MemberName(instance.GetType(), jsonKey, flags);
@@ -991,7 +993,7 @@ public static partial class JSON
                     known = true;
                     if (prop.CanWrite)
                     {
-                        prop.SetValue(instance, Member(fields.get(jsonKey), prop.PropertyType, instance, strict));
+                        prop.SetValue(instance, Field(fields, jsonKey, prop.PropertyType, instance, strict));
                     }
                 }
 
@@ -1000,7 +1002,7 @@ public static partial class JSON
                 if (field != null)
                 {
                     known = true;
-                    field.SetValue(instance, Member(fields.get(jsonKey), field.FieldType, instance, strict));
+                    field.SetValue(instance, Field(fields, jsonKey, field.FieldType, instance, strict));
                 }
             }
 
@@ -1082,7 +1084,7 @@ public static partial class JSON
             {
                 foreach (var item in enumerable)
                 {
-                    list.Add(Element(item, itemType, strict));
+                    list.Add(Item(value, list.Count, item, itemType, strict));
                 }
             }
 
@@ -1103,7 +1105,7 @@ public static partial class JSON
             var add = underlying.GetMethod("add");
             if (value is IEnumerable enumerable and not string)
             {
-                foreach (var item in enumerable) add.Invoke(set, new[] { Element(item, itemType, strict) });
+                { var at = 0; foreach (var item in enumerable) add.Invoke(set, new[] { Item(value, at++, item, itemType, strict) }); }
             }
 
             return set;
@@ -1120,7 +1122,7 @@ public static partial class JSON
             {
                 foreach (var key in source.keySet())
                 {
-                    put.Invoke(map, new[] { KeyElement(key, keyType, strict), Element(source.get(key), valueType, strict) });
+                    put.Invoke(map, new[] { EntryKey(source, key, keyType, strict), Entry(source, key, source.get(key), valueType, strict) });
                 }
             }
 
@@ -1327,6 +1329,9 @@ public static partial class JSON
                 return dict;
             case System.AccessLevel when apexOrder:
                 throw new JSONException("Type unsupported in JSON: common.apex.methods.AccessLevelEnum");
+            case Type or Pattern or Matcher or Exception when apexOrder:
+                CheckWritable(value);
+                return ToPlainApexObject(value, visiting, suppressApexObjectNulls);
             case JSONParser when apexOrder:
                 throw new JSONException("Type unsupported in JSON: common.apex.json.ApexJsonParser");
             case SObjectField or SObjectType:
@@ -1389,12 +1394,12 @@ public static partial class JSON
         return Convert.ToString(plain, CultureInfo.InvariantCulture);
     }
 
-    private static Dictionary<string, object> ToPlainApexObject(object value, HashSet<object> visiting, bool suppressApexObjectNulls)
+    private static object ToPlainApexObject(object value, HashSet<object> visiting, bool suppressApexObjectNulls)
     {
         JsonAccessRules.CheckSerialize(value.GetType());
         if (!value.GetType().IsValueType && !visiting.Add(value))
         {
-            throw Cycle();
+            throw CycleIn(value);
         }
 
         try
@@ -1407,6 +1412,7 @@ public static partial class JSON
                 BindingFlags.DeclaredOnly;
             var ordered = apexOrder && value.GetType().Assembly != typeof(JSON).Assembly;
             var levels = new global::System.Collections.Generic.List<global::System.Collections.Generic.List<string>>();
+            global::System.Collections.Generic.Dictionary<int, Dictionary<string, object>> shadows = null;
             for (var type = value.GetType(); type != null && type != typeof(object); type = type.BaseType)
             {
                 // Apex serializes none of the built-in exception state.
@@ -1418,7 +1424,21 @@ public static partial class JSON
                 foreach (var field in type.GetFields(flags))
                 {
                     if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
-                    if (IsTransient(field) || dict.ContainsKey((field.Name == "ID" ? MxName(field) : JsonName(field.Name)))) continue;
+                    if (IsTransient(field)) continue;
+                    if (dict.ContainsKey((field.Name == "ID" ? MxName(field) : JsonName(field.Name))))
+                    {
+                        if (ordered && keepShadowed)
+                        {
+                            var hidden = ToPlain(field.GetValue(value), visiting, suppressApexObjectNulls);
+                            if (!(suppressApexObjectNulls && hidden == null))
+                            {
+                                shadows ??= new();
+                                if (!shadows.TryGetValue(levels.Count, out var level)) shadows[levels.Count] = level = new();
+                                level[(field.Name == "ID" ? MxName(field) : JsonName(field.Name))] = hidden;
+                            }
+                        }
+                        continue;
+                    }
                     var plain = ToPlain(field.GetValue(value), visiting, suppressApexObjectNulls);
                     if (suppressApexObjectNulls && plain == null) continue;
                     dict[(field.Name == "ID" ? MxName(field) : JsonName(field.Name))] = plain;
@@ -1437,8 +1457,10 @@ public static partial class JSON
                     if (suppressApexObjectNulls && plain == null) continue;
                     dict[(prop.Name == "ID" ? MxName(prop) : JsonName(prop.Name))] = plain;
                 }
-                if (ordered) levels.Insert(0, dict.Keys.Skip(seen).OrderByDescending(k => k, StringComparer.OrdinalIgnoreCase).ToList());
+                if (ordered) levels.Insert(0, dict.Keys.Skip(seen).Concat(shadows != null && shadows.TryGetValue(levels.Count, out var extra) ? extra.Keys : Enumerable.Empty<string>()).OrderByDescending(k => k, StringComparer.OrdinalIgnoreCase).ToList());
             }
+
+            if (shadows != null) return WithShadows(dict, levels, shadows);
 
             if (ordered) return levels.SelectMany(l => l).ToDictionary(k => k, k => dict[k]);
             return dict;

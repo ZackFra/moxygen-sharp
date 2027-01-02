@@ -73,7 +73,7 @@ public static partial class FormulaRuntime
             return record.isSet(fieldName) ? record.GetStoredField(fieldName) : null;
         }
 
-        return evaluation.Value;
+        return record.QueriedFormula(evaluation.Value);
     }
 
     public static void Apply(List<SObject> rows)
@@ -166,7 +166,7 @@ public static partial class FormulaRuntime
             var evaluation = Evaluate(source, definition);
             if (evaluation.Supported)
             {
-                row.put(describe.getName(), evaluation.Value);
+                row.put(describe.getName(), evaluation.Value is Datetime stamp ? stamp.WholeSecond() : evaluation.Value);
             }
         }
     }
@@ -1763,12 +1763,7 @@ public static partial class FormulaRuntime
             return "DATEVALUE(\"" + Date.today().format() + "\")";
         }
 
-        if (string.Equals(identifier, "TIMENOW", StringComparison.OrdinalIgnoreCase))
-        {
-            return "TIMEVALUE(\"" + Datetime.now().timeGmt().toString() + "\")";
-        }
-
-        return "DATETIMEVALUE(\"" + Datetime.now().formatGmt("yyyy-MM-dd HH:mm:ss") + "\")";
+        return identifier.ToUpperInvariant() + "()";
     }
 
     private static void AddSetupPathTypes(Dictionary<string, object> globalType, string[] parts)
@@ -2481,6 +2476,7 @@ internal static partial class SformulaHost
         lock (Gate)
         {
             var payload = EvaluationPayload(request, out var resultKey);
+            payload = WithClock(request, payload, ref resultKey);
             if (resultKey != null && Results.TryGetValue(resultKey, out var cached))
             {
                 value = cached.Value;
@@ -2606,6 +2602,7 @@ internal static partial class SformulaHost
         created.Execute(ValidationAdapter);
         created.Execute(Wide4CAdapter);
         created.Execute(Wide8CAdapter);
+        created.Execute(Wide12CAdapter);
         created.Execute(@"
 function moxygenOptions(req) {
   var options = {
@@ -2655,6 +2652,7 @@ function moxygenEvaluate(payload) {
       }
     }
     moxygenStrict = !!req.strict;
+    moxygenClock = req.clock || null;
     var value = compiled.evaluate(req.context || {});
     if (value instanceof Date) {
       value = value.toISOString();

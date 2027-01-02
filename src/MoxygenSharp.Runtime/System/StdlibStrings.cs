@@ -13,9 +13,8 @@ public static partial class String
         var sb = new StringBuilder();
         foreach (var c in charArray)
         {
-            if (c < 0 || c > 0x10FFFF) throw new StringException("Not a valid Unicode code point: " + c);
-            if (c <= 0xFFFF) sb.Append((char)c);
-            else sb.Append(char.ConvertFromUtf32(c));
+            if (c < 0) throw new StringException("Not a valid Unicode code point: " + c);
+            sb.Append((char)c);
         }
 
         return sb.ToString();
@@ -54,7 +53,7 @@ public static partial class String
     public static string join(Set<ApexBoolean> values, string separator) => join<ApexBoolean>(values, separator);
     public static string format(string pattern, List<ApexBoolean> args) => format<ApexBoolean>(pattern, args);
     public static string join<T>(IEnumerable<T> values, string separator) =>
-        string.Join(separator, (values ?? Enumerable.Empty<T>()).Select(v => JoinText(v)));
+        string.Join(Wide13AText.Arg(separator), (values ?? Enumerable.Empty<T>()).Select(v => JoinText(v)));
     private static string JoinText(object v) => v is Date day ? day.JavaText() : ApexBoxing.Unbox(v) switch
     {
         null => "",
@@ -224,7 +223,7 @@ public static class StdlibStringExtensions
         return Regex.Replace(v, @"\$\{([^}]*)\}", m =>
         {
             var key = m.Groups[1].Value;
-            if (!args.containsKey(key)) throw new StringException("No value provided for key: " + key);
+            if (!args.containsKey(key)) throw new StringException("No value found for key " + key);
             return Convert.ToString(ApexBoxing.Unbox(args.get(key)), CultureInfo.InvariantCulture);
         });
     }

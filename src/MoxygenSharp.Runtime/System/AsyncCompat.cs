@@ -72,6 +72,7 @@ internal static class AsyncCompat
     internal static ID Schedule(string jobName, string cron, Schedulable job)
     {
         var next = CronSchedule.Next(cron, Datetime.now());
+        Wide12CCompat.CheckSchedule(jobName, cron, next);
         if (jobName != null && AsyncRuntime.TrackedCronTriggers.Any(t => !t.Aborted && t.State == "WAITING" && string.Equals(t.JobName, jobName, StringComparison.OrdinalIgnoreCase)))
             throw new AsyncException("The Apex job named \"" + jobName + "\" is already scheduled for execution.");
         var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(job), jobName, cron);
@@ -97,16 +98,17 @@ internal static class AsyncCompat
         if (batch == null) throw new NullPointerException("Argument 'batchable' cannot be null");
         if (jobName == null) throw new NullPointerException("Argument cannot be null.");
         if (minutesFromNow < 0) throw new AsyncException("minutesFromNow cannot be negative");
+        if (scope < 1) throw new InvalidParameterValueException("scopeSize must be greater than or equal to one");
         var fire = Datetime.now().addMinutes(minutesFromNow);
         var t = UserClock.ToLocal(fire.toDateTime());
         var cron = $"{t.Second} {t.Minute} {t.Hour} {t.Day} {t.Month} ? {t.Year}";
         var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(batch), jobName, cron);
         AsyncRuntime.TrackedCronTriggers.Last().NextFireTime = fire;
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
-        // A batch scheduled from a job that Test.stopTest() is running stays queued.
-        if (Test.Running && AsyncRuntime.Draining) return triggerId;
-        batch = JobCopy.Of(batch);
-        AsyncRuntime.Enqueue(jobId, () => Database.executeBatch(batch, scope));
+        AsyncRuntime.HideScheduledJob(triggerId);
+        // Test.stopTest() leaves the batch queued.
+        if (Test.Running) AsyncRuntime.Enqueue(null, () => AsyncRuntime.QueueScheduledBatch(jobId, AsyncRuntime.JobClassName(batch)));
+        else Database.executeBatch(batch, scope);
         return triggerId;
     }
 
@@ -184,7 +186,7 @@ internal static class AsyncCompat
 
             if (state == null) JobCopy.DropTransient(batch);
             Wide6BCompat.TrackBatch("EXECUTE", chunk);
-            execute?.Invoke(batch, new[] { context, chunk });
+            Wide12CCompat.RunChunk(execute, batch, context, chunk);
             if (state != null) JobCopy.Restore(batch, state);
             else JobCopy.DropTransient(batch);
         }
@@ -192,7 +194,7 @@ internal static class AsyncCompat
 }
 
 // Quartz cron expressions as accepted by System.schedule.
-internal sealed class CronSchedule
+internal sealed partial class CronSchedule
 {
     private static readonly string[] Months = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".Split(' ');
     private static readonly string[] Days = "SUN MON TUE WED THU FRI SAT".Split(' ');

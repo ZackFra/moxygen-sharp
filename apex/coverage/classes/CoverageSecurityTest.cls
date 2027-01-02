@@ -212,7 +212,7 @@ private class CoverageSecurityTest {
         vault('1');
         System.runAs(clerk()) {
             Integer denied = 0;
-            try { Database.countQuery('SELECT COUNT() FROM Lead', AccessLevel.USER_MODE); } catch (SecurityException e) { denied++; }
+            try { Database.countQuery('SELECT COUNT() FROM Lead', AccessLevel.USER_MODE); } catch (QueryException e) { denied++; }
             try { Database.queryWithBinds('SELECT Hidden__c FROM CoverageVault__c WHERE Name = :n', new Map<String, Object>{ 'n' => 'V1' }, AccessLevel.USER_MODE); } catch (QueryException e) { denied++; }
             try { Database.getQueryLocator('SELECT Hidden__c FROM CoverageVault__c', AccessLevel.USER_MODE); } catch (QueryException e) { denied++; }
             try { Database.getQueryLocator([SELECT Hidden__c FROM CoverageVault__c], AccessLevel.USER_MODE); } catch (QueryException e) { denied++; }

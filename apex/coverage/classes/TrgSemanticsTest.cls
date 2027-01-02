@@ -240,16 +240,25 @@ private class TrgSemanticsTest {
         TrgItemLog.reset();
         List<TrgItem__c> rows = many(250);
         rows[240].Mode__c = 'boom:AFTER_INSERT';
+        List<Database.SaveResult> results = Database.insert(rows, false);
+        Assert.isTrue(results[199].isSuccess());
+        Database.Error error = results[200].getErrors()[0];
+        Assert.isTrue(error.getMessage().contains('kaboom'), error.getMessage());
+        Assert.isTrue(error.getMessage().contains('TrgItemTrigger'), error.getMessage());
+        Assert.areEqual(StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY, error.getStatusCode());
+        Assert.areEqual(200, [SELECT COUNT() FROM TrgItem__c]);
+        Integer parents = [SELECT COUNT() FROM TrgParent__c];
+        List<TrgItem__c> again = many(250);
+        again[240].Mode__c = 'boom:AFTER_INSERT';
         try {
-            Database.insert(rows, false);
+            insert again;
             Assert.fail('expected failure');
         } catch (DmlException e) {
             Assert.isTrue(e.getMessage().contains('kaboom'), e.getMessage());
-            Assert.isTrue(e.getMessage().contains('TrgItemTrigger'), e.getMessage());
             Assert.areEqual(StatusCode.CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY, e.getDmlType(0));
         }
-        Assert.areEqual(0, [SELECT COUNT() FROM TrgItem__c]);
-        Assert.areEqual(0, [SELECT COUNT() FROM TrgParent__c]);
+        Assert.areEqual(200, [SELECT COUNT() FROM TrgItem__c]);
+        Assert.areEqual(parents, [SELECT COUNT() FROM TrgParent__c]);
     }
 
     @IsTest

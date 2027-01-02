@@ -87,13 +87,13 @@ private class CoverageFormulaGlobalTest {
         Assert.areEqual(Date.today(), found.LowerTodayDate__c, 'lowercase today');
         Assert.areEqual(Date.today(), record.TodayDate__c, 'in-memory today');
         Assert.isNotNull(nowStamp, 'now is present');
-        // Formula NOW() is evaluated to the whole second here.
+        // Queried formula datetimes come back in whole seconds.
         Datetime floor = Datetime.newInstance(before.getTime() - before.millisecond());
         Assert.isTrue(nowStamp >= floor && nowStamp <= after, 'now matches the runtime datetime');
         Assert.isTrue(lowerNowStamp >= floor && lowerNowStamp <= after, 'lowercase now matches the runtime datetime');
         Assert.isNotNull(timeNow, 'timenow is present');
-        Assert.isTrue(timeNow >= floor.timeGmt() && timeNow <= after.timeGmt() || floor.timeGmt() > after.timeGmt(), 'timenow matches the runtime GMT time');
-        Assert.isTrue(lowerTimeNow >= floor.timeGmt() && lowerTimeNow <= after.timeGmt() || floor.timeGmt() > after.timeGmt(), 'lowercase timenow matches the runtime GMT time');
+        Assert.isTrue(timeNow >= before.timeGmt() && timeNow <= after.timeGmt() || before.timeGmt() > after.timeGmt(), 'timenow matches the runtime GMT time');
+        Assert.isTrue(lowerTimeNow >= before.timeGmt() && lowerTimeNow <= after.timeGmt() || before.timeGmt() > after.timeGmt(), 'lowercase timenow matches the runtime GMT time');
         Assert.areEqual(timeNow.hour(), record.TimeNow__c.hour(), 'in-memory timenow hour');
     }
 

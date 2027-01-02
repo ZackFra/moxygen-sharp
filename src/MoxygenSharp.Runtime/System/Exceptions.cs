@@ -5,13 +5,13 @@ public partial class Exception : global::System.Exception
     private string _apexMessage;
 
     public Exception() { ExceptionOrigin.Capture(this); }
-    public Exception(string message) : base(message) { _apexMessage = message; ExceptionOrigin.Capture(this); }
+    public Exception(string message) : base(message) { _apexMessage = message; _nullMessage = message == null && GetType().Assembly != typeof(Exception).Assembly; ExceptionOrigin.Capture(this); }
     public Exception(global::System.Exception inner) : base(inner is Exception ? null : inner?.Message, inner) { _apexMessage = inner is Exception ? null : inner?.Message; ExceptionOrigin.Capture(this); }
     public Exception(string message, global::System.Exception inner) : base(message, inner) { _apexMessage = message; ExceptionOrigin.Capture(this); }
 
     public override string Message => _apexMessage ?? base.Message;
-    public virtual string getMessage() => _apexMessage == null && InnerException is null or Exception && base.Message.StartsWith("Exception of type '", StringComparison.Ordinal) ? "Script-thrown exception" : Message;
-    public void setMessage(string message) { _apexMessage = message; }
+    public virtual string getMessage() => _nullMessage ? null : _apexMessage == null && InnerException is null or Exception && base.Message.StartsWith("Exception of type '", StringComparison.Ordinal) ? "Script-thrown exception" : Message;
+    public void setMessage(string message) { _apexMessage = message; _nullMessage = message == null; }
     public virtual List<SObjectField> getDmlFields(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
     public virtual int getNumDml() => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
     public virtual string getDmlMessage(int i) => throw new TypeException("Procedure is only valid for System.DmlException and System.MailException");
@@ -43,7 +43,7 @@ public partial class DmlException : Exception
         return dmlErrors.Count > 0 ? dmlErrors[i] : (0, null, new Database.Error { message = getMessage() });
     }
 
-    public override int getNumDml() => dmlErrors.Count > 0 ? dmlErrors.Count : 1;
+    public override int getNumDml() => dmlErrors.Count > 0 ? dmlErrors.Count : NoDml();
     public override string getDmlMessage(int i) => DmlError(i).Error.message;
     public override string getDmlType(int i) => DmlError(i).Error.statusCode;
     public override string getDmlStatusCode(int i) => DmlError(i).Error.statusCode;

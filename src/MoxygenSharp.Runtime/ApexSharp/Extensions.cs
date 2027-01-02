@@ -421,7 +421,7 @@ public static class PrimitiveExtensions
 
 public static class ObjectExtensions
 {
-    public static string toString(this object value) => value == null ? null : value is Apex.System.System.AccessLevel ? Apex.System.ApexText.Format(value) : value.ToString();
+    public static string toString(this object value) => value == null ? null : value is Apex.System.System.AccessLevel or Apex.System.Exception ? Apex.System.ApexText.Format(value) : value.ToString();
     public static string toString(this int value) => value.ToString();
     public static string toString(this long value) => value.ToString();
     public static string toString(this decimal value) => value.ToString();

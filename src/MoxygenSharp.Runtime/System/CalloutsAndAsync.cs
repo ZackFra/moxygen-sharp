@@ -270,6 +270,7 @@ public static partial class AsyncRuntime
     public static void Reset()
     {
         Jobs.Clear();
+        Nested.Clear();
         History.Clear();
         CronTriggers.Clear();
         jobCount = 0;
@@ -299,7 +300,9 @@ public static partial class AsyncRuntime
     public static void Enqueue(ID jobId, Action job)
     {
         if (HoldsFuture(jobId)) return;
-        Jobs.Enqueue(new QueuedJob { Id = jobId, Action = job, User = SecurityRuntime.RunAsUser });
+        var queued = new QueuedJob { Id = jobId, Action = job, User = SecurityRuntime.RunAsUser };
+        if (HoldNested(queued)) return;
+        Jobs.Enqueue(queued);
         if (!Test.Running)
         {
             Drain();
@@ -377,7 +380,7 @@ public static partial class AsyncRuntime
             Status = "Queued",
             CronTriggerId = cronTriggerId,
             CreatedDate = Datetime.now(),
-            TotalJobItems = kind == AsyncJobKind.Batch ? 1 : 0
+            TotalJobItems = 0
         });
         return jobId;
     }
@@ -387,7 +390,7 @@ public static partial class AsyncRuntime
         cronCount++;
         var detailId = ID.valueOf("08a" + cronCount.ToString("000000000000"));
         var triggerId = ID.valueOf("08e" + cronCount.ToString("000000000000"));
-        var jobId = BeginJob(AsyncJobKind.Scheduled, className, "execute", triggerId);
+        var jobId = BeginJob(AsyncJobKind.Scheduled, className, null, triggerId);
         CronTriggers.Add(new TrackedCronTrigger
         {
             Id = triggerId,
@@ -458,8 +461,7 @@ public static partial class AsyncRuntime
                 continue;
             }
 
-            job.Status = "Aborted";
-            job.CompletedDate = Datetime.now();
+            MarkAborted(job);
             return;
         }
     }
@@ -523,11 +525,12 @@ public static partial class AsyncRuntime
 
             // A scheduled job that aborts itself stays aborted.
             if (job.CronTriggerId != null && job.Status == "Aborted") return;
+            if (StaysQueued(job, status)) return;
             job.Status = status;
             if (status == "Completed" || status == "Failed")
             {
                 job.CompletedDate ??= Datetime.now();
-                job.JobItemsProcessed = status == "Completed" ? (job.TotalJobItems > 0 ? job.TotalJobItems : 1) : job.JobItemsProcessed;
+                job.JobItemsProcessed = status == "Completed" ? job.TotalJobItems : job.JobItemsProcessed;
                 job.NumberOfErrors = status == "Failed" ? 1 : 0;
                 job.ExtendedStatus = error;
             }
@@ -619,7 +622,7 @@ public static partial class AsyncRuntime
     }
 }
 
-internal sealed class JobContext : QueueableContext, BatchableContext, Database.BatchableContext, SchedulableContext
+internal sealed partial class JobContext : QueueableContext, BatchableContext, Database.BatchableContext, SchedulableContext
 {
     private readonly ID id;
     private readonly ID triggerId;
@@ -629,6 +632,6 @@ internal sealed class JobContext : QueueableContext, BatchableContext, Database.
         this.triggerId = triggerId ?? id;
     }
     public ID getJobId() => id;
-    public ID getChildJobId() => id;
+    public ID getChildJobId() => Child;
     public ID getTriggerId() => triggerId;
 }

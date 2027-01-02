@@ -309,6 +309,7 @@ public static partial class TriggerDispatcher
         });
 
         PrepareFrame(rows, timing, operation, matches[0].Name);
+        if (after) Hide(rows, operation);
         try
         {
             foreach (var match in matches)
@@ -332,6 +333,7 @@ public static partial class TriggerDispatcher
         }
         finally
         {
+            Unhide(rows);
             EndFrame();
             Frames.Pop();
             SetAside(rows);
@@ -353,6 +355,7 @@ public static partial class TriggerDispatcher
                 if (row.Old != null && !ReferenceEquals(row.Old, row.View)) row.Old.CopyErrorsTo(row.Record);
             }
         }
+        if (!after && operation is "insert" or "update") CheckGrown(rows, matches);
     }
 
     private static SObject Merge(SObject incoming, SObject stored)

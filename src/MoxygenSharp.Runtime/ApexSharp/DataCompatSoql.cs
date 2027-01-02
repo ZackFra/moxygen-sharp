@@ -72,12 +72,12 @@ public static partial class Soql
     }
 
     public static int dynamicCount(string soql, object scope, params object[] locals) =>
-        dynamicCount(soql, AccessLevel.SYSTEM_MODE, scope, locals);
+        dynamicCount(Wide13ACompat.DefaultCount(soql), AccessLevel.SYSTEM_MODE, scope, locals);
 
     public static int dynamicCount(string soql, AccessLevel level, object scope, params object[] locals)
     {
         using var sharing = SharingRuntime.Enter(soql, level);
-        soql = SecurityEnforcement.Prepare(soql, level, true);
+        soql = SecurityEnforcement.Prepare(soql, level);
         Wide7BCompat.CheckQuery(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
         return Database.countQueryWithBinds(soql, binds, level);

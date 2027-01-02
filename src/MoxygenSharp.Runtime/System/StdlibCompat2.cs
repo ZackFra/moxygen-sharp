@@ -364,6 +364,7 @@ internal static class MessageFormat
             if (c == '{' && !quoted)
             {
                 var end = pattern.IndexOf('}', i + 1);
+                if (end < 0 && pattern.IndexOf('\'', 0, i) < 0) throw new StringException("Unmatched '{' braces in message \"" + pattern + "\"");
                 if (end > i)
                 {
                     var spec = pattern.Substring(i + 1, end - i - 1).Trim();
@@ -402,6 +403,7 @@ internal static class MessageFormat
     private static string Text(object value) => ApexBoxing.Unbox(value) switch
     {
         null => "null",
+        Date day => day.format() + " 00:00:00",
         decimal d => d.ToString("0.############################", CultureInfo.InvariantCulture),
         bool b => b ? "true" : "false",
         SObject record => ApexText.Format(record),

@@ -155,7 +155,7 @@ internal static class SimpleDateFormat
             var n = 1;
             while (i + n < pattern.Length && pattern[i + n] == c) n++;
             i += n;
-            sb.Append(Field(c, n, t, utc, offset, zone));
+            sb.Append(Field(c, n, t, utc, offset, zone) ?? throw new StringException("Unrecognized format: " + pattern));
         }
 
         return sb.ToString();
@@ -176,7 +176,7 @@ internal static class SimpleDateFormat
             case 'M':
             case 'L':
                 return n >= 4 ? info.GetMonthName(t.Month) : n == 3 ? info.GetAbbreviatedMonthName(t.Month) : Num(t.Month, n);
-            case 'w': return Num(info.Calendar.GetWeekOfYear(t, CalendarWeekRule.FirstDay, DayOfWeek.Sunday), n);
+            case 'w': return Num(Wide13AText.WeekOfYear(t), n);
             case 'W': return Num(((t.Day - 1 + (int)new DT(t.Year, t.Month, 1).DayOfWeek) / 7) + 1, n);
             case 'D': return Num(t.DayOfYear, n);
             case 'd': return Num(t.Day, n);
@@ -196,7 +196,7 @@ internal static class SimpleDateFormat
             case 'X':
                 if (offset == TimeSpan.Zero) return "Z";
                 return n == 1 ? TimeZone.Offset(offset, "").Substring(0, 3) : TimeZone.Offset(offset, n >= 3 ? ":" : "");
-            default: throw new StringException("Unrecognized format: \"" + c + "\"");
+            default: return null;
         }
     }
 }
@@ -216,6 +216,6 @@ public sealed partial class Datetime
     public static Datetime valueOfGmt(object value) => valueOf(value);
     public int dayOfYear() => Local.DayOfYear;
     public int dayOfYearGmt() => value.DayOfYear;
-    public bool isSameDay(Datetime other) => other != null && Local.Date == other.Local.Date;
+    public bool isSameDay(Datetime other) => Wide13AText.Arg(other) != null && Local.Date == other.Local.Date;
     public string format(string pattern, string timezone) => SimpleDateFormat.Format(value, pattern, TimeZone.getTimeZone(timezone));
 }

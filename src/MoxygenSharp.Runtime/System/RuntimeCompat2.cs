@@ -149,8 +149,8 @@ internal static class ExceptionOrigin
     public static StackTrace Of(global::System.Exception error) =>
         error is Exception e && Origins.TryGetValue(e, out var trace) ? trace : null;
 
-    public static int Line(StackFrame frame) => global::System.Math.Max(1, LineOf?.Invoke(frame) is > 0 and var mapped ? mapped : frame.GetFileLineNumber());
-    public static int Column(StackFrame frame) => LineOf != null ? 1 : global::System.Math.Max(1, frame.GetFileColumnNumber());
+    public static int Line(StackFrame frame) => global::System.Math.Max(1, Wide14BLines.Line(frame) is > 0 and var aligned ? aligned : LineOf?.Invoke(frame) is > 0 and var mapped ? mapped : frame.GetFileLineNumber());
+    public static int Column(StackFrame frame) => LineOf != null || Wide14BLines.Line(frame) > 0 ? 1 : global::System.Math.Max(1, frame.GetFileColumnNumber());
 }
 
 public static class StackLines

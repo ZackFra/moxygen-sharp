@@ -75,7 +75,9 @@ private class CoverageAsyncFlagsTest {
     @IsTest
     static void chainedQueueableRestoresParentFlag() {
         Test.startTest();
-        System.enqueueJob(new CoverageAsyncFlagQueueable('queueable-chain', true));
+        AsyncOptions options = new AsyncOptions();
+        options.MaximumQueueableStackDepth = 2;
+        System.enqueueJob(new CoverageAsyncFlagQueueable('queueable-chain', true), options);
         Test.stopTest();
 
         Assert.areEqual('false,false,true,false', CoverageAsyncFlagStore.recorded('queueable-chain:execute'), 'parent execute');
@@ -110,7 +112,7 @@ private class CoverageAsyncFlagsTest {
     }
 
     @IsTest
-    static void scheduledBatchRunsAsBatch() {
+    static void scheduledBatchStaysQueued() {
         insert new Account(Name = 'AsyncFlagBatch');
         Test.startTest();
         System.schedule('Async flags batch', '0 0 0 * * ?', new CoverageAsyncFlagScheduled('scheduled-batch', 'batch'));
@@ -118,8 +120,8 @@ private class CoverageAsyncFlagsTest {
 
         Assert.areEqual('false,false,false,true', CoverageAsyncFlagStore.recorded('scheduled-batch:execute'), 'scheduled execute');
         Assert.areEqual('false,false,false,true', CoverageAsyncFlagStore.recorded('scheduled-batch:afterEnqueue'), 'scheduled after executeBatch');
-        Assert.areEqual('true,false,false,false', CoverageAsyncFlagStore.recorded('scheduled-batch:fromScheduled:start'), 'batch start after scheduled');
-        Assert.areEqual('true,false,false,false', CoverageAsyncFlagStore.recorded('scheduled-batch:fromScheduled:finish'), 'batch finish after scheduled');
+        Assert.areEqual(0, [SELECT COUNT() FROM Task WHERE Subject = 'scheduled-batch:fromScheduled:start'], 'batch from a scheduled job stays queued');
+        Assert.areEqual(1, [SELECT COUNT() FROM AsyncApexJob WHERE JobType = 'BatchApex' AND Status = 'Queued'], 'queued batch');
         Assert.isFalse(System.isScheduled(), 'scheduled restored');
         Assert.isFalse(System.isBatch(), 'batch restored');
     }

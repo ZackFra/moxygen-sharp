@@ -232,6 +232,7 @@ public static class MoxygenBootstrap
 
         snapshot.Locked.AddRange(Approval.SnapshotLocks());
         snapshot.Cascaded = DataCompatRuntime.Snapshot();
+        snapshot.Counters = AutoNumberState.Capture();
 
         return new Savepoint { State = snapshot };
     }
@@ -260,6 +261,7 @@ public static class MoxygenBootstrap
 
         Approval.RestoreLocks(snapshot.Locked);
         DataCompatRuntime.Restore(snapshot.Cascaded);
+        AutoNumberState.Restore(snapshot.Counters);
     }
 
     private sealed class StoreSnapshot
@@ -268,6 +270,7 @@ public static class MoxygenBootstrap
         public List<ID> Deleted { get; } = new();
         public List<ID> Locked { get; } = new();
         public object Cascaded;
+        public object Counters;
     }
 
     private static void PrepareQuery(string query)
@@ -739,7 +742,7 @@ public static class MoxygenBootstrap
             if (job.WorkerId == null) continue;
             var worker = new AsyncApexJob
             {
-                Id = job.WorkerId, Status = job.Status, JobType = "BatchApexWorker", ApexClassId = record.ApexClassId,
+                Id = job.WorkerId, Status = job.Status == "Processing" ? "Queued" : job.Status, JobType = "BatchApexWorker", ApexClassId = record.ApexClassId,
                 ExtendedStatus = job.ExtendedStatus, JobItemsProcessed = job.JobItemsProcessed, TotalJobItems = job.TotalJobItems,
                 NumberOfErrors = job.NumberOfErrors, CompletedDate = job.CompletedDate
             };

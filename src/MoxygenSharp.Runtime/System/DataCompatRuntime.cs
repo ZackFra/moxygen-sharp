@@ -84,6 +84,7 @@ public static partial class DataCompatRuntime
         || RecipesCompat.ChecksFiles(record)
         || StandardRecordDefaults.CheckAssignment(record, true) != null
         || StandardRecordDefaults.MayFailReferences(record)
+        || StandardRecordDefaults.MayLackOwner(record)
         || record.ApiName == "PermissionSetAssignment");
 
     internal static Database.Error CheckRequired(SObject record, bool inserting) =>
@@ -93,7 +94,8 @@ public static partial class DataCompatRuntime
         ?? StandardRecordDefaults.CheckMore(record, inserting)
         ?? StandardRecordDefaults.CheckOwnerType(record, inserting)
         ?? RecipesCompat.CheckFile(record, inserting)
-        ?? StandardRecordDefaults.CheckReferences(record, inserting);
+        ?? StandardRecordDefaults.CheckReferences(record, inserting)
+        ?? StandardRecordDefaults.CheckOwnerExists(record, inserting);
 
     private static Database.Error CheckCore(SObject record, bool inserting)
     {

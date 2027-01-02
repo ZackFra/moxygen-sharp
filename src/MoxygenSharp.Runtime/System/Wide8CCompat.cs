@@ -283,7 +283,7 @@ namespace Apex.System
         {
             var outer = userRead;
             userRead = true;
-            try { return Wide10ACompat.Mark(Deserialize(json, apexType, strict)); }
+            try { return Wide10ACompat.Mark(ReadUser(json, apexType, strict)); }
             finally { userRead = outer; }
         }
 

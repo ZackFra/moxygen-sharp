@@ -208,7 +208,7 @@ public static class UserModeDatabase
     public static QueryRows query(string query) => Database.query(query, Wide7ACompat.Default(query));
     public static QueryRows query(string query, AccessLevel level) => Database.query(query, level);
     public static QueryRows query(string query, AccessLevel? level) => Database.query(query, level);
-    public static int countQuery(string query) => Database.countQuery(query, Wide7ACompat.Default(query));
+    public static int countQuery(string query) => Database.countQuery(SecurityEnforcement.Prepare(query, Wide7ACompat.Default(query), true), Wide7ACompat.Default(query));
     public static int countQuery(string query, AccessLevel level) => Database.countQuery(query, level);
     public static int countQuery(string query, AccessLevel? level) => Database.countQuery(query, level);
     public static Database.QueryLocator getQueryLocator(string query) => Database.getQueryLocator(query, Wide7ACompat.Default(query));

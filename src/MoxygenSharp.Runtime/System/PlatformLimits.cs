@@ -112,7 +112,7 @@ public static partial class Limits
     {
         queries, dmlStatements, queryRows, dmlRows, callouts, futureCalls, queueableJobs, asyncCalls, soslQueries,
         emailInvocations, aggregateQueries, queryLocatorRows, publishImmediateDml, mobilePushApexCalls, pendingWork ? 1 : 0,
-        cursors, cursorRows, paginationCursors, paginationRows, cursorFetches
+        cursors, cursorRows, paginationCursors, paginationRows, cursorFetches, EnqueuedJobs
     };
 
     private static void Restore(int[] s)
@@ -122,6 +122,7 @@ public static partial class Limits
         (aggregateQueries, queryLocatorRows, publishImmediateDml, mobilePushApexCalls) = (s[10], s[11], s[12], s[13]);
         pendingWork = s[14] == 1;
         (cursors, cursorRows, paginationCursors, paginationRows, cursorFetches) = (s[15], s[16], s[17], s[18], s[19]);
+        EnqueuedJobs = s[20];
     }
 
     internal static void ForgetTest() { beforeTest = null; testPhase = 0; Database.ForgetSavepoints(); }

@@ -82,6 +82,7 @@ public partial class Database
         FormulaRuntime.Apply(rows);
         BusinessHoursRuntime.ApplyNextOccurrence(rows);
         SObject.MarkQueried(query, rows);
+        foreach (var row in rows) row?.ScaleMetadataNumbers();
         return new QueryRows(rows) { QueriedType = rows.size() == 0 ? SoqlCompat.Parse(query)?.From : null };
     }
 
@@ -113,11 +114,11 @@ public partial class Database
     public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel)
     {
         using var sharing = SharingRuntime.Enter(query, accessLevel);
-        return countQuery(SecurityEnforcement.Prepare(query, accessLevel, true));
+        return countQuery(SecurityEnforcement.Prepare(query, accessLevel));
     }
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
-        query = SecurityEnforcement.Prepare(query, accessLevel, true);
+        query = SecurityEnforcement.Prepare(query, accessLevel);
         var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), accessLevel) : Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
@@ -863,8 +864,10 @@ public partial class Database
     public static ID executeBatch(object batch, int scope)
     {
         batch = Wide6BCompat.Unwrap(batch) ?? throw new NullPointerException("Argument 'batchable' cannot be null");
+        Wide12CCompat.CheckBatch(scope);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
         Limits.recordQueueable();
+        if (Wide12CCompat.HoldsBatch) return jobId;
         batch = JobCopy.Of(batch);
         AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));
         return jobId;
@@ -891,17 +894,17 @@ public partial class Database
         {
             var context = new JobContext(jobId);
             Wide6BCompat.TrackBatch("START");
+            if (AsyncRuntime.Find(jobId) is { } tracked) tracked.Status = "Preparing";
             var submitted = batch is Stateful ? null : JobCopy.Of(batch);
             var start = AsyncCompat.BatchMethod(batch, "start")?.Invoke(batch, new object[] { context });
             var rows = AsyncCompat.BatchRows(start);
-            if (start is QueryLocator && rows.Count > 0) AsyncRuntime.AddWorker(jobId);
             if (submitted != null) JobCopy.Restore(batch, submitted);
             else JobCopy.DropTransient(batch);
             var execute = AsyncCompat.BatchMethod(batch, "execute");
-            var size = scope <= 0 ? 200 : scope;
-            AsyncCompat.RunChunks(batch, context, execute, rows, size);
+            Wide12CCompat.BatchStarted(jobId, start, rows.Count, scope);
+            AsyncCompat.RunChunks(batch, context, execute, rows, scope);
 
-            AsyncRuntime.StampCompletion(jobId);
+            Wide12CCompat.BatchFinishing(jobId);
             Wide6BCompat.TrackBatch("FINISH");
             AsyncCompat.BatchMethod(batch, "finish")?.Invoke(batch, new object[] { context });
         }));

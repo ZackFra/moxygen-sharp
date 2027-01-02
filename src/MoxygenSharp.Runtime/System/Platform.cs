@@ -7,7 +7,7 @@ public static partial class Limits
     private static int queryRows;
 
     public static int getQueries() => queries;
-    public static int getLimitQueries() => IsAsync ? 200 : 100;
+    public static int getLimitQueries() => IsAsync && !CorpusApiRuntime.InFinalizer ? 200 : 100;
     public static int getDmlStatements() => dmlStatements;
     public static int getLimitDmlStatements() => 150;
     public static int getQueryRows() => queryRows;
@@ -15,13 +15,13 @@ public static partial class Limits
     public static int getDmlRows() => dmlRows;
     public static int getLimitDmlRows() => 10000;
     public static int getCpuTime() => 0;
-    public static int getLimitCpuTime() => IsAsync ? 60000 : 10000;
+    public static int getLimitCpuTime() => IsAsync && !CorpusApiRuntime.InFinalizer ? 60000 : 10000;
     public static int getHeapSize() => 0;
     public static int getLimitHeapSize() => IsAsync ? 12000000 : 10000000;
     public static int getCallouts() => callouts;
     public static int getLimitCallouts() => 100;
     public static int getFutureCalls() => futureCalls;
-    public static int getLimitFutureCalls() => AsyncRuntime.IsBatch || AsyncRuntime.IsFuture ? 0 : 50;
+    public static int getLimitFutureCalls() => AsyncRuntime.IsBatch ? 0 : CorpusApiRuntime.InFinalizer ? 1 : 50;
     public static int getQueueableJobs() => queueableJobs;
     public static int getLimitQueueableJobs() => IsAsync ? 1 : 50;
     public static int getAsyncCalls() => asyncCalls;
@@ -78,6 +78,7 @@ public static partial class Limits
         dmlRows = 0;
         callouts = 0;
         futureCalls = 0;
+        ForgetEnqueued();
         queueableJobs = 0;
         asyncCalls = 0;
         soslQueries = 0;

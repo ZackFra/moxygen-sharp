@@ -144,8 +144,8 @@ private class CoverageWide3Z2Test {
         Assert.areEqual('Map<String,Account>', typeOf(new Map<String, Account>()));
         Assert.isFalse(Database.insert(new Account(Name = 'a'.repeat(256)), false).isSuccess());
         try { insert new Account(Name = 'a'.repeat(256)); } catch (DmlException e) {
-            Assert.areEqual('{}', JSON.serialize(e));
-            Assert.isNotNull(JSON.serializePretty(e));
+            try { JSON.serialize(e); Assert.fail('unsupported'); } catch (JSONException j) { Assert.areEqual('Type unsupported in JSON: DmlException', j.getMessage()); }
+            try { JSON.serializePretty(e); Assert.fail('unsupported'); } catch (JSONException j) { Assert.areEqual('Type unsupported in JSON: DmlException', j.getMessage()); }
         }
     }
 

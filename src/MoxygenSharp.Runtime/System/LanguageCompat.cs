@@ -20,17 +20,14 @@ public partial class Exception
         return _cause;
     }
 
-    // Apex keeps the first cause that was set.
     public void initCause(Exception cause)
     {
-        if (getCause() == null)
-        {
-            _cause = cause;
-        }
+        if (getCause() != null) throw new TypeException("Cause has already been set");
+        _cause = cause;
     }
 
     public string getTypeName() => ApexExceptions.TypeName(GetType());
-    public virtual string getStackTraceString() => ApexExceptions.StackTrace(ClrSource ?? this);
+    public virtual string getStackTraceString() => FullTrace();
     public virtual int getLineNumber() => ApexExceptions.LineNumber(ClrSource ?? this);
 }
 
@@ -50,7 +47,7 @@ public static class ApexExceptions
         return Map(error) is T;
     }
 
-    public static T As<T>(Clr.Exception error) where T : Exception => (T)Map(error);
+    public static T As<T>(Clr.Exception error) where T : Exception { Wide13ATrace.Note(error); return (T)Map(error); }
 
     public static Exception Map(Clr.Exception error)
     {
@@ -106,22 +103,27 @@ public static class ApexExceptions
     private static List<StackFrame> UserFrames(Clr.Exception error)
     {
         var frames = new List<StackFrame>();
-        foreach (var frame in (error.StackTrace == null ? ExceptionOrigin.Of(error) ?? new StackTrace(error, true) : new StackTrace(error, true)).GetFrames())
+        foreach (var frame in (ExceptionOrigin.Of(error) ?? new StackTrace(error, true)).GetFrames())
+            if (frame.GetMethod() is { } m && UserFrame(m)) frames.Add(frame);
+        Wide13ATrace.Extend(error, frames, UserFrame);
+        return frames;
+    }
+
+    private static bool UserFrame(MethodBase method)
+    {
         {
-            var type = frame.GetMethod()?.DeclaringType;
-            if (type == null) continue;
+            var type = method.DeclaringType;
+            if (type == null || Wide13ATrace.Hidden(method)) return false;
             var ns = type.Namespace ?? "";
             if (type.Assembly == typeof(Exception).Assembly || ns.StartsWith("System", StringComparison.Ordinal) ||
                 ns.StartsWith("NUnit", StringComparison.Ordinal) || ns.StartsWith("MoxygenSharp", StringComparison.Ordinal) ||
                 ns.StartsWith("Microsoft", StringComparison.Ordinal) || ns.StartsWith("InvokeStub", StringComparison.Ordinal))
             {
-                continue;
+                return false;
             }
 
-            frames.Add(frame);
+            return true;
         }
-
-        return frames;
     }
 
     internal static string StackTrace(Clr.Exception error)
@@ -129,12 +131,12 @@ public static class ApexExceptions
         if (error.StackTrace == null && ExceptionOrigin.Of(error) == null) return "()";
         var frames = UserFrames(error);
         if (frames.Count == 0) return error.StackTrace ?? "()";
-        return string.Join("\n", frames.Select(frame =>
+        return Wide13ATrace.Lead(error) + string.Join("\n", frames.Select(frame =>
         {
             var method = frame.GetMethod();
             var type = method.DeclaringType;
             while (type.Name.StartsWith("<", StringComparison.Ordinal) && type.DeclaringType != null) type = type.DeclaringType;
-            var name = method.Name == ".ctor" ? "<init>" : method.Name == ".cctor" ? "<clinit>" : method.Name;
+            var name = method.Name == ".ctor" ? "<init>" : method.Name == ".cctor" ? "<clinit>" : Wide13ATrace.Name(method, method.Name);
             var lambda = Clr.Text.RegularExpressions.Regex.Match(name, "^<([^>]+)>");
             if (lambda.Success && method.Name != ".ctor" && method.Name != ".cctor") name = lambda.Groups[1].Value;
             return "Class." + QualifiedName(type) + "." + name + ": line " + ExceptionOrigin.Line(frame) + ", column " + ExceptionOrigin.Column(frame);

@@ -98,7 +98,7 @@ private class CoverageLangCompatTest {
         Assert.isNull(first.getCause());
         CompatException second = new CompatException('second');
         second.initCause(first);
-        second.initCause(new CompatException('ignored'));
+        try { second.initCause(new CompatException('ignored')); Assert.fail('cause already set'); } catch (TypeException e) { Assert.areEqual('Cause has already been set', e.getMessage()); }
         Assert.areEqual('first', second.getCause().getMessage());
         CompatException third = new CompatException('third', second);
         Assert.areEqual('second', third.getCause().getMessage());

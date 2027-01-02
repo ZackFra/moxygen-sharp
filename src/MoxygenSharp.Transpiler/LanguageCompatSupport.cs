@@ -191,7 +191,7 @@ internal static partial class LanguageCompatSupport
     public static string Preprocess(string apex, string ns)
     {
         if (!Enabled(ns) || string.IsNullOrEmpty(apex)) return apex;
-        apex = MarkStaticInit(QualifyShadowEnums(LowerLateChains(DropPlusStatements(apex))));
+        apex = MarkStaticInit(SetOnlyProperties(QualifyShadowEnums(LowerLateChains(DropPlusStatements(apex)))));
         var m = SourceScanner.Mask(apex, false);
         var edits = new List<(int, int, string)>();
         foreach (var type in Scan(m, true).Where(t => t.Kind == "class"))
@@ -202,7 +202,7 @@ internal static partial class LanguageCompatSupport
             // Assigned inline so that final fields can be set too.
             if (moved != null) calls.Append(moved);
 
-            if (blocks.Count == 0 && moved == null) continue;
+            if (blocks.Count == 0 && moved == null && !PlainEarlyInit(type)) continue;
             LoosenBlockFinals(type, blocks, m, edits);
             for (var k = 0; k < blocks.Count; k++)
             {
@@ -217,6 +217,7 @@ internal static partial class LanguageCompatSupport
                 edits.Add((type.Close, 0, $"\npublic {type.Name}() {{{ImplicitCtorMark(type)}{calls} }}\n"));
             }
 
+            if (ctors.Count > 0) calls.Insert(0, EarlyInitMark(type, moved, blocks.Count));
             foreach (var c in ctors)
             {
                 var first = SourceScanner.NextNonSpace(m, c.Body + 1);

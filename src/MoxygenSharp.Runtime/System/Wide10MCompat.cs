@@ -99,6 +99,7 @@ public static class Wide10MCompat
             {
                 var m = Number.Match(s, i);
                 if (!m.Success) throw new Stop(null);
+                if (!top && m.Value.TrimStart('-') == "0" && i + m.Length < s.Length && char.IsAsciiDigit(s[i + m.Length])) throw new Stop($"Invalid numeric value: Leading zeroes not allowed {Where(i + m.Length - 1, false)}");
                 i += m.Length;
             }
             else if (c is 't' or 'f' or 'n')

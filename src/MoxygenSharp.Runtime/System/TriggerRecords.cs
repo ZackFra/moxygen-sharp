@@ -75,7 +75,7 @@ public partial class Map<TKey, TValue>
     }
 }
 
-public static class TriggerErrors
+public static partial class TriggerErrors
 {
     public static void Add(object owner, string member, object first, object second = null, object third = null)
     {

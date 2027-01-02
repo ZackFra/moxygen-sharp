@@ -107,8 +107,7 @@ internal static partial class StandardRecordDefaults
 
     private static Database.Error CheckUser(SObject r, bool inserting)
     {
-        var alias = Str(r, "Alias");
-        if (inserting && string.IsNullOrWhiteSpace(alias)) return Missing("Alias");
+        if (inserting && MissingUserFields(r) is { } missing) return missing;
         return TooLong(r) ?? Wide7CCompat.CheckUser(r, inserting);
     }
 

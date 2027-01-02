@@ -372,7 +372,7 @@ internal static class Probe
             if (csc != null)
             {
                 var rsp = Path.Combine(work, "csc.rsp");
-                var lines = new List<string> { "-nologo", "-noconfig", "-nostdlib+", "-target:library", "-langversion:13", "-debug-", "-warn:0", "-preferreduilang:en-US", $"-out:\"{dll}\"" };
+                var lines = new List<string> { "-nologo", "-noconfig", "-nostdlib+", "-target:library", "-langversion:13", "-debug:embedded", "-warn:0", "-preferreduilang:en-US", $"-out:\"{dll}\"" };
                 lines.AddRange(references.Select(r => $"-r:\"{r}\""));
                 lines.AddRange(files.Select(f => $"\"{f}\""));
                 File.WriteAllLines(rsp, lines);

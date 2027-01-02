@@ -111,7 +111,7 @@ internal static class FieldDefaults
         }
 
         var result = FormulaRuntime.Evaluate(record ?? SchemaCatalog.NewSObject(objectName), definition);
-        return result.Supported ? result.Value : null;
+        return !result.Supported ? null : result.Value is Datetime stamp ? stamp.WholeSecond() : result.Value;
     }
 }
 

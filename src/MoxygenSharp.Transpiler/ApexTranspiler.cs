@@ -184,6 +184,7 @@ public static class ApexTranspiler
         Wide7ACompat.Apply(results);
         Wide14MCompat.Apply(results, ns);
         Wide9CCompat.Apply(results, triggers, ns);
+        Wide14BCompat.Apply(results, ns);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
@@ -228,7 +229,7 @@ public static class ApexTranspiler
                 className = "Future";
             }
 
-            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            Limits.recordFuture();\n            var __futureJob = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(__futureJob, () => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
+            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            AsyncRuntime.CheckFuture(\"" + className + "\", \"" + name + "\", \"" + Regex.Replace(parameters, @"[""\\\r\n]", " ") + "\");\n            Limits.recordFuture();\n            var __futureJob = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(__futureJob, () => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
             var methodStart = attribute + signature.Index;
             code = code.Substring(0, methodStart) + replacement + code.Substring(closeBrace + 1);
             searchFrom = methodStart + replacement.Length;

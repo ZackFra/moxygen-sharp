@@ -26,7 +26,8 @@ public class Request
 
     public Quiddity getQuiddity()
     {
-        if (quiddity is { } fixedValue) return fixedValue;
+        if (quiddity is { } fixedValue) return Wide12CCompat.Quiddity(fixedValue);
+        if (Test.Running && (AsyncRuntime.IsQueueable || AsyncRuntime.IsBatch || AsyncRuntime.IsFuture || AsyncRuntime.IsScheduled)) return Quiddity.RUNTEST_ASYNC;
         if (AsyncRuntime.IsQueueable) return Quiddity.QUEUEABLE;
         if (AsyncRuntime.IsBatch) return Quiddity.BATCH_APEX;
         if (AsyncRuntime.IsFuture) return Quiddity.FUTURE;
@@ -76,9 +77,9 @@ public partial class AsyncOptions
 public static class AsyncInfo
 {
     public static int getCurrentQueueableStackDepth() => CorpusApiRuntime.QueueDepth > 0 ? CorpusApiRuntime.QueueDepth : throw new AsyncException("getCurrentQueueableStackDepth is not allowed outside a Queueable of Finalizer execution");
-    public static int getMaximumQueueableStackDepth() => CorpusApiRuntime.MaxQueueDepth ?? 0;
-    public static bool hasMaxStackDepth() => CorpusApiRuntime.MaxQueueDepth != null;
-    public static int getMinimumQueueableDelayInMinutes() => CorpusApiRuntime.QueueDelay;
+    public static int? getMaximumQueueableStackDepth() => Wide12CCompat.InQueue("getMaximumQueueableStackDepth", CorpusApiRuntime.MaxQueueDepth);
+    public static bool hasMaxStackDepth() => Wide12CCompat.InQueue("hasMaxStackDepth", CorpusApiRuntime.MaxQueueDepth != null);
+    public static int? getMinimumQueueableDelayInMinutes() => Wide12CCompat.InQueue("getMinimumQueueableDelayInMinutes", CorpusApiRuntime.ChainDelay);
 }
 
 public interface UninstallContext
@@ -102,7 +103,7 @@ public partial class System
     public static ID enqueueJob(Queueable job, AsyncOptions options)
     {
         if (options?.MaximumQueueableStackDepth is <= 0) throw new AsyncException("Maximum stack depth must be greater than zero.");
-        return AsyncCompat.Enqueue(options, () => CorpusApiRuntime.EnqueueWith(options, () => enqueueJob(job, options?.MinimumQueueableDelayInMinutes ?? 0)));
+        return AsyncCompat.Enqueue(options, () => CorpusApiRuntime.EnqueueWith(options, () => EnqueueChained(job, options?.MinimumQueueableDelayInMinutes)));
     }
 }
 
@@ -163,7 +164,6 @@ public static partial class CorpusApiRuntime
     public static Func<ID, bool> IsDeletedHandler { get; set; }
     public static Action<ID> PurgeHandler { get; set; }
 
-    private static readonly Dictionary<ID, AsyncOptions> Options = new();
     private static AsyncOptions pendingOptions;
     private static bool inQueueable;
     private static Finalizer attached;
@@ -172,17 +172,18 @@ public static partial class CorpusApiRuntime
     private static readonly Dictionary<string, ID> Entities = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, ID> Access = new();
 
-    internal static int QueueDepth, QueueDelay;
+    internal static int QueueDepth;
     internal static int? MaxQueueDepth;
 
     public static void Reset()
     {
-        Options.Clear();
         AsyncCompat.Reset();
         pendingOptions = null;
         inQueueable = false;
         attached = null;
-        QueueDepth = QueueDelay = 0;
+        QueueDepth = 0;
+        ChainDelay = null;
+        Chains.Clear();
         MaxQueueDepth = null;
         seeded = 0;
         SeededFields.Clear();
@@ -221,9 +222,7 @@ public static partial class CorpusApiRuntime
         pendingOptions = options;
         try
         {
-            var id = enqueue();
-            if (options != null && !Options.ContainsKey(id)) Options[id] = options;
-            return id;
+            return enqueue();
         }
         finally { pendingOptions = null; }
     }
@@ -237,11 +236,8 @@ public static partial class CorpusApiRuntime
 
     internal static void RunQueueable(Queueable job, ID jobId)
     {
-        var options = Options.GetValueOrDefault(jobId) ?? pendingOptions;
-        var (outerDepth, outerMax, outerDelay, outerIn, outerAttached) = (QueueDepth, MaxQueueDepth, QueueDelay, inQueueable, attached);
-        QueueDepth = 1;
-        MaxQueueDepth = options?.MaximumQueueableStackDepth;
-        QueueDelay = options?.MinimumQueueableDelayInMinutes ?? 0;
+        var (outerDepth, outerMax, outerDelay, outerIn, outerAttached) = (QueueDepth, MaxQueueDepth, ChainDelay, inQueueable, attached);
+        EnterChain(jobId);
         inQueueable = true;
         attached = null;
         try
@@ -263,7 +259,8 @@ public static partial class CorpusApiRuntime
                         Error = failure == null ? null : ApexExceptions.Map(failure)
                     };
                     CorpusApiRuntime.InFinalizer = true;
-                try { Request.Within(Quiddity.TRANSACTION_FINALIZER_QUEUEABLE, () => { finalizer.execute(context); return true; }); }
+                    AsyncRuntime.Settle(jobId, failure);
+                try { Limits.Isolate(() => Request.Within(Quiddity.TRANSACTION_FINALIZER_QUEUEABLE, () => { finalizer.execute(context); return true; })); }
                 finally { CorpusApiRuntime.InFinalizer = false; }
                 }
 
@@ -273,7 +270,7 @@ public static partial class CorpusApiRuntime
         }
         finally
         {
-            (QueueDepth, MaxQueueDepth, QueueDelay, inQueueable, attached) = (outerDepth, outerMax, outerDelay, outerIn, outerAttached);
+            (QueueDepth, MaxQueueDepth, ChainDelay, inQueueable, attached) = (outerDepth, outerMax, outerDelay, outerIn, outerAttached);
         }
     }
 

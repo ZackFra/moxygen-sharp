@@ -70,12 +70,12 @@ public static partial class String
     public static string valueOf(Date value) => value?.format();
     public static string format(string pattern, List<string> args) => MessageFormat.Format(pattern, args);
 
-    public static bool isBlank(string value) => string.IsNullOrWhiteSpace(value);
+    public static bool isBlank(string value) => Wide13AText.Blank(value);
     public static bool isNotBlank(string value) => !isBlank(value);
     public static bool isEmpty(string value) => string.IsNullOrEmpty(value);
-    public static string join(List<string> values, string separator) => global::System.String.Join(separator, values ?? new List<string>());
+    public static string join(List<string> values, string separator) => global::System.String.Join(Wide13AText.Arg(separator), values ?? new List<string>());
     public static string join(Set<string> values, string separator) => join<string>(values, separator);
-    public static string join(Iterable<string> values, string separator) => global::System.String.Join(separator, values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<string>());
+    public static string join(Iterable<string> values, string separator) => global::System.String.Join(Wide13AText.Arg(separator), values == null ? Enumerable.Empty<string>() : ApexCovariance.Enumerate(values).Cast<string>());
     public static string escapeSingleQuotes(string value) => value?.Replace("\\", "\\\\").Replace("'", "\\'");
     public static string format(string pattern, List<object> args) => MessageFormat.Format(pattern, args);
 }
@@ -286,7 +286,7 @@ public static partial class Test
         if (createdDate == null) throw new InvalidParameterValueException("Provide a DateTime value as the second parameter for setCreatedDate().");
         if (LocalDatabase.GetByIdHandler != null && CorpusApiRuntime.Stored(recordId) == null)
             throw new NoDataFoundException("The sObject with the ID " + ID.valueOf(recordId.to15()) + " isn\u2019t part of this transaction. Provide the ID of an sObject that this test method created.");
-        LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate);
+        LocalDatabase.SetCreatedDateHandler?.Invoke(recordId, createdDate.WholeSecond());
     }
     public static List<ID> FixedSearchResults { get; set; }
     public static void setFixedSearchResults(List<ID> ids) => FixedSearchResults = ids;
@@ -463,13 +463,17 @@ public partial class System
 
     public static void abortJob(string jobId) => Wide9MCompat.Abort(jobId);
 
-    public static ID enqueueJob(Queueable job) => enqueueJob(job, 0);
-    public static ID enqueueJob(Queueable job, int delayMinutes)
+    public static ID enqueueJob(Queueable job) => EnqueueChained(job, null);
+    public static ID enqueueJob(Queueable job, int delayMinutes) => EnqueueChained(job, delayMinutes);
+    private static ID EnqueueChained(Queueable job, int? delayMinutes)
     {
         if (job == null) throw new NullPointerException("Argument cannot be null.");
         QueueableState.Check(job);
+        var chain = CorpusApiRuntime.Chain(delayMinutes);
+        Wide12CCompat.CheckQueueableLimit();
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Queueable, AsyncRuntime.JobClassName(job), null);
-        Limits.recordQueueable();
+        CorpusApiRuntime.Remember(jobId, chain);
+        Limits.RecordEnqueued();
         // A queueable submitted by a scheduled job during Test.stopTest() stays queued.
         if (Test.Running && AsyncRuntime.Draining && AsyncRuntime.IsScheduled) return jobId.AsShort();
         job = JobCopy.Of(job);

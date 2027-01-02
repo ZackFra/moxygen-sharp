@@ -61,7 +61,7 @@ public static partial class TriggerDispatcher
             foreach (var rows in chunks)
             {
                 if (defer != null) foreach (var r in rows) Deferrals[r] = defer;
-                RunGroups(rows, allOrNone, operation, handler);
+                RunGuarded(rows, allOrNone, operation, handler, defer);
             }
             if (defer?.Errors.Count > 0)
             {
@@ -145,7 +145,7 @@ public static partial class TriggerDispatcher
         if (!allOrNone && saved != null && saved.Count == ready.Length)
             for (var i = 0; i < ready.Length; i++)
                 if (saved[i] is { success: false } failed && operation is "insert" or "update" or "upsert" && ready[i].Record != null
-                    && failed.getErrors().Any(x => x.statusCode is StatusCode.REQUIRED_FIELD_MISSING or StatusCode.INVALID_CROSS_REFERENCE_KEY or "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY"))
+                    && failed.getErrors().Any(x => x.statusCode is StatusCode.REQUIRED_FIELD_MISSING or StatusCode.INVALID_CROSS_REFERENCE_KEY or "INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY" or StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION))
                     ready[i].Unsaved = true;
         return saved;
     }

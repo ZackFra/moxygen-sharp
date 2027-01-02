@@ -90,7 +90,7 @@ internal static partial class SecurityEnforcement
         private bool Object(string name)
         {
             if (SecurityRuntime.Can(grant, name, AccessOp.Read)) return true;
-            message ??= user ? $"sObject type '{name}' is not supported." + Wide10ACompat.UnsupportedSuffix : "Insufficient permissions: secure query included inaccessible field";
+            message ??= user ? $"sObject type '{name}' is not supported." + Wide13ACompat.Suffix(name) : "Insufficient permissions: secure query included inaccessible field";
             return false;
         }
 

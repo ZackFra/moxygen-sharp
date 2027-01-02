@@ -104,7 +104,7 @@ private class CoverageSetupObjectsTest {
         Assert.isNotNull(fired.NextFireTime, 'next fire kept');
         Assert.areEqual(0, fired.TimesTriggered, 'not counted as triggered');
         AsyncApexJob done = [SELECT Status FROM AsyncApexJob WHERE CronTriggerId = :triggerId];
-        Assert.areEqual('Completed', done.Status, 'scheduled completed');
+        Assert.areEqual('Queued', done.Status, 'scheduled stays queued in tests');
         Assert.areEqual('CronJobDetailId', CronTrigger.CronJobDetailId.getDescribe().getName(), 'detail token');
         Assert.areEqual('State', CronTrigger.State.getDescribe().getName(), 'state token');
     }
