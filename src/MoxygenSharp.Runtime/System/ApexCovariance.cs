@@ -224,7 +224,7 @@ public static partial class ApexCovariance
     {
         if (value == null) return null;
         var target = typeof(T);
-        if (value is not T) value = IterableOrigin.Of(value);
+        if (value is not T) value = Wide8BCompat.RecordView<T>(IterableOrigin.Of(value));
         if (value is not IApexView view)
         {
             if (value is T exact) return exact;
@@ -265,7 +265,7 @@ public static partial class ApexCovariance
     {
         if (value == null) return false;
         if (value is not IApexView && IterableOrigin.Of(value) is var origin && !ReferenceEquals(origin, value)) return Is<T>(origin);
-        if (value is not IApexView view) return value is T;
+        if (value is not IApexView view) return value is T || Wide8BCompat.IsRecordView<T>(value);
         var root = RootOf(view);
         var target = typeof(T);
         if (root.CollectionType == target) return true;

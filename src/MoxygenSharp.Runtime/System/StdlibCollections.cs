@@ -7,6 +7,7 @@ internal interface IApexCollection
 {
     bool ApexEquals(object other);
     int ApexHashCode();
+    int hashCode();
 }
 
 public partial class List<T> : IApexCollection
@@ -102,7 +103,7 @@ public partial class List<T> : IApexCollection
         return true;
     }
 
-    int IApexCollection.ApexHashCode() => hashCode();
+    int IApexCollection.ApexHashCode() => StableHash();
 }
 
 public partial class Set<T> : IApexCollection
@@ -118,7 +119,7 @@ public partial class Set<T> : IApexCollection
         return rest.Count == Count && this.All(item => rest.Any(o => ApexValues.Same(item, o)));
     }
 
-    int IApexCollection.ApexHashCode() => hashCode();
+    int IApexCollection.ApexHashCode() => StableHash();
 }
 
 public partial class Map<TKey, TValue> : IApexCollection
@@ -162,7 +163,7 @@ public partial class Map<TKey, TValue> : IApexCollection
         return true;
     }
 
-    int IApexCollection.ApexHashCode() => hashCode();
+    int IApexCollection.ApexHashCode() => StableHash();
 }
 
 public static class ApexValues

@@ -174,13 +174,14 @@ internal sealed partial class FlowExecution
 
     // ---- Execution ----
 
-    public void Run()
+    public void Run() => Advance(flow.StartElement, false);
+
+    // Returns the bulk element the interview stopped before, or null when it finished.
+    private XElement Advance(string next, bool bulk)
     {
-        var next = flow.StartElement;
-        var count = 0;
         while (!string.IsNullOrEmpty(next))
         {
-            if (++count > MaxElements)
+            if (++executed > MaxElements)
             {
                 throw new LimitException("Number of iterations exceeded.");
             }
@@ -191,8 +192,24 @@ internal sealed partial class FlowExecution
             }
 
             var kind = node.Name.LocalName;
+            if (bulk && Bulkable(kind, node))
+            {
+                executed--;
+                return node;
+            }
+
             switch (kind)
             {
+                case "waits":
+                    next = Wait(node);
+                    break;
+                case "collectionProcessors":
+                    ProcessCollection(node);
+                    next = node.Next();
+                    break;
+                case "orchestratedStages":
+                    next = RunStage(node);
+                    break;
                 case "assignments":
                     foreach (var item in node.All("assignmentItems")) Assign(item);
                     next = node.Next();
@@ -232,6 +249,8 @@ internal sealed partial class FlowExecution
                     throw new FlowException("The flow element type " + kind + " isn't supported (" + node.Str("name") + ").");
             }
         }
+
+        return null;
     }
 
     private void Execute(string kind, XElement node)
@@ -611,9 +630,10 @@ internal sealed partial class FlowExecution
             if (value is IList or SObject) value = Text(value);
             var prior = value;
             var changed = false;
-            if (triggered && reference.StartsWith("$Record.", StringComparison.OrdinalIgnoreCase) && values["$Record__Prior"] != null)
+            var triggerRoot = flow.ProcessCurrent ?? "$Record";
+            if (triggered && reference.StartsWith(triggerRoot + ".", StringComparison.OrdinalIgnoreCase) && values["$Record__Prior"] != null)
             {
-                prior = Resolve("$Record__Prior" + reference.Substring(7));
+                prior = Resolve("$Record__Prior" + reference.Substring(triggerRoot.Length));
                 changed = !Same(value, prior, false);
             }
 
@@ -719,15 +739,23 @@ internal sealed partial class FlowExecution
         _ => Array.Empty<SObject>()
     };
 
-    private void Dml(Action action)
+    private void Dml(string operation, List<SObject> records, Action done = null)
     {
         if (beforeSave)
         {
             throw new FlowException("Before-save flows can't perform DML.");
         }
 
+        var write = new FlowWrite(operation, records, done);
+        if (deferred != null)
+        {
+            deferred.Add(write);
+            return;
+        }
+
         savepoint ??= LocalDatabase.SetSavepointHandler?.Invoke();
-        StandardRecordDefaults.Lenient(action);
+        FlowWrite.Perform(operation, records);
+        done?.Invoke();
     }
 
     private static readonly HashSet<string> SystemFields = new(StringComparer.OrdinalIgnoreCase)
@@ -773,8 +801,7 @@ internal sealed partial class FlowExecution
                 EventBusRuntime.Publish(copies);
                 return;
             }
-            Dml(() => Database.insert(copies));
-            for (var i = 0; i < records.Length; i++) records[i].Id = copies[i].Id;
+            Dml("insert", copies, () => { for (var i = 0; i < records.Length; i++) records[i].Id = copies[i].Id; });
             return;
         }
 
@@ -785,8 +812,7 @@ internal sealed partial class FlowExecution
             EventBusRuntime.Publish(new List<SObject> { created });
             return;
         }
-        Dml(() => Database.insert(created));
-        Store(node.Str("assignRecordIdToReference") ?? node.Str("name"), created.Id?.ToString());
+        Dml("insert", new List<SObject> { created }, () => Store(node.Str("assignRecordIdToReference") ?? node.Str("name"), created.Id?.ToString()));
     }
 
     private void Update(XElement node)
@@ -798,7 +824,7 @@ internal sealed partial class FlowExecution
             var records = Records(reference);
             if (!hasInputs)
             {
-                if (records.Length > 0) Dml(() => Database.update(new List<SObject>(records.Select(r => Writable(r, true)))));
+                if (records.Length > 0) Dml("update", new List<SObject>(records.Select(r => Writable(r, true))));
                 return;
             }
 
@@ -817,7 +843,7 @@ internal sealed partial class FlowExecution
                 patches.Add(patch);
             }
 
-            if (patches.Count > 0) Dml(() => Database.update(patches));
+            if (patches.Count > 0) Dml("update", patches);
             return;
         }
 
@@ -830,14 +856,15 @@ internal sealed partial class FlowExecution
             updates.Add(patch);
         }
 
-        if (updates.Count > 0) Dml(() => Database.update(updates));
+        if (updates.Count > 0) Dml("update", updates);
+        if (flow.IsProcess && updates.Count > 0) RefreshProcess();
     }
 
     private void Delete(XElement node)
     {
         var reference = node.Str("inputReference");
         var records = new List<SObject>((reference != null ? Records(reference) : Query(node)).Select(Clone));
-        if (records.Count > 0) Dml(() => Database.delete(records));
+        if (records.Count > 0) Dml("delete", records);
     }
 
     // ---- Subflows and actions ----
@@ -886,11 +913,22 @@ internal sealed partial class FlowExecution
         var kind = node.Str("actionType");
         var name = node.Str("actionName");
         if (string.Equals(kind, "emailSimple", StringComparison.OrdinalIgnoreCase)) { EmailSimple(node); return; }
+        if (flow.IsProcess && kind is "emailAlert" or "chatterPost") return;
         if (!string.Equals(kind, "apex", StringComparison.OrdinalIgnoreCase))
         {
             throw new FlowException("The action type " + kind + " isn't supported.");
         }
 
+        var method = Invocable(name);
+        var parameters = method.GetParameters();
+        var arguments = new object[parameters.Length];
+        if (parameters.Length > 0) arguments[0] = ToClr(new List<object> { ActionInput(method, node) }, parameters[0].ParameterType);
+        var result = Invoke(method, arguments);
+        ActionOutput(method, node, result is IList { Count: > 0 } results ? FromClr(results[0]) : null);
+    }
+
+    private static MethodInfo Invocable(string name)
+    {
         if (!Invocables.TryGetValue(name, out var method))
         {
             var type = FindType(name) ?? throw new FlowException("The Apex class " + name + " doesn't exist.");
@@ -900,38 +938,38 @@ internal sealed partial class FlowExecution
             Invocables[name] = method;
         }
 
-        var inputs = node.All("inputParameters").ToArray();
-        var parameters = method.GetParameters();
-        var arguments = new object[parameters.Length];
-        if (parameters.Length > 0)
-        {
-            var element = ElementType(parameters[0].ParameterType) ?? throw new FlowException("@InvocableMethod requires a list parameter.");
-            object argument;
-            if (IsSimple(element) || typeof(SObject).IsAssignableFrom(element) || ElementType(element) != null)
-            {
-                argument = inputs.Length > 0 ? Value(inputs[0].Child("value")) : null;
-            }
-            else
-            {
-                argument = Activator.CreateInstance(element, true);
-                foreach (var input in inputs) SetMember(argument, input.Str("name"), Value(input.Child("value")));
-            }
+        return method;
+    }
 
-            arguments[0] = ToClr(new List<object> { argument }, parameters[0].ParameterType);
+    private object ActionInput(MethodInfo method, XElement node)
+    {
+        var inputs = node.All("inputParameters").ToArray();
+        var element = ElementType(method.GetParameters()[0].ParameterType) ?? throw new FlowException("@InvocableMethod requires a list parameter.");
+        if (IsSimple(element) || typeof(SObject).IsAssignableFrom(element) || ElementType(element) != null)
+        {
+            return inputs.Length > 0 ? Value(inputs[0].Child("value")) : null;
         }
 
-        object result;
+        var argument = Activator.CreateInstance(element, true);
+        foreach (var input in inputs) SetMember(argument, input.Str("name"), Value(input.Child("value")));
+        return argument;
+    }
+
+    private static object Invoke(MethodInfo method, object[] arguments)
+    {
         try
         {
-            result = method.Invoke(null, arguments);
+            return method.Invoke(null, arguments);
         }
         catch (TargetInvocationException error) when (error.InnerException != null)
         {
             global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error.InnerException).Throw();
             throw;
         }
+    }
 
-        var first = result is IList { Count: > 0 } results ? FromClr(results[0]) : null;
+    private void ActionOutput(MethodInfo method, XElement node, object first)
+    {
         var returned = ElementType(method.ReturnType);
         var complex = returned != null && !IsSimple(returned) && !typeof(SObject).IsAssignableFrom(returned) && ElementType(returned) == null;
         var outputs = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);

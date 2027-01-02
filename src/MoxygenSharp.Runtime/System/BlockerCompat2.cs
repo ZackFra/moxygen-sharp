@@ -20,7 +20,7 @@ public partial class AggregateResult
 
     internal static AggregateResult From(SObject record)
     {
-        var result = new AggregateResult();
+        var result = new AggregateResult { Complete = record.CompleteAggregate };
         foreach (var field in record.getPopulatedFieldsAsMap()) result.put(field.Key, field.Value);
         return result;
     }
@@ -32,7 +32,7 @@ public partial class AggregateResult
     public static implicit operator SObject(AggregateResult result)
     {
         if (result == null) return null;
-        var record = new Apex.SObjects.AggregateResultSObject();
+        var record = new Apex.SObjects.AggregateResultSObject { CompleteAggregate = result.Complete };
         foreach (var field in result.values) record.put(field.Key, field.Value);
         return record;
     }

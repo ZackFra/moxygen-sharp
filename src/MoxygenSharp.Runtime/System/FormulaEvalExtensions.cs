@@ -242,12 +242,16 @@ public static partial class FormulaRuntime
                 ["inputTypes"] = types,
                 ["context"] = values
             };
+            SformulaHost.DividedByZero = false;
+            SformulaHost.Strict = true;
             try
             {
                 if (SformulaHost.TryEvaluate(request, out var raw))
                     return CoerceResult(raw, new FormulaDefinition { ResultType = display });
             }
             catch (Clr.Exception e) { throw new FormulaEvaluationException(e.Message, e); }
+            finally { SformulaHost.Strict = false; }
+            SformulaHost.CheckDivision();
             throw new FormulaEvaluationException("The formula could not be evaluated.");
         }
 

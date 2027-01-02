@@ -96,6 +96,10 @@ private class CoverageWide7CTest {
         insert u;
         User twin = u.clone(false);
         System.assertEquals(StatusCode.DUPLICATE_USERNAME, Database.insert(twin, false).getErrors()[0].getStatusCode());
+        User stampedTwin = u.clone(false);
+        stampedTwin.Username = 'dup' + (Datetime.now().getTime() / 1000 * 1000 + 123) + '@example.com';
+        insert stampedTwin;
+        System.assertEquals(StatusCode.DUPLICATE_USERNAME, Database.insert(stampedTwin.clone(false), false).getErrors()[0].getStatusCode());
         for (Integer i = 0; i < 2; i++) {
             User stamped = u.clone(false);
             stamped.Username = 'w7c' + Datetime.now().getTime() + '@example.com';

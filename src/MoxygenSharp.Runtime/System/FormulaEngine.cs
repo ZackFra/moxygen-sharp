@@ -187,6 +187,7 @@ public static partial class FormulaRuntime
         try
         {
             var request = BuildRequest(record, definition);
+            if (SformulaHost.Strict && !definition.FieldName.StartsWith("formulaEval:", StringComparison.Ordinal)) ((Dictionary<string, object>)request)["strict"] = false;
             if (!SformulaHost.TryEvaluate(request, out var raw))
             {
                 return FormulaEvaluation.Unsupported;
@@ -2491,6 +2492,7 @@ internal static partial class SformulaHost
             using (document)
             {
                 var ok = document.RootElement.GetProperty("ok").GetBoolean();
+                if (!ok && Strict && document.RootElement.TryGetProperty("error", out var why) && why.GetString() == "moxygen-division-by-zero") { DividedByZero = true; return false; }
                 if (ok)
                 {
                     value = ReadJson(document.RootElement.GetProperty("value"));
@@ -2523,6 +2525,7 @@ internal static partial class SformulaHost
         }
 
         var compile = new Dictionary<string, object>();
+        if (Strict && !fields.ContainsKey("strict") && fields.TryGetValue("formula", out var text) && text is string ft && (ft.Contains('/') || ft.Contains("MOD", StringComparison.OrdinalIgnoreCase))) compile["strict"] = true;
         foreach (var field in fields)
         {
             if (field.Key != "context")
@@ -2535,7 +2538,7 @@ internal static partial class SformulaHost
         fields.TryGetValue("context", out var context);
         if (CompiledIds.TryGetValue(compileKey, out var id))
         {
-            resultKey = JsonSerializer.Serialize(new Dictionary<string, object> { ["id"] = id, ["context"] = context });
+            resultKey = JsonSerializer.Serialize(compile.ContainsKey("strict") ? new Dictionary<string, object> { ["id"] = id, ["strict"] = compile["strict"], ["context"] = context } : new Dictionary<string, object> { ["id"] = id, ["context"] = context });
             return resultKey;
         }
 
@@ -2548,7 +2551,7 @@ internal static partial class SformulaHost
 
         id = CompiledIds.Count + 1;
         CompiledIds[compileKey] = id;
-        resultKey = JsonSerializer.Serialize(new Dictionary<string, object> { ["id"] = id, ["context"] = context });
+        resultKey = JsonSerializer.Serialize(compile.ContainsKey("strict") ? new Dictionary<string, object> { ["id"] = id, ["strict"] = compile["strict"], ["context"] = context } : new Dictionary<string, object> { ["id"] = id, ["context"] = context });
         compile["id"] = id;
         compile["clear"] = clear;
         compile["context"] = context;
@@ -2594,9 +2597,10 @@ internal static partial class SformulaHost
         bundle = bundle.Replace("var argument = traverseExpression(arg, typeDict, blankAsZero);",
             "var argument = traverseExpression(arg, typeDict, callee.name === 'ISBLANK' || callee.name === 'ISNULL' ? false : blankAsZero);");
         created.Execute("var moxygenSformulaInternals = null;");
-        created.Execute(bundle);
+        created.Execute(PatchLazyCalls(bundle));
         created.Execute(ValidationAdapter);
         created.Execute(Wide4CAdapter);
+        created.Execute(Wide8CAdapter);
         created.Execute(@"
 function moxygenOptions(req) {
   var options = {
@@ -2612,6 +2616,7 @@ function moxygenOptions(req) {
   return options;
 }
 function moxygenCompile(payload) {
+  moxygenStrict = false;
   var req = JSON.parse(payload);
   try {
     var compiled = moxygenParse(req);
@@ -2628,6 +2633,7 @@ function moxygenCompile(payload) {
 }
 var moxygenCompiled = {};
 function moxygenEvaluate(payload) {
+  moxygenStrict = false;
   var req = JSON.parse(payload);
   try {
     if (req.clear) {
@@ -2643,6 +2649,7 @@ function moxygenEvaluate(payload) {
         moxygenCompiled[req.id] = compiled;
       }
     }
+    moxygenStrict = !!req.strict;
     var value = compiled.evaluate(req.context || {});
     if (value instanceof Date) {
       value = value.toISOString();

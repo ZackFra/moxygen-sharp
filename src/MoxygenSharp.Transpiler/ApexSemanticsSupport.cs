@@ -85,23 +85,23 @@ internal static class ApexSemanticsSupport
                 foreach (Match m in Regex.Matches(masked, @"\(" + t + @"\)\s*" + Regex.Escape(v) + @"(?=\s*[;,)])"))
                     edits.Add((m.Index, m.Length, Rt + (t == "ID" ? "ToId(" : "ToDatetime(") + v + ")"));
 
-            if (code.Contains(".isSet(") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+isSet\s*\(")))
+            if (code.Contains(".isSet(") && !Wide8BCompat.Declares(files.Select(f => f.Code), "isSet"))
                 foreach (Match m in Regex.Matches(masked, @"(?<=\.)isSet(?=\s*\()"))
                     edits.Add((m.Index, m.Length, "UserIsSet"));
 
-            if (code.Contains("getSObjects") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+getSObjects\s*\(")))
+            if (code.Contains("getSObjects") && !Wide8BCompat.Declares(files.Select(f => f.Code), "getSObjects"))
                 foreach (Match m in Regex.Matches(masked, @"(?<=\.)getSObjects(?=\s*\()"))
                     edits.Add((m.Index, m.Length, "UserSObjects"));
 
-            if (code.Contains("getPopulatedFieldsAsMap") && !files.Any(f => Regex.IsMatch(f.Code, @"\s+getPopulatedFieldsAsMap\s*\(")))
+            if (code.Contains("getPopulatedFieldsAsMap") && !Wide8BCompat.Declares(files.Select(f => f.Code), "getPopulatedFieldsAsMap"))
                 foreach (Match m in Regex.Matches(masked, @"(?<=\.)getPopulatedFieldsAsMap(?=\s*\(\s*\))"))
                     edits.Add((m.Index, m.Length, "UserPopulatedFields"));
 
             if (code.Contains("JSON") && !files.Any(f => Regex.IsMatch(f.Code, @"\bclass\s+JSON\b")))
-                foreach (Match m in Regex.Matches(masked, @"(?:(?<![\w.])|(?<=Apex\.System\.))JSON\s*\.\s*(?<f>serialize(?:Pretty)?)(?=\s*\()"))
+                foreach (Match m in Regex.Matches(masked, @"(?:(?<![\w.])|(?<=Apex\.System\.))JSON\s*\.\s*(?<f>serialize(?:Pretty)?|deserialize(?:Strict)?)(?=\s*\()"))
                 {
                     var f = m.Groups["f"];
-                    edits.Add((f.Index, f.Length, f.Value == "serialize" ? "UserSerialize" : "UserSerializePretty"));
+                    edits.Add((f.Index, f.Length, "User" + char.ToUpperInvariant(f.Value[0]) + f.Value.Substring(1)));
                 }
 
             if (code.Contains("ApexText.ToDouble(") && code.Contains("List<ApexDouble>"))

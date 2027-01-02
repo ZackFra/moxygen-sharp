@@ -302,7 +302,7 @@ public partial class DescribeFieldResult
             return null;
         }
 
-        if (StateCountryPicklists.Kind(field, out var prefix) == 2) return objectType.getDescribe().fields.getMap().get(prefix + "CountryCode");
+        if (StateCountryPicklists.Kind(field, out var prefix) == 2) return objectType.getDescribe().fields.getMap().get(prefix + (prefix.EndsWith("__") ? "CountryCode__s" : "CountryCode"));
         return objectType.getDescribe().fields.getMap().get(field.ControllingField);
     }
 

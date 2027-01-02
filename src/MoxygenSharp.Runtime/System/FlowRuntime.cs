@@ -33,10 +33,10 @@ public static class Flow
             }
         }
 
-        public static Interview createInterview(string name, Map<string, object> inputs) => new(name, inputs);
-        public static Interview createInterview(string namespaceName, string name, Map<string, object> inputs) => new(name, inputs);
-        public static Interview createInterview<T>(string name, Map<string, T> inputs) where T : class => new(name, ApexCovariance.Up<Map<string, object>>(inputs));
-        public static Interview createInterview<T>(string namespaceName, string name, Map<string, T> inputs) where T : class => new(name, ApexCovariance.Up<Map<string, object>>(inputs));
+        public static Interview createInterview(string name, Map<string, object> inputs) => new(Wide8ACompat.FlowName(null, name), inputs);
+        public static Interview createInterview(string namespaceName, string name, Map<string, object> inputs) => new(Wide8ACompat.FlowName(namespaceName, name), inputs);
+        public static Interview createInterview<T>(string name, Map<string, T> inputs) where T : class => createInterview(name, ApexCovariance.Up<Map<string, object>>(inputs));
+        public static Interview createInterview<T>(string namespaceName, string name, Map<string, T> inputs) where T : class => createInterview(namespaceName, name, ApexCovariance.Up<Map<string, object>>(inputs));
 
         public void start()
         {
@@ -84,7 +84,7 @@ internal sealed class FlowVariable
     public XElement Default;
 }
 
-internal sealed class FlowDefinition
+internal sealed partial class FlowDefinition
 {
     private static readonly HashSet<string> NodeKinds = new()
     {
@@ -124,6 +124,7 @@ internal sealed class FlowDefinition
             Order = root.Int("triggerOrder") ?? 1000
         };
         flow.StartElement = flow.Start.Next() ?? root.Str("startElementReference");
+        flow.ReadProcess(root);
 
         foreach (var v in root.All("variables"))
         {
@@ -148,6 +149,7 @@ internal sealed class FlowDefinition
         {
             flow.Nodes[node.Str("name")] = node;
             foreach (var rule in node.All("rules")) flow.Outcomes.Add(rule.Str("name"));
+            foreach (var step in node.All("stageSteps")) if (step.Str("name") is { } stepName) flow.Nodes.TryAdd(stepName, step);
         }
 
         return flow;
@@ -249,6 +251,7 @@ public static partial class FlowRuntime
             {
                 foreach (var flow in Triggered[group.Key].Where(f => f.TriggerType == type && Matches(f, operation)).ToArray())
                 {
+                    var batch = flow.TriggerType == "RecordAfterSave" && !flow.IsProcess && group.Skip(1).Any() ? new global::System.Collections.Generic.List<FlowExecution.Member>() : null;
                     foreach (var i in group)
                     {
                         var record = records[i];
@@ -258,8 +261,10 @@ public static partial class FlowRuntime
                         }
 
                         var old = oldRecords != null && i < oldRecords.Count ? oldRecords[i] : null;
-                        Run(flow, record, old, i, operation, before);
+                        Run(flow, record, old, i, operation, before, batch);
                     }
+
+                    if (batch is { Count: > 0 }) RunBulk(flow, batch);
                 }
             }
         }
@@ -278,6 +283,7 @@ public static partial class FlowRuntime
 
     internal static void DeliverEvents(SObject[] events)
     {
+        ResumeWaits(events);
         if (Triggered.Count == 0 || events.Length == 0 || !Triggered.TryGetValue(events[0].ApiName, out var list)) return;
         foreach (var flow in list.Where(f => f.TriggerType == "PlatformEvent").ToArray())
         {
@@ -298,7 +304,7 @@ public static partial class FlowRuntime
         }
     }
 
-    private static void Run(FlowDefinition flow, SObject record, SObject old, int index, string operation, bool before)
+    private static void Run(FlowDefinition flow, SObject record, SObject old, int index, string operation, bool before, global::System.Collections.Generic.List<FlowExecution.Member> batch = null)
     {
         if (IsRunning(flow, record)) return;
         SObject current;
@@ -330,6 +336,18 @@ public static partial class FlowRuntime
         {
             if (!execution.MeetsEntryCriteria())
             {
+                return;
+            }
+
+            if (flow.IsProcess)
+            {
+                RunProcess(flow, execution, current, old, operation);
+                return;
+            }
+
+            if (batch != null)
+            {
+                batch.Add(new FlowExecution.Member { Execution = execution, Record = record, Guard = action => Guard(flow, record, index, operation, action) });
                 return;
             }
 

@@ -119,7 +119,7 @@ public static partial class Math
     public static double log(double value) => global::System.Math.Log(value);
     public static double log10(double value) => global::System.Math.Log10(value);
     public static double exp(double value) => global::System.Math.Exp(value);
-    public static double cbrt(double value) => global::System.Math.Cbrt(value);
+    public static double cbrt(double value) => Wide8CCompat.Cbrt(value);
     public static double sin(double value) => global::System.Math.Sin(value);
     public static double cos(double value) => global::System.Math.Cos(value);
     public static double tan(double value) => global::System.Math.Tan(value);
@@ -484,7 +484,7 @@ public partial class System
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(Wide6BCompat.Unwrap(batch), jobName, minutesFromNow, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value is IApexCollection collection ? collection.ApexHashCode() : value.GetHashCode();
+    public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value is IApexCollection collection ? collection.hashCode() : value.GetHashCode();
     public static bool equals(object left, object right)
     {
         left = ApexBoxing.Unbox(left);

@@ -526,7 +526,7 @@ public static class ApexCast
         {
             return default;
         }
-        if (value is not T) value = Apex.System.IterableOrigin.Of(value);
+        if (value is not T) value = Apex.System.Wide8BCompat.RecordView<T>(Apex.System.IterableOrigin.Of(value));
 
         if (ApexBoxing.Underlying(typeof(T)) is { } raw && raw.IsInstanceOfType(value)) return (T)ApexBoxing.Wrap(value, typeof(T));
         if (value is T typed)

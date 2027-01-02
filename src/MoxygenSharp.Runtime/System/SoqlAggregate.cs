@@ -192,7 +192,7 @@ public static class SoqlAggregate
         var results = new List<AggregateResult>();
         foreach (var g in groups)
         {
-            var result = new AggregateResult();
+            var result = new AggregateResult { Complete = true };
             foreach (var e in plan.Selected) result.put(e.Alias, e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : Value(plan, g, e));
             results.Add(result);
         }

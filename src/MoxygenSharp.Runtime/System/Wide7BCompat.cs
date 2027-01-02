@@ -6,7 +6,7 @@ using System.Xml.Linq;
 
 namespace Apex.System;
 
-public static class Wide7BCompat
+public static partial class Wide7BCompat
 {
     // The engine asks for an object type by name; an Apex class of the same name is not it.
     public static Type RecordType(string name)
@@ -291,6 +291,7 @@ public static class Wide7BCompat
         }
         if (shape.Get("WHERE") is { } where)
         {
+            Wide8CCompat.CheckIdLiterals(target, where);
             var masked = DataCompatRuntime.Mask(where);
             for (var m = Inner.Match(masked); m.Success; m = Inner.Match(masked))
             {

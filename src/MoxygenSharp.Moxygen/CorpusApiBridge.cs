@@ -56,10 +56,12 @@ internal static class CorpusApiBridge
         return widened;
     }
 
-    // The first generated User Id would otherwise collide with the default user.
+    // Saved records take Ids above the range that test code uses for fake Ids,
+    // which also keeps the first saved User apart from the default user.
     private static List<SObject> ReserveUserId(List<SObject> records)
     {
-        if (fflib_IDGenerator.fakeIdCount == 0 && records?.Exists(r => r?.ApiName == "User" && r.Id == null) == true) fflib_IDGenerator.fakeIdCount = 1;
+        if (fflib_IDGenerator.fakeIdCount < Apex.System.Wide8ACompat.FirstSavedId && records?.Exists(r => r != null && r.Id == null) == true)
+            fflib_IDGenerator.fakeIdCount = Apex.System.Wide8ACompat.FirstSavedId;
         return records;
     }
 }

@@ -16,9 +16,8 @@ public static class MetadataSupport
         var rows = new List<CustomMetadataRow>();
         foreach (var root in roots.Where(Directory.Exists))
         {
-            foreach (var file in Directory.GetFiles(root, "*.md-meta.xml", SearchOption.AllDirectories))
+            foreach (var (file, fileName) in Wide8BCompat.MetadataFiles(root))
             {
-                var fileName = Path.GetFileName(file);
                 var stem = fileName.Substring(0, fileName.Length - ".md-meta.xml".Length);
                 var dot = stem.IndexOf('.');
                 if (dot <= 0 || dot == stem.Length - 1)

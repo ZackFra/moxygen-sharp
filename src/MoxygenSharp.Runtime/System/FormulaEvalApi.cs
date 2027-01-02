@@ -91,7 +91,7 @@ public static partial class FormulaEval
 
         private static object Run(FormulaDefinition definition, SObject record)
         {
-            var result = FormulaRuntime.Evaluate(record, definition);
+            var result = FormulaRuntime.EvaluateStrict(record, definition);
             if (!result.Supported) throw new FormulaEvaluationException("Could not evaluate formula: " + definition.Formula);
             return result.Value;
         }

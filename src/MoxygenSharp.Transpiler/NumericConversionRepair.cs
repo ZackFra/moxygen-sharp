@@ -98,7 +98,7 @@ public static class NumericConversionRepair
                 {
                     if (d.Id is "CS1061" or "CS0117")
                     {
-                        if ((Wide6ACompat.EnumSafeCall(root, d.Location.SourceSpan, model) ?? Wide5CCompat.Unrename(root, d.Location.SourceSpan) ?? Wide6CCompat.Recase(root, d.Location.SourceSpan, model)) is { } r) renames[r.Span.Start] = r;
+                        if ((Wide6ACompat.EnumSafeCall(root, d.Location.SourceSpan, model) ?? Wide8ACompat.EnumSafeChain(root, d.Location.SourceSpan, model) ?? Wide5CCompat.Unrename(root, d.Location.SourceSpan) ?? Wide6CCompat.Recase(root, d.Location.SourceSpan, model)) is { } r) renames[r.Span.Start] = r;
                         continue;
                     }
                     try { Fix(d, root, model, wraps); }

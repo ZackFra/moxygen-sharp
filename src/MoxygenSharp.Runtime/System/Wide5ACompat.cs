@@ -48,7 +48,7 @@ public static class Wide5AObject
     // A cast whose failure is inspected reports the original type of an upcast collection.
     public static T Down<T>(object value) where T : class
     {
-        if (value is not T) value = IterableOrigin.Of(value);
+        if (value is not T) value = Wide8BCompat.RecordView<T>(IterableOrigin.Of(value));
         if (value is IApexView && value is not T) throw new TypeException($"Invalid conversion from runtime type {ApexCovariance.RuntimeName(value)} to {ApexCovariance.Name(typeof(T))}");
         return (T)value;
     }

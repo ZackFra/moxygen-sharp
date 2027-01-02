@@ -40,7 +40,7 @@ public static partial class Limits
     internal static void MarkPendingWork() => pendingWork = true;
 
     // Called when @TestSetup finishes: its DML is committed before each test method.
-    public static void EndTestSetup() => pendingWork = false;
+    public static void EndTestSetup() { try { AsyncRuntime.EndSetup(); } finally { pendingWork = false; } }
 
     private static void ResetExtended()
     {
