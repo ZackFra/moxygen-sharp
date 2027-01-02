@@ -36,13 +36,13 @@ public partial class SObject
 
     internal void AddFieldError(string field, string message) => AddTriggerError(field, message);
 
-    public bool hasErrors() => triggerErrors is { Count: > 0 };
-    public List<Database.Error> getErrors() => triggerErrors == null ? new() : new List<Database.Error>(triggerErrors);
-    public void clearErrors() => triggerErrors = null;
+    public bool hasErrors() => triggerErrors is { Count: > 0 } || strayErrors is { Count: > 0 };
+    public List<Database.Error> getErrors() => strayErrors != null ? new List<Database.Error>(strayErrors.Concat(triggerErrors ?? new())) : triggerErrors == null ? new() : new List<Database.Error>(triggerErrors);
+    public void clearErrors() { triggerErrors = null; strayErrors = null; }
 
     internal void CopyErrorsTo(SObject target)
     {
-        if (!hasErrors() || ReferenceEquals(this, target)) return;
+        if (triggerErrors is not { Count: > 0 } || ReferenceEquals(this, target)) return;
         (target.triggerErrors ??= new()).AddRange(triggerErrors);
     }
 
@@ -57,6 +57,7 @@ public partial class SObject
             error.AddField(known?.getDescribe().getName() ?? field);
         }
 
+        if (AddStray(error)) return;
         (triggerErrors ??= new()).add(error);
     }
 }

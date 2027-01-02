@@ -2180,7 +2180,7 @@ public static class ApexTranspiler
 
     private static string RewriteObjectReferenceCasts(string code)
     {
-        return Regex.Replace(code, @"(?<![\w>])\((Name|StringParser|NumberParser|DateParser|BooleanParser|NullParser)\)(?!(?:is|as|instanceof)\b)(\w+)", "ApexCast.To<$1>($2)");
+        return Regex.Replace(Wide13BCompat.Casts(code), @"(?<![\w>])\((Name|StringParser|NumberParser|DateParser|BooleanParser|NullParser)\)(?!(?:is|as|instanceof)\b)(\w+)", "ApexCast.To<$1>($2)");
     }
 
     private static string RewriteMismatchedSObjectListCasts(string code)

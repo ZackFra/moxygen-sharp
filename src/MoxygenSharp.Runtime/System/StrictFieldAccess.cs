@@ -91,6 +91,7 @@ public partial class SObject
 
     private void NotePutParent(string name, SObject value)
     {
+        NoteUserParent(name, value);
         if (value != null) clearedParents?.Remove(name);
         else if (name != null && CalledByUser()) (clearedParents ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase)).Add(name);
     }

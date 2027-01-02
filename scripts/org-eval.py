@@ -6,6 +6,8 @@ A snippet is an expression, or statements ending in `return <value>;`.
 FILE separates snippets with a line containing only `---`.
 --cache keeps org results in FILE and only reruns the local side for known snippets.
 --diff prints only the mismatches.
+--record FILE appends matching results to FILE as JSON lines. --replay FILE... reruns recorded
+snippets locally, without an org, and prints the ones that no longer match.
 Uses the same credentials as scripts/org-check.sh.
 """
 import argparse, hashlib, json, os, re, subprocess, sys, tempfile
@@ -90,7 +92,28 @@ def main():
     ap.add_argument("--api-version")
     ap.add_argument("--cache")
     ap.add_argument("--diff", action="store_true")
+    ap.add_argument("--record")
+    ap.add_argument("--replay", nargs="+")
     a = ap.parse_args()
+    if a.replay:
+        cases = {}
+        for name in a.replay:
+            for line in open(name):
+                if line.strip():
+                    c = json.loads(line)
+                    cases[c["snippet"]] = c["org"]
+        snippets = list(cases)
+        root = os.path.dirname(os.path.abspath(__file__))
+        results = {}
+        for start in range(0, len(snippets), 300):
+            part = {i: snippets[i] for i in range(start, min(start + 300, len(snippets)))}
+            results.update(evaluate(root, part, a.api_version, {i: cases[s] for i, s in part.items()}))
+        bad = [i for i in results if results[i][0] != results[i][1]]
+        for i in bad:
+            print("DIFF  " + " ".join(snippets[i].split()))
+            print(f"  org:   {results[i][0]}\n  local: {results[i][1]}")
+        print(f"{len(snippets) - len(bad)}/{len(snippets)} match")
+        return 1 if bad else 0
     snippets = list(a.snippets)
     if a.file:
         snippets += [s for s in re.split(r"(?m)^---\s*$", open(a.file).read()) if s.strip()]
@@ -110,6 +133,14 @@ def main():
         with open(a.cache + f".{os.getpid()}", "w") as out:
             json.dump(cache, out, indent=0)
         os.replace(a.cache + f".{os.getpid()}", a.cache)
+    if a.record:
+        seen = {json.loads(l)["snippet"] for l in open(a.record) if l.strip()} if os.path.exists(a.record) else set()
+        with open(a.record, "a") as out:
+            for i, s in enumerate(snippets):
+                org, local = results[i]
+                if org == local and not org.startswith("[") and body(s) not in seen:
+                    seen.add(body(s))
+                    out.write(json.dumps({"snippet": body(s), "org": org}) + "\n")
     differ = 0
     for i, s in enumerate(snippets):
         org, local = results[i]

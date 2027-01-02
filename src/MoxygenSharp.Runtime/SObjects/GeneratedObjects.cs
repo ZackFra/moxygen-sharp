@@ -825,7 +825,7 @@ public partial class CaseComment
 public partial class Note
 {
     public bool? IsPrivate { get => GeneratedFieldAccess.Flag(get("IsPrivate")); set => put("IsPrivate", value); }
-    public Apex.SObjects.Account Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.Name Parent { get => NamedParent(); set => AssignParent("Parent", value); }
 }
 
 public partial class FeedItem
@@ -1749,7 +1749,7 @@ public partial class Attachment
     public int? BodyLength { get => GeneratedFieldAccess.Int(get("BodyLength")); set => put("BodyLength", value); }
     public bool? IsEncrypted { get => GeneratedFieldAccess.Flag(get("IsEncrypted")); set => put("IsEncrypted", value); }
     public bool? IsPartnerShared { get => GeneratedFieldAccess.Flag(get("IsPartnerShared")); set => put("IsPartnerShared", value); }
-    public Apex.SObjects.Account Parent { get => GeneratedFieldAccess.Parent<Apex.SObjects.Account>(this, "Parent"); set => AssignParent("Parent", value); }
+    public Apex.SObjects.Name Parent { get => NamedParent(); set => AssignParent("Parent", value); }
 }
 
 public partial class ContentVersion

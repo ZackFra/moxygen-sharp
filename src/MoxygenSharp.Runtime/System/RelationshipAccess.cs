@@ -83,9 +83,11 @@ public static partial class RelationshipAccess
                 var chunk = new List<SObject>();
                 var type = records[start].ApiName;
                 while (start < records.Count && SoqlCompat.Same(records[start].ApiName, type)) chunk.Add(records[start++]);
-                Resolve(chunk);
-                ActivityAccountRuntime.Prepare(chunk);
-                results.AddRange(Database.InsertChunk(chunk, allOrNone));
+                results.AddRange(WithParents(chunk, allOrNone, "insert", ok =>
+                {
+                    ActivityAccountRuntime.Prepare(ok);
+                    return Database.InsertChunk(ok, allOrNone);
+                }));
             }
         }
         catch when (savepoint != null) { EventBusRuntime.Rollback(savepoint); throw; }

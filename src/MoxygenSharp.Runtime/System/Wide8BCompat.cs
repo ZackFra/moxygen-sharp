@@ -10,7 +10,7 @@ public static class Wide8BCompat
     internal static object RecordView<T>(object value) =>
         value is AggregateResult a && typeof(T) == typeof(SObject) ? (SObject)a
         : value is SObject { ApiName: "AggregateResult" } s && typeof(T) == typeof(AggregateResult) ? AggregateResult.From(s)
-        : value;
+        : Wide13BSoql.Cast<T>(value);
 
     internal static SObjectException UnknownColumn(string field) => new($"Invalid field {field} for AggregateResult");
 

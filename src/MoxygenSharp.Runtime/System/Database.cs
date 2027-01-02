@@ -68,7 +68,7 @@ public partial class Database
         query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
-        try { rows = SharingRuntime.Query(Wide12BSoql.Wrap(LocalDatabase.QueryHandler), query, unbound, accessLevel) ?? new List<SObject>(); }
+        try { rows = SharingRuntime.Query(Wide13BSoql.Wrap(Wide12BSoql.Wrap(LocalDatabase.QueryHandler)), query, unbound, accessLevel) ?? new List<SObject>(); }
         catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide9CCompat.NotSelect(query) is { } token) { throw new QueryException("unexpected token: '" + token + "'"); }
         catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && (Wide4ECompat.Malformed(query) || Wide9BCompat.DoubledOperator(query))) { throw new QueryException(e.Message); }
         catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
@@ -149,9 +149,11 @@ public partial class Database
         return SaveHolidays(records, allOrNone, updating: false, (ready, flag) =>
         {
             if (RelationshipAccess.InsertInChunks(ready, flag) is { } chunked) return chunked;
-            RelationshipAccess.Resolve(ready);
-            ActivityAccountRuntime.Prepare(ready);
-            return InsertMembers(ready, flag);
+            return RelationshipAccess.WithParents(ready, flag, "insert", ok =>
+            {
+                ActivityAccountRuntime.Prepare(ok);
+                return InsertMembers(ok, flag);
+            });
         });
     }
     internal static List<SaveResult> InsertChunk(List<SObject> records, bool allOrNone) => TriggerDispatcher.Insert(records, allOrNone, InsertActivities);
@@ -200,9 +202,11 @@ public partial class Database
     {
         return SaveHolidays(records, allOrNone, updating: true, (ready, flag) =>
         {
-            RelationshipAccess.Resolve(ready);
-            ActivityAccountRuntime.Prepare(ready);
-            return TriggerDispatcher.Update(ready, flag, UpdateActivities);
+            return RelationshipAccess.WithParents(ready, flag, "update", ok =>
+            {
+                ActivityAccountRuntime.Prepare(ok);
+                return TriggerDispatcher.Update(ok, flag, UpdateActivities);
+            });
         });
     }
     public static List<SaveResult> update(List<SObject> records, DMLOptions options)
@@ -294,9 +298,11 @@ public partial class Database
             }
         }
 
-        RelationshipAccess.Resolve(records);
-        ActivityAccountRuntime.Prepare(records);
-        return UpsertRows(records, allOrNone);
+        return RelationshipAccess.WithParents(records, allOrNone, "upsert", ok =>
+        {
+            ActivityAccountRuntime.Prepare(ok);
+            return UpsertRows(ok, allOrNone);
+        });
     }
     public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
     public static UpsertResult upsert(SObject record, SObjectField field) => upsert(record, field, true);

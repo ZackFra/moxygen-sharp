@@ -8,7 +8,7 @@ private class CoverageDeskTest {
     @IsTest
     static void triggerDefaultsAndFollowsInsert() {
         Account created = CoverageDesk.createAccount(null);
-        Assert.areEqual('Unnamed', created.Name, 'before insert default');
+        Assert.areEqual('Unnamed', [SELECT Name FROM Account WHERE Id = :created.Id].Name, 'before insert default');
         List<Task> tasks = [SELECT Id, Subject, WhatId FROM Task WHERE WhatId = :created.Id];
         Assert.areEqual(1, tasks.size(), 'after insert task');
         Assert.areEqual('Created Unnamed', tasks[0].Subject, 'task subject');
@@ -29,6 +29,7 @@ private class CoverageDeskTest {
     @IsTest
     static void triggerSeesPreviousName() {
         Account created = CoverageDesk.createAccount('Acme');
+        created = [SELECT Name, Description FROM Account WHERE Id = :created.Id];
         created.Description = 'Changed';
         update created;
         Account unchanged = [SELECT Description FROM Account WHERE Id = :created.Id];
@@ -231,7 +232,7 @@ private class CoverageDeskTest {
         Account source = CoverageDesk.createAccount('Clone');
         Account copy = source.clone(false, true, false, false);
         Assert.areEqual(null, copy.Id, 'clone drops id');
-        Assert.areEqual('Clone Triggered', copy.Name, 'clone keeps name');
+        Assert.areEqual('Clone', copy.Name, 'clone keeps name');
         Map<Id, Account> byId = new Map<Id, Account>(new List<Account>{ source });
         Assert.areEqual(source.Id, byId.get(source.Id).Id, 'map from list');
         CoverageDesk.upsertInvoice('EXT-1', 'Open');

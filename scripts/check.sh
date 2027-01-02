@@ -31,8 +31,9 @@ run_full() {
 case "$mode" in
   coverage) run_coverage ;;
   full) run_full ;;
+  golden) scripts/org-eval.py --replay apex/org-golden/*.jsonl ;;
   *)
-    echo "Usage: scripts/check.sh [coverage|full]" >&2
+    echo "Usage: scripts/check.sh [coverage|full|golden]" >&2
     exit 1
     ;;
 esac
