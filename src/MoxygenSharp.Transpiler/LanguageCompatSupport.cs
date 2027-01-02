@@ -191,6 +191,7 @@ internal static partial class LanguageCompatSupport
     public static string Preprocess(string apex, string ns)
     {
         if (!Enabled(ns) || string.IsNullOrEmpty(apex)) return apex;
+        apex = LowerLateChains(DropPlusStatements(apex));
         var m = SourceScanner.Mask(apex, false);
         var edits = new List<(int, int, string)>();
         foreach (var type in Scan(m, true).Where(t => t.Kind == "class"))

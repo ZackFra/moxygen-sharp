@@ -283,6 +283,24 @@ public class Location
     public static Location newInstance(double latitude, decimal? longitude) => new(latitude, (double)ApexBoxing.V(longitude));
     public static Location newInstance(decimal latitude, decimal longitude) => new((double)latitude, (double)longitude);
 
+    internal static Location FromJson(Map<string, object> json)
+    {
+        var parts = JsonParts(json);
+        return new Location(Coordinate(parts, "latitude"), Coordinate(parts, "longitude"));
+    }
+
+    private protected static Dictionary<string, object> JsonParts(Map<string, object> json)
+    {
+        var parts = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pair in json) parts[pair.Key] = pair.Value;
+        return parts;
+    }
+
+    private protected static double? Coordinate(Dictionary<string, object> parts, string key) =>
+        parts.TryGetValue(key, out var v) && v != null ? Convert.ToDouble(ApexBoxing.Unbox(v), global::System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    internal virtual Dictionary<string, object> ToJson() => new() { ["latitude"] = lat, ["longitude"] = lon };
+
     public double latitude => lat ?? 0;
     public double longitude => lon ?? 0;
     public double getLatitude() => latitude;
@@ -326,6 +344,29 @@ public class Address : Location
         stateCodeValue = read("StateCode")?.ToString();
         countryCodeValue = read("CountryCode")?.ToString();
         accuracyValue = read("GeocodeAccuracy")?.ToString();
+    }
+
+    internal Address() : this(_ => null) { }
+
+    internal static new Address FromJson(Map<string, object> json)
+    {
+        var parts = JsonParts(json);
+        return new Address(p => parts.TryGetValue(p, out var v) ? v : null);
+    }
+
+    internal override Dictionary<string, object> ToJson()
+    {
+        var at = base.ToJson();
+        var json = new Dictionary<string, object> { ["city"] = cityValue, ["country"] = countryValue };
+        if (countryCodeValue != null) json["countryCode"] = countryCodeValue;
+        json["geocodeAccuracy"] = accuracyValue;
+        json["latitude"] = at["latitude"];
+        json["longitude"] = at["longitude"];
+        json["postalCode"] = postalValue;
+        json["state"] = stateValue;
+        if (stateCodeValue != null) json["stateCode"] = stateCodeValue;
+        json["street"] = streetValue;
+        return json;
     }
 
     private static double? Number(object value) => value == null ? null : Convert.ToDouble(ApexBoxing.Unbox(value), global::System.Globalization.CultureInfo.InvariantCulture);

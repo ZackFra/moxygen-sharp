@@ -423,10 +423,10 @@ public static class PrimitiveExtensions
     public static long? longValue(this decimal? value) => value == null ? null : (long)value.Value;
     public static double doubleValue(this decimal value) => (double)value;
     public static string toPlainString(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-    public static string format(this decimal value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-    public static string format(this int value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-    public static string format(this long value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-    public static string format(this double value) => value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+    public static string format(this decimal value) => global::Apex.System.NumberFormat.Format(value);
+    public static string format(this int value) => global::Apex.System.NumberFormat.Format(value);
+    public static string format(this long value) => global::Apex.System.NumberFormat.Format(value);
+    public static string format(this double value) => global::Apex.System.NumberFormat.Format(value);
     public static int intValue(this double value) => (int)value;
     public static long longValue(this double value) => (long)value;
     public static long round(this double value) => (long)global::System.Math.Round(value, MidpointRounding.AwayFromZero);

@@ -907,6 +907,7 @@ public static partial class JSON
             return ConvertValue(untyped, target, strict);
         }
 
+        if (untyped is Map<string, object> place && typeof(Location).IsAssignableFrom(target)) return ConvertValue(place, target, strict);
         var instance = CreateDeserializeInstance(apexType);
         if (instance is SObject sobj && untyped is Map<string, object> map)
         {
@@ -1098,6 +1099,8 @@ public static partial class JSON
             return map;
         }
 
+        if (value is Map<string, object> place && underlying == typeof(Address)) return Address.FromJson(place);
+        if (value is Map<string, object> spot && underlying == typeof(Location)) return Location.FromJson(spot);
         if (value is Map<string, object> nested && underlying.IsClass && underlying != typeof(string))
         {
             var sobjectName = underlying.Name;
@@ -1294,6 +1297,7 @@ public static partial class JSON
             case Blob blob: return Convert.ToBase64String(blob.bytes());
             case ID id: return id.ToString();
             case AggregateResult aggregate: return ToPlain((SObject)aggregate, visiting, suppressApexObjectNulls);
+            case Location place: return place.ToJson();
             case UUID uuid: return uuid.ToString();
             case Date d: return d.format();
             case Datetime dt: return FormatJsonDateTime(dt);

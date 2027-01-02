@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|blind2|wide|wide2|wide3] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
+# Real-world compatibility corpus: scripts/corpus.sh [--set default|validation|blind|blind2|blind3|wide|wide2|wide3|wide4] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]
 # Fetches pinned, permissively licensed Apex projects into a cache outside the repository,
 # runs `moxygen-sharp check` on each, and prints a table plus the top error clusters.
 # --run executes each project's tests with `moxygen-sharp check-run`, after dropping files
@@ -15,6 +15,7 @@
 # --set blind2 uses the larger blind set in scripts/corpus-blind2.txt. It prints and stores
 # only totals plus the mean per-project pass rate (clean-file rate without --run). A project
 # that produces no report counts as 0 in that mean. Its reports go under <cache>/blind2.
+# --set blind3 and --set wide4 work like blind2 and wide3, using scripts/corpus-<set>.txt.
 # Not part of CI.
 #
 # Environment:
@@ -49,7 +50,7 @@ validation_projects=(
   "trailheadapps/lwc-recipes|d8585027681f2889f154eb4e06b8071262ff682b|CC0-1.0|force-app"
   "trailheadapps/visualforce-to-lwc|d50d26e0de9f53f0fad9ddeefc5422f9b1914ba9|CC0-1.0|force-app"
   "sfdx-mass-action-scheduler/sfdx-mass-action-scheduler|b07f7c893be7c68d1da0e83c3d870d4e84464367|BSD-3-Clause|force-app"
-  "beyond-the-cloud-dev/soql-lib|c69626a5a7da7425d5a89384794ceef1cd259cb6|MIT|package"
+  "beyond-the-cloud-dev/soql-lib|c69626a5a7da7425d5a89384794ceef1cd259cb6|MIT|package|-"
   "ChuckJonas/apex-rest-route|6fc9127fb06a325cde1f6e95f7bd2a992b820e8f|MIT|force-app"
 )
 
@@ -70,7 +71,7 @@ blind_projects=(
   "open-force/jsonparse|69da320c172da34d4112835509184a31ce500f80|MIT|."
 )
 
-usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|blind2|wide|wide2|wide3] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
+usage() { echo "Usage: scripts/corpus.sh [--set default|validation|blind|blind2|blind3|wide|wide2|wide3|wide4] [--run [--timeout seconds] [--transpile-timeout seconds] [--isolate]] [--top N] [--list] [project...]" >&2; exit 2; }
 
 top=25
 list=0
@@ -98,7 +99,7 @@ case "$corpus_set" in
   default) ;;
   validation) projects=("${validation_projects[@]}"); out_dir=/validation ;;
   blind) projects=("${blind_projects[@]}"); out_dir=/blind; top=0 ;;
-  blind2|wide|wide2|wide3)
+  blind2|blind3|wide|wide2|wide3|wide4)
     projects=()
     while IFS= read -r entry; do
       case "$entry" in ''|'#'*) ;; *) projects+=("$entry") ;; esac
@@ -107,7 +108,8 @@ case "$corpus_set" in
   *) usage ;;
 esac
 blind=0
-case "$corpus_set" in blind|blind2) blind=1; top=0 ;; esac
+totals=0
+case "$corpus_set" in blind) blind=1; top=0 ;; blind2|blind3) blind=1; totals=1; top=0 ;; esac
 
 if [ "$command" = check ] && [ ${#extra[@]} -gt 0 ]; then usage; fi
 
@@ -179,7 +181,7 @@ run_check() {
   "${cmd[@]}" > "$log" 2>&1 || code=$?
   if [ "$blind" = 1 ]; then
     rm -f "$log"
-    [ "$code" = 0 ] || [ "$corpus_set" = blind2 ] || echo "$command failed for $name (exit $code)" >&2
+    [ "$code" = 0 ] || [ "$totals" = 1 ] || echo "$command failed for $name (exit $code)" >&2
   elif [ "$code" != 0 ]; then
     echo "$command failed for $name (exit $code): $log" >&2
   fi
@@ -248,7 +250,7 @@ mean_rate() {
   ' "${reports[@]}"
 }
 
-if [ "$corpus_set" = blind2 ]; then
+if [ "$totals" = 1 ]; then
   missing=$(( ${#selected[@]} - ${#reports[@]} ))
   echo "Projects: ${#selected[@]} ($missing without a report)"
   if [ "$command" = check-run ]; then

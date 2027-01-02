@@ -9,6 +9,7 @@ public static partial class Soql
 
     public static QueryList<T> query<T>(string soql, params object[] parameters) where T : SObject
     {
+        using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
         var records = binds.size() == 0
@@ -26,6 +27,7 @@ public static partial class Soql
 
     public static Apex.System.List<AggregateResult> queryAggregate(string soql, params object[] parameters)
     {
+        using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
         return binds.size() == 0
@@ -35,6 +37,7 @@ public static partial class Soql
 
     public static int countQuery(string soql, params object[] parameters)
     {
+        using var sharing = SharingRuntime.Enter(soql, Apex.System.System.AccessLevel.SYSTEM_MODE);
         soql = StripAccessClauses(soql);
         var binds = BuildBinds(ref soql, parameters);
         return binds.size() == 0

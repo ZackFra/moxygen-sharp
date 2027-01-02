@@ -63,10 +63,11 @@ public partial class Database
     {
         if (query == null) throw new NullPointerException("Argument 1 cannot be null");
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
+        using var sharing = SharingRuntime.Enter(query, accessLevel);
         query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
-        try { rows = LocalDatabase.QueryHandler(query, unbound) ?? new List<SObject>(); }
+        try { rows = SharingRuntime.Query(LocalDatabase.QueryHandler, query, unbound, accessLevel) ?? new List<SObject>(); }
         catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
         {
             var aggregates = new QueryRows();
@@ -86,16 +87,18 @@ public partial class Database
     public static List<AggregateResult> aggregateQueryWithBinds(string query, Map<string, object> binds)
     {
         if (LocalDatabase.AggregateHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
+        using var sharing = SharingRuntime.Enter(query, Apex.System.System.AccessLevel.SYSTEM_MODE);
         query = SecurityEnforcement.Strip(query);
-        var rows = LocalDatabase.AggregateHandler(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? new List<AggregateResult>();
+        var rows = SharingRuntime.Query(LocalDatabase.AggregateHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) ?? new List<AggregateResult>();
         ConfigCompat.RecordQuery(query, rows.size(), false);
         return rows;
     }
 
     public static int countQuery(string query)
     {
+        using var sharing = SharingRuntime.Enter(query, Apex.System.System.AccessLevel.SYSTEM_MODE);
         query = SecurityEnforcement.Strip(query);
-        var count = LocalDatabase.CountHandler?.Invoke(query, new Map<string, object>()) ?? Database.query(query).size();
+        var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) : Database.query(query).size();
         if (LocalDatabase.CountHandler != null)
         {
             ConfigCompat.RecordQuery(query, count, false);
@@ -103,11 +106,15 @@ public partial class Database
 
         return count;
     }
-    public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel) => countQuery(SecurityEnforcement.Prepare(query, accessLevel));
+    public static int countQuery(string query, Apex.System.System.AccessLevel accessLevel)
+    {
+        using var sharing = SharingRuntime.Enter(query, accessLevel);
+        return countQuery(SecurityEnforcement.Prepare(query, accessLevel));
+    }
     public static int countQueryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
         query = SecurityEnforcement.Prepare(query, accessLevel);
-        var count = LocalDatabase.CountHandler?.Invoke(query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>()) ?? Database.queryWithBinds(query, binds, accessLevel).size();
+        var count = LocalDatabase.CountHandler != null ? SharingRuntime.Query(LocalDatabase.CountHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), accessLevel) : Database.queryWithBinds(query, binds, accessLevel).size();
         if (LocalDatabase.CountHandler != null)
         {
             ConfigCompat.RecordQuery(query, count, false);
@@ -784,8 +791,11 @@ public partial class Database
     }
 
     public static QueryLocator getQueryLocator(string query) => new QueryLocator(query).Counted();
-    public static QueryLocator getQueryLocatorWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel) =>
-        getQueryLocatorWithBinds(query, SecurityEnforcement.Prepare(query, accessLevel), binds);
+    public static QueryLocator getQueryLocatorWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
+    {
+        using var sharing = SharingRuntime.Enter(query, accessLevel);
+        return getQueryLocatorWithBinds(query, SecurityEnforcement.Prepare(query, accessLevel), binds);
+    }
     private static QueryLocator getQueryLocatorWithBinds(string query, string stripped, Map<string, object> binds) =>
         new QueryLocator(query, () => queryWithBinds(stripped, binds, Apex.System.System.AccessLevel.SYSTEM_MODE)).Counted();
     public static QueryLocator getQueryLocator(IEnumerable<SObject> rows)

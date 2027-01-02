@@ -8,5 +8,6 @@ TestResults/
 artifacts/
 **/generated/**/*.cs
 **/generated/**/.transpile-stamp
+**/generated/**/.transpile-lock
 !**/generated/.gitkeep
 **/generated-tests/**/*.cs

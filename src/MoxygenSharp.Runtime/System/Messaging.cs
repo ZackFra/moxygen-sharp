@@ -183,6 +183,9 @@ public partial class Messaging
                 ApplyTemplateIfNeeded(message);
                 ApplyTreatBodiesAsTemplate(message);
                 var limitFailure = EvaluateSingleEmailLimits(message, pendingBillable);
+                if (limitFailure == null && message != null && message.getTargetObjectId() == null &&
+                    AddressCount(message.getToAddresses()) + AddressCount(message.getCcAddresses()) + AddressCount(message.getBccAddresses()) == 0)
+                    limitFailure = MassEmailFailure("REQUIRED_FIELD_MISSING", "SendEmail failed. First exception on row 0; first error: REQUIRED_FIELD_MISSING, Add a recipient (To, CC, or BCC) to send an email.: []");
                 if (limitFailure != null)
                 {
                     results.add(limitFailure);

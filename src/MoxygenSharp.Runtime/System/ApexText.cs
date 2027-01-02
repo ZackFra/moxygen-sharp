@@ -110,7 +110,7 @@ public static class ApexText
                 var user = error.GetType().Assembly != typeof(ApexText).Assembly;
                 var message = error.getMessage();
                 if (message != null && message.StartsWith("Exception of type '", StringComparison.Ordinal)) message = "Script-thrown exception";
-                return ApexExceptions.TypeName(error.GetType()) + (user ? ":[]: " : ": ") + message;
+                return (user ? error.GetType().Name : ApexExceptions.TypeName(error.GetType())) + (user ? ":[]: " : ": ") + message;
             case AggregateResult aggregate: return "AggregateResult:" + Format(aggregate.getPopulatedFieldsAsMap(), path);
             case SObject record:
                 path ??= new HashSet<object>(ReferenceEqualityComparer.Instance);

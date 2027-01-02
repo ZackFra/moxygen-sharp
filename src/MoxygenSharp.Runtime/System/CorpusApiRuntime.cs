@@ -396,7 +396,7 @@ public static class CorpusApiRuntime
                 ("MasterLabel", d.getLabel()), ("Label", d.getLabel()), ("PluralLabel", d.getLabelPlural()), ("KeyPrefix", d.getKeyPrefix()),
                 ("IsCustomizable", true), ("IsCustomSetting", d.isCustomSetting()), ("IsQueryable", true), ("IsSearchable", true),
                 ("IsTriggerable", true), ("IsApexTriggerable", true), ("IsIdEnabled", true), ("IsRetrieveable", true),
-                ("IsEverCreatable", true), ("IsEverUpdatable", true), ("IsEverDeletable", true), ("IsDeprecatedAndHidden", false)).Id;
+                ("InternalSharingModel", SharingRuntime.ModelName(name)), ("IsEverCreatable", true), ("IsEverUpdatable", true), ("IsEverDeletable", true), ("IsDeprecatedAndHidden", false)).Id;
         }
     }
 
@@ -481,6 +481,7 @@ public static class CorpusApiRuntime
         if (soql == null || LocalDatabase.StoreHandler == null) return;
         RecipesCompat.Prepare(soql);
         SetupMetadata.Prepare(soql);
+        SharingRuntime.Prepare(soql);
         StatusRows.Prepare(soql);
         if (soql.IndexOf("Definition", StringComparison.OrdinalIgnoreCase) < 0 && soql.IndexOf("UserRecordAccess", StringComparison.OrdinalIgnoreCase) < 0) return;
         switch (DataCompatRuntime.FromObject(soql)?.ToLowerInvariant())
@@ -507,6 +508,7 @@ public static class CorpusApiRuntime
                 foreach (var user in users)
                 {
                     var grant = SecurityRuntime.ForUser(user);
+                    var viewer = grant == null ? null : new SharingRuntime.Viewer(user, grant) { UserMode = true };
                     foreach (var id in ids.Where(i => !users.Contains(i) || targets.Contains(i)))
                     {
                         if (Stored(id) is not { } record) continue;
@@ -518,9 +520,19 @@ public static class CorpusApiRuntime
                         var userRecord = id.to15().StartsWith("005", StringComparison.Ordinal);
                         var delete = !userRecord && crud.HasFlag(Crud.Delete);
                         var all = !userRecord && (grant == null || crud.HasFlag(Crud.ModifyAll));
-                        var level = all ? "All" : delete ? "Delete" : edit ? "Edit" : read ? "Read" : "None";
+                        var transfer = all;
+                        if (viewer != null && !userRecord)
+                        {
+                            var shared = viewer.Of(record);
+                            read &= shared >= ShareLevel.Read;
+                            edit &= shared >= ShareLevel.Edit;
+                            delete &= shared >= ShareLevel.Delete;
+                            all |= shared == ShareLevel.All && read && edit && delete;
+                            transfer = all || (edit && shared is ShareLevel.Transfer or ShareLevel.All);
+                        }
+                        var level = all ? "All" : transfer ? "Transfer" : delete ? "Delete" : edit ? "Edit" : read ? "Read" : "None";
                         var values = new (string, object)[] { ("UserId", user), ("RecordId", id.ToString()), ("HasReadAccess", read), ("HasEditAccess", edit),
-                            ("HasDeleteAccess", delete), ("HasTransferAccess", all), ("HasAllAccess", all), ("MaxAccessLevel", level) };
+                            ("HasDeleteAccess", delete), ("HasTransferAccess", transfer), ("HasAllAccess", all), ("MaxAccessLevel", level) };
                         if (Access.TryGetValue(user.to15() + id.to15(), out var row) && Stored(row) is { } existing)
                         {
                             foreach (var (field, value) in values) existing.put(field, value);

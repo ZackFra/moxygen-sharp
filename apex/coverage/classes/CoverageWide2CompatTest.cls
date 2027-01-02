@@ -51,7 +51,7 @@ private class CoverageWide2CompatTest {
         Object a = new Account(Name = 'x');
         Assert.areEqual('Account:{Name=x}', String.valueOf(a));
         Object e = new Wide2Exception('m');
-        Assert.areEqual('CoverageWide2CompatTest.Wide2Exception:[]: m', String.valueOf(e));
+        Assert.areEqual('Wide2Exception:[]: m', String.valueOf(e));
         Object n = new NullPointerException();
         Assert.areEqual('System.NullPointerException: Script-thrown exception', String.valueOf(n));
         List<AggregateResult> q = [SELECT COUNT(Id) c FROM Account];

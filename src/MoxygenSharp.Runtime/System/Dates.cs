@@ -29,7 +29,7 @@ public sealed partial class Date : IComparable<Date>
 
     public static Date newInstance(int year, int month, int day) => 
         // Out-of-range months and days roll over, as in Apex.
-        new(new global::System.DateTime(year, 1, 1).AddMonths(month - 1).AddDays(day - 1));
+        Create(year, month, day);
     public static Date valueOf(string value)
     {
         if (value != null && value.Length >= 10)
@@ -62,20 +62,20 @@ public sealed partial class Date : IComparable<Date>
     public static int daysInMonth(int year, int month) => global::System.DateTime.DaysInMonth(year, month);
     public static bool isLeapYear(int year) => global::System.DateTime.IsLeapYear(year);
 
-    public int year() => value.Year;
+    public int year() => shift == 0 ? value.Year : WideDates.Era(RealYear);
     public int month() => value.Month;
     public int day() => value.Day;
-    public Date addDays(int days) => new(value.AddDays(days));
-    public Date addMonths(int months) => new(value.AddMonths(months));
-    public Date addYears(int years) => new(value.AddYears(years));
-    public Date toStartOfMonth() => newInstance(year(), month(), 1);
+    public Date addDays(int days) => ShiftDays(days);
+    public Date addMonths(int months) => Of(WideDates.AddMonths(value, shift, months));
+    public Date addYears(int years) => Of(WideDates.AddMonths(value, shift, years * 12));
+    public Date toStartOfMonth() => new(new global::System.DateTime(value.Year, value.Month, 1), shift);
     public Date toStartOfWeek() => addDays(-(int)value.DayOfWeek);
-    public int daysBetween(Date other) => (other.value - value).Days;
+    public int daysBetween(Date other) => (int)(other.Ordinal - Ordinal);
     public int dayOfYear() => value.DayOfYear;
-    public int daysInMonth() => global::System.DateTime.DaysInMonth(year(), month());
-    public bool isSameDay(Date other) => other != null && value == other.value;
-    public int monthsBetween(Date other) => ((other.year() - year()) * 12) + other.month() - month();
-    public string format() => value.ToString("yyyy-MM-dd");
+    public int daysInMonth() => global::System.DateTime.DaysInMonth(value.Year, month());
+    public bool isSameDay(Date other) => other != null && value == other.value && shift == other.shift;
+    public int monthsBetween(Date other) => ((other.RealYear - RealYear) * 12) + other.month() - month();
+    public string format() => shift == 0 ? value.ToString("yyyy-MM-dd") : WideDates.Text(value, shift, "yyyy-MM-dd");
     public string format(string pattern) => value.ToString(ToNetPattern(pattern));
     public int compareTo(Date other) => CompareTo(other);
     public string toString() => format();
@@ -86,20 +86,20 @@ public sealed partial class Date : IComparable<Date>
     public global::System.DateTime toDateTime() => value;
     public override string ToString() => format();
 
-    public int CompareTo(Date other) => value.CompareTo(other?.value ?? default);
+    public int CompareTo(Date other) => shift == 0 && (other?.shift ?? 0) == 0 ? value.CompareTo(other?.value ?? default) : Ordinal.CompareTo(other?.Ordinal ?? 0);
     public static bool operator ==(Date left, Date right) => Equals(left, right);
     public static bool operator !=(Date left, Date right) => !Equals(left, right);
-    public static bool operator >(Date left, Date right) => left?.value > right?.value;
-    public static bool operator <(Date left, Date right) => left?.value < right?.value;
-    public static bool operator >=(Date left, Date right) => left?.value >= right?.value;
-    public static bool operator <=(Date left, Date right) => left?.value <= right?.value;
+    public static bool operator >(Date left, Date right) => left?.Ordinal > right?.Ordinal;
+    public static bool operator <(Date left, Date right) => left?.Ordinal < right?.Ordinal;
+    public static bool operator >=(Date left, Date right) => left?.Ordinal >= right?.Ordinal;
+    public static bool operator <=(Date left, Date right) => left?.Ordinal <= right?.Ordinal;
     public static Date operator +(Date left, int days) => left.addDays(days);
     public static Date operator -(Date left, int days) => left.addDays(-days);
     public static Date operator +(Date left, long days) => left.addDays((int)days);
     public static Date operator -(Date left, long days) => left.addDays((int)-days);
     public int hashCode() => value.GetHashCode();
-    public override bool Equals(object obj) => obj is Date other && value == other.value;
-    public override int GetHashCode() => value.GetHashCode();
+    public override bool Equals(object obj) => obj is Date other && value == other.value && shift == other.shift;
+    public override int GetHashCode() => shift == 0 ? value.GetHashCode() : Ordinal.GetHashCode();
 }
 
 public sealed partial class Time
@@ -158,10 +158,10 @@ public sealed partial class Datetime : IComparable<Datetime>
         var utc = global::System.DateTime.UtcNow;
         return new(new global::System.DateTime(utc.Year, utc.Month, utc.Day, utc.Hour, utc.Minute, utc.Second, global::System.DateTimeKind.Utc));
     }
-    public static Datetime newInstance(long milliseconds) => new(global::System.DateTimeOffset.FromUnixTimeMilliseconds(milliseconds).UtcDateTime);
+    public static Datetime newInstance(long milliseconds) => FromMs(milliseconds);
     public static Datetime newInstance(Date date, Time time) => UserClock.FromLocal(newInstanceGmt(date, time));
     public static Datetime newInstanceGmt(Date date, Time time) =>
-        new(new global::System.DateTime(date.year(), date.month(), date.day(), time.hour(), time.minute(), time.second(), time.millisecond(), global::System.DateTimeKind.Utc));
+        new(new global::System.DateTime(date.toDateTime().Year, date.month(), date.day(), time.hour(), time.minute(), time.second(), time.millisecond(), global::System.DateTimeKind.Utc), date.shift);
     public static Datetime newInstanceGmt(int year, int month, int day) => newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(0, 0, 0, 0));
     public static Datetime newInstanceGmt(int year, int month, int day, int hour, int minute, int second) =>
         newInstanceGmt(Date.newInstance(year, month, day), Time.newInstance(hour, minute, second, 0));
@@ -190,15 +190,15 @@ public sealed partial class Datetime : IComparable<Datetime>
         return new Datetime(parsed);
     }
 
-    public Date date() => new(Local);
-    public Date dateGmt() => new(value);
-    public int year() => Local.Year;
+    public Date date() => new(Local, shift);
+    public Date dateGmt() => new(value, shift);
+    public int year() => shift == 0 ? Local.Year : WideDates.Era(RealYear(Local));
     public int month() => Local.Month;
     public int day() => Local.Day;
     public int hour() => Local.Hour;
     public int minute() => Local.Minute;
     public int second() => Local.Second;
-    public int yearGmt() => value.Year;
+    public int yearGmt() => shift == 0 ? value.Year : WideDates.Era(RealYear(value));
     public int monthGmt() => value.Month;
     public int dayGmt() => value.Day;
     public int hourGmt() => value.Hour;
@@ -209,15 +209,15 @@ public sealed partial class Datetime : IComparable<Datetime>
     public Time time() => Time.newInstance(Local.Hour, Local.Minute, value.Second, value.Millisecond);
     public Time timeGmt() => Time.newInstance(value.Hour, value.Minute, value.Second, value.Millisecond);
     public string formatLong() => format();
-    public Datetime addDays(int days) => new(value.AddDays(days));
-    public Datetime addHours(int hours) => new(value.AddHours(hours));
-    public Datetime addMinutes(int minutes) => new(value.AddMinutes(minutes));
-    public Datetime addSeconds(int seconds) => new(value.AddSeconds(seconds));
-    public Datetime addMonths(int months) => new(value.AddMonths(months));
-    public Datetime addYears(int years) => new(value.AddYears(years));
-    public long getTime() => new DateTimeOffset(value).ToUnixTimeMilliseconds();
+    public Datetime addDays(int days) => Shift(days * TimeSpan.TicksPerDay);
+    public Datetime addHours(int hours) => Shift(hours * TimeSpan.TicksPerHour);
+    public Datetime addMinutes(int minutes) => Shift(minutes * TimeSpan.TicksPerMinute);
+    public Datetime addSeconds(int seconds) => Shift(seconds * TimeSpan.TicksPerSecond);
+    public Datetime addMonths(int months) => Of(WideDates.AddMonths(value, shift, months));
+    public Datetime addYears(int years) => Of(WideDates.AddMonths(value, shift, years * 12));
+    public long getTime() => new DateTimeOffset(value).ToUnixTimeMilliseconds() - shift * WideDates.CycleMs;
     public int compareTo(Datetime other) => CompareTo(other);
-    public string format() => Local.ToString("yyyy-MM-dd HH:mm:ss");
+    public string format() => shift == 0 ? Local.ToString("yyyy-MM-dd HH:mm:ss") : WideDates.Text(Local, shift, "yyyy-MM-dd HH:mm:ss");
     public string format(string pattern) => Local.ToString(ToNetPattern(pattern));
     public string formatGmt(string pattern) => value.ToString(ToNetPattern(pattern));
 
@@ -226,13 +226,13 @@ public sealed partial class Datetime : IComparable<Datetime>
     public override string ToString() => GmtText();
     public global::System.DateTime toDateTime() => value;
 
-    public int CompareTo(Datetime other) => value.CompareTo(other?.value ?? default);
+    public int CompareTo(Datetime other) => shift == 0 && (other?.shift ?? 0) == 0 ? value.CompareTo(other?.value ?? default) : Order.CompareTo(other?.Order ?? 0);
     public static bool operator ==(Datetime left, Datetime right) => Equals(left, right);
     public static bool operator !=(Datetime left, Datetime right) => !Equals(left, right);
-    public static bool operator >(Datetime left, Datetime right) => left?.value > right?.value;
-    public static bool operator <(Datetime left, Datetime right) => left?.value < right?.value;
-    public static bool operator >=(Datetime left, Datetime right) => left?.value >= right?.value;
-    public static bool operator <=(Datetime left, Datetime right) => left?.value <= right?.value;
+    public static bool operator >(Datetime left, Datetime right) => left?.Order > right?.Order;
+    public static bool operator <(Datetime left, Datetime right) => left?.Order < right?.Order;
+    public static bool operator >=(Datetime left, Datetime right) => left?.Order >= right?.Order;
+    public static bool operator <=(Datetime left, Datetime right) => left?.Order <= right?.Order;
     public static implicit operator Datetime(Date date) => date == null ? null : date.toDatetime();
     public static bool operator <(Datetime left, Date right) => left < (Datetime)right;
     public static bool operator >(Datetime left, Date right) => left > (Datetime)right;
@@ -243,6 +243,6 @@ public sealed partial class Datetime : IComparable<Datetime>
     public static bool operator <=(Date left, Datetime right) => (Datetime)left <= right;
     public static bool operator >=(Date left, Datetime right) => (Datetime)left >= right;
     public int hashCode() => value.GetHashCode();
-    public override bool Equals(object obj) => obj is Datetime other && value == other.value;
-    public override int GetHashCode() => value.GetHashCode();
+    public override bool Equals(object obj) => obj is Datetime other && value == other.value && shift == other.shift;
+    public override int GetHashCode() => shift == 0 ? value.GetHashCode() : Order.GetHashCode();
 }

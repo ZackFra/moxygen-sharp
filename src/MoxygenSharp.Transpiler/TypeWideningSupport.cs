@@ -19,6 +19,8 @@ internal static class TypeWideningSupport
     private static readonly Regex DoubleMethod = new(@"(?<![\w.<])ApexDouble\s+@?\w+\s*\([^()]*\)\s*\{", RegexOptions.Compiled);
     private static readonly Regex DecimalSource = new(@"ApexParse\.Decimal\(|Decimal\.valueOf\(|ApexBoxing\.ToDecimal\(|\.setScale\(|\.divide\(|\d[mM]\b", RegexOptions.Compiled);
 
+    private static readonly Regex DoubleMath = new(@"(?<![\w.])(?:(?:global::)?Apex\.System\.)?(?:Apex)?Math\.(?:cos|cosh|sin|sinh|tan|tanh|acos|asin|atan|atan2|exp|log|log10|sqrt|cbrt|pow|ceil|floor|rint|random)\s*\(", RegexOptions.Compiled);
+
     public static void Apply(IEnumerable<TranspileResult> results, string ns)
     {
         if (ns == "Moxygen") return;
@@ -92,6 +94,16 @@ internal static class TypeWideningSupport
             edits.Add((open, 0, 1, "global::Apex.System.ApexText.ValueOf"));
             edits.Add((m.Index + 1, m.Length - 1, 0, ""));
         }
+        // Math functions return a raw double, which C# cannot combine with a raw decimal.
+        // The wrapper type has operators for every numeric operand.
+        if (code.Contains("Math.", StringComparison.Ordinal))
+            foreach (Match m in DoubleMath.Matches(masked))
+            {
+                var close = SourceScanner.FindClose(masked, m.Index + m.Length - 1);
+                if (close < 0 || !IsNumericOperand(masked, code, m.Index, close + 1)) continue;
+                edits.Add((m.Index, 0, 2, "global::Apex.System.ApexBoxing.ToDouble("));
+                edits.Add((close + 1, 0, -1 - m.Index, ")"));
+            }
         if (edits.Count == 0) return code;
         var sb = new StringBuilder(code.Length + 128);
         var at = 0;
@@ -102,6 +114,32 @@ internal static class TypeWideningSupport
             at = e.At + e.Len;
         }
         return sb.Append(code, at, code.Length - at).ToString();
+    }
+
+    private static bool IsNumericOperand(string s, string code, int start, int end)
+    {
+        var b = SourceScanner.PrevNonSpace(s, start - 1);
+        var a = SourceScanner.NextNonSpace(s, end);
+        if (b < 1 || a >= s.Length - 1) return false;
+        char c = s[b], d = s[a];
+        if (d is '.' or '[' or '?' or '!') return false;
+        // A right-hand * or / binds first, so the operator on the left does not apply to this operand.
+        if (d is '*' or '/') return s[a + 1] != '=';
+        if (c is '*' or '/') return s[b - 1] != '*';
+        var left = c is '+' or '-' && s[b - 1] != c;
+        if (left)
+        {
+            var u = SourceScanner.PrevNonSpace(s, b - 1);
+            if (u < 0 || !(char.IsLetterOrDigit(s[u]) || s[u] is '_' or ')' or ']')) return false;
+        }
+        var right = d is '+' or '-' && s[a + 1] != d && s[a + 1] != '=';
+        if ((left && c == '+') || (right && d == '+'))
+        {
+            var from = s.LastIndexOfAny(new[] { ';', '{', '}' }, b) + 1;
+            var to = s.IndexOf(';', a);
+            if (to < 0 || code.IndexOf('"', from, to - from) >= 0) return false;
+        }
+        return left || right;
     }
 
     private static int OpenOf(string s, int close)

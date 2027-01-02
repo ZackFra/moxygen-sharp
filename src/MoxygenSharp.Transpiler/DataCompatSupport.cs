@@ -41,13 +41,17 @@ internal static class DataCompatSupport
                     "if (DataCompatRuntime.IsNonNumeric(value)) { aggregateResult.put(alias, DataCompatRuntime.Extremum(aggregateResult.get(alias), value, " + max + ")); return aggregateResult; }\n        Decimal currValue = (Decimal) aggregateResult.get(alias);");
             }
 
+            if (apex.Contains("class ComparableService"))
+                apex = apex.Replace("if (objTypeList.size() == 1) {\n                    parentObjApiName = objTypeList[0]",
+                    "if (objTypeList.size() == 1 && !DataCompatRuntime.IsOpenLookup(objApiName, dfr.getName())) {\n                    parentObjApiName = objTypeList[0]");
+
             return transpile(apex);
         }
 
         var code = TriggerSemanticsSupport.Postprocess(transpile(RewriteMerge(apex)), ns);
         code = RewriteDescribe(code);
         code = RewriteInline(code);
-        return RewriteDynamic(code);
+        return RewriteDynamic(HoistScopedBinds(code));
     }
 
     // ---------- merge master duplicate; ----------
@@ -369,6 +373,57 @@ internal static class DataCompatSupport
         }
 
         return (owner, locals);
+    }
+
+    private static readonly Regex ScopedBind = new(@"(?<=[\s""(=]):\s*([A-Za-z_]\w*)", RegexOptions.Compiled);
+    private static readonly Regex ScopedDecl = new(@"(?<=[;{}])(?<lead>\s*)(?<type>[A-Za-z_@][\w\.]*(?:<[\w\.<>,\s@]*>)?)\s+(?<name>@?[A-Za-z_]\w*)\s*=(?![=>])", RegexOptions.Compiled);
+
+    // Dynamic SOQL can bind a local that was declared in an earlier, closed block of the same method.
+    private static string HoistScopedBinds(string code)
+    {
+        if (!DynamicQuery.IsMatch(code) || !code.Contains(':')) return code;
+        var names = new HashSet<string>(ScopedBind.Matches(code).Select(m => m.Groups[1].Value), StringComparer.OrdinalIgnoreCase);
+        if (names.Count == 0) return code;
+        var masked = SourceScanner.Mask(code, true);
+        var edits = new List<(int, int, string)>();
+        var bodies = new HashSet<int>();
+        foreach (Match q in DynamicQuery.Matches(masked))
+        {
+            var braces = EnclosingBraces(masked, q.Index);
+            var classIndex = braces.FindIndex(b => TypeDecl.IsMatch(Header(masked, b).Text));
+            if (classIndex < 1) continue;
+            var body = braces[classIndex - 1];
+            if (!bodies.Add(body)) continue;
+            var end = SourceScanner.FindClose(masked, body);
+            if (end < 0) continue;
+            var text = masked.Substring(body, end - body + 1);
+            var queries = DynamicQuery.Matches(text).Select(x => x.Index).ToList();
+            foreach (Match d in ScopedDecl.Matches(text))
+            {
+                var name = d.Groups["name"].Value;
+                var type = d.Groups["type"].Value;
+                if (!names.Contains(name.TrimStart('@')) || NotTypes.Contains(type) || type is "var" or "dynamic") continue;
+                var inner = EnclosingBraces(text, d.Index);
+                if (inner.Count < 2) continue;
+                var blockEnd = SourceScanner.FindClose(text, inner[0]);
+                if (blockEnd < 0 || !queries.Any(x => x > blockEnd)) continue;
+                if (inner.Take(inner.Count - 1).Any(b => !Regex.IsMatch(Header(text, b).Text, @"^\s*(?:(?:else\s+)?if\s*\(|else\s*$|try\s*$|catch\s*\(|foreach\s*\(|for\s*\(|while\s*\()"))) continue;
+                var bare = Regex.Escape(name.TrimStart('@'));
+                if (Regex.Matches(text, @"(?<![\w\.])(?:\w+|[>\]?])\s+@?" + bare + @"\s*(?:[=;,){]|\bin\b)").Count(x => !Regex.IsMatch(x.Value, @"^(?:return|in|is|as|await|throw|case)\s")) != 1) continue;
+                if (Regex.IsMatch(Header(masked, body).Text, @"(?<![\w.])@?" + bare + @"\b")) continue;
+                var stop = d.Index + d.Length;
+                while (stop < text.Length && text[stop] is not (';' or ','))
+                {
+                    if (text[stop] is '(' or '[' or '{') { stop = SourceScanner.FindClose(text, stop); if (stop < 0) break; }
+                    stop++;
+                }
+                if (stop < 0 || stop >= text.Length || text[stop] != ';') continue;
+                edits.Add((body + 1, 0, $" {type} {name} = default;"));
+                var at = d.Groups["type"].Index;
+                edits.Add((body + at, d.Groups["name"].Index - at, ""));
+            }
+        }
+        return Apply(code, edits);
     }
 
     private static void Add(List<string> locals, Match m)

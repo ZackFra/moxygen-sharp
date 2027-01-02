@@ -78,6 +78,7 @@ public partial class Database
 
     public static QueryLocator getQueryLocator(string query, AccessLevel accessLevel)
     {
+        using var sharing = SharingRuntime.Enter(query, accessLevel);
         var stripped = SecurityEnforcement.Prepare(query, accessLevel);
         return ReferenceEquals(stripped, query) && accessLevel != AccessLevel.USER_MODE
             ? new QueryLocator(query).Counted()

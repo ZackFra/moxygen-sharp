@@ -30,6 +30,7 @@ public static partial class Soql
 
     public static QueryRows dynamicQuery(string soql, AccessLevel level, object scope, params object[] locals)
     {
+        using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(SoqlWide3.Space(soql), level);
         SoqlCompat.ValidateCustomFields(soql);
         var binds = ResolveBinds(ref soql, scope, locals);
@@ -47,6 +48,7 @@ public static partial class Soql
             SObject.TrackSelected(soql, found);
             return found;
         }
+        using var sharing = SharingRuntime.Enter(soql, level);
         var rows = new QueryRows();
         foreach (var aggregate in Database.aggregateQueryWithBinds(soql, binds))
         {
@@ -63,6 +65,7 @@ public static partial class Soql
 
     public static int dynamicCount(string soql, AccessLevel level, object scope, params object[] locals)
     {
+        using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
         return Database.countQueryWithBinds(soql, binds, level);
@@ -74,6 +77,7 @@ public static partial class Soql
     public static Database.QueryLocator dynamicLocator(string soql, AccessLevel level, object scope, params object[] locals)
     {
         var original = soql;
+        using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(soql, level);
         var binds = ResolveBinds(ref soql, scope, locals);
         return new Database.QueryLocator(original, () => Database.queryWithBinds(soql, binds, level)).Counted();

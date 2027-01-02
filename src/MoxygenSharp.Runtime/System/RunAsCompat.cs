@@ -55,13 +55,13 @@ internal static class UserClock
         return DT.SpecifyKind(local - Zone.OffsetAt(guess), DateTimeKind.Utc);
     }
 
-    internal static Datetime FromLocal(Datetime wall) => Zone == null ? wall : new Datetime(ToUtc(wall.toDateTime()));
+    internal static Datetime FromLocal(Datetime wall) => Zone == null ? wall : wall.With(ToUtc(wall.toDateTime()));
 }
 
 public sealed partial class Datetime
 {
     private DT Local => UserClock.ToLocal(value);
-    internal string GmtText() => value.ToString("yyyy-MM-dd HH:mm:ss");
+    internal string GmtText() => shift == 0 ? value.ToString("yyyy-MM-dd HH:mm:ss") : WideDates.Text(value, shift, "yyyy-MM-dd HH:mm:ss");
 }
 
 public static class ScopeMine

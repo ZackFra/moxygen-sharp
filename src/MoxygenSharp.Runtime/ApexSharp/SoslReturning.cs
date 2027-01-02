@@ -114,7 +114,7 @@ public static partial class Sosl
             foreach (var id in fixedIds)
             {
                 var row = LocalDatabase.GetById(id);
-                if (row != null && SoqlCompat.Same(row.ApiName, target)) kept.Add(row);
+                if (row != null && SoqlCompat.Same(row.ApiName, target) && SharingRuntime.Visible(row, level)) kept.Add(row);
             }
             return kept;
         }

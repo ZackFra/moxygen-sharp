@@ -243,9 +243,14 @@ public static partial class CustomObjectSupport
         {
             builder.AppendLine("        {");
             builder.AppendLine("            var seeded = new " + row.TypeName + "();");
+            var owner = objects.FirstOrDefault(o => string.Equals(o.Name, row.TypeName, StringComparison.OrdinalIgnoreCase));
             foreach (var field in row.Fields)
             {
-                builder.AppendLine("            seeded.put(\"" + field.Key + "\", " + Literal(field.Value) + ");");
+                var declared = owner?.Fields.FirstOrDefault(f => f.DescribeMetadata != null && string.Equals(f.Name, field.Key, StringComparison.OrdinalIgnoreCase));
+                // Text fields keep values such as "7" or "true" as text.
+                var text = field.Value != null && declared != null && DisplayType(EffectiveType(declared)) is "DisplayType.STRING" or "DisplayType.TEXTAREA"
+                    or "DisplayType.EMAIL" or "DisplayType.PHONE" or "DisplayType.URL" or "DisplayType.PICKLIST" or "DisplayType.MULTIPICKLIST";
+                builder.AppendLine("            seeded.put(\"" + field.Key + "\", " + (text ? TextLiteral(field.Value) : Literal(field.Value)) + ");");
             }
 
             builder.AppendLine("            CustomMetadataStore.Register(seeded);");
@@ -617,6 +622,11 @@ public static partial class CustomObjectSupport
         if (value == null) return "null";
         if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase) || string.Equals(value, "false", StringComparison.OrdinalIgnoreCase)) return value.ToLowerInvariant();
         if (decimal.TryParse(value, global::System.Globalization.NumberStyles.Number, global::System.Globalization.CultureInfo.InvariantCulture, out _)) return value;
+        return TextLiteral(value);
+    }
+
+    private static string TextLiteral(string value)
+    {
         return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\"";
     }
 }

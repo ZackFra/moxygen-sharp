@@ -13,6 +13,8 @@ internal static class SourceNormalizeSupport
     [ThreadStatic] private static HashSet<string> ownObjects;
     [ThreadStatic] private static bool userSoql;
     [ThreadStatic] private static bool userStatusCode;
+    [ThreadStatic] private static HashSet<string> soqlMembers;
+    [ThreadStatic] private static string soqlSpelling;
 
     public static void Begin(string dir, IEnumerable<string> classFiles, IEnumerable<string> roots, string ns)
     {
@@ -21,6 +23,13 @@ internal static class SourceNormalizeSupport
         var names = classFiles.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
         SourceCasingSupport.Begin(classFiles);
         userSoql = names.Contains("Soql");
+        if (userSoql)
+        {
+            var body = SourceScanner.Mask(File.ReadAllText(classFiles.First(c => Path.GetFileNameWithoutExtension(c).Equals("Soql", StringComparison.OrdinalIgnoreCase))), false);
+            soqlSpelling = Regex.Match(body, @"\b(?:class|interface|enum)\s+([Ss][Oo][Qq][Ll])\b").Groups[1].Value;
+            soqlMembers = Regex.Matches(body, @"\b(?:class|interface|enum)\s+(\w+)|\bstatic\s+(?:final\s+)?[\w.<>,\s\[\]]*?(?<![\w.])(\w+)\s*[=;({]", RegexOptions.IgnoreCase)
+                .Select(x => x.Groups[1].Success ? x.Groups[1].Value : x.Groups[2].Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
         userStatusCode = names.Contains("StatusCode");
         var found = FindNamespace(dir);
         if (string.IsNullOrEmpty(found) || !Regex.IsMatch(found, @"^[A-Za-z]\w*$")) return;
@@ -42,6 +51,8 @@ internal static class SourceNormalizeSupport
         SourceCasingSupport.End();
         prefix = null;
         userSoql = userStatusCode = false;
+        soqlMembers = null;
+        soqlSpelling = null;
         ownTypes = null;
         ownObjects = null;
     }
@@ -188,12 +199,13 @@ internal static class SourceNormalizeSupport
         if (userSoql) Each(SoqlName, m =>
         {
             // A variable spelled differently, such as `String soql`, keeps its own name.
-            if (m.Value == "Soql") return "Soql_user";
+            if (m.Value == "Soql" || (m.Value == soqlSpelling && m.Value != "soql")) return "Soql_user";
             var b = SourceScanner.PrevNonSpace(masked, m.Index - 1);
             var head = masked.Substring(Math.Max(0, b - 12), Math.Min(13, b + 1));
             var a = SourceScanner.NextNonSpace(masked, m.Index + m.Length);
             var c = a < masked.Length ? masked[a] : ' ';
-            var type = Regex.IsMatch(head, @"\b(new|class|extends|instanceof)$", RegexOptions.IgnoreCase) || SourceScanner.IsIdent(c) || c == '>' || (Before(m) == ',' && c == ',');
+            if (c == '.' && soqlMembers != null && Regex.Match(masked.Substring(a, Math.Min(100, masked.Length - a)), @"^\.\s*(\w+)") is { Success: true } member && soqlMembers.Contains(member.Groups[1].Value)) return "Soql_user";
+            var type = Regex.IsMatch(head, @"\b(new|class|extends|instanceof)$", RegexOptions.IgnoreCase) || SourceScanner.IsIdent(c) || c == '>' || (Before(m) == ',' && c == ',' && Regex.IsMatch(masked.Substring(Math.Max(0, b - 100), Math.Min(100, b)), @"<[^<>()=;'\u0001]*$"));
             return type ? "Soql_user" : null;
         });
         Each(StaticCast, m => Before(m) is '=' or '(' or ',' or '?' or ':' ? "(ApexStaticCast)" : null);

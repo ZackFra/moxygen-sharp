@@ -1241,6 +1241,10 @@ internal static partial class NameResolutionSupport
                     {
                         TypeRef(i, self, out var type);
                         vals[i - 1] = Of(type);
+                        // `((Foo) x).member` reads a member of Foo.
+                        if (T(i - 2) == "(" && t[i - 2].Match > i && Dot(t[i - 2].Match + 1) && !(Id(i - 3) && !StatementWords.Contains(T(i - 3))) &&
+                            T(i - 3) is not (")" or "]") && !vals.ContainsKey(i - 2) && Of(type).Type is { User: true })
+                            vals[i - 2] = Of(type);
                         casts.Add(e + 2);
                         return e + 2;
                     }

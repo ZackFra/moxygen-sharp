@@ -103,7 +103,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Coverage-9
 
-- `cursor/moxygen-coverage-9-3b68`: fixes driven by real-world Apex test suites. Local coverage NUnit: 804.
+- `cursor/moxygen-coverage-9-3b68`: fixes driven by real-world Apex test suites. Local coverage NUnit: 823.
 - `third_party/salesforce-schema/catalog.txt` describes 3,766 standard objects. The transpiler generates the ones a project uses and the runtime registers others lazily. `moxygen-schema.json`, written by `scripts/export-schema.py`, adds org-specific schema. See `docs/standard-schema.md`.
 - Every `packageDirectories` entry in `sfdx-project.json` loads. Namespaced metadata and legacy `.object` files are supported.
 - Reading an unqueried field throws `SObjectException`. `MOXYGEN_LENIENT_FIELDS=1` disables the check.
@@ -111,10 +111,13 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Duplicate rules and matching rules load from metadata. They apply on DML, honor `DuplicateRuleHeader.allowSave`, record `DuplicateRecordSet` and `DuplicateRecordItem`, and back `Datacloud.FindDuplicates`.
 - SOQL supports `DISTANCE` with `GEOLOCATION`, `toLabel`, `FORMAT`, and multi-hop filters. Flows support transform elements, platform event triggers, and `Process.Plugin`.
 - Query projection, `ORDER BY`, and record round trips are faster.
+- Record sharing applies under `System.runAs` in `with sharing` and `inherited sharing` classes and in `USER_MODE`. It covers org-wide defaults, ownership, the role hierarchy, groups and queues, manual shares, and View All and Modify All, for SOQL, SOSL, DML, and `UserRecordAccess`.
+- `format()` on numbers follows the user's locale, groups digits, and rounds to three fraction digits. Arithmetic mixes `Decimal` values with `Math` results.
+- `Date` and `Datetime` accept years outside 1 to 9999. `Set<SObject>` compares by value, `replaceAll` follows Java escaping, and `sendEmail` rejects a message without recipients.
 
 ## Next slice
 
-Unseen projects pass about 72% of their tests, so more varied corpora are the main source of fixes. Record sharing remains unenforced. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
+Unseen projects pass between about 40% and 75% of their tests, depending on the set,, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
 
 ## Compatibility probes
 
@@ -131,6 +134,6 @@ On `cursor/moxygen-coverage-8-3b68`, 300 of 436 corpus files compile cleanly.
 
 `scripts/corpus.sh --run` drops files that fail to compile, along with their dependents, and runs the remaining tests. On `cursor/moxygen-coverage-8-3b68`, 222 of 3,072 tests were runnable and 105 passed.
 
-`scripts/corpus.sh --set` selects other project sets. `validation` (8 projects), `wide` (38), `wide2` (73), and `wide3` (80) guide fixes. `blind` (12) and `blind2` (40) report only totals and are not used to guide fixes.
+`scripts/corpus.sh --set` selects other project sets. `validation` (8 projects), `wide` (38), `wide2` (73), `wide3` (80), and `wide4` (80) guide fixes. `blind` (12), `blind2` (40), and `blind3` (40) report only totals and are not used to guide fixes.
 
-On `cursor/moxygen-coverage-9-3b68`, 3,042 of 3,072 default tests and 1,873 of 1,948 `wide` tests pass. Earlier on that branch, 821 of 908 `validation` tests passed (up from 129), 2,018 of 2,283 `wide2` tests passed, about 93% of `wide3` tests passed, 319 of 853 `blind` tests passed (up from 89), and 744 of 1,040 `blind2` tests passed.
+On `cursor/moxygen-coverage-9-3b68`, 3,042 of 3,072 default tests and 1,873 of 1,948 `wide` tests pass. Earlier on that branch, 821 of 908 `validation` tests passed (up from 129), 2,018 of 2,283 `wide2` tests passed, about 93% of `wide3` tests passed, 2,437 of 5,214 `wide4` tests passed, 351 of 853 `blind` tests passed (up from 89), 773 of 1,040 `blind2` tests passed, and 1,604 of 3,119 `blind3` tests passed.

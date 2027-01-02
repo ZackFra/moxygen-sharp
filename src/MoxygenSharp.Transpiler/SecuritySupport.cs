@@ -17,6 +17,9 @@ public static class SecuritySupport
         if (apex == null) return apex;
         if (ns == "Moxygen")
         {
+            if (apex.Contains("mockObjects = DataStore.getAllBySot(sot);"))
+                return apex.Replace("mockObjects = DataStore.getAllBySot(sot);", "mockObjects = SharingRuntime.Filter(sot, DataStore.getAllBySot(sot));");
+
             // ObjectPermissions and FieldPermissions are often filtered by Parent.Profile.Name,
             // and permission sets that no profile owns have no Profile.
             return apex.Contains("class WhereLogicParentFieldStrategy")
@@ -99,6 +102,21 @@ public static class SecuritySupport
             var root = XDocument.Load(file).Root;
             string Read(string element) => root?.Elements().FirstOrDefault(e => e.Name.LocalName == element)?.Value;
             calls.AppendLine($"        CustomPermissionRuntime.Declare({Quote(name)}, {Quote(Read("label") ?? name)}, {(Read("description") is { } text ? Quote(text) : "null")});");
+        }
+
+        foreach (var file in dirs.SelectMany(d => Directory.EnumerateFiles(d, "*.object*", SearchOption.AllDirectories)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+        {
+            var fileName = Path.GetFileName(file);
+            if (!fileName.EndsWith(".object", StringComparison.OrdinalIgnoreCase) && !fileName.EndsWith(".object-meta.xml", StringComparison.OrdinalIgnoreCase)) continue;
+            var text = File.ReadAllText(file);
+            if (!text.Contains("sharingModel>")) continue;
+            var name = fileName.Substring(0, fileName.IndexOf('.'));
+            XElement root;
+            try { root = XDocument.Parse(text).Root; }
+            catch (System.Xml.XmlException) { continue; }
+            var model = root?.Elements().FirstOrDefault(e => e.Name.LocalName == "sharingModel")?.Value.Trim();
+            if (!string.IsNullOrEmpty(model) && seen.Add("sharing:" + name))
+                calls.AppendLine($"        SharingRuntime.Register({Quote(name)}, {Quote(model)});");
         }
 
         if (calls.Length == 0) return null;

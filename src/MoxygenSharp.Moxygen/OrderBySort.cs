@@ -40,10 +40,10 @@ public static class OrderBySort
                 int result;
                 if (x is Datetime dx && y is Datetime dy)
                 {
-                    if (dx.toDateTime() == dy.toDateTime()) continue;
+                    if (dx.Equals(dy)) continue;
                     result = dx.getTime().CompareTo(dy.getTime());
                 }
-                else if (x is Date ex && y is Date ey) result = ex.toDateTime().CompareTo(ey.toDateTime());
+                else if (x is Date ex && y is Date ey) result = ex.CompareTo(ey);
                 else
                 {
                     if (ApexEquals.Eq(x, y)) continue;

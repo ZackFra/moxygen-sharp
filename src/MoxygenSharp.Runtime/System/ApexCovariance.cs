@@ -264,6 +264,7 @@ public static partial class ApexCovariance
         var root = RootOf(view);
         var target = typeof(T);
         if (root.CollectionType == target) return true;
+        if (Definition(target) == typeof(List<>) && root.KeyType == null && Bare(root.ElementType) == typeof(Date) && Bare(target.GetGenericArguments()[0]) == typeof(Datetime)) return true;
         var fit = Classify(root, target);
         if (fit == Fit.Loose) return view.Group == null && (value is T || (root.KeyType == null && root.ElementType == typeof(SObject) && IsRecord(target.GetGenericArguments()[^1]) && Definition(target) == typeof(List<>)));
         return fit != Fit.None;

@@ -162,12 +162,14 @@ private class CoverageSecurityTest {
 
     @IsTest
     static void userModeQueries() {
-        Contact c = new Contact(LastName = 'C', Email = 'c@example.com', Phone = '1');
+        User u = clerk();
+        // A contact without an account is visible only to its owner.
+        Contact c = new Contact(LastName = 'C', Email = 'c@example.com', Phone = '1', OwnerId = u.Id);
         insert c;
         CoverageVault__c v = vault('1');
         v.Contact__c = c.Id;
         update v;
-        System.runAs(clerk()) {
+        System.runAs(u) {
             Assert.areEqual('c@example.com', [SELECT Contact__r.Email FROM CoverageVault__c WHERE Open__c = 'open' WITH USER_MODE ORDER BY Locked__c].Contact__r.Email);
             Assert.areEqual(1, [SELECT COUNT() FROM CoverageVault__c WITH USER_MODE]);
             Assert.areEqual(1, [SELECT Id, (SELECT Open__c FROM Vaults__r) FROM Contact WITH USER_MODE][0].Vaults__r.size());
@@ -314,6 +316,7 @@ private class CoverageSecurityTest {
         }
         Assert.areEqual('sys', [SELECT Hidden__c FROM CoverageVault__c WHERE Id = :existing.Id].Hidden__c);
         grant(u);
+        update new CoverageVault__c(Id = existing.Id, OwnerId = u.Id);
         System.runAs(u) {
             Assert.isTrue(Database.delete(existing, AccessLevel.USER_MODE).isSuccess());
             Assert.isTrue(Database.undelete(existing, AccessLevel.USER_MODE).isSuccess());

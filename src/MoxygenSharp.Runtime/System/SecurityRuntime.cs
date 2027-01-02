@@ -157,7 +157,7 @@ public static partial class SecurityRuntime
         var previous = current;
         if (user == null) throw new NullPointerException("Argument 1 cannot be null");
         // The platform saves a user that runAs receives without an Id.
-        if (user.Id == null && user.ApiName == "User" && user.Peek("ProfileId") != null && LocalDatabase.InsertHandler != null)
+        if (user.Id == null && user.ApiName == "User" && (user.Peek("ProfileId") != null || user.HasAssignedParents) && LocalDatabase.InsertHandler != null)
         {
             try { current = null; Database.insert(user); }
             catch (global::System.Exception) { }
@@ -180,6 +180,7 @@ public static partial class SecurityRuntime
     public static void Reset()
     {
         current = null;
+        SharingRuntime.Reset();
         UserClock.Use(null);
         sentinel = null;
         suspended = 0;

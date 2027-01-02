@@ -51,23 +51,23 @@ public static partial class TriggerDispatcher
     {
         RecordTypeRuntime.AssignInsertDefaults(records);
         FieldConstraints.ApplyDefaults(records);
-        return Execute(records, allOrNone, "insert", handler);
+        return SharingRuntime.Dml(records, allOrNone, "insert", (r, a) => Execute(r, a, "insert", handler));
     }
 
     public static List<Database.SaveResult> Update(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.SaveResult>> handler)
     {
-        return Execute(records, allOrNone, "update", handler);
+        return SharingRuntime.Dml(records, allOrNone, "update", (r, a) => Execute(r, a, "update", handler));
     }
 
     public static List<Database.UpsertResult> Upsert(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UpsertResult>> handler)
     {
         RecordTypeRuntime.AssignInsertDefaultsForUpsert(records);
         FieldConstraints.ApplyDefaults(records);
-        return Execute(records, allOrNone, "upsert", handler);
+        return SharingRuntime.Dml(records, allOrNone, "upsert", (r, a) => Execute(r, a, "upsert", handler));
     }
 
     public static List<Database.DeleteResult> Delete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.DeleteResult>> handler) =>
-        Execute(records, allOrNone, "delete", handler);
+        SharingRuntime.Dml(records, allOrNone, "delete", (r, a) => Execute(r, a, "delete", handler));
 
     public static List<Database.UndeleteResult> Undelete(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.UndeleteResult>> handler) =>
         Execute(records, allOrNone, "undelete", handler);

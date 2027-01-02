@@ -362,6 +362,7 @@ internal static class SecurityEnforcement
         where R : Database.SaveResult, new()
     {
         if (level != AccessLevel.USER_MODE || records == null || SecurityRuntime.Current() is not { } grant) return run(records);
+        using var sharing = SharingRuntime.EnterUser();
         var errors = new Database.Error[records.Count];
         var allowed = new List<SObject>();
         for (var i = 0; i < records.Count; i++)

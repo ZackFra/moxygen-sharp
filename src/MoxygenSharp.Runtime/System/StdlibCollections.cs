@@ -206,7 +206,7 @@ public static class ApexValues
         var type = typeof(T);
         if (type.IsValueType || type == typeof(string) || type == typeof(ID)) return fallback;
         if (type == typeof(object)) return new ObjectComparer<T>();
-        if (typeof(IApexCollection).IsAssignableFrom(type) || Custom(type) != null || type.IsInterface || (type.IsClass && !type.IsSealed && type != typeof(object) && type.Assembly != typeof(ApexValues).Assembly && type.Assembly != typeof(object).Assembly))
+        if (type == typeof(SObject) || typeof(IApexCollection).IsAssignableFrom(type) || Custom(type) != null || type.IsInterface || (type.IsClass && !type.IsSealed && type != typeof(object) && type.Assembly != typeof(ApexValues).Assembly && type.Assembly != typeof(object).Assembly))
         {
             return new ValueComparer<T>();
         }
