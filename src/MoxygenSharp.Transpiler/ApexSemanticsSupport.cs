@@ -115,7 +115,7 @@ internal static class ApexSemanticsSupport
                 }
 
             if (code.Contains("(ID)"))
-                foreach (Match m in Regex.Matches(masked, @"(?<![\w)\]])\(ID\)\s*(?=@?\w+(?:\s*\.\s*@?\w+)*\s*\()"))
+                foreach (Match m in Regex.Matches(masked, @"(?<![\w)\]])\(ID\)\s*(?=@?\w+(?:\s*\??\.\s*@?\w+)*\s*\()"))
                 {
                     var start = m.Index + m.Length;
                     var open = masked.IndexOf('(', start);

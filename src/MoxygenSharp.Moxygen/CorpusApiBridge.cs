@@ -18,12 +18,12 @@ internal static class CorpusApiBridge
         var query = LocalDatabase.QueryHandler;
         var count = LocalDatabase.CountHandler;
         var fetch = SoqlCompat.Fetch;
-        SoqlCompat.Fetch = (q, b) => { CorpusApiRuntime.Prepare(q, b); return fetch(ScopeMine.Apply(q), Widen(b)); };
+        SoqlCompat.Fetch = (q, b) => { q = CorpusApiRuntime.ParticleDurableIds(q, ref b); CorpusApiRuntime.Prepare(q, b); return fetch(ScopeMine.Apply(q), Widen(b)); };
         var aggregate = LocalDatabase.AggregateHandler;
         var insert = LocalDatabase.InsertHandler;
         var upsert = LocalDatabase.UpsertHandler;
-        LocalDatabase.QueryHandler = (q, b) => { CorpusApiRuntime.Prepare(q, b); return query(ScopeMine.Apply(q), Widen(b)); };
-        LocalDatabase.CountHandler = (q, b) => { CorpusApiRuntime.Prepare(q, b); return count(ScopeMine.Apply(q), Widen(b)); };
+        LocalDatabase.QueryHandler = (q, b) => { q = CorpusApiRuntime.ParticleDurableIds(q, ref b); CorpusApiRuntime.Prepare(q, b); return query(ScopeMine.Apply(q), Widen(b)); };
+        LocalDatabase.CountHandler = (q, b) => { q = CorpusApiRuntime.ParticleDurableIds(q, ref b); CorpusApiRuntime.Prepare(q, b); return count(ScopeMine.Apply(q), Widen(b)); };
         LocalDatabase.AggregateHandler = (q, b) => aggregate(ScopeMine.Apply(q), Widen(b));
         LocalDatabase.InsertHandler = (r, all) => insert(ReserveUserId(r), all);
         LocalDatabase.UpsertHandler = (r, all) => upsert(ReserveUserId(r), all);

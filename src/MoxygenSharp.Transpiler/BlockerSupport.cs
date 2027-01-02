@@ -346,7 +346,7 @@ internal static partial class CovarianceSupport
 
     private static readonly HashSet<string> SystemEnums = new()
     {
-        "LoggingLevel", "TriggerOperation", "RoundingMode", "AccessType", "DisplayType", "SoapType", "JSONToken", "Quiddity", "SObjectDescribeOptions"
+        "LoggingLevel", "TriggerOperation", "RoundingMode", "AccessType", "DisplayType", "SoapType", "JSONToken", "Quiddity", "SObjectDescribeOptions", "DomainType"
     };
 
     private static readonly Regex TypePathRx = new(@"(?<![\w.@:])(?:global::)?@?[A-Za-z_]\w*(?:\.@?[A-Za-z_]\w*)*");

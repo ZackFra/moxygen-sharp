@@ -23,6 +23,7 @@ public static class ValidationRuleRuntime
             return;
         }
 
+        RecordTypeCatalog.ImplyPersonAccounts(active, condition);
         if (!Rules.TryGetValue(objectName, out var rules))
         {
             rules = new List<Rule>();

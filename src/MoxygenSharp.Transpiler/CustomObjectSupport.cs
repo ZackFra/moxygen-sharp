@@ -57,7 +57,8 @@ public static partial class CustomObjectSupport
         roots = roots.ToList();
         var objects = new Dictionary<string, CustomObject>(StringComparer.OrdinalIgnoreCase);
         GlobalValueSetSupport.Load(roots);
-        var standard = DiscoverStandard(roots);
+        apexSources = apexSources?.ToList();
+        var standard = DiscoverStandard(roots, apexSources);
         foreach (var root in roots.Where(Directory.Exists))
         {
             foreach (var meta in Directory.GetFiles(root, "*.object-meta.xml", SearchOption.AllDirectories))

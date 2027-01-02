@@ -474,11 +474,11 @@ public partial class System
 
     public static bool isBatch() => AsyncRuntime.IsBatch;
     public static bool isFuture() => AsyncRuntime.IsFuture;
-    public static bool isQueueable() => AsyncRuntime.IsQueueable;
+    public static bool isQueueable() => AsyncRuntime.IsQueueable && !CorpusApiRuntime.InFinalizer;
     public static bool isScheduled() => AsyncRuntime.IsScheduled;
 
     public static ID scheduleBatch(object batch, string jobName, int minutesFromNow) => scheduleBatch(batch, jobName, minutesFromNow, 200);
-    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(batch, jobName, minutesFromNow, scope);
+    public static ID scheduleBatch(object batch, string jobName, int minutesFromNow, int scope) => AsyncCompat.ScheduleBatch(Wide6BCompat.Unwrap(batch), jobName, minutesFromNow, scope);
 
     public static long currentTimeMillis() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public static int hashCode(object value) => (value = ApexBoxing.Unbox(value)) == null ? 0 : value is string text ? Apex.ApexSharp.Extensions.StringExtensions.hashCode(text) : value is IApexCollection collection ? collection.ApexHashCode() : value.GetHashCode();

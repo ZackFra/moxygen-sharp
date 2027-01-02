@@ -168,9 +168,18 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - `wide6` adds 120 more projects. Before this slice, 3,822 of its 5,911 tests passed.
 - Remaining gaps: `Database.merge` copies blank master fields, `Task.WhatId.getReferenceTo` is short, and `GROUP BY` accepts non-groupable fields.
 
+## Coverage-13
+
+- `cursor/moxygen-coverage-11-3b68`: fixes found in `wide6`. Local coverage NUnit: 976. 5,575 of 5,911 `wide6` tests pass (up from 3,822), with 1,963 of 1,971 files compiling. 3,054 of 3,072 default tests pass (up from 3,045), 6,214 of 6,562 `wide5` tests pass (up from 6,212), and 2,428 of 3,118 `blind3` tests pass (up from 2,104).
+- `FlexQueue`, `Test.enqueueBatchJobs`, `EventBus.publishWithAccessLevel` callbacks, `DomainParser`, data categories, and `EntityParticle` are supported. `System.isQueueable()` is false in finalizers, and `QueryLocator` batches record a `BatchApexWorker` job.
+- The transpiler accepts the `<>` operator, spaced comparison operators, `Datetime` arithmetic, methods in triggers, casts to `Batchable<Object>`, and more overload and casing cases.
+- Legacy permission set, profile, and custom permission files load. Class access, role groups, extra standard profiles, and person account record types are available.
+- `SObject.put` rejects values of the wrong type. `TOMORROW` and `NEXT_N_FISCAL_QUARTERS` have the right bounds, and built-in picklists fall back to catalog values.
+- Remaining gaps: queueable and batch jobs share state with the caller, and lookup filters are not enforced.
+
 ## Next slice
 
-Unseen projects pass between about 40% and 75% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
+Unseen projects pass between about 40% and 80% of their tests, depending on the set, so more varied corpora are the main source of fixes. Managed-package label namespaces remain missing. Holiday association stays metadata-only because Salesforce does not document an Apex-queryable Holiday-to-BusinessHours junction. Business processes and compact layout assignment remain unloaded. DML still accepts a picklist value that a record type does not assign.
 
 ## Compatibility probes
 

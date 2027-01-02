@@ -7,15 +7,15 @@ namespace MoxygenSharp.Transpiler;
 // Metadata loading and small rewrites for the runtime APIs added for corpus compatibility.
 internal static class CorpusApiSupport
 {
-    public static string[] WithGenerated(string[] names) => names.Concat(GeneratedSchemaNames.All).Distinct().ToArray();
+    public static string[] WithGenerated(string[] names) => names.Concat(GeneratedSchemaNames.All).Append("EntityParticle").Distinct().ToArray();
 
     public static string GeneratedSchemaSource()
     {
         var assembly = typeof(CorpusApiSupport).Assembly;
         var source = "";
-        foreach (var file in new[] { "SecuritySchema", "GeneratedSchema" })
+        foreach (var file in new[] { "SecuritySchema", "GeneratedSchema", "../System/Wide6CCompat" })
         {
-            var name = assembly.GetManifestResourceNames().FirstOrDefault(n => n.StartsWith("RtSrc.") && n.Replace('\\', '/') == "RtSrc.Schema/" + file);
+            var name = assembly.GetManifestResourceNames().FirstOrDefault(n => n.StartsWith("RtSrc.") && n.Replace('\\', '/') == "RtSrc.Schema/" + file || n.Replace('\\', '/') == "RtSrc." + file.Replace("../", ""));
             if (name == null) continue;
             using var reader = new StreamReader(assembly.GetManifestResourceStream(name));
             source += "\n" + reader.ReadToEnd().Replace("AddGenerated(\"", "RegisterStandard(\"");

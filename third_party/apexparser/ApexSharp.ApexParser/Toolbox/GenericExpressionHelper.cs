@@ -14,13 +14,13 @@ namespace ApexSharp.ApexParser.Toolbox
         private static Regex SplitRegex { get; } =
             new Regex(@"
                 # SOQL queries
-                (\[ \s* (?:select|find) .*? \])|
+                (\[ \s* (?:select|find)\b .*? \])|
 
                 # strings
                 (\' (\\. | [^\'])* \')|
 
                 # anything else
-                (([^\[\']|\[\s*(?!select|find).*?\])*)",
+                (([^\[\']|\[\s*(?!(?:select|find)\b).*?\])*)",
                 RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled);
 
         public static string[] Split(string expression) => SplitQuery(expression ?? string.Empty).ToArray();
@@ -41,6 +41,19 @@ namespace ApexSharp.ApexParser.Toolbox
             string table = null;
             for (var i = 0; i < text.Length; i++)
             {
+                if (text[i] == '\'' && table != null)
+                {
+                    for (i++; i < text.Length && text[i] != '\''; i++)
+                    {
+                        if (text[i] == '\\')
+                        {
+                            i++;
+                        }
+                    }
+
+                    continue;
+                }
+
                 if (text[i] == '(')
                 {
                     depth++;

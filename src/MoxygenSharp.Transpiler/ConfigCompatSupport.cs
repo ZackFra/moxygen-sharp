@@ -31,6 +31,14 @@ internal static class ConfigCompatSupport
                     "if (values != null) { return ConfigCompat.Includes(sObjectFieldValue, values); }\n        String fieldString = ((String) sObjectFieldValue).toLowerCase();");
         }
 
+        if (apex.Contains("class WhereLogicHandler"))
+        {
+            return apex.Replace("            fieldValue = adjustForSoqlDateString(fieldValue, fieldType);\n        }\n",
+                "            fieldValue = adjustForSoqlDateString(fieldValue, fieldType);\n        }\n" +
+                "        if (fieldType == Schema.DisplayType.MULTIPICKLIST && (operatorId == Token.XEQUALS || operatorId == Token.XNOT_EQUALS || operatorId == Token.XALT_NOT_EQUALS)) {\n" +
+                "            return handler.handle(Wide6ACompat.MultiKey(sObjectFieldValue), Wide6ACompat.MultiKey(fieldValue));\n        }\n");
+        }
+
         if (apex.Contains("class SObjectComparator"))
         {
             return apex.Replace("        return fieldValue;\n    }", "        return ConfigCompat.SortKey(sObj, relationshipName != null ? relationshipName : fieldApiName, fieldValue);\n    }");

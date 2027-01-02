@@ -592,7 +592,7 @@ internal sealed partial class FlowExecution
         var inputs = new List<(string, DisplayType, object, object, bool)>();
         var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var globals = new List<string>();
-        var rewritten = FormulaToken.Replace(expression, m =>
+        var rewritten = FormulaToken.Replace(FormulaRuntime.BraceFlowReferences(expression), m =>
         {
             if (!m.Groups[1].Success) return m.Value;
             var reference = m.Groups[1].Value.Trim();

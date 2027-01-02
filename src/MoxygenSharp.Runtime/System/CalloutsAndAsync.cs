@@ -248,6 +248,7 @@ public sealed class TrackedAsyncJob
     public int TotalJobItems { get; set; }
     public int NumberOfErrors { get; set; }
     public string ExtendedStatus { get; set; }
+    public ID WorkerId { get; set; }
 }
 
 public sealed class TrackedCronTrigger
@@ -509,6 +510,12 @@ public static class AsyncRuntime
         }
 
         return null;
+    }
+
+    // Batches started from a QueryLocator get a child BatchApexWorker job.
+    internal static void AddWorker(ID jobId)
+    {
+        foreach (var job in History) if (job.Id == jobId) job.WorkerId = NextJobId();
     }
 
     // finish() already sees the job's CompletedDate.

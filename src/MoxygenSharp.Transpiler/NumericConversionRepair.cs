@@ -98,7 +98,7 @@ public static class NumericConversionRepair
                 {
                     if (d.Id is "CS1061" or "CS0117")
                     {
-                        if (Wide5CCompat.Unrename(root, d.Location.SourceSpan) is { } r) renames[r.Span.Start] = r;
+                        if ((Wide6ACompat.EnumSafeCall(root, d.Location.SourceSpan, model) ?? Wide5CCompat.Unrename(root, d.Location.SourceSpan) ?? Wide6CCompat.Recase(root, d.Location.SourceSpan, model)) is { } r) renames[r.Span.Start] = r;
                         continue;
                     }
                     try { Fix(d, root, model, wraps); }
@@ -197,7 +197,7 @@ public static class NumericConversionRepair
                 if (d.Id == "CS1503" && expr.AncestorsAndSelf().OfType<ArgumentSyntax>().FirstOrDefault() is { } arg && arg.Span.Contains(node.Span))
                     expr = arg.Expression;
                 if (expr is AssignmentExpressionSyntax a && a.IsKind(SyntaxKind.SimpleAssignmentExpression)) expr = a.Right;
-                prefix ??= Wide5CCompat.Conversion(q[0], q[1], expr) ?? Wide5BCompat.Widen(q[0], q[1]);
+                prefix ??= Wide5CCompat.Conversion(q[0], q[1], expr) ?? Wide5BCompat.Widen(q[0], q[1]) ?? Wide6CCompat.Conversion(q[0], q[1], expr, model);
                 if (prefix == null) return;
                 wraps.TryAdd(expr.Span, prefix);
                 return;
@@ -265,6 +265,11 @@ public static class NumericConversionRepair
             {
                 var call = node.FirstAncestorOrSelf<InvocationExpressionSyntax>();
                 if (call?.ArgumentList.Arguments.Count == 1) wraps.TryAdd(call.ArgumentList.Arguments[0].Expression.Span, "((object)");
+                return;
+            }
+            case "CS0121" when q.Length > 1 && q.Any(c => c.Contains("Apex.System.List<object>")):
+            {
+                if (Wide6CCompat.ObjectListArgument(node, model) is { } list) wraps.TryAdd(list.Span, "((global::Apex.System.List<object>)");
                 return;
             }
             case "CS0121" when q.Length > 0 && q[0].Contains("Math."):

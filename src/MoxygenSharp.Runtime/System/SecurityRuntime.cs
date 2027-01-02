@@ -106,6 +106,7 @@ public static partial class SecurityRuntime
         }
 
         ReadPrincipalAccess(definition.Name, isProfile, root);
+        ReadClassAccess(definition.Name, isProfile, root);
         Definitions[(isProfile ? "P:" : "S:") + definition.Name] = definition;
         sentinel = null;
     }
@@ -241,6 +242,7 @@ public static partial class SecurityRuntime
         PrepareOrgGroup(query);
         if (query == null || query.IndexOf('p') < 0 && query.IndexOf('P') < 0 || !SetupQuery.IsMatch(query)) return false;
         Seed();
+        SeedNamedProfiles(query);
         return true;
     }
 
@@ -364,6 +366,7 @@ public static partial class SecurityRuntime
         }
 
         foreach (var set in sets) Emit(set, null);
+        emitProfile = Emit;
         RecipesCompat.SeedGroups(BySet.Where(p => !p.Value.IsProfile).ToDictionary(p => p.Value.Name, p => p.Key, StringComparer.OrdinalIgnoreCase));
     }
 

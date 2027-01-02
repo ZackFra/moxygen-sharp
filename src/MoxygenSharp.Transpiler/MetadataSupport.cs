@@ -90,7 +90,7 @@ public static class MetadataSupport
         builder.AppendLine("{");
         foreach (var label in labels.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
         {
-            builder.AppendLine("    public static string " + label.Key + " => \"" + (label.Value ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"") + "\";");
+            builder.AppendLine("    public static string " + label.Key + " => \"" + (label.Value ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n") + "\";");
         }
 
         builder.AppendLine("    public static class c");

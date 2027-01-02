@@ -14,7 +14,7 @@ internal static class RuntimeCompatSupport
     private static readonly Regex Lookup = new(@"(?<=[;{}]\s*)\b(?<type>bool|int|long|decimal|double)\s+(?<name>@?\w+)\s*=\s*(?<map>(?:this\.)?@?\w+(?:\.@?\w+)*)\.get\(", RegexOptions.Compiled);
     private static readonly Regex ValueOf = new(@"(?<![\w.:])(?:(?:global::)?Apex\.System\.)?String\.valueOf(?=\s*\()", RegexOptions.Compiled);
     private static readonly Regex TriggerType = new(@"(?<![\w.])(Trigger\.(?:@new|old)\s*\[[^\[\]]*\])\s*\.getSObjectType\s*\(", RegexOptions.Compiled);
-    private static readonly Regex Receiver = new(@"(?<![\w.@)\]?:])(?<!new\s)(?!base\b|true\b|false\b)((?:@?[A-Za-z_]\w*)(?:\s*\[[^\[\]()]*\])*(?:\.@?[A-Za-z_]\w*(?:\s*\[[^\[\]()]*\])*)*)\.ToString\(\)", RegexOptions.Compiled);
+    private static readonly Regex Receiver = new(@"(?<![\w.@)\]?])(?<!:{2})(?<!\bglobal:)(?<!(?<![\w)\]\u0001]):)(?<!new\s)(?!base\b|true\b|false\b)((?:@?[A-Za-z_]\w*)(?:\s*\[[^\[\]()]*\])*(?:\.@?[A-Za-z_]\w*(?:\s*\[[^\[\]()]*\])*)*)\.ToString\(\)", RegexOptions.Compiled);
     private static readonly Regex DoubleGet = new(@"\(double\)\s*@?\w+(?:\[[^\[\]]*\]|\.@?\w+)*\.get\(", RegexOptions.Compiled);
     private static readonly Regex BodyText = new(@"(?<![\w.@)\]?])((?:@?\w+\.)*requestBody)\s*\.toString\s*\(\s*\)", RegexOptions.Compiled);
     private static readonly Regex EnumDecl = new(@"\benum\s+@?(\w+)", RegexOptions.Compiled);

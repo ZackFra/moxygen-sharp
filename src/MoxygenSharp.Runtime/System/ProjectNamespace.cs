@@ -34,6 +34,13 @@ public static class ProjectNamespace
     internal static string LocalQuery(string soql) =>
         anywhere != null && soql != null && soql.Contains(lead, StringComparison.OrdinalIgnoreCase) ? anywhere.Replace(soql, "") : soql;
 
+    private static readonly Regex PrefixFilter = new(@"(?<=\bNamespacePrefix\s*(?:=|!=|<>)\s*)(?:'(\w+)'|:(\w+))", RegexOptions.IgnoreCase);
+
+    // The project's own metadata is stored without a namespace, so filtering on its prefix matches those rows.
+    internal static string LocalPrefixFilter(string soql, Map<string, object> binds) =>
+        Prefix == null || soql == null || !soql.Contains("NamespacePrefix", StringComparison.OrdinalIgnoreCase) ? soql
+        : PrefixFilter.Replace(soql, m => Is(m.Groups[1].Success ? m.Groups[1].Value : SoqlCompat.TryBind(binds, m.Groups[2].Value, out var v) ? v as string : null) ? "null" : m.Value);
+
     internal static readonly IEqualityComparer<string> Comparer = new NameComparer();
 
     private sealed class NameComparer : IEqualityComparer<string>

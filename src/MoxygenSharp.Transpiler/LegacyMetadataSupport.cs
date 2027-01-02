@@ -12,12 +12,18 @@ internal sealed class LegacyMetadataSupport : IDisposable
         ("recordTypes", "recordTypes", "RecordType", ".recordType-meta.xml"),
         ("validationRules", "validationRules", "ValidationRule", ".validationRule-meta.xml"),
         ("listViews", "listViews", "ListView", ".listView-meta.xml"),
+        ("fieldSets", "fieldSets", "FieldSet", ".fieldSet-meta.xml"),
     };
 
     private static readonly (string Folder, string From, string To)[] Copies =
     {
         ("customMetadata", ".md", ".md-meta.xml"),
         ("labels", ".labels", ".labels-meta.xml"),
+        ("permissionsets", ".permissionset", ".permissionset-meta.xml"),
+        ("customPermissions", ".customPermission", ".customPermission-meta.xml"),
+        ("profiles", ".profile", ".profile-meta.xml"),
+        ("queues", ".queue", ".queue-meta.xml"),
+        ("permissionsetgroups", ".permissionsetgroup", ".permissionsetgroup-meta.xml"),
     };
 
     public string Root { get; private set; }
@@ -26,7 +32,7 @@ internal sealed class LegacyMetadataSupport : IDisposable
     {
         var result = new LegacyMetadataSupport();
         var files = roots.Where(Directory.Exists).SelectMany(r => Directory.EnumerateFiles(r, "*", SearchOption.AllDirectories))
-            .Where(f => f.EndsWith(".object") || f.EndsWith(".md") || f.EndsWith(".labels"))
+            .Where(f => f.EndsWith(".object") || Copies.Any(c => f.EndsWith(c.From)))
             .Select(Path.GetFullPath).Distinct().OrderBy(f => f, StringComparer.Ordinal).ToList();
         foreach (var file in files)
         {

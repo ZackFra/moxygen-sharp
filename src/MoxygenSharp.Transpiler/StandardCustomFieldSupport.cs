@@ -11,7 +11,7 @@ public static partial class CustomObjectSupport
 
     public static bool HasStandardFields => StandardObjects.Count > 0;
 
-    private static List<CustomObject> DiscoverStandard(IEnumerable<string> roots)
+    private static List<CustomObject> DiscoverStandard(IEnumerable<string> roots, IEnumerable<string> sources)
     {
         var found = new Dictionary<string, CustomObject>(StringComparer.OrdinalIgnoreCase);
         var files = roots.Where(Directory.Exists)
@@ -54,6 +54,7 @@ public static partial class CustomObjectSupport
         }
 
         CatalogSchemaSupport.MergeCustom(new Dictionary<string, CustomObject>(StringComparer.OrdinalIgnoreCase), found);
+        MirrorPersonFields(found, sources);
         StandardObjects = found.Values.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList();
         return StandardObjects;
     }
@@ -118,7 +119,7 @@ public static partial class CustomObjectSupport
             var map = For(owner.Name);
             foreach (var field in owner.Fields)
             {
-                if (!field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase))
+                if (!field.Name.EndsWith("__c", StringComparison.OrdinalIgnoreCase) && !field.Name.EndsWith("__pc", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -129,7 +130,7 @@ public static partial class CustomObjectSupport
                     continue;
                 }
 
-                var parent = field.Name.Substring(0, field.Name.Length - 3) + "__r";
+                var parent = field.Name.Substring(0, field.Name.Length - 1) + "r";
                 map.TryAdd(parent, new StandardMember(parent, StandardMemberKind.Parent, standard ? TypeOf(field.ReferenceTo) : "SObject") { Target = TypeOf(field.ReferenceTo) });
                 if (string.IsNullOrWhiteSpace(field.RelationshipName))
                 {

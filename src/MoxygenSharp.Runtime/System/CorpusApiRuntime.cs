@@ -186,11 +186,13 @@ public static partial class CorpusApiRuntime
         MaxQueueDepth = null;
         seeded = 0;
         SeededFields.Clear();
+        SeededParticles.Clear();
         SeededCalculated.Clear();
         Entities.Clear();
         Access.Clear();
         Request.Reset();
         EventBus.Reset();
+        FlexQueue.Order.Clear();
         PlatformApi2Runtime.Reset();
     }
 
@@ -260,7 +262,9 @@ public static partial class CorpusApiRuntime
                         RequestId = Request.getCurrent().getRequestId(),
                         Error = failure == null ? null : ApexExceptions.Map(failure)
                     };
-                    Request.Within(Quiddity.TRANSACTION_FINALIZER_QUEUEABLE, () => { finalizer.execute(context); return true; });
+                    CorpusApiRuntime.InFinalizer = true;
+                try { Request.Within(Quiddity.TRANSACTION_FINALIZER_QUEUEABLE, () => { finalizer.execute(context); return true; }); }
+                finally { CorpusApiRuntime.InFinalizer = false; }
                 }
 
                 if (failure != null) global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
@@ -298,7 +302,8 @@ public static partial class CorpusApiRuntime
                 e.put("Message", apex.getMessage());
                 e.put("StackTrace", apex.getStackTraceString());
                 e.put("RequestId", Request.getCurrent().getRequestId());
-                e.put("Phase", "EXECUTE");
+                e.put("Phase", Wide6BCompat.BatchPhase ?? "EXECUTE");
+                if (Wide6BCompat.BatchScope != null) e.put("JobScope", Wide6BCompat.BatchScope);
                 EventBus.publish(e);
                 global::System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
             }
@@ -485,6 +490,7 @@ public static partial class CorpusApiRuntime
         SharingRuntime.Prepare(soql);
         StatusRows.Prepare(soql);
         AssignmentRuleRuntime.Prepare(soql);
+        PrepareParticles(soql, binds);
         if (soql.IndexOf("Definition", StringComparison.OrdinalIgnoreCase) < 0 && soql.IndexOf("UserRecordAccess", StringComparison.OrdinalIgnoreCase) < 0) return;
         switch (DataCompatRuntime.FromObject(soql)?.ToLowerInvariant())
         {

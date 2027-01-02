@@ -108,7 +108,7 @@ internal static class SourceNormalizeSupport
     {
         if (ns == "Moxygen" || string.IsNullOrEmpty(apex)) return apex;
         if (prefix != null) apex = StripNamespace(apex);
-        apex = SourceCasingSupport.Apply(ComponentSupport.Rewrite(Wide5CCompat.Source(apex)));
+        apex = SourceCasingSupport.Apply(ComponentSupport.Rewrite(Wide5CCompat.Source(Wide6BCompat.Source(Wide6CCompat.Source(apex)))));
 
         var masked = SourceScanner.Mask(apex, false);
         var queries = new List<(int S, int E)>();

@@ -79,6 +79,8 @@ public static class CustomMetadataStore
         {
             var id = SoqlCompat.Same(target, "EntityDefinition")
                 ? CorpusApiRuntime.EntityId(name)
+                : SoqlCompat.Same(target, "FieldDefinition")
+                ? CorpusApiRuntime.FieldId(links.Where(l => l.Row == row && SoqlCompat.Same(l.Target, "EntityDefinition")).Select(l => l.Name), name)
                 : copies.FirstOrDefault(c => SoqlCompat.Same(c.ApiName, target) && SoqlCompat.Same(c.get("DeveloperName") as string, name))?.Id;
             if (id == null || row.Id == null) continue;
             LocalDatabase.GetById(row.Id)?.put(field, id);

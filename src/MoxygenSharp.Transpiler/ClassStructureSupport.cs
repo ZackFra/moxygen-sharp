@@ -393,7 +393,7 @@ internal static partial class ClassStructureSupport
 
     private sealed class Collision
     {
-        public string Owner, Name;
+        public string Owner, Name, Field;
         public bool Self;
         public HashSet<string> Family = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> StaticMembers = new(StringComparer.OrdinalIgnoreCase);
@@ -459,7 +459,7 @@ internal static partial class ClassStructureSupport
                 var nested = t.Nested.FirstOrDefault(n => n.Name.Equals(mem.Name, StringComparison.OrdinalIgnoreCase));
                 var self = t.Outer != null && t.Name == mem.Name;
                 if (nested == null && !self) continue;
-                var c = new Collision { Owner = self ? t.Outer.Name : t.Name, Name = nested?.Name ?? mem.Name, Self = self };
+                var c = new Collision { Owner = self ? t.Outer.Name : t.Name, Name = nested?.Name ?? mem.Name, Self = self, Field = mem.Name };
                 var target = nested ?? t;
                 foreach (var x in target.Members.Where(x => x.Name != null && x.Has("static"))) c.StaticMembers.Add(x.Name);
                 if (target.Kind == "enum")
@@ -773,6 +773,7 @@ internal static partial class ClassStructureSupport
 
                 if (!type && At(m, ai) == '(' && scope != null && scope.Name == c.Name && scope.Members.Any(k => k.IsCtor && k.NameAt == at)) type = true;
                 if (type) f.Edits.Add(x.Value == c.Name ? (at + x.Length, 0, TypeSuffix) : (at, x.Length, c.Name + TypeSuffix));
+                else if (x.Value != c.Field && At(m, ai) == '?' && At(m, ai + 1) == '.') f.Edits.Add((at, x.Length, c.Field));
             }
         }
     }
@@ -1778,7 +1779,7 @@ internal static partial class ClassStructureSupport
     private static void BridgeInterfaces(World w)
     {
         var sigs = new Dictionary<Member, string>();
-        string S(Member x) => sigs.TryGetValue(x, out var s) ? s : sigs[x] = Sig(w, x);
+        string S(Member x) => sigs.TryGetValue(x, out var s) ? s : sigs[x] = x.Name.ToLowerInvariant() + Sig(w, x)[x.Name.Length..];
         foreach (var t in w.All.Where(t => t.Kind == "class" && t.Bases.Count > 0))
         {
             var ifaces = w.Interfaces(t, true);
@@ -1794,10 +1795,12 @@ internal static partial class ClassStructureSupport
                 {
                     if (req.Has("static")) continue;
                     var same = impls.Where(x => x.Name == req.Name && x.Params.Count == req.Params.Count).ToList();
+                    // Apex method names ignore case; an implementation spelled differently needs a bridge.
+                    if (same.Count == 0 && !iface.Runtime) same = impls.Where(x => !x.Has("static") && x.Params.Count == req.Params.Count && string.Equals(x.Name, req.Name, StringComparison.OrdinalIgnoreCase)).ToList();
                     if (same.Count == 0) continue;
                     var exact = same.FirstOrDefault(x => S(x) == S(req) && !x.Has("static")) ?? same.FirstOrDefault(x => S(x) == S(req));
                     var want = w.Canon(req.Type, iface);
-                    if (exact != null && !exact.Has("static") && w.Canon(exact.Type, exact.Owner) == want)
+                    if (exact != null && !exact.Has("static") && exact.Name == req.Name && w.Canon(exact.Type, exact.Owner) == want)
                     {
                         if (exact.Access is "protected" or "private" or "internal" && !exact.Has("override") && exact.ModAt(exact.Access) >= 0)
                         {

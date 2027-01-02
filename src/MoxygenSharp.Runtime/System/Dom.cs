@@ -1170,7 +1170,7 @@ public class XmlStreamWriter
     public void writeAttribute(string prefix, string namespaceUri, string localName, string value)
     {
         var frame = Pending();
-        ApexXml.Name(localName, "attribute name");
+        Wide6CCompat.AttributeName(prefix, localName);
         ApexXml.Require(value, "Attribute value");
         if (string.IsNullOrEmpty(prefix) && !string.IsNullOrEmpty(namespaceUri))
         {

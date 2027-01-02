@@ -176,6 +176,7 @@ public static class ApexTranspiler
         Wide4ECompat.Apply(results, ns);
         Wide5ACompat.Apply(results, ns);
         Wide5BCompat.Apply(results, ns);
+        Wide6BCompat.Apply(results, ns);
         WriteOrDelete(Path.Combine(csharpDir, "MoxygenProjectAccess.cs"), ns == "Moxygen" ? null : ProjectAccessSupport.Emit(projectNamespace, apexSources, results));
         CatalogSchemaSupport.Reset();
         return results;
@@ -220,7 +221,7 @@ public static class ApexTranspiler
                 className = "Future";
             }
 
-            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            Limits.recordFuture();\n            var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(jobId, () => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
+            var replacement = "public static void " + name + "(" + parameters + ")\n        {\n            Limits.recordFuture();\n            var __futureJob = AsyncRuntime.BeginJob(AsyncJobKind.Future, \"" + className + "\", \"" + name + "\");\n            AsyncRuntime.Enqueue(__futureJob, () => AsyncRuntime.Run(AsyncJobKind.Future, () => " + futureName + "(" + args + ")));\n        }\n\n        public static void " + futureName + "(" + parameters + ")\n        " + body;
             var methodStart = attribute + signature.Index;
             code = code.Substring(0, methodStart) + replacement + code.Substring(closeBrace + 1);
             searchFrom = methodStart + replacement.Length;
@@ -1193,7 +1194,9 @@ public static class ApexTranspiler
 
         if (after < text.Length && text[after] == '<')
         {
+            if (ClassStructureSupport.Active && Wide6BCompat.MemberBefore(text, index)) return false;
             if (ClassStructureSupport.Active && index >= 5 && string.CompareOrdinal(text, index - 5, "Soql.", 0, 5) == 0) return false;
+            if (Wide6CCompat.IsComparison(text, after)) return false;
             return true;
         }
 
@@ -1564,6 +1567,13 @@ public static class ApexTranspiler
                 continue;
             }
 
+            if (ch == '<' && GenericSpan.End(inner, i) is var close and > 0)
+            {
+                current.Append(inner, i, close - i + 1);
+                i = close;
+                continue;
+            }
+
             if (ch is '{' or '(') depth++;
             if (ch is '}' or ')') depth = Math.Max(0, depth - 1);
             if (ch == ',' && depth == 0)
@@ -1589,7 +1599,7 @@ public static class ApexTranspiler
         var wrapped = new List<string>();
         for (var i = 0; i < parts.Count; i += 2)
         {
-            wrapped.Add("{" + parts[i] + ", " + parts[i + 1] + "}");
+            wrapped.Add("{" + parts[i] + ", " + (parts[i + 1].Contains("new Map<") ? FixMapInitializers(parts[i + 1]) : parts[i + 1]) + "}");
         }
 
         return string.Join(", ", wrapped);

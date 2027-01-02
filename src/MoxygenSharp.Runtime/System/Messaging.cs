@@ -345,7 +345,6 @@ public partial class Messaging
 
     public class SingleEmailMessage : Email
     {
-        public string subject { get; set; }
         public string plainTextBody { get; set; }
         public string htmlBody { get; set; }
         public List<string> toAddresses { get; set; } = new();
@@ -358,7 +357,6 @@ public partial class Messaging
         public string inReplyTo { get; set; }
         public string references { get; set; }
         public string templateName { get; set; }
-        public string emailPriority { get; set; } = "Normal";
         public string optOutPolicy { get; set; } = "SEND";
         public bool treatBodiesAsTemplate { get; set; }
         public bool treatTargetObjectAsRecipient { get; set; } = true;
@@ -367,8 +365,6 @@ public partial class Messaging
         public List<ID> documentAttachments { get; set; } = new();
         public List<string> entityAttachments { get; set; } = new();
 
-        public void setSubject(string value) => subject = value;
-        public string getSubject() => subject;
         public void setPlainTextBody(string value) => plainTextBody = value;
         public string getPlainTextBody() => plainTextBody;
         public void setHtmlBody(string value) => htmlBody = value;
@@ -398,8 +394,6 @@ public partial class Messaging
         public string getCharset() => charset;
         public void setInReplyTo(string value) => inReplyTo = value;
         public string getInReplyTo() => inReplyTo;
-        public void setEmailPriority(string value) => emailPriority = value;
-        public string getEmailPriority() => emailPriority;
         public void setReferences(string value) => references = value;
         public string getReferences() => references;
         public void setTemplateName(string value) => templateName = value;

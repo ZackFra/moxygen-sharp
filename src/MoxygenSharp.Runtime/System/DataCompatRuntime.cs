@@ -76,13 +76,14 @@ public static partial class DataCompatRuntime
 
     internal static bool HasRequired(SObject record) => record?.ApiName != null && (Required.ContainsKey(record.ApiName) || RelationshipDml.HasMasters(record) || StandardRecordDefaults.Checked(record));
 
-    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting);
+    internal static Database.Error CheckRequired(SObject record, bool inserting) => CheckCore(record, inserting) ?? StandardRecordDefaults.CheckOrgRules(record, inserting) ?? StandardRecordDefaults.CheckOwnerType(record, inserting);
 
     private static Database.Error CheckCore(SObject record, bool inserting)
     {
         if (RelationshipDml.CheckMasters(record, inserting) is { } master) return master;
         if (record?.ApiName == null || !Required.ContainsKey(record.ApiName) || (inserting && record.Id != null)) return null;
         if (!inserting && (record.Id == null || Stored(record.Id) == null)) return null;
+        if (inserting) RecordTypeCatalog.MarkPersonAccount(record);
         var fields = SchemaCatalog.GetType(record.ApiName).getDescribe().fields.getMap();
         var missing = new List<string>();
         foreach (var name in Required[record.ApiName])
@@ -137,6 +138,7 @@ public static partial class DataCompatRuntime
             stored.NormalizeSaved(record);
             if (!updating) { Wide4ADefaults.Apply(stored); RecipesCompat.PermissionSetDefaults(stored); }
             Wide4ADefaults.Derive(stored);
+            RecordTypeCatalog.MarkPersonAccount(stored);
             Wide4DValues.TaskClosed(stored);
             if (!updating) Wide4DValues.CaseAccount(stored);
             StandardRecordDefaults.AfterSave(record, stored, updating);

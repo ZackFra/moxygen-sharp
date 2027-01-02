@@ -22,7 +22,7 @@ public partial class Messaging
         return new List<SendEmailResult>(all.Select(m => m is MassEmailMessage ? massResults[k++] : singleResults[s++]));
     }
 
-    public abstract class Email
+    public abstract partial class Email
     {
         public string templateId { get; set; }
         public string replyTo { get; set; }

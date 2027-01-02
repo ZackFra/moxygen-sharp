@@ -848,6 +848,7 @@ public partial class Database
     public static ID executeBatch(object batch, int? scope) => executeBatch(batch, scope ?? 200);
     public static ID executeBatch(object batch, int scope)
     {
+        batch = Wide6BCompat.Unwrap(batch);
         var jobId = AsyncRuntime.BeginJob(AsyncJobKind.Batch, AsyncRuntime.JobClassName(batch), null);
         Limits.recordQueueable();
         AsyncRuntime.Enqueue(jobId, () => RunBatch(batch, scope, jobId));
@@ -874,13 +875,16 @@ public partial class Database
         AsyncRuntime.Run(AsyncJobKind.Batch, () => CorpusApiRuntime.RunBatch(batch, jobId, () =>
         {
             var context = new JobContext(jobId);
+            Wide6BCompat.TrackBatch("START");
             var start = AsyncCompat.BatchMethod(batch, "start")?.Invoke(batch, new object[] { context });
             var rows = AsyncCompat.BatchRows(start);
+            if (start is QueryLocator && rows.Count > 0) AsyncRuntime.AddWorker(jobId);
             var execute = AsyncCompat.BatchMethod(batch, "execute");
             var size = scope <= 0 ? 200 : scope;
             AsyncCompat.RunChunks(batch, context, execute, rows, size);
 
             AsyncRuntime.StampCompletion(jobId);
+            Wide6BCompat.TrackBatch("FINISH");
             AsyncCompat.BatchMethod(batch, "finish")?.Invoke(batch, new object[] { context });
         }));
     }

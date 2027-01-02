@@ -72,6 +72,8 @@ internal static class AsyncCompat
     internal static ID Schedule(string jobName, string cron, Schedulable job)
     {
         var next = CronSchedule.Next(cron, Datetime.now());
+        if (jobName != null && AsyncRuntime.TrackedCronTriggers.Any(t => !t.Aborted && t.State == "WAITING" && string.Equals(t.JobName, jobName, StringComparison.OrdinalIgnoreCase)))
+            throw new AsyncException("The Apex job named \"" + jobName + "\" is already scheduled for execution.");
         var triggerId = AsyncRuntime.BeginScheduled(AsyncRuntime.JobClassName(job), jobName, cron);
         if (next != null) AsyncRuntime.TrackedCronTriggers.Last().NextFireTime = next;
         var jobId = AsyncRuntime.TrackedJobs.Last().Id;
@@ -177,6 +179,7 @@ internal static class AsyncCompat
                 chunk.Add(item);
             }
 
+            Wide6BCompat.TrackBatch("EXECUTE", chunk);
             execute?.Invoke(batch, new[] { context, chunk });
             if (state != null) foreach (var (field, value) in state) field.SetValue(batch, Copy(value));
         }

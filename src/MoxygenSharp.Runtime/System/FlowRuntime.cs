@@ -155,7 +155,7 @@ internal sealed class FlowDefinition
 }
 
 // Registry of flow metadata and dispatch of record-triggered flows.
-public static class FlowRuntime
+public static partial class FlowRuntime
 {
     private static readonly Dictionary<string, FlowDefinition> Flows = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, List<FlowDefinition>> Triggered = new(StringComparer.OrdinalIgnoreCase);
@@ -300,6 +300,7 @@ public static class FlowRuntime
 
     private static void Run(FlowDefinition flow, SObject record, SObject old, int index, string operation, bool before)
     {
+        if (IsRunning(flow, record)) return;
         SObject current;
         if (operation == "delete")
         {
@@ -333,7 +334,7 @@ public static class FlowRuntime
             }
 
             var snapshot = Clone(current);
-            execution.Run();
+            RunOnce(flow, execution, record);
             if (flow.TriggerType == "RecordBeforeSave")
             {
                 foreach (var pair in current.getPopulatedFieldsAsMap())

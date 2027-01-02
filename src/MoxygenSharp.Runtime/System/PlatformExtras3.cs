@@ -284,7 +284,7 @@ public static partial class Auth
         public JWTValidationException(string message, global::System.Exception inner) : base(message, inner) { }
     }
 
-    public class AuthConfiguration
+    public partial class AuthConfiguration
     {
         private readonly string communityUrl, startUrl;
         public AuthConfiguration(string communityUrl, string startUrl) { this.communityUrl = communityUrl; this.startUrl = startUrl; }

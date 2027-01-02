@@ -145,9 +145,6 @@ public partial class SObject
     private void CheckUserPut(string name, object value, bool existed)
     {
         if (name == null || !StrictObject(ApiName) || name.Contains("__") || name.Contains('.') || name.Contains(' ')) return;
-        if (value is string text && text.Length > 0 && !decimal.TryParse(text, global::System.Globalization.NumberStyles.Any, global::System.Globalization.CultureInfo.InvariantCulture, out _) &&
-            FormulaRuntime.FlowField(ApiName, name)?.getType() == DisplayType.INTEGER && CalledByUser())
-            throw new SObjectException("Illegal assignment from String to Integer");
         if (existed || name.EndsWith("Address", StringComparison.OrdinalIgnoreCase)) return;
         var known = KnownFor();
         if (known != null && !known.Fields.Contains(name) && !known.Parents.Contains(name) && !known.Children.Contains(name) && CalledByUser())

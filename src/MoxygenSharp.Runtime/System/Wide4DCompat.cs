@@ -18,9 +18,9 @@ namespace Apex.System
 namespace Apex.System
 {
     // Salesforce Models API surface. No model is hosted locally, so calls fail as an unavailable service.
-    public static class aiplatform
+    public static partial class aiplatform
     {
-        public class ModelsAPI
+        public partial class ModelsAPI
         {
             public class ModelsAPIException : Exception
             {
@@ -58,10 +58,10 @@ namespace Apex.System
                 public ModelsAPI_EmbeddingResponse Code200 { get; set; }
             }
 
-            private static ModelsAPIException Unavailable() => new("Models API is not available in this environment") { responseCode = 503 };
-            public createChatGenerations_Response createChatGenerations(createChatGenerations_Request request) => throw Unavailable();
-            public createGenerations_Response createGenerations(createGenerations_Request request) => throw Unavailable();
-            public createEmbeddings_Response createEmbeddings(createEmbeddings_Request request) => throw Unavailable();
+            private const string Unavailable = "Models API is not available in this environment";
+            public createChatGenerations_Response createChatGenerations(createChatGenerations_Request request) => throw new createChatGenerations_ResponseException(Unavailable) { responseCode = 503 };
+            public createGenerations_Response createGenerations(createGenerations_Request request) => throw new createGenerations_ResponseException(Unavailable) { responseCode = 503 };
+            public createEmbeddings_Response createEmbeddings(createEmbeddings_Request request) => throw new createEmbeddings_ResponseException(Unavailable) { responseCode = 503 };
         }
 
         public class ModelsAPI_ChatGenerationsRequest
@@ -75,7 +75,7 @@ namespace Apex.System
         public class ModelsAPI_ChatGenerationDetails { public List<ModelsAPI_ChatMessage> generations { get; set; } public Map<string, object> parameters { get; set; } }
         public class ModelsAPI_ChatMessage { public string id { get; set; } public string ID { get => id; set => id = value; } public string role { get; set; } public string content { get; set; } public Map<string, object> parameters { get; set; } }
         public class ModelsAPI_GenerationRequest { public string prompt { get; set; } public string localization { get; set; } public Map<string, object> tags { get; set; } }
-        public class ModelsAPI_GenerationResponse { public string id { get; set; } public string ID { get => id; set => id = value; } public ModelsAPI_GenerationDetails generation { get; set; } }
+        public partial class ModelsAPI_GenerationResponse { public string id { get; set; } public string ID { get => id; set => id = value; } public ModelsAPI_GenerationDetails generation { get; set; } }
         public class ModelsAPI_GenerationDetails { public string id { get; set; } public string ID { get => id; set => id = value; } public string generatedText { get; set; } public Map<string, object> parameters { get; set; } }
         public class ModelsAPI_EmbeddingRequest { public List<string> input { get; set; } }
         public class ModelsAPI_EmbeddingResponse { public List<ModelsAPI_Embedding> embeddings { get; set; } }

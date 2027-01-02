@@ -156,6 +156,7 @@ public static partial class RecipesCompat
     internal static void Prepare(string soql)
     {
         SeedQueues(soql);
+        SeedPublicGroups(soql);
         SeedNotificationTypes(soql);
         if (Apps.Count == 0 || soql.IndexOf("AppMenuItem", StringComparison.OrdinalIgnoreCase) < 0 || CorpusApiRuntime.All("AppMenuItem").Any()) return;
         var n = 0;

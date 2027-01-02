@@ -7,7 +7,7 @@ internal static class StdlibSupport
 {
     private static readonly string[] BuiltinEnums =
     {
-        "RoundingMode", "AccessType", "Quiddity", "JSONToken", "TriggerOperation", "LoggingLevel", "XmlTag", "DisplayType", "SoapType", "ParentJobResult"
+        "RoundingMode", "AccessType", "Quiddity", "JSONToken", "TriggerOperation", "LoggingLevel", "XmlTag", "DisplayType", "SoapType", "ParentJobResult", "DomainType"
     };
 
     private static readonly Regex Qualifier = new(@"(?<![\w\.])System\.(Comparable|Comparator|TimeZone|Location|Address|Crypto|EncodingUtil|Blob|Assert|JSON|Math|Pattern|Matcher|Limits|UserInfo|Iterable|Iterator|LoggingLevel|AccessType|TriggerOperation|List|Set|Map|Date|Datetime|Time|Type|Test|Finalizer|FinalizerContext|ParentJobResult|Callable|OrgLimits|OrgLimit|EventBus|AsyncInfo|DomainCreator)\b");

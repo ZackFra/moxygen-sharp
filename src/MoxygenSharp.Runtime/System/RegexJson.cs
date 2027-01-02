@@ -944,6 +944,7 @@ public static partial class JSON
     private static object CreateDeserializeInstance(Type apexType)
     {
         var clr = apexType.clr();
+        Wide6BCompat.CheckConcrete(clr);
         if (clr != null && typeof(SObject).IsAssignableFrom(clr))
         {
             return apexType.newInstance();
@@ -1048,8 +1049,8 @@ public static partial class JSON
             var moment = Datetime.newInstanceGmt(year, 1, 1, 0, 0, 0);
             return underlying == typeof(Date) ? moment.dateGmt() : moment;
         }
-        if (underlying == typeof(Date)) return value is Date date ? date : Date.valueOf(Convert.ToString(value, CultureInfo.InvariantCulture));
-        if (underlying == typeof(Datetime)) return value is Datetime datetime ? datetime : Datetime.valueOfGmt(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (underlying == typeof(Date)) return value is Date date ? date : Wide6CCompat.JsonDate(Convert.ToString(value, CultureInfo.InvariantCulture));
+        if (underlying == typeof(Datetime)) return value is Datetime datetime ? datetime : Wide6CCompat.JsonDatetime(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (underlying == typeof(Time)) return value is Time time ? time : ParseTime(Convert.ToString(value, CultureInfo.InvariantCulture));
         if (underlying == typeof(Blob))
         {
@@ -1120,6 +1121,7 @@ public static partial class JSON
 
         if (value is Map<string, object> place && underlying == typeof(Address)) return Address.FromJson(place);
         if (value is Map<string, object> spot && underlying == typeof(Location)) return Location.FromJson(spot);
+        if (value is Map<string, object> && (underlying.IsInterface && underlying.Namespace == "Apex.System" && !underlying.IsGenericType || underlying.Assembly != typeof(JSON).Assembly)) Wide6BCompat.CheckConcrete(underlying);
         if (value is Map<string, object> nested && underlying.IsClass && underlying != typeof(string))
         {
             var sobjectName = underlying.Name;
@@ -1214,6 +1216,14 @@ public static partial class JSON
 
                 var parent = SchemaCatalog.NewSObject(parentType);
                 PopulateSObject(parent, parentMap, strict);
+                sobj.putSObject(key, parent);
+                continue;
+            }
+
+            if (value is Map<string, object> bare && Wide6ACompat.ParentType(sobj, key) is { } bareType)
+            {
+                var parent = SchemaCatalog.NewSObject(bareType);
+                PopulateSObject(parent, bare, strict);
                 sobj.putSObject(key, parent);
                 continue;
             }
@@ -1324,10 +1334,13 @@ public static partial class JSON
             case Datetime dt: return FormatJsonDateTime(dt);
             case Time t: return t.toString();
             case Map<string, object> map:
+                if (!visiting.Add(map)) throw Cycle();
                 var m = new Dictionary<string, object>(map.Count);
                 foreach (var key in apexOrder ? map.keySet().Reverse() : map.keySet()) m[key ?? throw new JSONException("Unable to serialize a map with a null key.")] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
+                visiting.Remove(map);
                 return m;
             case IDictionary dictionary:
+                if (!visiting.Add(dictionary)) throw Cycle();
                 var mapped = new Dictionary<string, object>();
                 var entries = new global::System.Collections.Generic.List<DictionaryEntry>();
                 foreach (DictionaryEntry e in dictionary) entries.Add(e);
@@ -1337,9 +1350,13 @@ public static partial class JSON
                     mapped[MapKey(entry.Key, visiting, suppressApexObjectNulls) ?? "null"] = ToPlain(entry.Value, visiting, suppressApexObjectNulls);
                 }
 
+                visiting.Remove(dictionary);
                 return mapped;
             case IEnumerable enumerable when value is not string:
-                return enumerable.Cast<object>().Select(item => ToPlain(item, visiting, suppressApexObjectNulls)).ToList();
+                if (!visiting.Add(enumerable)) throw Cycle();
+                var items = enumerable.Cast<object>().Select(item => ToPlain(item, visiting, suppressApexObjectNulls)).ToList();
+                visiting.Remove(enumerable);
+                return items;
             default:
                 if (IsJsonScalar(value)) return value;
                 if (value.GetType().IsEnum) return value.ToString();
@@ -1367,7 +1384,7 @@ public static partial class JSON
         JsonAccessRules.CheckSerialize(value.GetType());
         if (!value.GetType().IsValueType && !visiting.Add(value))
         {
-            throw new JSONException("Cannot serialize a circular Apex object graph");
+            throw Cycle();
         }
 
         try
@@ -1391,10 +1408,10 @@ public static partial class JSON
                 foreach (var field in type.GetFields(flags))
                 {
                     if (field.IsStatic || field.Name.Contains('<', StringComparison.Ordinal)) continue;
-                    if (IsTransient(field) || dict.ContainsKey(JsonName(field.Name))) continue;
+                    if (IsTransient(field) || dict.ContainsKey((field.Name == "ID" ? MxName(field) : JsonName(field.Name)))) continue;
                     var plain = ToPlain(field.GetValue(value), visiting, suppressApexObjectNulls);
                     if (suppressApexObjectNulls && plain == null) continue;
-                    dict[JsonName(field.Name)] = plain;
+                    dict[(field.Name == "ID" ? MxName(field) : JsonName(field.Name))] = plain;
                 }
 
                 foreach (var prop in type.GetProperties(flags))
@@ -1402,13 +1419,13 @@ public static partial class JSON
                     if (!prop.CanRead || prop.GetIndexParameters().Length > 0) continue;
                     if (prop.GetMethod == null || prop.GetMethod.IsStatic) continue;
                     if (prop.Name.Contains('<', StringComparison.Ordinal)) continue;
-                    if (IsTransient(prop) || dict.ContainsKey(JsonName(prop.Name))) continue;
+                    if (IsTransient(prop) || dict.ContainsKey((prop.Name == "ID" ? MxName(prop) : JsonName(prop.Name)))) continue;
                     object propValue;
                     try { propValue = prop.GetValue(value); }
                     catch (Exception) { continue; }
                     var plain = ToPlain(propValue, visiting, suppressApexObjectNulls);
                     if (suppressApexObjectNulls && plain == null) continue;
-                    dict[JsonName(prop.Name)] = plain;
+                    dict[(prop.Name == "ID" ? MxName(prop) : JsonName(prop.Name))] = plain;
                 }
                 if (ordered) levels.Insert(0, dict.Keys.Skip(seen).OrderByDescending(k => k, StringComparer.OrdinalIgnoreCase).ToList());
             }
@@ -1424,6 +1441,8 @@ public static partial class JSON
 
     // Members named after C# keywords carry a _kw suffix in generated code.
     private static string JsonName(string name) => name.Length > 3 && name.EndsWith("_kw", StringComparison.Ordinal) ? name[..^3] : name;
+
+    private static string MxName(MemberInfo m) => (Attribute.GetCustomAttribute(m, typeof(MxJsonNameAttribute)) as MxJsonNameAttribute)?.Name ?? "ID";
 
     private static bool IsTransient(MemberInfo member) =>
         member.GetCustomAttributes(true).Any(attribute =>

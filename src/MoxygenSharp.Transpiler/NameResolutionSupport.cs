@@ -24,7 +24,7 @@ internal static partial class NameResolutionSupport
     private static readonly Dictionary<string, string> Annotations = "IsTest TestVisible TestSetup Future InvocableMethod InvocableVariable AuraEnabled RemoteAction ReadOnly SuppressWarnings"
         .Split(' ').ToDictionary(a => a, a => a, IC);
 
-    private static readonly HashSet<string> SchemaTypes = Words("SObjectType SObjectField DisplayType SoapType DescribeFieldResult DescribeSObjectResult ChildRelationship RecordTypeInfo SObjectDescribeOptions FieldSet FieldSetMember DescribeDataCategoryGroupResult DescribeDataCategoryGroupStructureResult DataCategory DescribeTabSetResult DescribeTabResult DescribeColorResult DescribeIconResult DescribeQuickActionResult DescribeQuickActionDefaultValue FilteredLookupInfo SObjectTypeFields");
+    private static readonly HashSet<string> SchemaTypes = Words("SObjectType SObjectField DisplayType SoapType DescribeFieldResult DescribeSObjectResult ChildRelationship RecordTypeInfo SObjectDescribeOptions FieldSet FieldSetMember DescribeDataCategoryGroupResult DescribeDataCategoryGroupStructureResult DataCategory DataCategoryGroupSobjectTypePair DescribeTabSetResult DescribeTabResult DescribeColorResult DescribeIconResult DescribeQuickActionResult DescribeQuickActionDefaultValue FilteredLookupInfo SObjectTypeFields");
 
     private static readonly HashSet<string> StandardTokens = new(typeof(ApexTranspiler)
         .GetField("StandardTypeNames", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null) as IEnumerable<string> ?? Array.Empty<string>());

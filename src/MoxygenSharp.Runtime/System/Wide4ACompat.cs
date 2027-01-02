@@ -169,7 +169,7 @@ namespace Apex.System
 
         public static string Prepare(string soql, Map<string, object> binds)
         {
-            if (binds != null) soql = CollapseBindLists(soql, binds);
+            if (binds != null) soql = Wide6CSoql.InlineBindLists(CollapseBindLists(soql, binds), binds);
             if (binds == null || soql.IndexOf("day_only", StringComparison.OrdinalIgnoreCase) < 0) return soql;
             var edits = new List<(int, int, string)>();
             var n = 0;
@@ -271,7 +271,7 @@ namespace Apex.System
 
         private static void FillProfileAssignments(string query)
         {
-            if (query == null || query.IndexOf("PermissionSetAssignment", StringComparison.OrdinalIgnoreCase) < 0 || !(AssignedFlag.IsMatch(query) || CountedAssignment.IsMatch(query))) return;
+            if (query == null || query.IndexOf("PermissionSetAssignment", StringComparison.OrdinalIgnoreCase) < 0 || !(AssignedFlag.IsMatch(query) || CountedAssignment.IsMatch(query) || ProfileAssignment.IsMatch(query))) return;
             var owned = new Dictionary<string, ID>();
             foreach (var (id, d) in BySet)
                 if (d.IsProfile && DataCompatRuntime.AsId(Stored(id)?.GetStoredField("ProfileId")) is { } p) owned[p.to15()] = id;

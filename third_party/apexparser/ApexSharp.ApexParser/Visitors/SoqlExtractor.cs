@@ -12,7 +12,7 @@ namespace ApexSharp.ApexParser.Visitors
     public class SoqlExtractor : ApexSyntaxVisitor
     {
         private static Regex SoqlRegex { get; } =
-            new Regex(@"\[\s*(?i:select|find).*?\]", RegexOptions.Singleline);
+            new Regex(@"\[\s*(?i:select|find)\b.*?\]", RegexOptions.Singleline);
 
         public static string[] ExtractAllQueries(string apexCode)
         {

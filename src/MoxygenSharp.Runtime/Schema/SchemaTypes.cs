@@ -157,7 +157,7 @@ public partial class DescribeSObjectResult
     public bool isCustom() => custom;
     public bool isDeletable() => OrgACompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
     public bool isUpdateable() => OrgACompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isSearchable() => OrgACompat.Allows(name, OrgACompat.O.Searchable);
+    public bool isSearchable() => OrgACompat.Allows(name, OrgACompat.O.Searchable) && !Wide6CCompat.Unsearchable(name);
     public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? Org?.Plural ?? name + "s";
     public string getLocalName() => name;
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
@@ -312,6 +312,9 @@ public partial class DescribeFieldResult
         var values = new List<Schema.PicklistEntry>();
         var field = StandardValueSets.Apply(this.field);
         var picklistValues = field.PicklistValues ?? Array.Empty<string>();
+        // Built-in picklists declared without values take them from the standard catalog.
+        if (picklistValues.Length == 0 && field.Type is DisplayType.PICKLIST or DisplayType.MULTIPICKLIST && field.ObjectName != null && !field.ObjectName.Contains("__") && !isCustom())
+            picklistValues = StandardCatalog.Get(field.ObjectName)?.Find(field.Name)?.Picklist ?? picklistValues;
         var dependent = isDependentPicklist();
         for (var i = 0; i < picklistValues.Length; i++)
         {

@@ -43,6 +43,7 @@ internal static class KeywordMemberSupport
                 names.Add(m.Groups["name"].Value);
             }
 
+            names.UnionWith(Wide6BCompat.LaterKeywordLocals(SourceScanner.Mask(code, true)));
             all.UnionWith(names);
         }
 

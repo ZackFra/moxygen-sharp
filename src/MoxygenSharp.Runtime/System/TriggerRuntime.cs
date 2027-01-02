@@ -52,7 +52,7 @@ public static partial class TriggerDispatcher
         RecordTypeRuntime.AssignInsertDefaults(records);
         FieldConstraints.ApplyDefaults(records);
         StateCountryPicklists.PrepareInsert(records);
-        return SharingRuntime.Dml(records, allOrNone, "insert", (r, a) => Execute(r, a, "insert", handler));
+        return SharingRuntime.Dml(records, allOrNone, "insert", (r, a) => PublishDocuments(r, Execute(r, a, "insert", handler), a));
     }
 
     public static List<Database.SaveResult> Update(List<SObject> records, bool allOrNone, Func<List<SObject>, bool, List<Database.SaveResult>> handler)
