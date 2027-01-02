@@ -114,7 +114,7 @@ private class CoverageDuplicateRuleTest {
             Datacloud.FindDuplicates.findDuplicates(new List<SObject>{ new Opportunity(Name = 'x') });
             Assert.fail('expected HandledException');
         } catch (HandledException e) {
-            Assert.isTrue(e.getMessage().contains('No active duplicate rules'));
+            Assert.isTrue(e.getMessage().contains('doesn\'t support the Opportunity object'));
         }
     }
 

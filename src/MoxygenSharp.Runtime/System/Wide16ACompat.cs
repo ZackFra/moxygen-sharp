@@ -53,7 +53,7 @@ public static class Wide16ACompat
 
     private static bool Qualified(ClrType t) => t.Namespace == "Apex.System" && (t == typeof(Type) || t != typeof(Exception) && typeof(Exception).IsAssignableFrom(t) || t.IsEnum && t.DeclaringType == null);
 
-    internal static string CastName(ClrType t, string fallback) => Qualified(t) ? ApexExceptions.TypeName(t) : fallback;
+    internal static string CastName(ClrType t, string fallback) => Qualified(t) ? ApexExceptions.TypeName(t) : Wide22CLanguage.CastName(t, fallback);
 
     internal static string CastName(string clr, string fallback)
     {
@@ -90,6 +90,7 @@ public static class Wide16ACompat
     internal static IEqualityComparer<T> ComparerFor<T>()
     {
         if (typeof(T) != typeof(SObject) && typeof(SObject).IsAssignableFrom(typeof(T))) return RecordComparer<T>.Instance;
+        if (typeof(T) == typeof(ApexDecimal)) return Wide22CCompat.ComparerFor<T>();
         return null;
     }
 

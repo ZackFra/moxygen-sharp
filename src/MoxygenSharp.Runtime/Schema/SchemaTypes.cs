@@ -102,10 +102,10 @@ public partial class SObjectType
     }
 
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
-    public bool isCreateable() => Wide6ECompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
-    public bool isUpdateable() => Wide6ECompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isDeletable() => Wide6ECompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
-    public bool isQueryable() => true;
+    public bool isCreateable() => Wide22BDescribe.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isUpdateable() => Wide22BDescribe.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isDeletable() => Wide22BDescribe.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isQueryable() => Wide22BDescribe.Queryable(name);
     public override string ToString() => name;
     public string getDescribeName() => name;
     public override bool Equals(object obj) => obj is SObjectType other && string.Equals(name, other.name, StringComparison.OrdinalIgnoreCase);
@@ -156,14 +156,14 @@ public partial class DescribeSObjectResult
     public string getPluralLabel() => getLabelPlural();
     public string getKeyPrefix() => keyPrefix;
     public bool isCustom() => custom;
-    public bool isDeletable() => Wide6ECompat.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
-    public bool isUpdateable() => Wide6ECompat.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
-    public bool isSearchable() => OrgACompat.Allows(name, OrgACompat.O.Searchable) && !Wide6CCompat.Unsearchable(name) && !Wide16CDescribe.Unsearchable(name);
+    public bool isDeletable() => Wide22BDescribe.Allows(name, OrgACompat.O.Deletable) && SecurityRuntime.Can(name, AccessOp.Delete);
+    public bool isUpdateable() => Wide22BDescribe.Allows(name, OrgACompat.O.Updateable) && SecurityRuntime.Can(name, AccessOp.Edit);
+    public bool isSearchable() => Wide22BDescribe.Flag(name, OrgACompat.O.Searchable) && !Wide6CCompat.Unsearchable(name) && !Wide16CDescribe.Unsearchable(name);
     public string getLabelPlural() => ObjectMetadata.For(name)?.PluralLabel ?? Org?.Plural ?? name + "s";
     public string getLocalName() => name;
     public bool isAccessible() => SecurityRuntime.Can(name, AccessOp.Read);
-    public bool isCreateable() => Wide6ECompat.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
-    public bool isQueryable() => true;
+    public bool isCreateable() => Wide22BDescribe.Allows(name, OrgACompat.O.Createable) && SecurityRuntime.Can(name, AccessOp.Create);
+    public bool isQueryable() => Wide22BDescribe.Queryable(name);
     public SObjectType getSObjectType() => token;
     public List<ChildRelationship> getChildRelationships() => new(children);
 
@@ -189,7 +189,7 @@ public partial class DescribeSObjectResult
     public List<RecordTypeInfo> getRecordTypeInfos()
     {
         var list = new List<RecordTypeInfo>();
-        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        foreach (var info in Wide22BDescribe.RecordTypes(name))
         {
             list.add(new RecordTypeInfo(info));
         }
@@ -199,8 +199,8 @@ public partial class DescribeSObjectResult
 
     public Map<string, RecordTypeInfo> getRecordTypeInfosByDeveloperName()
     {
-        var map = new Map<string, RecordTypeInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        var map = new Map<string, RecordTypeInfo>(StringComparer.Ordinal);
+        foreach (var info in Wide22BDescribe.RecordTypes(name))
         {
             map.put(info.DeveloperName, new RecordTypeInfo(info));
         }
@@ -210,8 +210,8 @@ public partial class DescribeSObjectResult
 
     public Map<string, RecordTypeInfo> getRecordTypeInfosByName()
     {
-        var map = new Map<string, RecordTypeInfo>(StringComparer.OrdinalIgnoreCase);
-        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        var map = new Map<string, RecordTypeInfo>(StringComparer.Ordinal);
+        foreach (var info in Wide22BDescribe.RecordTypes(name))
         {
             map.put(info.Label, new RecordTypeInfo(info));
         }
@@ -222,7 +222,7 @@ public partial class DescribeSObjectResult
     public Map<ID, RecordTypeInfo> getRecordTypeInfosById()
     {
         var map = new Map<ID, RecordTypeInfo>();
-        foreach (var info in RecordTypeCatalog.InfosFor(name))
+        foreach (var info in Wide22BDescribe.RecordTypes(name))
         {
             map.put(info.Id, new RecordTypeInfo(info));
         }
@@ -242,11 +242,16 @@ public class FieldMapView
     // Salesforce returns lowercase keys and looks them up case-insensitively.
     public Map<string, SObjectField> UserMap()
     {
-        if (userMap != null && userMapSource == map.Count) return userMap;
-        userMapSource = map.Count;
-        var lower = new Map<string, SObjectField>(ProjectNamespace.Comparer);
-        foreach (var pair in map) if (!Wide16CDescribe.Hidden(pair.Value.getDescribe().getSObjectType()?.ToString(), pair.Key)) lower.put(ProjectNamespace.Qualified(pair.Key).ToLowerInvariant(), pair.Value);
-        return userMap = lower;
+        if (userMap == null || userMapSource != map.Count)
+        {
+            userMapSource = map.Count;
+            userMap = new Map<string, SObjectField>(ProjectNamespace.Comparer);
+            foreach (var pair in map) if (!Wide16CDescribe.Hidden(pair.Value.getDescribe().getSObjectType()?.ToString(), pair.Key)) userMap.put(ProjectNamespace.Qualified(pair.Key).ToLowerInvariant(), pair.Value);
+        }
+        // Each call hands out its own copy.
+        var copy = new Map<string, SObjectField>(ProjectNamespace.Comparer);
+        foreach (var pair in userMap) copy[pair.Key] = pair.Value;
+        return copy;
     }
 }
 
@@ -313,7 +318,7 @@ public partial class DescribeFieldResult
     {
         if (AddressKind is > 0 and var kind) return StateCountryPicklists.Values(kind);
         var values = new List<Schema.PicklistEntry>();
-        var field = StandardValueSets.Apply(this.field);
+        var field = Wide22BDescribe.Picklist(StandardValueSets.Apply(this.field));
         var picklistValues = field.PicklistValues ?? Array.Empty<string>();
         // Built-in picklists declared without values take them from the standard catalog.
         if (picklistValues.Length == 0 && field.Type is DisplayType.PICKLIST or DisplayType.MULTIPICKLIST && field.ObjectName != null && !field.ObjectName.Contains("__") && !isCustom())
@@ -487,7 +492,8 @@ public partial class DescribeFieldResult
 public partial class ChildRelationship
 {
     private readonly ChildRelationshipDef def;
-    public ChildRelationship(ChildRelationshipDef def, SObjectType parent) { this.def = def; }
+    private readonly string owner;
+    public ChildRelationship(ChildRelationshipDef def, SObjectType parent) { this.def = def; owner = parent?.ToString(); }
     public string getRelationshipName() => def.RelationshipName;
     public SObjectType getChildSObject() => SchemaCatalog.GetReferenced(def.ChildObject);
     public SObjectField getField() => getChildSObject().getDescribe().fields.getMap().get(def.FieldName);

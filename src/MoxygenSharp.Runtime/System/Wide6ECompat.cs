@@ -32,7 +32,7 @@ namespace Apex.System
         {
             // List search compares an Id with a string as text.
             if (left is ID id && right is string text) return id.ToString() == text;
-            return ApexValues.Same(left, right);
+            return Wide22CCompat.Same(left, right);
         }
 
         internal const int JsonDepth = 1000;

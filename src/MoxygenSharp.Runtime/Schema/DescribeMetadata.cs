@@ -205,6 +205,7 @@ public partial class DescribeFieldResult
             if (IsLongText) return 32768;
         }
 
+        if (Sized is { } seen && (seen.Length > 0 || field.Type is DisplayType.BASE64)) return seen.Length;
         if (Standard is { Length: > 0 } known && field.Type.ToString().Equals(known.Type, StringComparison.OrdinalIgnoreCase)) return known.Length;
         if (field.Name == "Description" && objectType?.ToString() is "Account" or "Contact" or "Lead" or "Opportunity" or "Case" or "Campaign" or "Task" or "Event") return 32000;
         if (StandardDescribe.Length(objectType?.ToString(), field.Name) is > 0 and var standardLength) return standardLength;
@@ -221,7 +222,7 @@ public partial class DescribeFieldResult
         };
     }
 
-    public int getByteLength() => field.Type is DisplayType.ID or DisplayType.REFERENCE || field.Type == DisplayType.MULTIPICKLIST && Metadata != null ? getLength() : getLength() * 3;
+    public int getByteLength() => Sized is { Bytes: > 0 } seen ? seen.Bytes : field.Type is DisplayType.ID or DisplayType.REFERENCE || field.Type == DisplayType.MULTIPICKLIST && Metadata != null ? getLength() : getLength() * 3;
 
     // Fields without metadata keep the historical default of 18.
     public int getPrecision()
@@ -238,6 +239,7 @@ public partial class DescribeFieldResult
 
     public int getDigits() => field.Type switch
     {
+        DisplayType.INTEGER when Sized is { Digits: > 0 } seen => seen.Digits,
         DisplayType.INTEGER => Standard is { Digits: > 0 } known ? known.Digits : 8,
         DisplayType.LONG => 18,
         _ => 0
@@ -312,7 +314,7 @@ public partial class DescribeFieldResult
     public bool isDeprecatedAndHidden() => false;
     public bool isHighScaleNumber() => false;
     public bool isAiPredictionField() => false;
-    public bool isSearchPrefilterable() => Wide16CPrefilterable();
-    public string getCompoundFieldName() => GeoParent?.getName() ?? Wide16CDescribe.AddressOf(objectType, @field.Name);
+    public bool isSearchPrefilterable() => Extra is { } e ? (e.Bits & Wide22BDescribe.Prefilter) != 0 : Wide16CPrefilterable();
+    public string getCompoundFieldName() => GeoParent?.getName() ?? Extra?.Compound ?? Wide16CDescribe.AddressOf(objectType, @field.Name);
     public string getReferenceTargetField() => null;
 }

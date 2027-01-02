@@ -216,19 +216,20 @@ public partial class Database
         var shown = new Dictionary<string, string>();
         var counts = new Dictionary<string, int>();
         var errors = new Error[records.Count];
+        var given = new ID[records.Count];
         var ignoreCase = !describe.isCaseSensitive() && describe.getType() != DisplayType.ID;
         for (var i = 0; i < records.Count; i++)
         {
             var r = records[i];
             var value = ApexBoxing.Unbox(r.Peek(field));
-            if (value == null || value is string { Length: 0 })
+            if (value == null || value is string blank && string.IsNullOrWhiteSpace(blank))
             {
-                if (r.Id == null || r.isSet(field)) errors[i] = Wide11BCompat.Error(StatusCode.MISSING_ARGUMENT, field + " not specified");
+                errors[i] = Wide11BCompat.Error(StatusCode.MISSING_ARGUMENT, field + " not specified");
                 continue;
             }
-            if (r.Id != null) continue;
             var text = Convert.ToString(value, CultureInfo.InvariantCulture);
-            var key = keys[i] = ignoreCase ? text.ToLowerInvariant() : text;
+            var key = ignoreCase ? text.ToLowerInvariant() : text;
+            if (r.Id != null) given[i] = r.Id; else keys[i] = key;
             shown.TryAdd(key, text);
             counts[key] = counts.GetValueOrDefault(key) + 1;
         }
@@ -236,6 +237,15 @@ public partial class Database
         var matches = new ID[records.Count];
         for (var i = 0; i < records.Count; i++)
         {
+            if (errors[i] == null && given[i] != null)
+            {
+                var value = ApexBoxing.Unbox(records[i].Peek(field));
+                var text = Convert.ToString(value, CultureInfo.InvariantCulture);
+                var held = ignoreCase ? text.ToLowerInvariant() : text;
+                if (counts[held] > 1) errors[i] = Wide11BCompat.Error(StatusCode.DUPLICATE_VALUE, "Duplicate external id specified: " + shown[held], field);
+                else if (Wide22BDml.UnmatchedKey(records[i], field, value)) errors[i] = Wide11BCompat.Error(StatusCode.INVALID_FIELD_FOR_INSERT_UPDATE, "cannot specify Id in an insert call", "Id");
+                if (counts[held] > 1) given[i] = null;
+            }
             if (errors[i] == null && keys[i] is { } key)
             {
                 if (counts[key] > 1) errors[i] = Wide11BCompat.Error(StatusCode.DUPLICATE_VALUE, "Duplicate external id specified: " + shown[key], field);
@@ -248,13 +258,13 @@ public partial class Database
                     else if (found != null && found.size() == 1) matches[i] = found.get(0).Id;
                 }
             }
-            if (errors[i] != null && allOrNone) throw TriggerDispatcher.DmlFailure("upsert", i, null, errors[i]);
+            if (errors[i] != null && allOrNone) throw TriggerDispatcher.DmlFailure("upsert", i, records[i].Id?.ToString(), errors[i]);
         }
         for (var i = 0; i < records.Count; i++) if (matches[i] != null) records[i].Id = matches[i];
-        if (errors.All(e => e == null)) return upsert(records, allOrNone);
+        if (errors.All(e => e == null)) return Wide22BDml.Matched(records, matches, () => upsert(records, allOrNone));
         var failed = errors.Count(e => e != null);
         if (failed == records.Count) Limits.recordDml(records.Count); else Limits.AddDmlRows(failed);
-        return Wide11BCompat.Splice(records, errors.Select(e => e == null ? null : Wide11BCompat.Failed<UpsertResult>(e)).ToArray(), kept => upsert(kept, false));
+        return Wide22BDml.Matched(records, matches, () => Wide11BCompat.Splice(records, errors.Select((e, i) => e == null ? null : new UpsertResult { success = false, created = given[i] != null, errors = new List<Error> { e } }).ToArray(), kept => upsert(kept, false)));
     }
 
     // ---------- Merge ----------

@@ -47,6 +47,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     public void add(int index, T item) { item = ApexBoxing.UnboxItem(item); Store(item); if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException("index", index, "List index out of bounds: " + index); Insert(index, item); Changed(); Sync(); }
     public void addAll(IEnumerable<T> items)
     {
+        Mutable();
         if (items != null)
         {
             views?.CheckAll(items);
@@ -71,7 +72,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
 
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public int size() => Count;
     [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)] public bool isEmpty() => Count == 0;
-    public void clear() { Clear(); Changed(); Sync(); }
+    public void clear() { Mutable(); Clear(); Changed(); Sync(); }
     public bool contains(T item) => indexOf(item) >= 0;
     internal bool OpaqueSearch;
 
@@ -88,6 +89,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
     }
     public T remove(int index)
     {
+        Mutable();
         var previous = this[index];
         RemoveAt(index);
         Changed();
@@ -106,7 +108,7 @@ public partial class List<T> : global::System.Collections.Generic.List<T>
         if (other is not List<T> list || list.Count != Count) return false;
         for (var i = 0; i < Count; i++)
         {
-            if (!ApexValues.Same(this[i], list[i])) return false;
+            if (!Wide22CCompat.Same(this[i], list[i])) return false;
         }
 
         return true;
@@ -344,9 +346,9 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
         }
     }
 
-    public TValue get(TKey key) => TryGetValue(ApexBoxing.UnboxItem(key), out var value) ? value : default;
-    public bool containsKey(TKey key) => ContainsKey(ApexBoxing.UnboxItem(key));
-    public bool containsValue(TValue value) => typeof(TValue) == typeof(object) ? AllValues.Any(item => ApexValues.Same(item, value)) : AllValues.Contains(value);
+    public TValue get(TKey key) => TryGetValue(ApexBoxing.UnboxItem(key), out var value) || Resolves(key) && TryGetValue(key, out value) ? value : default;
+    public bool containsKey(TKey key) => ContainsKey(ApexBoxing.UnboxItem(key)) || Resolves(key);
+    public bool containsValue(TValue value) => typeof(TValue) == typeof(object) ? AllValues.Any(item => Wide22CCompat.Same(item, value)) : AllValues.Contains(value);
     public TValue remove(TKey key)
     {
         key = ApexBoxing.UnboxItem(key);
@@ -369,7 +371,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
         if (other is not Map<TKey, TValue> map || map.Count != Count) return false;
         foreach (var pair in Entries())
         {
-            if (!map.TryGetValue(pair.Key, out var value) || !ApexValues.Same(pair.Value, value))
+            if (!map.TryGetValue(pair.Key, out var value) || !Wide22CCompat.Same(pair.Value, value))
             {
                 return false;
             }

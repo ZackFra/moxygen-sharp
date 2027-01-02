@@ -81,7 +81,7 @@ public partial class SObject
 
     private Database.DMLOptions dmlOptions;
 
-    public void setOptions(Database.DMLOptions options) => dmlOptions = options;
+    public void setOptions(Database.DMLOptions options) => dmlOptions = options ?? throw new NullPointerException("Argument cannot be null.");
     public Database.DMLOptions getOptions() => dmlOptions;
 
     public virtual SObjectType getSObjectType() => SchemaCatalog.GetType(ApiName);

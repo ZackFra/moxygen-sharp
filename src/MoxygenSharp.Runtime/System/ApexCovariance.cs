@@ -75,7 +75,7 @@ public partial class List<T> : IApexView, Iterable<T>
         for (var i = 0; i < items.Count; i++) base.Add(ApexCovariance.Mirror<T>(items[i]));
     }
 
-    private void Store(T item) { if (Frozen) throw new FinalException("Collection is read-only"); views?.Check(item, "adding", "to"); }
+    private void Store(T item) { Mutable(); if (Frozen) throw new FinalException("Collection is read-only"); views?.Check(item, "adding", "to"); }
     private void Sync() => views?.Sync(this);
 
     public new T this[int index]
@@ -83,6 +83,7 @@ public partial class List<T> : IApexView, Iterable<T>
         get => (uint)index < (uint)Count ? base[index] : throw OutOfBounds(index);
         set
         {
+            Mutable();
             if ((uint)index >= (uint)Count) throw OutOfBounds(index);
             if (views == null) { base[index] = value; return; }
             Store(value);
@@ -252,6 +253,7 @@ public static partial class ApexCovariance
             return (T)(object)(List<AggregateResult>)new QueryRows(records.Cast<SObject>());
         if (view.Group == null && value is T same) return same;
 
+        if (target == typeof(List<Datetime>) && root.CollectionType == typeof(List<Date>)) return (T)Copy(view, target);
         switch (Classify(root, target))
         {
             case Fit.Up: return (T)Link(root, target, true);
@@ -273,6 +275,7 @@ public static partial class ApexCovariance
         var target = typeof(T);
         if (root.CollectionType == target) return true;
         if (Definition(target) == typeof(List<>) && root.KeyType == null && Bare(root.ElementType) == typeof(Date) && Bare(target.GetGenericArguments()[0]) == typeof(Datetime)) return true;
+        if (target == typeof(List<SObject>) && root.CollectionType == typeof(List<AggregateResult>)) return true;
         var fit = Classify(root, target);
         if (fit == Fit.Loose) return view.Group == null && (value is T || (root.KeyType == null && root.ElementType == typeof(SObject) && IsRecord(target.GetGenericArguments()[^1]) && Definition(target) == typeof(List<>)));
         return fit != Fit.None;
@@ -506,6 +509,7 @@ public static partial class ApexCovariance
 
     internal static void CheckSortable<T>(List<T> list)
     {
+        list.Mutable();
         if (list.Count < 2) return;
         var type = Bare(typeof(T));
         if (type.IsValueType || type == typeof(string)) return;

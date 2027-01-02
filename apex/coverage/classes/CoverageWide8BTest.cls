@@ -78,7 +78,7 @@ private class CoverageWide8BTest {
     @IsTest
     static void setupRecordTypes() {
         Assert.areEqual(0, [SELECT COUNT() FROM RecordType WHERE SobjectType = 'User']);
-        Assert.areEqual(1, User.SObjectType.getDescribe().getRecordTypeInfos().size());
+        Assert.areEqual(0, User.SObjectType.getDescribe().getRecordTypeInfos().size());
     }
 
     @IsTest

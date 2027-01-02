@@ -908,7 +908,7 @@ public static partial class JSON
     private static object Deserialize(string json, Type apexType, bool strict)
     {
         try { return DeserializeCore(json, apexType, strict); }
-        catch (StringException e) { throw new JSONException(e.Message, e); }
+        catch (StringException e) when (!e.Data.Contains("w22c")) { throw new JSONException(e.Message, e); }
         catch (FormatException e) { throw new JSONException(e.Message, e); }
     }
 
@@ -1193,6 +1193,7 @@ public static partial class JSON
             var key = ProjectNamespace.Local(given);
             if (string.Equals(key, "attributes", StringComparison.OrdinalIgnoreCase))
             {
+                CheckAttributes(map, given);
                 continue;
             }
 
@@ -1249,13 +1250,13 @@ public static partial class JSON
             if (value is Map<string, object> bare && Wide6ACompat.ParentType(sobj, key) is { } bareType)
             {
                 var parent = SchemaCatalog.NewSObject(bareType);
-                PopulateSObject(parent, bare, strict);
+                PopulateBare(parent, bare, strict);
                 sobj.putSObject(key, parent);
                 continue;
             }
 
             if (Wide15ADecimal.ShiftOf(value) > 0) value = (decimal)value;
-            sobj.put(key, UserField(sobj, key, value));
+            sobj.put(key, RecordField(sobj, map, given, key, value));
         }
         if (userRead) sobj.NoteJsonOrder(map.keySet().Any(k => string.Equals(k, "attributes", StringComparison.OrdinalIgnoreCase)));
     }
@@ -1328,7 +1329,7 @@ public static partial class JSON
                 if (apexOrder) dict["attributes"] = attributes;
                 foreach (var pair in sobj.JsonFields())
                 {
-                    dict[pair.Key] = ToPlain(pair.Value, visiting, suppressApexObjectNulls);
+                    dict[pair.Key] = RecordFieldOut(pair.Value, visiting, suppressApexObjectNulls);
                 }
                 foreach (var parent in sobj.GetParents())
                 {
@@ -1373,17 +1374,23 @@ public static partial class JSON
             case ID id: return id.ToString();
             case AggregateResult aggregate: return ToPlain((SObject)aggregate, visiting, suppressApexObjectNulls);
             case Location place: return place.ToJson();
+            case RecordTypeInfo typeInfo when apexOrder: return typeInfo.Json();
+            case Schema.PicklistEntry entry when apexOrder: return entry.Json();
+            case ChildRelationship link when apexOrder: return link.Json();
+            case Database.Error or Database.SaveResult or Database.MergeResult or Database.DMLOptions or Database.EmailHeader or Database.DuplicateRuleHeader or Database.AssignmentRuleHeader when apexOrder && Wide22BDml.Json(value) is { } shaped: return shaped;
             case UUID uuid: return uuid.ToString();
             case Date d: return d.format();
             case Datetime dt: return FormatJsonDateTime(dt);
             case Time t: return t.toString();
             case Map<string, object> map:
+                CheckKeys(map);
                 if (!visiting.Add(map)) throw Cycle();
                 var m = new Dictionary<string, object>(map.Count);
                 foreach (var key in apexOrder ? map.keySet().Reverse() : map.keySet()) m[key ?? throw new JSONException("Unable to serialize a map with a null key.")] = ToPlain(map.get(key), visiting, suppressApexObjectNulls);
                 visiting.Remove(map);
                 return m;
             case IDictionary dictionary:
+                CheckKeys(dictionary);
                 if (!visiting.Add(dictionary)) throw Cycle();
                 var mapped = new Dictionary<string, object>();
                 var entries = new global::System.Collections.Generic.List<DictionaryEntry>();

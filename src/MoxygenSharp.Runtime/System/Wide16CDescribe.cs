@@ -176,7 +176,7 @@ public partial class DescribeFieldResult
         .Add("isExternalId", isExternalID()).Add("isFilterable", isFilterable()).Add("isFormulaTreatNullNumberAsZero", isFormulaTreatNullNumberAsZero())
         .Add("isGroupable", isGroupable()).Add("isHighScaleNumber", false).Add("isHtmlFormatted", isHtmlFormatted()).Add("isIdLookup", isIdLookup())
         .Add("isNameField", isNameField()).Add("isNamePointing", isNamePointing()).Add("isNillable", isNillable())
-        .Add("isPermissionable", isPermissionable()).Add("isQueryByDistance", IsGeo).Add("isRestrictedDelete", isRestrictedDelete())
+        .Add("isPermissionable", isPermissionable()).Add("isQueryByDistance", isQueryByDistance()).Add("isRestrictedDelete", isRestrictedDelete())
         .Add("isSearchPrefilterable", isSearchPrefilterable()).Add("isSortable", isSortable()).Add("isUnique", isUnique())
         .Add("isUpdateable", isUpdateable()).Add("isWriteRequiresMasterRead", isWriteRequiresMasterRead()).ToString();
 }
@@ -189,7 +189,7 @@ public partial class DescribeSObjectResult
         .Add("getImplementedBy", null).Add("getImplementsInterfaces", null).Add("getIsInterface", false).Add("getIsSubtype", isSubtype())
         .Add("getKeyPrefix", getKeyPrefix()).Add("getLabel", getLabel()).Add("getLabelPlural", getLabelPlural()).Add("getName", getName())
         .Add("getRecordTypeInfosByDeveloperName", "{" + string.Join(", ", getRecordTypeInfosByDeveloperName().Select(p => p.Key + "=" + p.Value)) + "}")
-        .Add("getSObjectDescribeOption", "DEFERRED")
+        .Add("getSObjectDescribeOption", getSObjectDescribeOption())
         .Add("isAccessible", isAccessible()).Add("isCreateable", isCreateable()).Add("isCustom", isCustom()).Add("isCustomSetting", isCustomSetting())
         .Add("isDeletable", isDeletable()).Add("isDeprecatedAndHidden", false).Add("isFeedEnabled", isFeedEnabled()).Add("isMergeable", isMergeable())
         .Add("isMruEnabled", isMruEnabled()).Add("isQueryable", isQueryable()).Add("isSearchable", isSearchable())
@@ -207,7 +207,7 @@ public partial class RecordTypeInfo
 public partial class ChildRelationship
 {
     public override string ToString() => new Wide16CDescribe.Text("ChildRelationship")
-        .Add("getChildSObject", def.ChildObject).Add("getField", def.FieldName).Add("getJunctionIdListNames", "()")
+        .Add("getChildSObject", def.ChildObject).Add("getField", def.FieldName).Add("getJunctionIdListNames", "(" + string.Join(", ", getJunctionIdListNames()) + ")")
         .Add("getRelationshipName", getRelationshipName()).Add("isCascadeDelete", isCascadeDelete()).Add("isDeprecatedAndHidden", false)
         .Add("isRestrictedDelete", isRestrictedDelete()).ToString();
 }

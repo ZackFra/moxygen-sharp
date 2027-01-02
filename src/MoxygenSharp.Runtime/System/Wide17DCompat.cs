@@ -236,5 +236,5 @@ public static partial class SharingRuntime
 public partial class Database
 {
     private static bool Wide17DNoId(SObject record, SaveResult result) =>
-        record.ApiName is "User" or "Group" && result.errors?.FirstOrDefault()?.statusCode == StatusCode.INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY;
+        result.errors?.FirstOrDefault()?.statusCode == StatusCode.ENTITY_IS_DELETED || record.ApiName is "User" or "Group" && result.errors?.FirstOrDefault()?.statusCode == StatusCode.INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY;
 }

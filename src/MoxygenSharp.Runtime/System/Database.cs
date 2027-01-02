@@ -132,15 +132,17 @@ public partial class Database
     }
 
     public static SaveResult insert(SObject record) => insert(record, AllOrNone(record, true));
-    public static SaveResult insert(SObject record, bool allOrNone) { EventBusRuntime.CheckInsert(record); return insert(new List<SObject> { record }, allOrNone).get(0); }
+    public static SaveResult insert(SObject record, bool allOrNone) { EventBusRuntime.CheckInsert(record); return insert(Wide22BDml.Single(record), allOrNone).get(0); }
     public static SaveResult insert(SObject record, DMLOptions options)
     {
+        Wide22BDml.Required(options);
         ApplyOptions(record, options);
         return insert(record, options != null ? options.OptAllOrNone ?? false : AllOrNone(record, true));
     }
     public static List<SaveResult> insert(List<SObject> records) => insert(records, true);
     public static List<SaveResult> insert(List<SObject> records, bool allOrNone)
     {
+        Wide22BDml.NoNulls(records);
         try { return Wide16BDml.Keep(records, () => InsertAll(records, allOrNone)); }
         catch (DmlException e) when (e.TagRows(records)) { throw; }
     }
@@ -165,14 +167,16 @@ public partial class Database
 
     public static List<SaveResult> insert(List<SObject> records, DMLOptions options)
     {
+        Wide22BDml.Required(options);
         ApplyOptions(records, options);
         return insert(records, options == null || (options.OptAllOrNone ?? false));
     }
 
     public static SaveResult update(SObject record) => update(record, AllOrNone(record, true));
-    public static SaveResult update(SObject record, bool allOrNone) => update(new List<SObject> { record }, allOrNone).get(0);
+    public static SaveResult update(SObject record, bool allOrNone) => update(Wide22BDml.Single(record), allOrNone).get(0);
     public static SaveResult update(SObject record, DMLOptions options)
     {
+        Wide22BDml.Required(options);
         ApplyOptions(record, options);
         return update(record, options != null ? options.OptAllOrNone ?? false : AllOrNone(record, true));
     }
@@ -181,6 +185,7 @@ public partial class Database
 
     private static List<SaveResult> UpdateAll(List<SObject> records, bool allOrNone)
     {
+        Wide22BDml.NoNulls(records);
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
         DmlErrors.CheckUpdate(records, allOrNone);
         if (!allOrNone && records != null && CorpusApiRuntime.IsDeletedHandler != null)
@@ -218,14 +223,16 @@ public partial class Database
     }
     public static List<SaveResult> update(List<SObject> records, DMLOptions options)
     {
+        Wide22BDml.Required(options);
         ApplyOptions(records, options);
         return update(records, options == null || (options.OptAllOrNone ?? false));
     }
 
-    public static UpsertResult upsert(SObject record) => upsert(new List<SObject> { record }, true).get(0);
-    public static UpsertResult upsert(SObject record, string externalIdField) => upsert(new List<SObject> { record }, externalIdField, true).get(0);
+    public static UpsertResult upsert(SObject record) => upsert(Wide22BDml.Single(record), true).get(0);
+    public static UpsertResult upsert(SObject record, string externalIdField) => upsert(Wide22BDml.Single(record), externalIdField, true).get(0);
     public static List<UpsertResult> upsert(List<SObject> records, string externalIdField, bool allOrNone)
     {
+        Wide22BDml.NoNulls(records);
         if (records != null && !string.IsNullOrWhiteSpace(externalIdField))
         {
             var field = externalIdField.Substring(externalIdField.LastIndexOf('.') + 1);
@@ -286,6 +293,7 @@ public partial class Database
     public static List<UpsertResult> upsert(List<SObject> records) => upsert(records, true);
     public static List<UpsertResult> upsert(List<SObject> records, bool allOrNone)
     {
+        Wide22BDml.NoNulls(records);
         try { return Wide16BDml.Keep(records, () => UpsertAll(records, allOrNone)); }
         catch (DmlException e) when (e.TagRows(records)) { throw; }
     }
@@ -311,12 +319,12 @@ public partial class Database
             return UpsertRows(ok, allOrNone);
         });
     }
-    public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(new List<SObject> { record }, allOrNone).get(0);
+    public static UpsertResult upsert(SObject record, bool allOrNone) => upsert(Wide22BDml.Single(record), allOrNone).get(0);
     public static UpsertResult upsert(SObject record, SObjectField field) => upsert(record, field, true);
-    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(new List<SObject> { record }, field, allOrNone).get(0);
+    public static UpsertResult upsert(SObject record, SObjectField field, bool allOrNone) => upsert(Wide22BDml.Single(record), field, allOrNone).get(0);
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field) => upsert(records, field, true);
     public static List<UpsertResult> upsert(List<SObject> records, SObjectField field, bool allOrNone) =>
-        upsert(records ?? new List<SObject>(), field?.getDescribe()?.getName(), allOrNone);
+        upsert(records ?? new List<SObject>(), Wide22BDml.UpsertKey(records, field), allOrNone);
 
     public static UndeleteResult undelete(SObject record) => undelete(record, true);
     public static UndeleteResult undelete(ID id) => undelete(id, true);
@@ -324,7 +332,7 @@ public partial class Database
     public static List<DeleteResult> delete(List<ID> ids) => delete(ids, true);
 
     public static DeleteResult delete(SObject record) => delete(record, true);
-    public static DeleteResult delete(SObject record, bool allOrNone) => delete(new List<SObject> { record }, allOrNone).get(0);
+    public static DeleteResult delete(SObject record, bool allOrNone) => delete(Wide22BDml.Single(record), allOrNone).get(0);
     public static DeleteResult delete(ID id) => delete(id, true);
     public static DeleteResult delete(ID id, bool allOrNone)
     {
@@ -342,16 +350,20 @@ public partial class Database
     private static List<DeleteResult> DeleteRecords(List<SObject> records, bool allOrNone, bool byId)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
+        if (!byId) Wide22BDml.RequireIds(records, true);
         DmlErrors.CheckDelete(records, allOrNone);
-        return DeleteOrdered(records, allOrNone, byId);
+        var deleted = DeleteOrdered(records, allOrNone, byId);
+        return allOrNone ? deleted : Wide22BDml.Shape(records, deleted, true);
     }
 
-    public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(new List<SObject> { record }, allOrNone).get(0);
+    public static UndeleteResult undelete(SObject record, bool allOrNone) => undelete(Wide22BDml.Single(record), allOrNone).get(0);
     public static List<UndeleteResult> undelete(List<SObject> records) => undelete(records, true);
     public static List<UndeleteResult> undelete(List<SObject> records, bool allOrNone)
     {
         if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
-        return UndeleteChecked(records, allOrNone);
+        Wide22BDml.RequireIds(records, false);
+        var restored = UndeleteChecked(records, allOrNone);
+        return allOrNone ? restored : Wide22BDml.Shape(records, restored, false);
     }
     public static UndeleteResult undelete(ID id, bool allOrNone) => undelete(new List<ID> { id }, allOrNone).get(0);
     public static List<UndeleteResult> undelete(List<ID> ids, bool allOrNone)
@@ -360,7 +372,8 @@ public partial class Database
         foreach (var id in ids) records.add(LocalDatabase.GetById(id) is { ApiName: "CaseComment" } ? throw new TypeException("Invalid id: " + id) : LocalDatabase.GetById(id));
         if (!allOrNone && UndeleteKnown(ids, records) is { } partial) return partial;
         if (allOrNone && AnyUnknown(ids, records)) return UndeleteIds(ids, true, System.AccessLevel.SYSTEM_MODE);
-        return undelete(records, allOrNone);
+        if (records == null || records.Count > 0) Limits.recordDml(records?.size() ?? 0);
+        return UndeleteChecked(records, allOrNone);
     }
     public static List<DeleteResult> delete(List<ID> ids, bool allOrNone)
     {
@@ -371,7 +384,7 @@ public partial class Database
         return DeleteRecords(records, allOrNone, true);
     }
 
-    public class Error
+    public partial class Error
     {
         public string message { get; set; }
         public string statusCode { get; set; }
@@ -382,7 +395,7 @@ public partial class Database
         public string getStatusCode() => statusCode;
     }
 
-    public class SaveResult
+    public partial class SaveResult
     {
         public bool success { get; set; }
         public string id { get; set; }
@@ -392,7 +405,7 @@ public partial class Database
         public List<Error> getErrors() => errors ?? new List<Error>();
     }
 
-    public class UpsertResult : SaveResult
+    public partial class UpsertResult : SaveResult
     {
         public bool created { get; set; }
         public bool isCreated() => created;
@@ -401,7 +414,7 @@ public partial class Database
     public class DeleteResult : SaveResult { }
     public class UndeleteResult : SaveResult { }
 
-    public class MergeResult
+    public partial class MergeResult
     {
         public bool success { get; set; } = true;
         public bool isSuccess() => success;
@@ -631,9 +644,9 @@ public partial class Database
         public QueryLocatorIterator(IEnumerable<SObject> source) : base(source) { }
     }
 
-    public class DMLOptions
+    public partial class DMLOptions
     {
-        public ApexBoolean AllowFieldTruncation { get; set; } = false;
+        public ApexBoolean AllowFieldTruncation { get; set; }
         public string LocaleOptions { get; set; }
         // Unset in Salesforce. Passed to Database.insert or update, unset means partial success.
         public ApexBoolean OptAllOrNone { get; set; }
@@ -661,33 +674,34 @@ public partial class Database
         public void setOptAllOrNone(bool value) => OptAllOrNone = value;
     }
 
-    public class AssignmentRuleHeader
+    public partial class AssignmentRuleHeader
     {
         // Apex declares this header field as a String and does not validate it.
         public string assignmentRuleId { get; set; }
         public ApexBoolean useDefaultRule { get; set; }
     }
 
-    public class DuplicateRuleHeader
+    public partial class DuplicateRuleHeader
     {
-        public bool allowSave { get; set; }
-        public bool runAsCurrentUser { get; set; }
-        public bool AllowSave { get => allowSave; set => allowSave = value; }
-        public bool RunAsCurrentUser { get => runAsCurrentUser; set => runAsCurrentUser = value; }
-        public bool getAllowSave() => allowSave;
+        public ApexBoolean allowSave { get; set; }
+        public ApexBoolean runAsCurrentUser { get; set; }
+        public ApexBoolean AllowSave { get => allowSave; set => allowSave = value; }
+        public ApexBoolean RunAsCurrentUser { get => runAsCurrentUser; set => runAsCurrentUser = value; }
+        public bool getAllowSave() => allowSave ?? false;
         public void setAllowSave(bool value) => allowSave = value;
-        public bool getRunAsCurrentUser() => runAsCurrentUser;
+        public bool getRunAsCurrentUser() => runAsCurrentUser ?? false;
         public void setRunAsCurrentUser(bool value) => runAsCurrentUser = value;
     }
 
-    public class EmailHeader
+    public partial class EmailHeader
     {
-        public bool triggerAutoResponseEmail { get; set; }
-        public bool triggerOtherEmail { get; set; }
-        public bool triggerUserEmail { get; set; }
+        public ApexBoolean triggerAutoResponseEmail { get; set; }
+        public ApexBoolean triggerOtherEmail { get; set; }
+        public ApexBoolean triggerUserEmail { get; set; }
     }
 
-    private static bool AllOrNone(SObject record, bool fallback) => record?.getOptions()?.OptAllOrNone ?? fallback;
+    // optAllOrNone counts only when the options are passed to Database.insert or update.
+    private static bool AllOrNone(SObject record, bool fallback) => fallback;
 
     private static void ApplyOptions(SObject record, DMLOptions options)
     {

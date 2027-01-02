@@ -169,6 +169,7 @@ public static partial class JSON
     {
         if (reading == null) return;
         reading.Root = untyped;
+        CheckRecord(untyped, target, null);
         if (untyped != null && untyped is not Map<string, object> && UserClass(target))
             throw new JSONException("Malformed JSON: Expected '{' at the beginning of object");
     }
@@ -279,6 +280,7 @@ public static partial class JSON
     private static object Field(Map<string, object> fields, string key, ClrType target, object owner, bool strict)
     {
         var value = fields.get(key);
+        CheckRecord(value, target, key);
         if (reading == null || value == null || !UserClass(owner.GetType())) return Member(value, target, owner, strict);
         var outer = reading.At;
         reading.At = NodeOf(fields);
@@ -293,6 +295,8 @@ public static partial class JSON
 
     private static object Item(object list, int index, object value, ClrType target, bool strict)
     {
+        if (value == null) CheckNullElement(list, index, null, target);
+        CheckRecord(value, target, null);
         if (reading == null || reading.Inside == 0 || value == null) return Element(value, target, strict);
         var outer = reading.At;
         reading.At = NodeOf(list);
@@ -307,6 +311,8 @@ public static partial class JSON
 
     private static object Entry(object map, string key, object value, ClrType target, bool strict)
     {
+        if (value == null) CheckNullElement(map, 0, key ?? "", target);
+        CheckRecord(value, target, key);
         if (reading == null || reading.Inside == 0 || value == null) return Element(value, target, strict);
         var outer = reading.At;
         reading.At = NodeOf(map);
@@ -469,14 +475,14 @@ public static partial class JSON
         return new Time(utc.Hour, utc.Minute, utc.Second, utc.Millisecond);
     }
 
-    // The decoder skips characters outside the alphabet and drops a trailing partial group.
+    // The decoder skips padding and whitespace and drops a trailing partial group.
     private static Blob Decode(string text)
     {
         var clean = new global::System.Text.StringBuilder(text.Length);
         foreach (var c in text)
         {
-            if (c == '=') break;
             if (char.IsAsciiLetterOrDigit(c) || c is '+' or '/') clean.Append(c);
+            else if (c is not ('=' or ' ' or '\t' or '\n' or '\r')) throw BadBase64(c);
         }
         if (clean.Length % 4 == 1) clean.Length--;
         while (clean.Length % 4 != 0) clean.Append('=');

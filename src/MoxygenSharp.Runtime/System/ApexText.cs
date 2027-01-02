@@ -129,12 +129,12 @@ public static partial class ApexText
                 try { return record.ApiName + ":{" + string.Join(", ", record.TextFields().Select(f => f.Key + "=" + (f.Value is Address place ? place.Listed() : Format(f.Value, path)))) + "}"; }
                 finally { path.Remove(record); }
             case IDictionary map and IApexCollection:
-                var entries = Entries(map).ToList();
+                var entries = Wide22CCompat.Distinct(Entries(map).ToList(), e => e.Key);
                 if (map is INullKeyEntry { HasNullKey: true } held) entries.Insert(0, new DictionaryEntry(null, held.NullKeyValue));
                 return "{" + Shown(Sorted(entries, e => e.Key).Select(e => Format(e.Key, path) + "=" + (e.Value is Address place ? place.Listed() : Format(e.Value, path)))) + "}";
             case IEnumerable items and IApexCollection:
                 var all = items.Cast<object>();
-                var text = Shown((items is IList ? all : Sorted(all.ToList(), i => i)).Select(i => Format(i, path)));
+                var text = Shown((items is IList ? all : Sorted(Wide22CCompat.Distinct(all.ToList(), i => i), i => i)).Select(i => Format(i, path)));
                 return items is IList ? "(" + text + ")" : "{" + text + "}";
         }
 

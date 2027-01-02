@@ -12,6 +12,17 @@ internal static class Wide16BDml
 
     internal static T Keep<T>(List<SObject> records, Func<T> run)
     {
+        List<(SObject, List<(string, string, string)>)> cut = null;
+        if (records != null && !Shared && CorpusApiRuntime.IsDeletedHandler != null)
+            foreach (var r in records)
+                if (r?.TruncateForSave() is { } c) (cut ??= new()).Add((r, c));
+        if (cut == null) return Hold(records, run);
+        try { return Hold(records, run); }
+        finally { foreach (var (r, c) in cut) r.RestoreTruncated(c); }
+    }
+
+    private static T Hold<T>(List<SObject> records, Func<T> run)
+    {
         if (Shared || records == null || records.Count == 0 || CorpusApiRuntime.IsDeletedHandler == null) return run();
         List<(SObject Record, SObject.CallerState State)> held = null;
         foreach (var r in records)

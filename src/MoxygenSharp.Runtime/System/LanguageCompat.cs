@@ -247,8 +247,8 @@ public static class ApexEnumMethods
 
     internal static T Required<T>(T? value) where T : struct, Enum => value ?? throw new NullPointerException(ApexExceptions.NullMessage);
 
-    public static List<T> Values<T>() where T : struct, Enum => new(Info<T>.Members.Select(m => m.Value));
-    public static List<T?> NullableValues<T>() where T : struct, Enum => new(Info<T>.Members.Select(m => (T?)m.Value));
+    public static List<T> Values<T>() where T : struct, Enum => Wide22CLanguage.ReadOnly(new List<T>(Info<T>.Members.Select(m => m.Value)));
+    public static List<T?> NullableValues<T>() where T : struct, Enum => Wide22CLanguage.ReadOnly(new List<T?>(Info<T>.Members.Select(m => (T?)m.Value)));
 
     public static T ValueOf<T>(string text) where T : struct, Enum
     {

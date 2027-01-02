@@ -66,6 +66,7 @@ public partial class SObject
         copy.FieldOrder = FieldOrder;
         copy.related = related;
         copy.LiveFormulas = LiveFormulas;
+        copy.dmlOptions = dmlOptions;
         copy.CopyQueriedInputs(this);
         var describe = preserveAutonumber || !SchemaCatalog.Contains(ApiName) ? null : SchemaCatalog.GetType(ApiName).getDescribe().fields.getMap();
         foreach (var pair in fields)

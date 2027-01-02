@@ -94,7 +94,7 @@ public static partial class DataCompatRuntime
     internal static Database.Error CheckRequired(SObject record, bool inserting) =>
         StandardRecordDefaults.CheckFirst(record, inserting)
         ?? StandardRecordDefaults.CheckNeeds(record, inserting)
-        ?? CheckCore(record, inserting)
+        ?? Wide22BDml.Reword(record, inserting, CheckCore(record, inserting))
         ?? DuplicateRuleRuntime.CheckSetData(record, inserting)
         ?? StandardRecordDefaults.CheckOrgRules(record, inserting)
         ?? StandardRecordDefaults.CheckMore(record, inserting)

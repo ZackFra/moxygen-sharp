@@ -5,7 +5,7 @@ namespace Apex.System;
 
 public partial class Database
 {
-    private static List<SObject> One(SObject record) => new() { record };
+    private static List<SObject> One(SObject record) => Wide22BDml.Single(record);
     private static List<SObject> ById(IEnumerable<ID> ids) => ids == null ? null : new List<SObject>(ids.Select(LocalDatabase.GetById));
 
     public static SaveResult insert(SObject record, AccessLevel accessLevel) => insert(record, AllOrNone(record, true), accessLevel);

@@ -20,5 +20,5 @@ public static class IterableOrigin
     public static bool Is<T>(object value) where T : class => value is T || Of(value) is T || Wide8BCompat.IsRecordView<T>(value) || Wide11ACompat.IsRecordList(value, typeof(T));
 
     // A copy that already satisfies the cast keeps working as before.
-    public static T Down<T>(object value) where T : class => value is T same ? same : (T)Wide8BCompat.RecordView<T>(Of(value));
+    public static T Down<T>(object value) where T : class => value is T same ? same : Of(value) is IApexView ? Wide5AObject.Down<T>(value) : (T)Wide8BCompat.RecordView<T>(Of(value));
 }

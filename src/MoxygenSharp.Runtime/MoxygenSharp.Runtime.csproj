@@ -15,6 +15,7 @@
     <EmbeddedResource Include="..\..\third_party\salesforce-schema\catalog.txt" LogicalName="StandardCatalog.txt" />
     <EmbeddedResource Include="..\..\third_party\salesforce-schema\describe.tsv" LogicalName="StandardDescribe.tsv" />
     <EmbeddedResource Include="..\..\third_party\salesforce-schema\org-describe.tsv" LogicalName="OrgDescribe.tsv" />
+    <EmbeddedResource Include="..\..\third_party\salesforce-schema\wide22b-describe.tsv" LogicalName="Wide22BDescribe.tsv" />
     <EmbeddedResource Include="..\..\third_party\sformula\dist\sformula.js" LogicalName="sformula.js" />
     <EmbeddedResource Include="System\formula-eval.js" LogicalName="formula-eval.js" />
   </ItemGroup>

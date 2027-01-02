@@ -104,7 +104,7 @@ public partial class DescribeFieldResult
         {
             if (!orgLoaded)
             {
-                org = Metadata == null && AddressKind == 0 ? OrgACompat.Find(objectType?.ToString(), @field.Name) : null;
+                org = Metadata == null && AddressKind == 0 ? OrgACompat.Find(objectType?.ToString(), @field.Name) ?? Sized?.Core : null;
                 orgLoaded = true;
             }
             return org;
@@ -126,7 +126,7 @@ public partial class DescribeFieldResult
 
 public partial class DescribeSObjectResult
 {
-    private OrgACompat.Obj Org => customFlag ? null : OrgACompat.Object(objectName);
+    private OrgACompat.Obj Org => customFlag ? null : OrgACompat.Object(objectName) ?? Wide22BDescribe.Object(objectName)?.Core;
 }
 
 public partial class SObject

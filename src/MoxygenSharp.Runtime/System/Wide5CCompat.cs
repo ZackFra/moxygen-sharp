@@ -190,7 +190,7 @@ public static partial class Limits
 public partial class Database
 {
     // A failed partial update still reports the record's Id.
-    private static List<SaveResult> KeepFailedIds(List<SObject> records, List<SaveResult> results)
+    private static List<T> KeepFailedIds<T>(List<SObject> records, List<T> results) where T : SaveResult
     {
         if (records == null || results == null || records.Count != results.Count) return results;
         for (var i = 0; i < results.Count; i++)

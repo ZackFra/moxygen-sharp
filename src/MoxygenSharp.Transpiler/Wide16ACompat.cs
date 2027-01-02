@@ -253,7 +253,7 @@ internal static class Wide16ACompat
         {
             case "Value" or "Truth":
                 if (!(owner.EndsWith("ApexNullSafe") || owner.EndsWith("ApexBoxing")) || Bare(arg) is not ConditionalAccessExpressionSyntax) return;
-                if (NullableOf(model().GetTypeInfo(arg).Type)?.SpecialType != SpecialType.System_Boolean) return;
+                if (model().GetTypeInfo(arg).Type is var ct && NullableOf(ct)?.SpecialType != SpecialType.System_Boolean && ct?.Name != "ApexBoolean") return;
                 if (owner.EndsWith("ApexNullSafe") && call.Parent is not (IfStatementSyntax or WhileStatementSyntax)) return;
                 e.Put(access.SpanStart, access.Span.Length, Rt + "Cond");
                 return;

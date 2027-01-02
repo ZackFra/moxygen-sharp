@@ -226,7 +226,7 @@ public partial class Database
         if (results != null && results.Count == fresh.Length)
             for (var i = 0; i < fresh.Length; i++)
                 if (fresh[i] && results[i] is { success: false }) results[i].created = true;
-        return results;
+        return allOrNone ? results : KeepFailedIds(records, results);
     }
 
     // Deleting the same id twice in one list succeeds for both positions.
@@ -263,8 +263,7 @@ public partial class Database
                 if (records[i]?.Id is not { } id) continue;
                 var error = new Error { statusCode = StatusCode.INVALID_FIELD_FOR_INSERT_UPDATE, message = "cannot specify Id in an insert call" };
                 error.AddField("Id");
-                e.AddDmlError(i, id.ToString(), error);
-                break;
+                throw TriggerDispatcher.DmlFailure("insert", i, id.ToString(), error);
             }
             throw;
         }

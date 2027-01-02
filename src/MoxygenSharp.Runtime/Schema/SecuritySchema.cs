@@ -45,6 +45,6 @@ public static partial class SchemaCatalog
 
 public partial class DescribeSObjectResult
 {
-    public bool isUndeletable() => OrgACompat.Allows(name, OrgACompat.O.Undeletable) && isDeletable();
-    public bool isMergeable() => !Wide16CDescribe.IsDeclared(name) && OrgACompat.Allows(name, OrgACompat.O.Mergeable) && isDeletable();
+    public bool isUndeletable() => Wide22BDescribe.Flag(name, OrgACompat.O.Undeletable) && isDeletable();
+    public bool isMergeable() => !Wide16CDescribe.IsDeclared(name) && Wide22BDescribe.Mergeable(name) && isDeletable();
 }

@@ -97,6 +97,14 @@ internal static class ApexSemanticsSupport
                 foreach (Match m in Regex.Matches(masked, @"(?<=\.)getPopulatedFieldsAsMap(?=\s*\(\s*\))"))
                     edits.Add((m.Index, m.Length, "UserPopulatedFields"));
 
+            if (code.Contains("getReferenceTo") && !Wide8BCompat.Declares(files.Select(f => f.Code), @"getReferenceTo(?=\s*\(\s*\))"))
+                foreach (Match m in Regex.Matches(masked, @"(?<=\.)getReferenceTo(?=\s*\(\s*\))"))
+                    edits.Add((m.Index, m.Length, "UserReferenceTo"));
+
+            if (code.Contains("getChildRelationships") && !Wide8BCompat.Declares(files.Select(f => f.Code), @"getChildRelationships(?=\s*\(\s*\))"))
+                foreach (Match m in Regex.Matches(masked, @"(?<=\.)getChildRelationships(?=\s*\(\s*\))"))
+                    edits.Add((m.Index, m.Length, "UserChildRelationships"));
+
             if (code.Contains("JSON") && !files.Any(f => Regex.IsMatch(f.Code, @"\bclass\s+JSON\b")))
                 foreach (Match m in Regex.Matches(masked, @"(?:(?<![\w.])|(?<=Apex\.System\.))JSON\s*\.\s*(?<f>serialize(?:Pretty)?|deserialize(?:Strict)?)(?=\s*\()"))
                 {

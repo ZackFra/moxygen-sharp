@@ -28,6 +28,7 @@ internal static class StandardFieldDescribe
     {
         if (o == null || f == null || o.Contains("__") || f.Contains("__")) return f;
         if ((Find(o, f) ?? Find(Wide7CCompat.DescribeTwin(o, f), f)) is { } e) return e.Label;
+        if (Wide22BDescribe.Field(o, f)?.Label is { } seen) return seen;
         return Derived.GetOrAdd(f, n =>
         {
             var words = global::System.Text.RegularExpressions.Regex.Replace(n, "(?<=[a-z0-9])(?=[A-Z])", " ");

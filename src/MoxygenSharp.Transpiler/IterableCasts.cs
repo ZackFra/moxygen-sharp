@@ -76,7 +76,8 @@ internal static class IterableCasts
                     if (!Loose(left) && !(Record(b.Right) && left?.Name is "SObject" or "AggregateResult" && left.Name != target.Name)) continue;
                     if (Named(target, "Iterable"))
                     {
-                        if (((INamedTypeSymbol)target).TypeArguments[0].SpecialType == SpecialType.System_Object) Wrap(b, b.Left, "ApexIterable.Is");
+                        if (((INamedTypeSymbol)target).TypeArguments[0] is { SpecialType: SpecialType.System_Object }) Wrap(b, b.Left, "ApexIterable.Is");
+                        else if (((INamedTypeSymbol)target).TypeArguments[0] is { IsReferenceType: true, TypeKind: TypeKind.Class or TypeKind.Interface } el) Wrap(b, b.Left, "Wide22CLanguage.IsIterable<" + el.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + ">");
                         continue;
                     }
                     if (Named(target, "List") || Named(target, "Map") || Named(target, "Iterator")) continue;
