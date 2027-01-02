@@ -23,7 +23,9 @@ private class CoverageWide2ApiTest {
         m.saveAsActivity = false;
         m.subject = 's';
         m.setFileAttachments(new List<Messaging.EmailFileAttachment>{att});
-        m.setTemplateID('00X000000000001');
+        att.setBody(Blob.valueOf('x'));
+        m.setTemplateID(null);
+        m.setPlainTextBody('b');
         m.SaveAsActivity = true;
         System.assert(m.getSaveAsActivity());
         System.assertEquals(1, emails(new List<Messaging.SingleEmailMessage>{m}));

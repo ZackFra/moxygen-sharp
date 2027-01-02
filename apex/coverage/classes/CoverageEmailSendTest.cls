@@ -4,7 +4,7 @@ private class CoverageEmailSendTest {
     static void treatBodiesAsTemplateMergesWhoAndWhat() {
         Account account = new Account(Name = 'Send Desk');
         insert account;
-        Contact contact = new Contact(FirstName = 'Ada', LastName = 'Lovelace', AccountId = account.Id);
+        Contact contact = new Contact(Email = 'person1@example.com', FirstName = 'Ada', LastName = 'Lovelace', AccountId = account.Id);
         insert contact;
         account = [SELECT Id, Name FROM Account WHERE Id = :account.Id];
 
@@ -29,7 +29,7 @@ private class CoverageEmailSendTest {
 
     @IsTest
     static void treatBodiesAsTemplateLeavesPlainBodiesAloneWhenFalse() {
-        Contact contact = new Contact(FirstName = 'Grace', LastName = 'Hopper');
+        Contact contact = new Contact(Email = 'person2@example.com', FirstName = 'Grace', LastName = 'Hopper');
         insert contact;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
@@ -47,7 +47,7 @@ private class CoverageEmailSendTest {
 
     @IsTest
     static void defaultOptOutPolicySendsToOptedOutContact() {
-        Contact contact = new Contact(LastName = 'Default', HasOptedOutOfEmail = true);
+        Contact contact = new Contact(Email = 'person101@example.com', LastName = 'Default', HasOptedOutOfEmail = true);
         insert contact;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
@@ -64,9 +64,9 @@ private class CoverageEmailSendTest {
 
     @IsTest
     static void rejectAndFilterFailWhenTargetOptedOut() {
-        Contact contact = new Contact(LastName = 'Opted', HasOptedOutOfEmail = true);
+        Contact contact = new Contact(Email = 'person102@example.com', LastName = 'Opted', HasOptedOutOfEmail = true);
         insert contact;
-        Lead lead = new Lead(LastName = 'Opted', Company = 'Lead Co', HasOptedOutOfEmail = true);
+        Lead lead = new Lead(Email = 'person103@example.com', LastName = 'Opted', Company = 'Lead Co', HasOptedOutOfEmail = true);
         insert lead;
 
         Messaging.SingleEmailMessage rejectMail = new Messaging.SingleEmailMessage();
@@ -84,7 +84,7 @@ private class CoverageEmailSendTest {
         Assert.areEqual(1, rejectResults[0].getErrors().size(), 'REJECT returns an error');
         Assert.areEqual('EMAIL_OPTED_OUT', rejectResults[0].getErrors()[0].getStatusCode(), 'REJECT status code');
         Assert.isTrue(
-            rejectResults[0].getErrors()[0].getMessage().contains('opted out'),
+            rejectResults[0].getErrors()[0].getMessage().contains('opted-out'),
             'REJECT message names opt out'
         );
         Assert.areEqual(contact.Id, rejectResults[0].getErrors()[0].getTargetObjectId(), 'REJECT target id');
@@ -110,9 +110,9 @@ private class CoverageEmailSendTest {
     static void saveAsActivityInsertsTaskForContactAndLead() {
         Account account = new Account(Name = 'Activity Desk');
         insert account;
-        Contact contact = new Contact(LastName = 'Activity', AccountId = account.Id);
+        Contact contact = new Contact(Email = 'person3@example.com', LastName = 'Activity', AccountId = account.Id);
         insert contact;
-        Lead lead = new Lead(LastName = 'Activity', Company = 'Lead Co');
+        Lead lead = new Lead(Email = 'person4@example.com', LastName = 'Activity', Company = 'Lead Co');
         insert lead;
 
         Messaging.SingleEmailMessage contactMail = new Messaging.SingleEmailMessage();
@@ -148,7 +148,7 @@ private class CoverageEmailSendTest {
 
     @IsTest
     static void saveAsActivityFalseInsertsNoTask() {
-        Contact contact = new Contact(LastName = 'No Activity');
+        Contact contact = new Contact(Email = 'person5@example.com', LastName = 'No Activity');
         insert contact;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();

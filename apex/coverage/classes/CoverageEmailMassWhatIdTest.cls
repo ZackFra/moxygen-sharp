@@ -1,9 +1,10 @@
 @IsTest
 private class CoverageEmailMassWhatIdTest {
+
     @IsTest
     static void massEmailRejectsMismatchedWhatIdsLength() {
-        Contact first = new Contact(FirstName = 'Length', LastName = 'One');
-        Contact second = new Contact(FirstName = 'Length', LastName = 'Two');
+        Contact first = new Contact(Email = 'person1@example.com', FirstName = 'Length', LastName = 'One');
+        Contact second = new Contact(Email = 'person2@example.com', FirstName = 'Length', LastName = 'Two');
         insert new List<Contact>{ first, second };
         Opportunity deal = new Opportunity(
             Name = 'Length Deal',
@@ -33,8 +34,8 @@ private class CoverageEmailMassWhatIdTest {
 
     @IsTest
     static void massEmailAllOrNothingFalseReturnsMismatchedWhatIdsError() {
-        Contact first = new Contact(FirstName = 'Pair', LastName = 'One');
-        Contact second = new Contact(FirstName = 'Pair', LastName = 'Two');
+        Contact first = new Contact(Email = 'person3@example.com', FirstName = 'Pair', LastName = 'One');
+        Contact second = new Contact(Email = 'person4@example.com', FirstName = 'Pair', LastName = 'Two');
         insert new List<Contact>{ first, second };
         Opportunity deal = new Opportunity(
             Name = 'Pair Deal',
@@ -64,9 +65,9 @@ private class CoverageEmailMassWhatIdTest {
 
     @IsTest
     static void massEmailRejectsMixedTargetTypes() {
-        Contact contact = new Contact(FirstName = 'Mixed', LastName = 'Contact');
+        Contact contact = new Contact(Email = 'person5@example.com', FirstName = 'Mixed', LastName = 'Contact');
         insert contact;
-        Lead lead = new Lead(FirstName = 'Mixed', LastName = 'Lead', Company = 'Coverage Co');
+        Lead lead = new Lead(Email = 'person6@example.com', FirstName = 'Mixed', LastName = 'Lead', Company = 'Coverage Co');
         insert lead;
 
         Messaging.MassEmailMessage mail = massMail(new Id[] { contact.Id, lead.Id });
@@ -103,7 +104,7 @@ private class CoverageEmailMassWhatIdTest {
     static void massEmailRejectsDisallowedWhatIdType() {
         Account account = new Account(Name = 'Disallowed Desk');
         insert account;
-        Contact contact = new Contact(FirstName = 'Disallowed', LastName = 'Contact', AccountId = account.Id);
+        Contact contact = new Contact(Email = 'person7@example.com', FirstName = 'Disallowed', LastName = 'Contact', AccountId = account.Id);
         insert contact;
 
         Messaging.MassEmailMessage mail = massMail(new Id[] { contact.Id });
@@ -139,6 +140,11 @@ private class CoverageEmailMassWhatIdTest {
 
     private static Messaging.MassEmailMessage massMail(Id[] targetIds) {
         Messaging.MassEmailMessage mail = new Messaging.MassEmailMessage();
+        if ([SELECT COUNT() FROM EmailTemplate] == 0) {
+            EmailTemplate massTemplate = new EmailTemplate(Name = 'Mass', DeveloperName = 'Mass_T', Subject = 's', Body = 'b');
+            insert massTemplate;
+        }
+        mail.setTemplateId([SELECT Id FROM EmailTemplate LIMIT 1].Id);
         mail.setTargetObjectIds(targetIds);
         mail.setSaveAsActivity(false);
         mail.setDescription('Mass whatIds');

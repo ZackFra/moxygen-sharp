@@ -2,7 +2,7 @@
 private class CoverageEmailOptOutTest {
     @IsTest
     static void defaultAllOrNothingThrowsAndDoesNotCaptureSuccesses() {
-        Contact optedOut = new Contact(LastName = 'Reject Default', HasOptedOutOfEmail = true);
+        Contact optedOut = new Contact(Email = 'person101@example.com', LastName = 'Reject Default', HasOptedOutOfEmail = true);
         insert optedOut;
 
         Messaging.SingleEmailMessage good = plainMail('good@example.com', 'Good');
@@ -18,7 +18,7 @@ private class CoverageEmailOptOutTest {
             Messaging.sendEmail(new Messaging.SingleEmailMessage[] { good, bad });
         } catch (EmailException error) {
             thrown = true;
-            Assert.isTrue(error.getMessage().contains('opted out'), 'default allOrNothing throws opt-out error');
+            Assert.isTrue(error.getMessage().contains('opted-out'), 'default allOrNothing throws opt-out error');
         }
 
         Assert.isTrue(thrown, 'default sendEmail throws EmailException');
@@ -28,7 +28,7 @@ private class CoverageEmailOptOutTest {
 
     @IsTest
     static void allOrNothingFalseReturnsResultsAndKeepsSuccessfulSends() {
-        Contact optedOut = new Contact(LastName = 'Partial', HasOptedOutOfEmail = true);
+        Contact optedOut = new Contact(Email = 'person102@example.com', LastName = 'Partial', HasOptedOutOfEmail = true);
         insert optedOut;
 
         Messaging.SingleEmailMessage good = plainMail('partial@example.com', 'Partial good');
@@ -69,9 +69,9 @@ private class CoverageEmailOptOutTest {
 
     @IsTest
     static void rejectChecksToCcAndBccIdRecipients() {
-        Contact toContact = new Contact(LastName = 'To Opt', HasOptedOutOfEmail = true);
-        Lead ccLead = new Lead(LastName = 'Cc Opt', Company = 'Lead Co', HasOptedOutOfEmail = true);
-        Lead bccLead = new Lead(LastName = 'Bcc Opt', Company = 'Lead Co', HasOptedOutOfEmail = true);
+        Contact toContact = new Contact(Email = 'person103@example.com', LastName = 'To Opt', HasOptedOutOfEmail = true);
+        Lead ccLead = new Lead(Email = 'person104@example.com', LastName = 'Cc Opt', Company = 'Lead Co', HasOptedOutOfEmail = true);
+        Lead bccLead = new Lead(Email = 'person105@example.com', LastName = 'Bcc Opt', Company = 'Lead Co', HasOptedOutOfEmail = true);
         insert toContact;
         insert ccLead;
         insert bccLead;
@@ -126,9 +126,9 @@ private class CoverageEmailOptOutTest {
 
     @IsTest
     static void filterRemovesOptedOutIdsAndSendsRemainingRecipients() {
-        Contact allowed = new Contact(LastName = 'Allowed', HasOptedOutOfEmail = false);
-        Contact optedOut = new Contact(LastName = 'Filtered', HasOptedOutOfEmail = true);
-        Lead optedLead = new Lead(LastName = 'Filtered', Company = 'Lead Co', HasOptedOutOfEmail = true);
+        Contact allowed = new Contact(Email = 'person106@example.com', LastName = 'Allowed', HasOptedOutOfEmail = false);
+        Contact optedOut = new Contact(Email = 'person107@example.com', LastName = 'Filtered', HasOptedOutOfEmail = true);
+        Lead optedLead = new Lead(Email = 'person108@example.com', LastName = 'Filtered', Company = 'Lead Co', HasOptedOutOfEmail = true);
         insert new List<Contact>{ allowed, optedOut };
         insert optedLead;
 
@@ -156,7 +156,7 @@ private class CoverageEmailOptOutTest {
 
     @IsTest
     static void filterFailsWhenEveryCheckedRecipientIsRemoved() {
-        Contact optedOut = new Contact(LastName = 'Only Opt', HasOptedOutOfEmail = true);
+        Contact optedOut = new Contact(Email = 'person109@example.com', LastName = 'Only Opt', HasOptedOutOfEmail = true);
         insert optedOut;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
@@ -175,7 +175,7 @@ private class CoverageEmailOptOutTest {
 
     @IsTest
     static void filterKeepsPlainAddressWhenTargetOptsOut() {
-        Contact optedOut = new Contact(LastName = 'Target Filter', HasOptedOutOfEmail = true);
+        Contact optedOut = new Contact(Email = 'person110@example.com', LastName = 'Target Filter', HasOptedOutOfEmail = true);
         insert optedOut;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
@@ -194,11 +194,14 @@ private class CoverageEmailOptOutTest {
 
     @IsTest
     static void massEmailSkipsOptedOutRecipients() {
-        Contact allowed = new Contact(FirstName = 'Mass', LastName = 'Allowed', HasOptedOutOfEmail = false);
-        Contact optedOut = new Contact(FirstName = 'Mass', LastName = 'Opted', HasOptedOutOfEmail = true);
+        Contact allowed = new Contact(Email = 'person111@example.com', FirstName = 'Mass', LastName = 'Allowed', HasOptedOutOfEmail = false);
+        Contact optedOut = new Contact(Email = 'person112@example.com', FirstName = 'Mass', LastName = 'Opted', HasOptedOutOfEmail = true);
         insert new List<Contact>{ allowed, optedOut };
 
         Messaging.MassEmailMessage mail = new Messaging.MassEmailMessage();
+        EmailTemplate massTemplate = new EmailTemplate(Name = 'Mass', DeveloperName = 'Mass_T', Subject = 's', Body = 'b');
+        insert massTemplate;
+        mail.setTemplateId(massTemplate.Id);
         mail.setTargetObjectIds(new Id[] { optedOut.Id, allowed.Id });
         mail.setSaveAsActivity(false);
         mail.setDescription('Mass opt out');

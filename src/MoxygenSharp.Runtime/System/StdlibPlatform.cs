@@ -47,7 +47,9 @@ public static partial class Crypto
     {
         var data = Bytes(input);
         var key = Bytes(privateKey);
-        return new Blob(Norm(algorithmName) switch
+        var name = Norm(algorithmName);
+        if (key.Length == 0 && name is "HMACMD5" or "HMACSHA1" or "HMACSHA256" or "HMACSHA384" or "HMACSHA512") throw new SecurityException("Empty key");
+        return new Blob(name switch
         {
             "HMACMD5" => HMACMD5.HashData(key, data),
             "HMACSHA1" => HMACSHA1.HashData(key, data),
@@ -223,6 +225,7 @@ public static partial class Crypto
     // Local stand-in for org certificates: each developer name gets a stable key pair for the process.
     private static (RSA Rsa, ECDsa Ec) Certificate(string name, bool ec)
     {
+        if (name == null) throw new NullPointerException("Argument cannot be null.");
         if (string.IsNullOrWhiteSpace(name)) throw new SecurityException("No such certificate: " + name);
         return Certificates.GetOrAdd((ec ? "ec:" : "rsa:") + name, _ => ec ? (null, ECDsa.Create(ECCurve.NamedCurves.nistP256)) : (RSA.Create(2048), null));
     }

@@ -153,13 +153,13 @@ public partial class Blob
 {
     private readonly byte[] data;
     public Blob(byte[] data) { this.data = data ?? Array.Empty<byte>(); }
-    public static Blob valueOf(string value) => new(global::System.Text.Encoding.UTF8.GetBytes(value ?? string.Empty));
+    [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public static Blob valueOf(string value) => new(global::System.Text.Encoding.UTF8.GetBytes(Wide9MCompat.Required(value)));
     public static Blob valueOf(byte[] value) => new(value);
     public byte[] bytes() => data;
     public int size() => data.Length;
     public override bool Equals(object obj) => obj is Blob other && data.AsSpan().SequenceEqual(other.data);
-    public override int GetHashCode() { var h = new HashCode(); h.AddBytes(data); return h.ToHashCode(); }
-    public override string ToString() => global::System.Text.Encoding.UTF8.GetString(data);
+    public override int GetHashCode() { var h = 1; foreach (var b in data) h = unchecked(31 * h + (sbyte)b); return h; }
+    public override string ToString() => Shown;
     public string toString()
     {
         try { return StrictUtf8.GetString(data); }

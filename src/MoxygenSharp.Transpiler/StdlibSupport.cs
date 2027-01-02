@@ -93,7 +93,7 @@ internal static class StdlibSupport
         return SourceScanner.Apply(code, edits);
     }
 
-    private static bool KeepArray(string type) => type.StartsWith("Messaging.", StringComparison.Ordinal) || type.StartsWith("global", StringComparison.Ordinal) || type == "byte";
+    private static bool KeepArray(string type) => type.StartsWith("Messaging.", StringComparison.Ordinal) && type != "Messaging.EmailFileAttachment" || type.StartsWith("global", StringComparison.Ordinal) || type == "byte";
 
     // Apex arrays are lists.
     private static string RewriteArrays(string code)

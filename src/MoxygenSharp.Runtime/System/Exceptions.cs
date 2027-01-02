@@ -235,7 +235,7 @@ public class NoSuchElementException : Exception
     public NoSuchElementException(string message, global::System.Exception inner) : base(message, inner) { }
 }
 
-public class EmailException : Exception
+public partial class EmailException : Exception
 {
     public EmailException() { }
     public EmailException(string message) : base(message) { }

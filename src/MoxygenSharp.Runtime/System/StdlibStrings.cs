@@ -54,7 +54,7 @@ public static partial class String
     public static string format(string pattern, List<ApexBoolean> args) => format<ApexBoolean>(pattern, args);
     public static string join<T>(IEnumerable<T> values, string separator) =>
         string.Join(Wide13AText.Arg(separator), (values ?? Enumerable.Empty<T>()).Select(v => JoinText(v)));
-    private static string JoinText(object v) => v is Date day ? day.JavaText() : ApexBoxing.Unbox(v) switch
+    private static string JoinText(object v) => v is Date day ? day.JavaText() : v is Blob blob ? blob.JavaText : ApexBoxing.Unbox(v) switch
     {
         null => "",
         bool b => b ? "true" : "false",

@@ -16,10 +16,13 @@ public partial class Messaging
         var single = new List<SingleEmailMessage>(all.Where(m => m is not MassEmailMessage).Select(m => (SingleEmailMessage)m));
         if (mass.Count == 0) return sendEmail(single, allOrNothing);
         if (single.Count == 0) return sendEmail(mass, allOrNothing);
-        var singleResults = sendEmail(single, allOrNothing);
-        var massResults = sendEmail(mass, allOrNothing);
+        NoNulls(all);
+        var singleResults = sendEmail(single, false);
+        var massResults = sendEmail(mass, false);
         int s = 0, k = 0;
-        return new List<SendEmailResult>(all.Select(m => m is MassEmailMessage ? massResults[k++] : singleResults[s++]));
+        var merged = new List<SendEmailResult>(all.Select(m => m is MassEmailMessage ? massResults[k++] : singleResults[s++]));
+        if (allOrNothing && merged.Any(r => !r.isSuccess())) throw EmailException.For(merged);
+        return merged;
     }
 
     public abstract partial class Email
@@ -40,7 +43,7 @@ public partial class Messaging
         public void setSenderDisplayName(string value) => senderDisplayName = value;
         public string getSenderDisplayName() => senderDisplayName;
         public void setTemplateId(ID value) => templateId = value?.ToString();
-        public void setTemplateId(string value) => templateId = value;
+        [global::System.Runtime.CompilerServices.OverloadResolutionPriority(1)] public void setTemplateId(string value) => templateId = IdText(value);
         public string getTemplateId() => templateId;
         public void setUseSignature(bool value) => useSignature = value;
         public bool getUseSignature() => useSignature;

@@ -9,7 +9,7 @@ private class CoverageEmailMoreTest {
         Assert.isNull(mail.getTemplateId(), 'template id unset');
         Assert.isNull(mail.getTemplateName(), 'template name unset');
         Assert.isTrue(mail.getDocumentAttachments().isEmpty(), 'no document attachments');
-        Assert.isTrue(mail.getEntityAttachments().isEmpty(), 'no entity attachments');
+        Assert.isNull(mail.getEntityAttachments(), 'no entity attachments');
         Assert.areEqual('SEND', mail.getOptOutPolicy(), 'opt out policy defaults to SEND');
         Assert.isFalse(mail.getTreatBodiesAsTemplate(), 'treat bodies as template defaults to false');
         Assert.isTrue(mail.getTreatTargetObjectAsRecipient(), 'treat target as recipient defaults to true');
@@ -19,10 +19,16 @@ private class CoverageEmailMoreTest {
 
     @IsTest
     static void moreEmailFieldsRoundTripThroughSend() {
-        Id templateId = '00X000000000001';
+        EmailTemplate template = new EmailTemplate(Name = 'More', DeveloperName = 'More_T', Subject = 's', Body = 'b');
+        insert template;
+        Id templateId = template.Id;
         Id documentId = '015000000000001';
-        Id contentVersionId = '068000000000001';
-        Id attachmentId = '00P000000000001';
+        ContentVersion contentVersionIdFile = new ContentVersion(Title = 'contentVersionId', PathOnClient = 'contentVersionId.txt', VersionData = Blob.valueOf('x'));
+        insert contentVersionIdFile;
+        Id contentVersionId = contentVersionIdFile.Id;
+        ContentVersion attachmentIdFile = new ContentVersion(Title = 'attachmentId', PathOnClient = 'attachmentId.txt', VersionData = Blob.valueOf('x'));
+        insert attachmentIdFile;
+        Id attachmentId = attachmentIdFile.Id;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
         mail.setToAddresses(new String[] { 'more@example.com' });
@@ -78,7 +84,9 @@ private class CoverageEmailMoreTest {
     static void attachmentListsAcceptArraysAndKeepCapture() {
         Id firstDocument = '015000000000002';
         Id secondDocument = '015000000000003';
-        Id entityId = '068000000000002';
+        ContentVersion entityIdFile = new ContentVersion(Title = 'entityId', PathOnClient = 'entityId.txt', VersionData = Blob.valueOf('x'));
+        insert entityIdFile;
+        Id entityId = entityIdFile.Id;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
         mail.setToAddresses(new String[] { 'lists@example.com' });

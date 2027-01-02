@@ -263,15 +263,10 @@ public partial class Messaging
     }
 
     // Recipients and related records that do not exist fail the send.
-    private static SendEmailResult MissingReference(SingleEmailMessage message, bool allOrNothing, int row)
+    private static SendEmailResult MissingReference(SingleEmailMessage message)
     {
         if (message == null || CorpusApiRuntime.IsDeletedHandler == null) return null;
-        string fields;
-        if (MissingRecord(message.getTargetObjectId(), "003", "00Q") is { } target) fields = "targetObjectId, " + target;
-        else if (MissingRecord(message.getWhatId(), "001", "006", "500") != null) fields = "";
-        else return null;
-        return MassEmailFailure("INVALID_CROSS_REFERENCE_KEY", allOrNothing
-            ? "SendEmail failed. First exception on row " + row + "; first error: INVALID_CROSS_REFERENCE_KEY, invalid cross reference id: [" + fields + "]"
-            : "invalid cross reference id");
+        if (MissingRecord(message.getTargetObjectId(), "003", "00Q") is { } target) return Failure("INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id", "targetObjectId", target.ToString());
+        return MissingRecord(message.getWhatId(), "001", "006", "500") != null ? Failure("INVALID_CROSS_REFERENCE_KEY", "invalid cross reference id") : null;
     }
 }

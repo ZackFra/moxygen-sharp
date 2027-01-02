@@ -351,7 +351,7 @@ namespace Apex.System
             var mail = new Messaging.SingleEmailMessage();
             mail.setToAddresses(to);
             mail.setSubject(subject);
-            if (rich) mail.setHtmlBody(body); else mail.setPlainTextBody(body);
+            if (rich) mail.setHtmlBody(body); else mail.setPlainTextBody(body ?? "");
             Messaging.sendEmail(new[] { mail });
         }
     }

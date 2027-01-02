@@ -1,5 +1,6 @@
 @IsTest
 private class CoverageEmailMassLimitTest {
+
     @IsTest
     static void massEmailAllowsDocumentedTargetIdMaximum() {
         Messaging.MassEmailMessage mail = massMail(contactIds(250));
@@ -144,6 +145,11 @@ private class CoverageEmailMassLimitTest {
 
     private static Messaging.MassEmailMessage massMail(List<Id> targetIds) {
         Messaging.MassEmailMessage mail = new Messaging.MassEmailMessage();
+        if ([SELECT COUNT() FROM EmailTemplate] == 0) {
+            EmailTemplate massTemplate = new EmailTemplate(Name = 'Mass', DeveloperName = 'Mass_T', Subject = 's', Body = 'b');
+            insert massTemplate;
+        }
+        mail.setTemplateId([SELECT Id FROM EmailTemplate LIMIT 1].Id);
         mail.setTargetObjectIds(targetIds);
         mail.setSaveAsActivity(false);
         mail.setDescription('Mass limit');

@@ -142,16 +142,9 @@ private class CoverageEmailSingleLimitTest {
     }
 
     @IsTest
-    static void reserveSingleEmailCapacityRejectsNegativeAmounts() {
-        Boolean thrown = false;
-        try {
-            Messaging.reserveSingleEmailCapacity(-1);
-        } catch (IllegalArgumentException error) {
-            thrown = true;
-            Assert.isTrue(error.getMessage().contains('zero or greater'), 'negative reserve is rejected');
-        }
-
-        Assert.isTrue(thrown, 'negative reserveSingleEmailCapacity does not succeed');
+    static void reserveSingleEmailCapacityIgnoresNegativeAmounts() {
+        Messaging.reserveSingleEmailCapacity(-1);
+        Messaging.reserveSingleEmailCapacity(5000);
     }
 
     @IsTest

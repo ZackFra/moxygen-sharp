@@ -5,9 +5,9 @@ private class CoverageEmailFieldsTest {
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
         Assert.isTrue(mail.getSaveAsActivity(), 'save as activity defaults to true');
         Assert.isTrue(mail.getUseSignature(), 'use signature defaults to true');
-        Assert.isTrue(mail.getToAddresses().isEmpty(), 'no to addresses');
-        Assert.isTrue(mail.getCcAddresses().isEmpty(), 'no cc addresses');
-        Assert.isTrue(mail.getBccAddresses().isEmpty(), 'no bcc addresses');
+        Assert.isNull(mail.getToAddresses(), 'no to addresses');
+        Assert.isNull(mail.getCcAddresses(), 'no cc addresses');
+        Assert.isNull(mail.getBccAddresses(), 'no bcc addresses');
         Assert.isNull(mail.getReplyTo(), 'reply to unset');
         Assert.isNull(mail.getSenderDisplayName(), 'sender display name unset');
         Assert.isNull(mail.getOrgWideEmailAddressId(), 'org-wide address unset');
@@ -21,7 +21,7 @@ private class CoverageEmailFieldsTest {
     static void emailFieldsRoundTripThroughSend() {
         Account account = new Account(Name = 'Email Fields');
         insert account;
-        Contact contact = new Contact(LastName = 'Recipient', AccountId = account.Id);
+        Contact contact = new Contact(Email = 'person1@example.com', LastName = 'Recipient', AccountId = account.Id);
         insert contact;
 
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
@@ -93,6 +93,7 @@ private class CoverageEmailFieldsTest {
     static void ccAndBccAcceptListAndKeepSendCapture() {
         Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
         mail.setSubject('List addresses');
+        mail.setPlainTextBody('List body');
         mail.setToAddresses(new List<String>{ 'to-list@example.com' });
         mail.setCcAddresses(new List<String>{ 'cc-list@example.com' });
         mail.setBccAddresses(new String[] { 'bcc-array@example.com' });

@@ -76,7 +76,7 @@ public partial class Messaging
         public string emailPriority { get; set; } = "Normal";
         public void setSubject(string value) => subject = value;
         public string getSubject() => subject;
-        public void setEmailPriority(string value) => emailPriority = value;
+        public void setEmailPriority(string value) => emailPriority = Choice(value, "emailPriority", "Highest", "High", "Normal", "Low", "Lowest");
         public string getEmailPriority() => emailPriority;
     }
 }
