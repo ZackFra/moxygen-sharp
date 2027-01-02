@@ -93,7 +93,7 @@ public static partial class DataCompatRuntime
             missing.add(name);
         }
 
-        if (missing.Count == 0) return null;
+        if (missing.Count == 0) return FieldConstraints.InvalidStandardEmail(record, inserting);
         var error = new Database.Error
         {
             statusCode = StatusCode.REQUIRED_FIELD_MISSING,
@@ -134,6 +134,7 @@ public static partial class DataCompatRuntime
             Wide4ADefaults.Derive(stored);
             Wide4DValues.TaskClosed(stored);
             if (!updating) Wide4DValues.CaseAccount(stored);
+            StandardRecordDefaults.AfterSave(record, stored, updating);
             if (!person && !updating) continue;
             if (updating && stored.GetStoredField("LastModifiedDate") is { } modified) stored.put("SystemModstamp", modified);
             if (!person) continue;

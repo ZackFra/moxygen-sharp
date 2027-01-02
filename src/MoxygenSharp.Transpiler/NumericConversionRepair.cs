@@ -43,6 +43,7 @@ public static class NumericConversionRepair
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, warningLevel: 0, concurrentBuild: true));
         var errors = Errors(compilation);
         var fixedUp = Repair(compilation, ref errors, t => user.Contains(t.FilePath));
+        fixedUp = ConcatenationText.Apply(fixedUp, t => user.Contains(t.FilePath));
         if (fixedUp == compilation) return;
         var before = new HashSet<SyntaxTree>(trees);
         foreach (var tree in fixedUp.SyntaxTrees)

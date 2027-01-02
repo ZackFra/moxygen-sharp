@@ -113,7 +113,13 @@ public sealed partial class Time
         Hour = hour; Minute = minute; Second = second; Millisecond = millisecond;
     }
 
-    public static Time newInstance(int hour, int minute, int second, int millisecond) => new(hour, minute, second, millisecond);
+    public static Time newInstance(int hour, int minute, int second, int millisecond)
+    {
+        if (hour is >= 0 and < 24 && minute is >= 0 and < 60 && second is >= 0 and < 60 && millisecond is >= 0 and < 1000) return new(hour, minute, second, millisecond);
+        // Out-of-range parts carry over and wrap around midnight.
+        var total = (((hour * 60L) + minute) * 60 + second) * 1000 + millisecond;
+        return new Time(0, 0, 0, 0).addMilliseconds((int)(total % 86400000));
+    }
     public int hour() => Hour;
     public int minute() => Minute;
     public int second() => Second;

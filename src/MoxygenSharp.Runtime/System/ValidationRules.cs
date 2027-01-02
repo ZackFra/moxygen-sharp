@@ -202,6 +202,11 @@ public static class ValidationRuleRuntime
             }
 
             Wide4CDerived.Derive(current);
+            if (StandardRecordDefaults.Handles(current))
+            {
+                if (inserting[index]) StandardRecordDefaults.Defaults(current);
+                StandardRecordDefaults.Derive(current, record, inserting[index]);
+            }
             foreach (var rule in rules)
             {
                 rule.Definition ??= FormulaRuntime.CompileValidation(record.ApiName, rule.Name, rule.Condition);

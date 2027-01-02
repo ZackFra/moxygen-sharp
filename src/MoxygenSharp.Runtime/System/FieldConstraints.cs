@@ -11,7 +11,7 @@ internal static partial class FieldConstraints
     private static readonly Dictionary<string, long> Counters = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Regex FormatToken = new(@"\{(0+|YYYY|YY|MM|DD)\}", RegexOptions.Compiled);
 
-    internal static void ResetAutoNumbers() { Counters.Clear(); Wide4ADefaults.Reset(); }
+    internal static void ResetAutoNumbers() { Counters.Clear(); Wide4ADefaults.Reset(); StandardRecordDefaults.Reset(); }
 
     internal static void Invalidate(string name) => Cache.Remove(name);
 

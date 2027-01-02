@@ -125,13 +125,17 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Coverage-10
 
-- `cursor/moxygen-dotnet10-3b68`: a second round of `wide4` fixes. Local coverage NUnit: 871. 4,848 of 5,214 `wide4` tests pass (up from 4,173), 2,038 of 3,118 `blind3` tests pass (up from 2,020), and the default corpus is unchanged at 3,042.
+- `cursor/moxygen-dotnet10-3b68`: a second round of `wide4` fixes. Local coverage NUnit: 875. 4,853 of 5,214 `wide4` tests pass (up from 4,173) and 3,043 default tests pass. Before the standard defaults below, 2,038 of 3,118 `blind3` tests passed (up from 2,020).
 - Activity lookups expose one child relationship, resolved to `Task`. Metadata files with percent-encoded names load, and `unpackagedMetadata` and `seedMetadata` directories are included.
 - `standardValueSets` metadata and default standard picklists load. Standard fields report lengths and read-only and required flags.
 - `DMLOptions.optAllOrNone` is null until set. Passed to `Database.insert` or `Database.update`, an unset value allows partial success, as checked in an org.
 - Derived fields include `Order.StatusCode`, `Order.TotalAmount`, `Task.IsClosed`, `Contract.EndDate`, and `Quote.IsSyncing`. `addError` errors clear after a failed all-or-none DML call.
 - `UserRecordAccess` honors the running user's permissions, and `PermissionSetAssignment` rows carry `IsActive` and `IsRevoked`.
 - `WebServiceCallout.invoke` accepts typed response maps, `@WebService` is recognized, and the `aiplatform` Models API compiles and throws `ModelsAPIException` when called.
+- Saved standard records get Salesforce's defaults, such as `Lead.Status` and `Task.Priority`. Opportunity stage drives `IsWon`, `IsClosed`, `Probability`, `ForecastCategory`, and `ExpectedRevenue`.
+- `ConcatenationText` uses compiler types so concatenated values print as Apex does: `null`, `true`, `false`, and dates with a time.
+- Invalid Contact and Lead emails, whitespace in parsed numbers, null ids in `Map` constructors, and `OFFSET` above 2000 are rejected.
+- `scripts/org-eval.py` evaluates Apex snippets in an org and locally and compares the values.
 
 ## Next slice
 

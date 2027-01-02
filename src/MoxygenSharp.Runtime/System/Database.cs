@@ -62,6 +62,7 @@ public partial class Database
     public static QueryRows queryWithBinds(string query, Map<string, object> binds, Apex.System.System.AccessLevel accessLevel)
     {
         if (query == null) throw new NullPointerException("Argument 1 cannot be null");
+        SoqlCompat.ValidateOffset(query);
         if (LocalDatabase.QueryHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
         using var sharing = SharingRuntime.Enter(query, accessLevel);
         query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
@@ -88,6 +89,7 @@ public partial class Database
     public static List<AggregateResult> aggregateQueryWithBinds(string query, Map<string, object> binds)
     {
         if (LocalDatabase.AggregateHandler == null) throw new QueryException("Moxygen in-memory database is not initialized");
+        SoqlCompat.ValidateOffset(query);
         using var sharing = SharingRuntime.Enter(query, Apex.System.System.AccessLevel.SYSTEM_MODE);
         query = SecurityEnforcement.Strip(query);
         var rows = SharingRuntime.Query(LocalDatabase.AggregateHandler, query, ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>(), Apex.System.System.AccessLevel.SYSTEM_MODE) ?? new List<AggregateResult>();

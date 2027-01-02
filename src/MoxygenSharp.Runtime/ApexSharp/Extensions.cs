@@ -17,14 +17,15 @@ public static partial class StringExtensions
     public static string substring(this string value, int start)
     {
         if (value == null) throw new NullPointerException();
-        if (start < 0 || start > value.Length) throw new StringException("Starting index out of bounds: " + start);
+        if (start < 0 || start > value.Length) throw new StringException("Starting position out of bounds: " + start);
         return value.Substring(start);
     }
 
     public static string substring(this string value, int start, int end)
     {
         if (value == null) throw new NullPointerException();
-        if (start < 0 || end < start || end > value.Length) throw new StringException("Substring indexes out of bounds");
+        if (start < 0 || start > value.Length) throw new StringException("Starting position out of bounds: " + start);
+        if (end < start || end > value.Length) throw new StringException("Ending position out of bounds: " + end);
         return value.Substring(start, end - start);
     }
     public static string subString(this string value, int start) => substring(value, start);

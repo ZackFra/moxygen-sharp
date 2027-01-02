@@ -269,13 +269,16 @@ public static partial class TriggerDispatcher
             {
                 row.View = Merge(row.Record, row.Old);
                 Wide4DValues.TaskClosed(row.View);
+                if (StandardRecordDefaults.Handles(row.View)) StandardRecordDefaults.Derive(row.View, row.Record, false);
                 row.Baseline = row.View.CopyRecord();
             }
-            else if (operation == "insert" && row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null)
+            else if (operation == "insert" && (StandardRecordDefaults.Handles(row.Record) || row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null))
             {
-                // Salesforce assigns the default owner before triggers run.
+                // Salesforce assigns the default owner and standard defaults before triggers run.
                 row.View = row.Record.CopyRecord();
-                row.View.PutInternal("OwnerId", UserInfo.getUserId());
+                if (row.Record.GetStoredField("OwnerId") == null && FormulaRuntime.FlowField(row.Record.ApiName, "OwnerId") != null) row.View.PutInternal("OwnerId", UserInfo.getUserId());
+                StandardRecordDefaults.Defaults(row.View);
+                if (StandardRecordDefaults.Handles(row.View)) StandardRecordDefaults.Derive(row.View, row.Record, true);
                 Wide4DValues.TaskClosed(row.View);
                 row.Baseline = row.View.CopyRecord();
             }

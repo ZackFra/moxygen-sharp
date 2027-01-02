@@ -255,6 +255,7 @@ internal static class CheckRun
             if (errors.Any(NumericConversionRepair.Handles)) compilation = NumericConversionRepair.Repair(compilation, ref errors, t => sources.ContainsKey(t.FilePath));
             if (errors.Count == 0)
             {
+                compilation = ConcatenationText.Apply(compilation, t => sources.ContainsKey(t.FilePath));
                 if (CheckRunLazyStatics.Apply(compilation, t => sources.ContainsKey(t.FilePath), ParseOptions) is { } lazy) compilation = lazy;
                 else
                 {

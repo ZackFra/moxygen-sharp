@@ -92,6 +92,10 @@ namespace Apex.System
             return true;
         }
 
+        internal static Entry DeclaredEntry(string owner, string field, string value) =>
+            Declared.Count > 0 && value != null && Declared.TryGetValue(owner + "." + field, out var entries)
+                ? entries.FirstOrDefault(e => string.Equals(e.Value, value, StringComparison.OrdinalIgnoreCase)) : null;
+
         internal static FieldDef Apply(FieldDef field)
         {
             if (field.Type is not (DisplayType.PICKLIST or DisplayType.COMBOBOX) || field.ObjectName == null || field.Name == null || field.Name.EndsWith("__c", StringComparison.Ordinal)) return field;
@@ -295,7 +299,15 @@ namespace Apex.System
 {
     internal static partial class FieldConstraints
     {
-        private static readonly global::System.Text.RegularExpressions.Regex EmailShape = new(@"^[^@\s]+@[^@\s]+\.[^@\s.]+$", global::System.Text.RegularExpressions.RegexOptions.Compiled);
+        private static readonly global::System.Text.RegularExpressions.Regex EmailShape = new(@"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$", global::System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        internal static Database.Error InvalidStandardEmail(SObject record, bool inserting)
+        {
+            if (record.ApiName is not ("Contact" or "Lead" or "User") || record.GetStoredField("Email") is not string text || string.IsNullOrWhiteSpace(text)) return null;
+            if (EmailShape.IsMatch(text.Trim())) return null;
+            if (!inserting && Equals(CorpusApiRuntime.Stored(record.Id)?.GetStoredField("Email"), text)) return null;
+            return Error(StatusCode.INVALID_EMAIL_ADDRESS, "Email: invalid email address: " + text, "Email");
+        }
 
         // Email fields reject values that are not addresses.
         private static Database.Error InvalidEmail(DescribeFieldResult field, object value, SObject prior)

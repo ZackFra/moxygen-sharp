@@ -271,8 +271,10 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
             return;
         }
 
+        var index = -1;
         foreach (var item in records)
         {
+            index++;
             // A grouped query can alias any field as Id.
             if (item is AggregateResult or Apex.SObjects.AggregateResultSObject)
             {
@@ -287,6 +289,7 @@ public partial class Map<TKey, TValue> : Dictionary<TKey, TValue>
             {
                 this[typeof(TKey) == typeof(string) ? (TKey)(object)record.Id?.ToString() : (TKey)(object)record.Id] = (TValue)(object)record;
             }
+            else if (item is SObject) throw new ListException("Row with null Id at index: " + index);
         }
     }
 

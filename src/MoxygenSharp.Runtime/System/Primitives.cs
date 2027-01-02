@@ -87,7 +87,7 @@ public static class StringExtensions
 
 public static partial class Math
 {
-    public static int abs(int value) => global::System.Math.Abs(value);
+    public static int abs(int value) => value == int.MinValue ? value : global::System.Math.Abs(value);
     public static double abs(double value) => global::System.Math.Abs(value);
     public static decimal abs(decimal value) => global::System.Math.Abs(value);
     public static int max(int a, int b) => global::System.Math.Max(a, b);
@@ -126,7 +126,7 @@ public static partial class Math
     public static double acos(double value) => global::System.Math.Acos(value);
     public static double atan(double value) => global::System.Math.Atan(value);
     public static double atan2(double y, double x) => global::System.Math.Atan2(y, x);
-    public static long abs(long value) => global::System.Math.Abs(value);
+    public static long abs(long value) => value == long.MinValue ? value : global::System.Math.Abs(value);
     public static long max(long a, long b) => global::System.Math.Max(a, b);
     public static long min(long a, long b) => global::System.Math.Min(a, b);
 }

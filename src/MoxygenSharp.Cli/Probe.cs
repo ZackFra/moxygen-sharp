@@ -266,6 +266,7 @@ internal static class Probe
     private static List<Case> CompileGroup(string work, Compiler compiler, List<Case> group, string dll, ref int builds)
     {
         var remaining = group.ToList();
+        var formatted = new HashSet<string>();
         while (remaining.Count > 0)
         {
             var files = new Dictionary<string, Case>();
@@ -273,6 +274,11 @@ internal static class Probe
                 foreach (var f in Directory.GetFiles(Path.Combine(CaseDir(work, c.Index), "gen"), "*.cs"))
                     files[Path.GetFullPath(f)] = c;
 
+            if (builds == 0 || !formatted.IsSupersetOf(files.Keys))
+            {
+                ConcatenationText.ApplyToFiles(files.Keys, Check.References(), files.Keys.Where(f => !Path.GetFileName(f).StartsWith("Moxygen", StringComparison.Ordinal)));
+                formatted.UnionWith(files.Keys);
+            }
             builds++;
             var (ok, log) = compiler.Build(files.Keys.ToList(), dll);
             if (ok) return remaining;
