@@ -912,7 +912,7 @@ public static partial class JSON
         }
         if (apexType == null) return untyped;
         var target = apexType.clr();
-        if (target != null && untyped is string && (Nullable.GetUnderlyingType(target) ?? target) is { IsEnum: true } builtIn && builtIn.Assembly == typeof(JSONException).Assembly) throw new JSONException("Malformed JSON: Expected '{' at the beginning of object");
+        if (TopLevel(untyped, apexType, target)) return null;
         if (target != null && target.IsGenericType && untyped != null)
         {
             var generic = target.GetGenericTypeDefinition();
@@ -991,7 +991,7 @@ public static partial class JSON
                     known = true;
                     if (prop.CanWrite)
                     {
-                        prop.SetValue(instance, ConvertValue(fields.get(jsonKey), prop.PropertyType, strict));
+                        prop.SetValue(instance, Member(fields.get(jsonKey), prop.PropertyType, instance, strict));
                     }
                 }
 
@@ -1000,7 +1000,7 @@ public static partial class JSON
                 if (field != null)
                 {
                     known = true;
-                    field.SetValue(instance, ConvertValue(fields.get(jsonKey), field.FieldType, strict));
+                    field.SetValue(instance, Member(fields.get(jsonKey), field.FieldType, instance, strict));
                 }
             }
 
@@ -1082,7 +1082,7 @@ public static partial class JSON
             {
                 foreach (var item in enumerable)
                 {
-                    list.Add(ConvertValue(item, itemType, strict));
+                    list.Add(Element(item, itemType, strict));
                 }
             }
 
@@ -1103,7 +1103,7 @@ public static partial class JSON
             var add = underlying.GetMethod("add");
             if (value is IEnumerable enumerable and not string)
             {
-                foreach (var item in enumerable) add.Invoke(set, new[] { ConvertValue(item, itemType, strict) });
+                foreach (var item in enumerable) add.Invoke(set, new[] { Element(item, itemType, strict) });
             }
 
             return set;
@@ -1120,7 +1120,7 @@ public static partial class JSON
             {
                 foreach (var key in source.keySet())
                 {
-                    put.Invoke(map, new[] { ConvertValue(key, keyType, strict), ConvertValue(source.get(key), valueType, strict) });
+                    put.Invoke(map, new[] { KeyElement(key, keyType, strict), Element(source.get(key), valueType, strict) });
                 }
             }
 
@@ -1302,9 +1302,9 @@ public static partial class JSON
             case SObject sobj:
                 var dict = new Dictionary<string, object>(sobj.FlatFields.Count + 1);
                 var attributes = new Dictionary<string, object> { ["type"] = sobj.ApiName };
-                if (sobj.Id != null) attributes["url"] = "/services/data/v68.0/sobjects/" + sobj.ApiName + "/" + sobj.Id;
+                if (sobj.Id != null) attributes["url"] = "/services/data/v68.0/sobjects/" + (sobj.NamedType ?? sobj.ApiName) + "/" + sobj.Id;
                 if (apexOrder) dict["attributes"] = attributes;
-                foreach (var pair in sobj.getPopulatedFieldsAsMap())
+                foreach (var pair in sobj.JsonFields())
                 {
                     dict[pair.Key] = ToPlain(pair.Value, visiting, suppressApexObjectNulls);
                 }
@@ -1325,6 +1325,8 @@ public static partial class JSON
 
                 dict["attributes"] = attributes;
                 return dict;
+            case System.AccessLevel when apexOrder:
+                throw new JSONException("Type unsupported in JSON: common.apex.methods.AccessLevelEnum");
             case JSONParser when apexOrder:
                 throw new JSONException("Type unsupported in JSON: common.apex.json.ApexJsonParser");
             case SObjectField or SObjectType:

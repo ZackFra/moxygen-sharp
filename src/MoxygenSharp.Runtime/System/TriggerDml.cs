@@ -25,6 +25,7 @@ public static partial class TriggerDispatcher
     {
         if (records == null) return handler(records, allOrNone);
         if (operation != "insert") CheckDuplicateIds(records);
+        CheckSelfReference(records, operation);
 
         var relevant = operation == "upsert" ? HasRelevant(records, "insert") || HasRelevant(records, "update") : HasRelevant(records, operation);
         relevant = relevant || HasRollupTriggers(records);
@@ -33,6 +34,7 @@ public static partial class TriggerDispatcher
         if (!relevant) return Save(records, allOrNone, operation, handler);
 
         var savepoint = LocalDatabase.SetSavepointHandler?.Invoke();
+        var unsaved = Unsaved(records, operation);
         try
         {
             var results = new List<T>();
@@ -47,7 +49,7 @@ public static partial class TriggerDispatcher
                     Record = record,
                     Operation = operation == "upsert" ? (record?.Id == null ? "insert" : "update") : operation
                 }).ToArray();
-                RunChunk(rows, allOrNone, operation, handler);
+                RunGroups(rows, allOrNone, operation, handler);
                 foreach (var row in rows)
                 {
                     results.add(row.Errors != null
@@ -61,6 +63,7 @@ public static partial class TriggerDispatcher
         catch
         {
             Rollback(savepoint);
+            foreach (var r in unsaved) r.DropField("Id");
             throw;
         }
     }
@@ -88,8 +91,8 @@ public static partial class TriggerDispatcher
                 ApplyRollupPrior(row);
             }
 
-            FirePhase(active, "before");
-            CollectErrors(active, allOrNone, operation);
+            FirePhase(Live(active, operation), "before");
+            var refused = CollectErrors(active, allOrNone, operation);
 
             var ready = active.Where(r => r.Errors == null).ToArray();
             var list = new List<SObject>(ready.Select(r => r.Record));
@@ -109,7 +112,7 @@ public static partial class TriggerDispatcher
             }
             var rollups = RecalculateRollups(succeeded);
             FirePhase(succeeded, "after");
-            var rejected = CollectErrors(succeeded, allOrNone, operation);
+            var rejected = CollectErrors(succeeded, allOrNone, operation) | RetryBefore(refused, active, succeeded);
             if (!rejected)
             {
                 if (operation is "insert" or "update" or "upsert") RunAssignmentRules(succeeded, allOrNone);
@@ -316,6 +319,7 @@ public static partial class TriggerDispatcher
             OldMap = BuildMap(olds)
         });
 
+        PrepareFrame(rows, timing, operation, matches[0].Name);
         try
         {
             foreach (var match in matches)
@@ -339,6 +343,7 @@ public static partial class TriggerDispatcher
         }
         finally
         {
+            EndFrame();
             Frames.Pop();
             foreach (var row in rows)
             {

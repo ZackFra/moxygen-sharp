@@ -16,11 +16,11 @@ public static class NullableEnumExtensions
 
 public partial class AggregateResult
 {
-    public Map<string, object> UserPopulatedFields() => getPopulatedFieldsAsMap();
+    public Map<string, object> UserPopulatedFields() => Wide12BColumns.Shown(Columns, getPopulatedFieldsAsMap());
 
     internal static AggregateResult From(SObject record)
     {
-        var result = new AggregateResult { Complete = record.CompleteAggregate };
+        var result = new AggregateResult { Complete = record.CompleteAggregate, Columns = record.Columns };
         foreach (var field in record.getPopulatedFieldsAsMap()) result.put(field.Key, field.Value);
         return result;
     }
@@ -32,7 +32,7 @@ public partial class AggregateResult
     public static implicit operator SObject(AggregateResult result)
     {
         if (result == null) return null;
-        var record = new Apex.SObjects.AggregateResultSObject { CompleteAggregate = result.Complete };
+        var record = new Apex.SObjects.AggregateResultSObject { CompleteAggregate = result.Complete, Columns = result.Columns };
         foreach (var field in result.values) record.put(field.Key, field.Value);
         return record;
     }

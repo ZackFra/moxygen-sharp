@@ -288,6 +288,7 @@ public static class ApexStdlib
     public static void apexSort<T>(this List<T> list)
     {
         if (list != null) ApexCovariance.CheckSortable(list);
+        if (Wide11ACompat.Sort(list)) return;
         if (typeof(T) == typeof(string) || typeof(T) == typeof(object) || ApexBoxing.Underlying(typeof(T)) != null) list.StableSort((a, b) => ApexValues.Compare(a, b));
         else list.sort();
     }

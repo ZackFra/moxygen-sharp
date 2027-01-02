@@ -212,6 +212,8 @@ internal static partial class SecurityEnforcement
                 if (i == parts.Count - 1 && field != null) { Field(target, field); return; }
                 var lookup = Relationship(target, parts[i]);
                 if (lookup == null) return;
+                if (user && SecurityRuntime.HiddenRelation(grant, target, lookup))
+                    message ??= $"No such relation '{lookup.getRelationshipName()}' on entity '{target}'. If you are attempting to use a custom field, be sure to append the '__c' after the custom field name. Please reference your WSDL or the describe call for the appropriate names.";
                 Field(target, lookup);
                 var refs = lookup.getReferenceTo();
                 if (refs.Count != 1 || SecurityRuntime.Same(lookup.getName(), "OwnerId")) return;

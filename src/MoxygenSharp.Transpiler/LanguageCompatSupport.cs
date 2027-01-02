@@ -191,7 +191,7 @@ internal static partial class LanguageCompatSupport
     public static string Preprocess(string apex, string ns)
     {
         if (!Enabled(ns) || string.IsNullOrEmpty(apex)) return apex;
-        apex = QualifyShadowEnums(LowerLateChains(DropPlusStatements(apex)));
+        apex = MarkStaticInit(QualifyShadowEnums(LowerLateChains(DropPlusStatements(apex))));
         var m = SourceScanner.Mask(apex, false);
         var edits = new List<(int, int, string)>();
         foreach (var type in Scan(m, true).Where(t => t.Kind == "class"))
@@ -214,7 +214,7 @@ internal static partial class LanguageCompatSupport
                 string.Equals(c.Name, type.Name, StringComparison.OrdinalIgnoreCase)).ToList();
             if (ctors.Count == 0)
             {
-                edits.Add((type.Close, 0, $"\npublic {type.Name}() {{{calls} }}\n"));
+                edits.Add((type.Close, 0, $"\npublic {type.Name}() {{{ImplicitCtorMark(type)}{calls} }}\n"));
             }
 
             foreach (var c in ctors)

@@ -61,6 +61,6 @@ namespace Apex.System
 
         // Event log files need the View Event Log Files or View All Data permission.
         private static Crud? Wide9Access(Grant grant, string name) =>
-            Same(name, "EventLogFile") ? (grant.ViewEventLogs || grant.ViewAllData ? Crud.Read : Crud.None) : null;
+            Same(name, "EventLogFile") ? (grant.ViewEventLogs || grant.ViewAllData ? Crud.Read : Crud.None) : Wide11Access(grant, name);
     }
 }

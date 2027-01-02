@@ -52,7 +52,9 @@ public static partial class Soql
     {
         if (!DataCompatRuntime.IsAggregate(soql))
         {
-            var found = Database.queryWithBinds(soql, binds, level);
+            QueryRows found;
+            try { found = Database.queryWithBinds(soql, binds, level); }
+            catch (QueryException e) when (Wide7BCompat.RelationError(soql, e.Message) is { } text) { throw new QueryException(text); }
             SObject.TrackSelected(soql, found);
             return found;
         }
@@ -61,7 +63,7 @@ public static partial class Soql
         var rows = new QueryRows();
         foreach (var aggregate in Database.aggregateQueryWithBinds(soql, binds))
         {
-            var row = new SObject("AggregateResult") { CompleteAggregate = aggregate.Complete };
+            var row = new SObject("AggregateResult") { CompleteAggregate = aggregate.Complete, Columns = aggregate.Columns };
             foreach (var pair in aggregate.getPopulatedFieldsAsMap()) row.put(pair.Key, pair.Value);
             rows.add(row);
         }

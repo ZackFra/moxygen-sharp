@@ -7,7 +7,7 @@ using ClrType = global::System.Type;
 namespace Apex.System;
 
 // String.valueOf and string conversion as user Apex sees them.
-public static class ApexText
+public static partial class ApexText
 {
     private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
@@ -35,7 +35,7 @@ public static class ApexText
     public static bool Missing(object source, object key) => source is IDictionary map && (key == null ? source is not INullKeyMap { HasNullKey: true } : !map.Contains(key));
 
     // String.valueOf(null) is null in Apex.
-    public static string ValueOf(object value) => value is Date day ? day + " 00:00:00" : value is SObject or Exception or AggregateResult ? Format(value) : value == null ? null : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : ApexBoxing.Unbox(value) is decimal m ? DoubleDecimal.Text(m) : ApexBoxing.Unbox(value) is double d ? DoubleFormat.Text(d) : String.valueOf(value);
+    public static string ValueOf(object value) => value is Date day ? day + " 00:00:00" : value is SObject or Exception or AggregateResult or System.AccessLevel ? Format(value) : value == null ? null : ApexBoxing.Unbox(value) is bool b ? (b ? "true" : "false") : ApexBoxing.Unbox(value) is decimal m ? DoubleDecimal.Text(m) : ApexBoxing.Unbox(value) is double d ? DoubleFormat.Text(d) : String.valueOf(value);
     public static string ValueOf(Date value) => String.valueOf(value);
 
     // Aggregates and currency fields hold decimals that Apex lets callers cast to Double.
@@ -114,12 +114,13 @@ public static class ApexText
             case bool b: return b ? "true" : "false";
             case double d: return DoubleFormat.Text(d);
             case Date day: return day + " 00:00:00";
+            case System.AccessLevel level: return Wide11ACompat.LevelText(level);
             case Exception error:
                 var user = error.GetType().Assembly != typeof(ApexText).Assembly;
                 var message = error.getMessage();
                 if (message != null && message.StartsWith("Exception of type '", StringComparison.Ordinal)) message = "Script-thrown exception";
-                return (user ? error.GetType().Name : ApexExceptions.TypeName(error.GetType())) + (user ? ":[]: " : ": ") + message;
-            case AggregateResult aggregate: return "AggregateResult:{" + string.Join(", ", Entries(aggregate.getPopulatedFieldsAsMap()).Select(e => Format(e.Key, path) + "=" + Format(e.Value, path))) + "}";
+                return (user ? error.GetType().Name : ApexExceptions.TypeName(error.GetType())) + (user ? ErrorFields(error, path) : ": ") + message;
+            case AggregateResult aggregate: return "AggregateResult:{" + string.Join(", ", Entries(aggregate.UserPopulatedFields()).Select(e => Format(e.Key, path) + "=" + Format(e.Value, path))) + "}";
             case SObject record:
                 path ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
                 if (!path.Add(record)) return "(already output)";

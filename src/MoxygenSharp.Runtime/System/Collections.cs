@@ -191,7 +191,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     public Set(IEnumerable<T> items) : base(Wide6DCompat.SetSource(items), ApexValues.ComparerFor<T>(null)) { }
     public Set(List<T> items) : base(Wide6DCompat.SetSource(items), ApexValues.ComparerFor<T>(null)) { }
 
-    public bool add(T item) => Add(ApexBoxing.UnboxItem(item));
+    public bool add(T item) => AddItem(ApexBoxing.UnboxItem(item));
     public bool addAll(IEnumerable<T> items)
     {
         var changed = false;
@@ -202,7 +202,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
 
         foreach (var item in items)
         {
-            changed |= Add(ApexBoxing.UnboxItem(item));
+            changed |= AddItem(ApexBoxing.UnboxItem(item));
         }
 
         return changed;
@@ -212,10 +212,10 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     public bool addAll(Set<T> items) => addAll((IEnumerable<T>)items);
     public bool contains(T item) => Contains(ApexBoxing.UnboxItem(item));
     public bool containsAll(IEnumerable<T> items) => items != null && items.All(item => Contains(ApexBoxing.UnboxItem(item)));
-    public bool remove(T item) => Remove(ApexBoxing.UnboxItem(item));
+    public bool remove(T item) => RemoveItem(ApexBoxing.UnboxItem(item));
     public int size() => Count;
     public bool isEmpty() => Count == 0;
-    public void clear() => Clear();
+    public void clear() => ClearItems();
     public Set<T> clone() => new(this);
     public List<T> asList() => new(this);
     public string toString() => ApexText.Format(this);
@@ -223,9 +223,10 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
     {
         var changed = false;
         if (items == null) return false;
+        if (Owner != null) items = items.ToArray();
         foreach (var item in items)
         {
-            changed |= Remove(ApexBoxing.UnboxItem(item));
+            changed |= RemoveItem(ApexBoxing.UnboxItem(item));
         }
 
         return changed;
@@ -238,7 +239,7 @@ public partial class Set<T> : global::System.Collections.Generic.HashSet<T>
         items = ApexBoxing.UnboxItems(items);
         var keep = items as global::System.Collections.Generic.ISet<T> ?? new global::System.Collections.Generic.HashSet<T>(items, Comparer);
         var remove = this.Where(item => !keep.Contains(item)).ToList();
-        foreach (var item in remove) Remove(item);
+        foreach (var item in remove) RemoveItem(item);
         return remove.Count > 0;
     }
     public bool retainAll(List<T> items) => retainAll((IEnumerable<T>)items);

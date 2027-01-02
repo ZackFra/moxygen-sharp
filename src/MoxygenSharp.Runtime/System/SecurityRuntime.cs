@@ -600,6 +600,7 @@ public static partial class SecurityRuntime
 
     internal static bool HasFieldGrant(Grant grant, string target, DescribeFieldResult field, AccessOp op)
     {
+        if (grant != null && UserFieldGrant(grant, target, field, op) is { } held) return held;
         if (grant == null || !IsPermissionable(target, field)) return true;
         if (op == AccessOp.Read && grant.ViewAllFields.Count > 0 && grant.ViewAllFields.Contains(target)) return true;
         if (!grant.Fields.TryGetValue(target + "." + field.getName(), out var crud))

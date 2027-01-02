@@ -48,6 +48,7 @@ public partial class SObject
 
     private void AddTriggerError(string field, string message)
     {
+        BeforeTriggerError(field);
         var error = new Database.Error { statusCode = StatusCode.FIELD_CUSTOM_VALIDATION_EXCEPTION, message = message ?? "Trigger rejected the record" };
         if (!string.IsNullOrWhiteSpace(field))
         {

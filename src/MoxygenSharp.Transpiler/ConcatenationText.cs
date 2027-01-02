@@ -13,7 +13,7 @@ public static class ConcatenationText
     private const string Prefix = "global::Apex.System.ApexInstanceOf.Text(";
     private static readonly HashSet<string> Wrappers = new() { "ApexInteger", "ApexLong", "ApexDouble", "ApexDecimal", "ApexBoolean" };
 
-    public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser) => Wide10ACompat.Apply(Wide10MCompat.Apply(Wide8CCompat.UserPuts(IterableCasts.Apply(Wide6ECompat.BoundStrings(Text(OrgCCompat.Apply(NullableParse.Apply(Wide5BCompat.Coalesce(compilation, isUser), isUser), isUser), isUser), isUser), isUser), isUser), isUser), isUser);
+    public static CSharpCompilation Apply(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser) => Wide11ACompat.Apply(Wide10ACompat.Apply(Wide10MCompat.Apply(Wide8CCompat.UserPuts(Wide12BCompat.Apply(IterableCasts.Apply(Wide6ECompat.BoundStrings(Text(OrgCCompat.Apply(NullableParse.Apply(Wide5BCompat.Coalesce(compilation, isUser), isUser), isUser), isUser), isUser), isUser), isUser), isUser), isUser), isUser), isUser);
 
     private static CSharpCompilation Text(CSharpCompilation compilation, Func<SyntaxTree, bool> isUser)
     {

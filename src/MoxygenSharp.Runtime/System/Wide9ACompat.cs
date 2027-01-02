@@ -183,6 +183,7 @@ public static partial class SecurityRuntime
 
     private static void AddWide9Access(Grant grant, SObject set, Definition d)
     {
+        AddWide11Access(grant, set, d);
         grant.AllSettings |= IsTrue(set, "PermissionsViewAllCustomSettings");
         grant.AllMetadata |= IsTrue(set, "PermissionsCustomizeApplication");
         if (d == null) return;

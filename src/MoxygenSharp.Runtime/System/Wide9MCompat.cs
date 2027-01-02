@@ -57,7 +57,7 @@ internal static class Wide9MCompat
         Date day => LongHash((day.toDateTime().Date.Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMillisecond),
         string text => Apex.ApexSharp.Extensions.StringExtensions.hashCode(text),
         IApexCollection collection => collection.hashCode(),
-        _ => value.GetHashCode()
+        _ => ApexValues.SystemHash(value)
     };
 
     private const string JobIds = "Only CronTrigger IDs and batch, future, and queueable job IDs are supported.";

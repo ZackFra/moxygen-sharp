@@ -325,7 +325,7 @@ public static partial class DataCompatRuntime
 
     // ---------- SOQL shape ----------
 
-    private static readonly Regex AllRows = new(@"\s+ALL\s+ROWS\s*;?\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex AllRows = new(@"(?:\s+|(?<=['\)]))ALL\s+ROWS\s*;?\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex AggregateCall = new(@"(?<![\w\.])(COUNT_DISTINCT|COUNT|SUM|AVG|MIN|MAX|GROUPING)\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex GroupBy = new(@"\bGROUP\s+BY\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex From = new(@"\bFROM\s+(\w+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);

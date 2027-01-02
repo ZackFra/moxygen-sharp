@@ -46,6 +46,7 @@ public partial class SObject
     public object UserGet(string field)
     {
         if (CompleteAggregate && field != null && !fields.ContainsKey(ProjectNamespace.Local(field))) throw Wide8BCompat.UnknownColumn(field);
+        CheckNameField(field);
         return get(field);
     }
 }

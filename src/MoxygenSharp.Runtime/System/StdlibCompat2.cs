@@ -405,6 +405,7 @@ internal static class MessageFormat
         decimal d => d.ToString("0.############################", CultureInfo.InvariantCulture),
         bool b => b ? "true" : "false",
         SObject record => ApexText.Format(record),
+        System.AccessLevel level => Wide11ACompat.LevelText(level),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)
     };
 }

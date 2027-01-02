@@ -300,12 +300,12 @@ public static partial class SoqlCompat
         binds = Binds(binds);
         Wide10CCompat.FillUserTypes(soql);
         soql = ProjectNamespace.LocalPrefixFilter(soql, binds);
-        soql = PrepareDateFilters(Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds), binds);
+        soql = PrepareWide12B(PrepareDateFilters(Wide4ASoql.Prepare(SoqlWide3.Prepare(NormalizeSpacing(soql), binds), binds), binds), binds);
         // Without translations toLabel() returns the stored value.
         if (soql.Contains("tolabel", StringComparison.OrdinalIgnoreCase))
         {
             // Aliased calls stay intact for SoqlFormat.
-            var keepAliased = SoqlFormat.KeepsAliased(soql);
+            var keepAliased = SoqlFormat.KeepsAliased(soql) || KeepsGroupedLabels(soql);
             soql = Regex.Replace(soql, @"(?<![\w.])toLabel\s*\(\s*([\w.]+)\s*\)" + (keepAliased ? @"(?!\s*(?!from\b|as\b)[A-Za-z_]\w*\s*(?:,|from\b))" : ""), "$1", RegexOptions.IgnoreCase);
         }
         // SOQL treats an empty string literal as null.

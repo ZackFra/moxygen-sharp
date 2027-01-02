@@ -39,7 +39,7 @@ public class QueryRows : List<SObject>
 
         foreach (var row in rows)
         {
-            var aggregate = new AggregateResult { Complete = row?.CompleteAggregate == true };
+            var aggregate = new AggregateResult { Complete = row?.CompleteAggregate == true, Columns = row?.Columns };
             if (row != null)
             {
                 foreach (var field in row.getPopulatedFieldsAsMap())
@@ -68,7 +68,7 @@ public partial class Database
         query = SecurityEnforcement.Prepare(SoqlWide3.Space(query), accessLevel);
         var unbound = ApexBoxing.UnboxBinds(binds) ?? new Map<string, object>();
         List<SObject> rows;
-        try { rows = SharingRuntime.Query(Wide11BSoql.Wrap(LocalDatabase.QueryHandler), query, unbound, accessLevel) ?? new List<SObject>(); }
+        try { rows = SharingRuntime.Query(Wide12BSoql.Wrap(LocalDatabase.QueryHandler), query, unbound, accessLevel) ?? new List<SObject>(); }
         catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && Wide9CCompat.NotSelect(query) is { } token) { throw new QueryException("unexpected token: '" + token + "'"); }
         catch (global::System.Exception e) when (e.GetType().Name == "ParsingException" && (Wide4ECompat.Malformed(query) || Wide9BCompat.DoubledOperator(query))) { throw new QueryException(e.Message); }
         catch (global::System.Exception e) when (LocalDatabase.AggregateHandler != null && e.Message.Contains("Only record queries are supported"))
@@ -443,12 +443,12 @@ public partial class Database
 
             DropSharedMemberships(master, duplicate);
             var updatedRelatedIds = ReparentMergeChildren(master, duplicate);
-            StandardRecordDefaults.Lenient(() => Database.update(master));
             if (duplicate.Id != null)
             {
                 MergeTriggers.DeleteLoser(master, duplicate);
                 MarkMerged(master, duplicate);
             }
+            StandardRecordDefaults.Lenient(() => Database.update(master));
 
             var mergedRecordIds = new List<ID>();
             if (duplicate.Id != null)
@@ -537,6 +537,7 @@ public partial class Database
                         continue;
                     }
 
+                    if (KeepsMergeChild(objectName, child, seen, updatedRelatedIds)) continue;
                     var patch = SchemaCatalog.NewSObject(child.ApiName);
                     patch.Id = child.Id;
                     patch.put(fieldName, master.Id);

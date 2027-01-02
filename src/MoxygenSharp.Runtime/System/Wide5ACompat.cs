@@ -28,8 +28,8 @@ public static class Wide5AObject
     public static string Text(object value) => global::Apex.ApexSharp.Extensions.ObjectExtensions.toString(value);
 
     // Orgs with the feature enabled get a USER_MODE access level; the runtime keeps the base level.
-    public static System.AccessLevel withPermissionSetId(this System.AccessLevel level, ID permissionSetId) => level;
-    public static System.AccessLevel withPermissionSetId(this System.AccessLevel level, string permissionSetId) => level;
+    public static System.AccessLevel withPermissionSetId(this System.AccessLevel level, ID permissionSetId) => level == System.AccessLevel.SYSTEM_MODE ? throw new SecurityException("Cannot use permission set elevation on SYSTEM_MODE") : level;
+    public static System.AccessLevel withPermissionSetId(this System.AccessLevel level, string permissionSetId) => level == System.AccessLevel.SYSTEM_MODE ? throw new SecurityException("Cannot use permission set elevation on SYSTEM_MODE") : level;
 
     // A user class may declare its own addError method.
     internal static bool UserAddError(object target, object first, object second, object third)

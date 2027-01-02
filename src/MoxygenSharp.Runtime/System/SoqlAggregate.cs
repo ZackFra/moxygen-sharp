@@ -31,7 +31,7 @@ public static partial class SoqlAggregate
 
     private sealed class Unsupported : global::System.Exception { }
 
-    private sealed class Expr
+    private sealed partial class Expr
     {
         public string Fn, Path, Alias, Name;
         public Expr Arg;
@@ -90,6 +90,7 @@ public static partial class SoqlAggregate
         {
             var inner = ParseExpr(plan, arg, false);
             inner.Formatted = e.Fn == "format";
+            inner.Labeled = e.Fn == "tolabel" && e.Alias != null;
             inner.Alias = e.Alias;
             return inner;
         }
@@ -199,6 +200,7 @@ public static partial class SoqlAggregate
         {
             var result = new AggregateResult { Complete = true };
             foreach (var e in plan.Selected) result.put(e.Alias, e.Formatted ? SoqlFormat.Aggregate(e.Fn, e.Field, Value(plan, g, e)) : e.Fn is "sum" or "avg" ? OrgACompat.Aggregate(Value(plan, g, e)) : Value(plan, g, e));
+            foreach (var e in plan.Selected) NoteColumn(result, e);
             results.Add(result);
         }
         return results;

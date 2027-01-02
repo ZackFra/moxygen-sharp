@@ -14,7 +14,7 @@ private class CoverageWide10MTest {
                 when 4 { JSON.deserializeUntyped('[1 2]'); }
                 when 5 { JSON.deserialize('"WARN"', LoggingLevel.class); }
                 when 6 { Pattern.compile('('); }
-                when 7 { JSON.deserialize('"BLUE"', Color.class); }
+                when 7 { JSON.deserialize('["BLUE"]', List<Color>.class); }
             }
         } catch (Exception e) {
             return e.getMessage();
@@ -47,7 +47,7 @@ private class CoverageWide10MTest {
         Assert.areEqual('Malformed JSON: Expected \'{\' at the beginning of object', error(5));
         Assert.isTrue(error(6).startsWith('Invalid regex: Unclosed group near index 1'));
         Assert.areEqual('The type CoverageWide10MTest.Color does not have an enum value BLUE', error(7));
-        Assert.areEqual(Color.GREEN, (Color) JSON.deserialize('"GREEN"', Color.class));
+        Assert.areEqual(Color.GREEN, ((List<Color>) JSON.deserialize('["GREEN"]', List<Color>.class))[0]);
         Assert.areEqual('Script-thrown exception', new DmlException(new TypeException('c')).getMessage());
         MyException m = new MyException(new TypeException('c'));
         Assert.areEqual('Script-thrown exception', m.getMessage());

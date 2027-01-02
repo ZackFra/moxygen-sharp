@@ -194,7 +194,7 @@ public partial class Type
         if (clrType == typeof(Location)) return new Location(null, null);
         if (clrType == null || clrType.IsAbstract || clrType.IsInterface || clrType.IsValueType || clrType == typeof(string) ||
             clrType.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, ClrType.EmptyTypes, null) == null)
-            throw new TypeException(name + " cannot be constructed");
+            throw new TypeException(Unconstructable());
         try { return Activator.CreateInstance(clrType, true); }
         catch (TargetInvocationException e) when (e.InnerException != null && clrType.Assembly != typeof(Type).Assembly)
         {

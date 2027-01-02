@@ -29,7 +29,7 @@ public static class ApexInstanceOf
         double d => DoubleFormat.Text(d),
         decimal m => DoubleDecimal.Text(m),
         Date day => day + " 00:00:00",
-        SObject or Exception or AggregateResult => ApexText.Format(value),
+        SObject or Exception or AggregateResult or System.AccessLevel => ApexText.Format(value),
         _ => value.ToString()
     };
 }

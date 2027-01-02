@@ -75,7 +75,7 @@ public partial class List<T> : IApexView, Iterable<T>
         for (var i = 0; i < items.Count; i++) base.Add(ApexCovariance.Mirror<T>(items[i]));
     }
 
-    private void Store(T item) => views?.Check(item, "adding", "to");
+    private void Store(T item) { if (Frozen) throw new FinalException("Collection is read-only"); views?.Check(item, "adding", "to"); }
     private void Sync() => views?.Sync(this);
 
     public new T this[int index]
@@ -127,6 +127,7 @@ public partial class Map<TKey, TValue> : IApexView
         foreach (DictionaryEntry e in (IDictionary)source)
             base[ApexCovariance.Mirror<TKey>(e.Key)] = ApexCovariance.Mirror<TValue>(e.Value);
         AdoptNullKey(source);
+        if (keyViews != null) KeysReplaced();
     }
 
     private void Store(TValue item) => views?.Check(item, "putting", "into");

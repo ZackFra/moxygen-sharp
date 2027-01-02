@@ -47,7 +47,7 @@ public static partial class SoqlFormat
         {
             var stored = SoqlCompat.Stored(row.Id) ?? row;
             var values = calls.Select(c => c.Label ? Label(SoqlCompat.Describe(shape.From, c.Path, out _), SoqlCompat.Read(stored, c.Path)) : Format(SoqlCompat.Read(stored, c.Path))).ToList();
-            for (var i = 0; i < calls.Count; i++) if (calls[i].Inline) row.PutFormatted(calls[i].Target, values[i]); else row.PutInternal(calls[i].Target, values[i]);
+            for (var i = 0; i < calls.Count; i++) if (calls[i].Inline) row.PutFormatted(calls[i].Target, values[i]); else { row.PutInternal(calls[i].Target, values[i]); if (values[i] == null && calls[i].Label && !SoqlCompat.Same(calls[i].Target, calls[i].Path)) Wide12BColumns.Hide(ref row.Columns, calls[i].Target); }
         }
         return rows;
     }

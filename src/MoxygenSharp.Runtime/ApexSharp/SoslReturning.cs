@@ -84,18 +84,20 @@ public static partial class Sosl
         }
         if (with.Success && with.Index < returning.Length) returning = returning.Substring(0, with.Index).Trim();
 
-        var remaining = total ?? int.MaxValue;
-        foreach (var clause in SoqlCompat.Split(returning))
+        var caps = new Apex.System.List<int>();
+        var specs = SoqlCompat.Split(returning);
+        CheckSpecs(specs, named != null || head.Groups["b"].Success);
+        foreach (var clause in specs)
         {
             var spec = Spec.Match(clause);
             if (!spec.Success) continue;
             var target = spec.Groups["obj"].Value;
             objects?.Add(target);
             var rows = SearchObject(target, spec.Groups["body"].Value.Trim(), term, scope, binds, level, named != null || head.Groups["b"].Success);
-            if (rows.Count > remaining) rows.RemoveRange(remaining, rows.Count - remaining);
-            remaining -= rows.Count;
+            if (total != null) caps.Add(Cap(spec.Groups["body"].Value, binds));
             results.Add(rows);
         }
+        if (total != null) Share(results, caps, total.Value);
         return results;
     }
 
@@ -176,7 +178,7 @@ public static partial class Search
         return new SearchResults(objects, rows);
     }
 
-    public class SearchResults
+    public partial class SearchResults
     {
         private readonly Dictionary<string, Apex.System.List<SearchResult>> byType = new(StringComparer.OrdinalIgnoreCase);
 
@@ -189,7 +191,7 @@ public static partial class Search
             sObjectType != null && byType.TryGetValue(sObjectType, out var found) ? found : new Apex.System.List<SearchResult>();
     }
 
-    public class SearchResult
+    public partial class SearchResult
     {
         private readonly SObject record;
         internal SearchResult(SObject record) { this.record = record; }

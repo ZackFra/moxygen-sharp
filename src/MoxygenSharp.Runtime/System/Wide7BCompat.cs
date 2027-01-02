@@ -308,6 +308,7 @@ public static partial class Wide7BCompat
         if (!grouped && shape.Get("ORDER BY") is { } order)
             foreach (var item in SoqlCompat.Split(order)) if (Ordered.Match(item) is { Success: true } o) Check(o.Groups[1].Value);
 
+        CheckRelations(target, shape);
         if (Valid.Count > 5000) Valid.Clear();
         Valid.TryAdd(soql, true);
     }

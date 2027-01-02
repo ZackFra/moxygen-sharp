@@ -108,7 +108,7 @@ public partial class List<T> : IApexCollection
 
 public partial class Set<T> : IApexCollection
 {
-    public Iterator<T> iterator() => new(this);
+    public Iterator<T> iterator() => Owner == null ? new(this) : KeyIterator();
 
     bool IApexCollection.ApexEquals(object other)
     {
@@ -166,7 +166,7 @@ public partial class Map<TKey, TValue> : IApexCollection
     int IApexCollection.ApexHashCode() => StableHash();
 }
 
-public static class ApexValues
+public static partial class ApexValues
 {
     private sealed class CustomEquality
     {
@@ -225,8 +225,8 @@ public static class ApexValues
     // Keys of type object match whether they arrive wrapped or plain.
     private sealed class ObjectComparer<T> : IEqualityComparer<T>
     {
-        public bool Equals(T x, T y) => x is SObject record ? record.SameRecord(y as SObject) : global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
-        public int GetHashCode(T obj) => obj is SObject ? Hash(obj) : ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
+        public bool Equals(T x, T y) => x is SObject record ? record.SameRecord(y as SObject) : Hashed(x) ? ReferenceEquals(x, y) || Same(x, y) : global::System.Collections.Generic.EqualityComparer<object>.Default.Equals(ApexBoxing.Unbox(x), ApexBoxing.Unbox(y));
+        public int GetHashCode(T obj) => obj is SObject || Hashed(obj) ? Hash(obj) : ApexBoxing.Unbox(obj)?.GetHashCode() ?? 0;
     }
 
     private static bool Unhashed(object value) =>
