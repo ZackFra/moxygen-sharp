@@ -203,7 +203,7 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 
 ## Coverage-17
 
-- `cursor/moxygen-coverage-17-3b68`: stricter assertions and platform API behavior checked against the org. Local coverage NUnit: 1,630. 3,059 of 3,072 default tests, 2,006 of 2,081 `wide3` tests (up from 1,979), 4,901 of 5,213 `wide4` tests (up from 4,797), and 6,314 of 6,562 `wide5` tests pass. 348 of 401 platform API probes match the org, up from 147.
+- `cursor/moxygen-coverage-17-3b68`: stricter assertions and platform API behavior checked against the org. Local coverage NUnit: 1,651. 3,059 of 3,072 default tests, 2,006 of 2,081 `wide3` tests (up from 1,979), 4,901 of 5,213 `wide4` tests (up from 4,797), and 6,314 of 6,562 `wide5` tests pass. 348 of 401 platform API probes match the org, up from 147.
 - Failed assertions can no longer be caught, compare strings case-sensitively, and use the org's messages. `String.join` and `String.valueOf` print booleans, doubles, and dates as the org does.
 - `Crypto` supports AES-CBC aliases and AES256-GCM. HTTP callouts, cursors, savepoints, `Test.setCreatedDate`, `PageReference`, and the Visualforce controllers follow the org's checks.
 - Async jobs keep their user, expired and namespaced permissions are honored, and numeric fields keep their precision. Event-triggered flows see `EventBus.TriggerContext`. Quote totals and syncing are approximated.
@@ -258,6 +258,8 @@ Coverage suite on that merge: 24 Apex tests in `apex/coverage`.
 - Test APIs: fixed search results, loadData validation and computed fields, runAs checks and more stub types. The flaky userChecks test is now deterministic.
 - Rows that break several rules report the error the org reports first, and more phone, fax and website fields enforce their length.
 - `scripts/org-eval.py --mask-ids` compares and records messages that quote record Ids.
+- DML validation errors follow the org's order, and more standard fields enforce their lengths.
+- SOQL, SOSL and address fields, casts, operators, JSON, uncatchable limit errors, callouts, cache, custom settings and custom metadata follow recorded org behavior.
 - `scripts/corpus-pick.sh` reruns only projects whose source matches a pattern, and `scripts/corpus-known.txt` lists failures already investigated. `scripts/corpus-rebase.sh` folds newer results into a baseline, and `scripts/org-eval.py` accepts `--local`, `--brief`, and `MOXYGEN_ORG_CACHE`.
 - Remaining gaps: Decimal division keeps 28 digits where the org keeps 33. Formula `NOW()` stays at whole seconds. `FeatureManagement`, `Site`, `Network`, cache partitions, certificates, and approval locks are still approximations.
 
