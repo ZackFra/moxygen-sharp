@@ -64,7 +64,7 @@ public partial class Contact : SObject
         {
             var value = get("HasOptedOutOfEmail");
             if (value is bool flag) return flag;
-            return value == null ? null : Convert.ToBoolean(value);
+            return value == null ? false : Convert.ToBoolean(value);
         }
         set => put("HasOptedOutOfEmail", value);
     }
@@ -104,7 +104,7 @@ public partial class Lead : SObject
         {
             var value = get("IsConverted");
             if (value is bool flag) return flag;
-            return value == null ? null : Convert.ToBoolean(value);
+            return value == null ? false : Convert.ToBoolean(value);
         }
         set => put("IsConverted", value);
     }
@@ -119,7 +119,7 @@ public partial class Lead : SObject
         {
             var value = get("HasOptedOutOfEmail");
             if (value is bool flag) return flag;
-            return value == null ? null : Convert.ToBoolean(value);
+            return value == null ? false : Convert.ToBoolean(value);
         }
         set => put("HasOptedOutOfEmail", value);
     }
@@ -162,7 +162,7 @@ public partial class User : SObject
     public ID UserRoleId { get => get("UserRoleId") as ID; set => put("UserRoleId", value); }
     public ID ManagerId { get => get("ManagerId") as ID; set => put("ManagerId", value); }
     public new string Name { get => TextField("Name"); set => put("Name", value); }
-    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
+    public bool? IsActive { get => CheckboxField("IsActive"); set => put("IsActive", value); }
 }
 
 public partial class Organization : SObject
@@ -214,7 +214,7 @@ public partial class Product2 : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Product2");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string Name { get => TextField("Name"); set => put("Name", value); }
-    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
+    public bool? IsActive { get => CheckboxField("IsActive"); set => put("IsActive", value); }
     public string ProductCode { get => TextField("ProductCode"); set => put("ProductCode", value); }
 }
 public partial class Pricebook2 : SObject
@@ -223,8 +223,8 @@ public partial class Pricebook2 : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("Pricebook2");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string Name { get => TextField("Name"); set => put("Name", value); }
-    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
-    public bool? IsStandard { get => get("IsStandard") as bool?; set => put("IsStandard", value); }
+    public bool? IsActive { get => CheckboxField("IsActive"); set => put("IsActive", value); }
+    public bool? IsStandard { get => CheckboxField("IsStandard"); set => put("IsStandard", value); }
 }
 public partial class PricebookEntry : SObject
 {
@@ -234,8 +234,8 @@ public partial class PricebookEntry : SObject
     public ID Pricebook2Id { get => get("Pricebook2Id") as ID; set => put("Pricebook2Id", value); }
     public ID Product2Id { get => get("Product2Id") as ID; set => put("Product2Id", value); }
     public decimal? UnitPrice { get => get("UnitPrice") == null ? null : Convert.ToDecimal(get("UnitPrice")); set => put("UnitPrice", value); }
-    public bool? IsActive { get => get("IsActive") as bool?; set => put("IsActive", value); }
-    public bool? UseStandardPrice { get => get("UseStandardPrice") as bool?; set => put("UseStandardPrice", value); }
+    public bool? IsActive { get => CheckboxField("IsActive"); set => put("IsActive", value); }
+    public bool? UseStandardPrice { get => CheckboxField("UseStandardPrice"); set => put("UseStandardPrice", value); }
 }
 public partial class OpportunityLineItem : SObject
 {
@@ -339,14 +339,14 @@ public partial class RecordType : SObject
     public new string Name { get => TextField("Name"); set => put("Name", value); }
     public string DeveloperName { get => TextField("DeveloperName"); set => put("DeveloperName", value); }
     public string SobjectType { get => TextField("SobjectType"); set => put("SobjectType", value); }
-    public bool? IsActive { get => AsBool(get("IsActive")); set => put("IsActive", value); }
+    public bool? IsActive { get => CheckboxField("IsActive"); set => put("IsActive", value); }
     public new string Description { get => TextField("Description"); set => put("Description", value); }
     public string NamespacePrefix { get => TextField("NamespacePrefix"); set => put("NamespacePrefix", value); }
 
     private static bool? AsBool(object value)
     {
         if (value is bool flag) return flag;
-        return value == null ? null : Convert.ToBoolean(value);
+        return value == null ? false : Convert.ToBoolean(value);
     }
 }
 public partial class Profile : SObject
@@ -769,14 +769,14 @@ public partial class ApexClass : SObject
     public new string Name { get => TextField("Name"); set => put("Name", value); }
     public string NamespacePrefix { get => TextField("NamespacePrefix"); set => put("NamespacePrefix", value); }
     public new string Status { get => TextField("Status"); set => put("Status", value); }
-    public bool? IsValid { get => AsBool(get("IsValid")); set => put("IsValid", value); }
+    public bool? IsValid { get => CheckboxField("IsValid"); set => put("IsValid", value); }
     public decimal? ApiVersion { get => get("ApiVersion") == null ? null : Convert.ToDecimal(get("ApiVersion")); set => put("ApiVersion", value); }
     public int? LengthWithoutComments { get => get("LengthWithoutComments") == null ? null : Convert.ToInt32(get("LengthWithoutComments")); set => put("LengthWithoutComments", value); }
 
     private static bool? AsBool(object value)
     {
         if (value is bool flag) return flag;
-        return value == null ? null : Convert.ToBoolean(value);
+        return value == null ? false : Convert.ToBoolean(value);
     }
 }
 
@@ -789,7 +789,7 @@ public partial class ApexTrigger : SObject
     public string NamespacePrefix { get => TextField("NamespacePrefix"); set => put("NamespacePrefix", value); }
     public string TableEnumOrId { get => TextField("TableEnumOrId"); set => put("TableEnumOrId", value); }
     public new string Status { get => TextField("Status"); set => put("Status", value); }
-    public bool? IsValid { get => AsBool(get("IsValid")); set => put("IsValid", value); }
+    public bool? IsValid { get => CheckboxField("IsValid"); set => put("IsValid", value); }
     public decimal? ApiVersion { get => get("ApiVersion") == null ? null : Convert.ToDecimal(get("ApiVersion")); set => put("ApiVersion", value); }
     public string Body { get => TextField("Body"); set => put("Body", value); }
     public int? LengthWithoutComments { get => get("LengthWithoutComments") == null ? null : Convert.ToInt32(get("LengthWithoutComments")); set => put("LengthWithoutComments", value); }
@@ -797,7 +797,7 @@ public partial class ApexTrigger : SObject
     private static bool? AsBool(object value)
     {
         if (value is bool flag) return flag;
-        return value == null ? null : Convert.ToBoolean(value);
+        return value == null ? false : Convert.ToBoolean(value);
     }
 }
 
@@ -877,8 +877,8 @@ public partial class BusinessHours : SObject
     public static Apex.System.SObjectType SObjectType => SchemaCatalog.GetType("BusinessHours");
     public static Apex.System.SObjectType getSObjectType() => SObjectType;
     public new string Name { get => TextField("Name"); set => put("Name", value); }
-    public bool? IsDefault { get => AsBool(get("IsDefault")); set => put("IsDefault", value); }
-    public bool? IsActive { get => AsBool(get("IsActive")); set => put("IsActive", value); }
+    public bool? IsDefault { get => CheckboxField("IsDefault"); set => put("IsDefault", value); }
+    public bool? IsActive { get => CheckboxField("IsActive"); set => put("IsActive", value); }
     public string TimeZoneSidKey { get => TextField("TimeZoneSidKey"); set => put("TimeZoneSidKey", value); }
     public Time SundayStartTime { get => AsTime(get("SundayStartTime")); set => put("SundayStartTime", value); }
     public Time SundayEndTime { get => AsTime(get("SundayEndTime")); set => put("SundayEndTime", value); }
@@ -909,7 +909,7 @@ public partial class BusinessHours : SObject
     private static bool? AsBool(object value)
     {
         if (value is bool flag) return flag;
-        return value == null ? null : Convert.ToBoolean(value);
+        return value == null ? false : Convert.ToBoolean(value);
     }
 
     private static Time AsTime(object value)
@@ -941,10 +941,10 @@ public partial class Holiday : SObject
     public new string Name { get => TextField("Name"); set => put("Name", value); }
     public string Description { get => TextField("Description"); set => put("Description", value); }
     public Date ActivityDate { get => AsDate(get("ActivityDate")); set => put("ActivityDate", value); }
-    public bool? IsAllDay { get => AsBool(get("IsAllDay")); set => put("IsAllDay", value); }
+    public bool? IsAllDay { get => CheckboxField("IsAllDay"); set => put("IsAllDay", value); }
     public int? StartTimeInMinutes { get => AsInt(get("StartTimeInMinutes")); set => put("StartTimeInMinutes", value); }
     public int? EndTimeInMinutes { get => AsInt(get("EndTimeInMinutes")); set => put("EndTimeInMinutes", value); }
-    public bool? IsRecurrence { get => AsBool(get("IsRecurrence")); set => put("IsRecurrence", value); }
+    public bool? IsRecurrence { get => CheckboxField("IsRecurrence"); set => put("IsRecurrence", value); }
     public string RecurrenceType { get => TextField("RecurrenceType"); set => put("RecurrenceType", value); }
     public int? RecurrenceInterval { get => AsInt(get("RecurrenceInterval")); set => put("RecurrenceInterval", value); }
     public int? RecurrenceDayOfMonth { get => AsInt(get("RecurrenceDayOfMonth")); set => put("RecurrenceDayOfMonth", value); }
@@ -958,7 +958,7 @@ public partial class Holiday : SObject
     private static bool? AsBool(object value)
     {
         if (value is bool flag) return flag;
-        return value == null ? null : Convert.ToBoolean(value);
+        return value == null ? false : Convert.ToBoolean(value);
     }
 
     private static int? AsInt(object value)

@@ -199,7 +199,7 @@ public static partial class FormulaRuntime
             var definition = Definition(record.ApiName, describe.getName());
             if (definition == null) continue;
             var evaluation = EvaluateForRecalc(source, definition, describe.getName(), errors);
-            if (evaluation.Supported) record.put(describe.getName(), Recalculated(evaluation.Value));
+            if (evaluation.Supported) record.PutRecalculated(describe.getName(), Recalculated(evaluation.Value, definition, record, stored));
             else errors.add(new FormulaRecalcFieldError(describe.getName(), "Unable to evaluate formula"));
         }
         MarkRecalculated(record);

@@ -39,7 +39,7 @@ public static partial class Soql
         soql = SecurityEnforcement.Prepare(SoqlWide3.Space(soql), level);
         SoqlCompat.ValidateCustomFields(soql);
         Wide7BCompat.CheckQuery(soql);
-        var binds = ResolveBinds(ref soql, scope, locals);
+        var binds = ResolveStrictBinds(ref soql, scope, locals);
         Wide16BSoql.CheckBinds(soql, binds, false);
         try { return RunDynamic(soql, binds, level); }
         catch (QueryException e) when (Wide16BSoql.Missing(e.Message, false) is { } text) { throw new QueryException(text); }
@@ -93,7 +93,7 @@ public static partial class Soql
         using var sharing = SharingRuntime.Enter(soql, level);
         soql = SecurityEnforcement.Prepare(soql, level);
         Wide7BCompat.CheckQuery(soql);
-        var binds = ResolveBinds(ref soql, scope, locals);
+        var binds = ResolveStrictBinds(ref soql, scope, locals);
         Wide16BSoql.CheckBinds(soql, binds, false);
         try { return Database.countQueryWithBinds(soql, binds, level); }
         catch (QueryException e) when (Wide16BSoql.Missing(e.Message, false) is { } text) { throw new QueryException(text); }

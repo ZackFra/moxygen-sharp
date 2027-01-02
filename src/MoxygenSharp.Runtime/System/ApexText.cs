@@ -126,7 +126,7 @@ public static partial class ApexText
             case SObject record:
                 path ??= new HashSet<object>(ReferenceEqualityComparer.Instance);
                 if (!path.Add(record)) return "(already output)";
-                try { return record.ApiName + ":{" + string.Join(", ", record.UserPopulatedFields().Select(f => f.Key + "=" + Format(f.Value, path))) + "}"; }
+                try { return record.ApiName + ":{" + string.Join(", ", record.TextFields().Select(f => f.Key + "=" + Format(f.Value, path))) + "}"; }
                 finally { path.Remove(record); }
             case IDictionary map and IApexCollection:
                 var entries = Entries(map).ToList();

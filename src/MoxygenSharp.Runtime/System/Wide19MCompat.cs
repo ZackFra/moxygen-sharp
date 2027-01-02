@@ -143,7 +143,6 @@ internal static partial class StandardRecordDefaults
 {
     public static void SeedUser(SObject r)
     {
-        Fill(r, "EmailEncodingKey", "UTF-8");
         Fill(r, "CommunityNickname", "local");
         Fill(r, "DigestFrequency", "D");
         Fill(r, "ReceivesAdminInfoEmails", true);

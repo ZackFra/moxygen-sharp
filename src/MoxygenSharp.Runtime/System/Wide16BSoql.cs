@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Apex.System;
 
 // Checks dynamic SOQL the way the platform does and words its complaints alike.
-internal static class Wide16BSoql
+internal static partial class Wide16BSoql
 {
     private const RegexOptions I = RegexOptions.IgnoreCase | RegexOptions.Compiled;
     private static readonly bool Lenient = Environment.GetEnvironmentVariable("MOXYGEN_LENIENT_SOQL") == "1";
@@ -65,6 +65,7 @@ internal static class Wide16BSoql
             if (!count && bare && !SoqlCompat.Same(shape.From, "UserRecordAccess")) throw new QueryException("use countQuery() for [select count()...] queries");
             if (shape.Alias == null && Known(shape.From) is { } target)
             {
+                CheckRelations(target, shape, false);
                 if (shape.Get("WHERE") is { } where) Where(target, where);
                 Grouping(target, shape);
                 if (!shape.Has("GROUP BY") && shape.Get("ORDER BY") is { } order)
@@ -300,6 +301,7 @@ internal static class Wide16BSoql
                 if (DateCall.Match(k) is { Success: true } d) { CheckDateCall(target, d); continue; }
                 if (!PathName.IsMatch(k)) { simple = false; continue; }
                 if (Name.IsMatch(k) && Describe(target, k) is { Long: true } f) throw new QueryException($"field '{f.Name}' can not be grouped in a query call");
+                if (Name.IsMatch(k)) CheckGroupable(target, k);
                 keys.Add(k);
             }
 

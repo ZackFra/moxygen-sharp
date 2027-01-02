@@ -58,13 +58,15 @@ public partial class SObject
     internal sealed class CallerState
     {
         public List<string> Filled;
+        public bool Activity, HadAccount;
+        public object HeldAccount;
         public List<(string Relationship, string Field, SObject Parent, bool Assigned)> References;
     }
 
     internal CallerState HoldCallerState()
     {
         if (triggerReadOnly) return null;
-        CallerState state = null;
+        CallerState state = HoldActivity(null);
         if (Id == null && Wide16BDml.Custom(ApiName) && FieldConstraints.FilledOnInsert(this) is { } filled)
             state = new CallerState { Filled = filled };
         if (HasReferenceParents)
@@ -82,6 +84,7 @@ public partial class SObject
     internal void RestoreCallerState(CallerState state)
     {
         if (Id != null && ReferenceEquals(this, TriggerDispatcher.Find(Id))) return;
+        RestoreActivity(state);
         if (state.Filled != null) foreach (var name in state.Filled) fields.Remove(name);
         if (state.References == null) return;
         foreach (var (rel, field, parent, assigned) in state.References)

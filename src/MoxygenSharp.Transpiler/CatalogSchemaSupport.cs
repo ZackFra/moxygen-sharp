@@ -602,7 +602,7 @@ internal static partial class CatalogSchemaSupport
         var g = $"{r}get({key})";
         var getter = m.Clr switch
         {
-            "bool?" => $"{A}Flag({g})", "int?" => $"{A}Int({g})", "long?" => $"{A}Long({g})", "decimal?" => $"{A}Number({g})",
+            "bool?" => $"{A}Flag({g}) ?? false", "int?" => $"{A}Int({g})", "long?" => $"{A}Long({g})", "decimal?" => $"{A}Number({g})",
             "Date" => $"{A}Day({g})", "Datetime" => $"{A}Stamp({g})", "ID" => $"{A}Ref({g})",
             "Time" or "Blob" => $"{g} as {m.Clr}", "object" => g, "string" => $"{A}Text({g})",
             "Apex.System.Address" => $"Apex.System.Address.FromRecord({me}, {Q(m.Key[..^7])})",

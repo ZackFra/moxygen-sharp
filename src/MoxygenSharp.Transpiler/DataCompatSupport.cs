@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace MoxygenSharp.Transpiler;
 
 // Transpiler support for Salesforce data semantics in user Apex.
-internal static class DataCompatSupport
+internal static partial class DataCompatSupport
 {
     private const RegexOptions I = RegexOptions.IgnoreCase | RegexOptions.Compiled;
     private static readonly Regex MergeStatement = new(@"(?<=^|[;{}):]|\belse|\bdo)\s*(?<kw>merge)\s+(?=[A-Za-z_(])", I);
@@ -259,6 +259,7 @@ internal static class DataCompatSupport
                 }
             }
 
+            if (!literalOnly || args[0].Contains(':')) NoteDeclared(extra, fn, scope.Owner, masked, m.Index);
             var target = fn == "dynamicQuery" ? SingleTarget(masked, m.Index, close) : null;
             var wrap = target == null ? "" : target == "AggregateResult" ? "Soql.aggregateOne(" : $"Soql.single<{target}>(";
             edits.Add((m.Index, m.Length - 1, wrap + "Soql." + fn));

@@ -219,7 +219,7 @@ public static partial class CustomObjectSupport
                     var get = "record.get(" + key + ")";
                     var getter = member.Type switch
                     {
-                        "bool?" => access + "Flag(" + get + ")",
+                        "bool?" => access + "Flag(" + get + ") ?? false",
                         "decimal?" => access + "Number(" + get + ")",
                         "ID" => access + "Reference(" + get + ")",
                         "string" => access + "Text(" + get + ")",

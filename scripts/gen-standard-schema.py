@@ -314,7 +314,7 @@ def accessor(f, t, name=None):
     g = f'get("{f}")'
     s = f'set => put("{f}", value);'
     A = 'GeneratedFieldAccess.'
-    table = {'BOOLEAN': ('bool?', f'{A}Flag({g})'), 'INTEGER': ('int?', f'{A}Int({g})'), 'LONG': ('long?', f'{A}Long({g})'),
+    table = {'BOOLEAN': ('bool?', f'{A}Flag({g}) ?? false'), 'INTEGER': ('int?', f'{A}Int({g})'), 'LONG': ('long?', f'{A}Long({g})'),
              'DOUBLE': ('decimal?', f'{A}Number({g})'), 'CURRENCY': ('decimal?', f'{A}Number({g})'), 'PERCENT': ('decimal?', f'{A}Number({g})'),
              'DATE': ('Date', f'{A}Day({g})'), 'DATETIME': ('Datetime', f'{A}Stamp({g})'), 'TIME': ('Time', f'{g} as Time'),
              'REFERENCE': ('ID', f'{A}Ref({g})'), 'ID': ('ID', f'{A}Ref({g})'), 'BASE64': ('Blob', f'{g} as Blob'),
